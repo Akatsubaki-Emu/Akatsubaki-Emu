@@ -1,0 +1,65 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github/workflows/release.yml"
+
+
+class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
+    def test_qemu_artifact_is_only_downloaded_when_approved(self):
+        workflow = WORKFLOW.read_text()
+        self.assertIn(
+            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'\n"
+            "        uses: actions/download-artifact@v8",
+            workflow,
+        )
+        self.assertIn(
+            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'\n"
+            "        shell: bash",
+            workflow,
+        )
+
+    def test_unapproved_build_produces_separately_named_core_only_ipa(self):
+        workflow = WORKFLOW.read_text()
+        self.assertIn("Build and package QEMU-free diagnostic iOS IPA", workflow)
+        self.assertIn(
+            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true'",
+            workflow,
+        )
+        self.assertIn('ARCHS=arm64 archive', workflow)
+        self.assertIn("scripts/validate-apple-package.sh build/iSteam-ios.ipa", workflow)
+        self.assertIn(
+            "vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' && '-CoreOnly'",
+            workflow,
+        )
+        self.assertIn("AkatsubakiEmu-qemu-runtime-ios-arm64", workflow)
+
+    def test_closed_license_gate_is_a_publication_hold_not_a_build_failure(self):
+        workflow = WORKFLOW.read_text()
+        self.assertIn("id: preflight", workflow)
+        self.assertIn('echo "publish=false" >> "$GITHUB_OUTPUT"', workflow)
+        self.assertIn(
+            'echo "::notice::QEMU-free diagnostic iOS IPA built successfully.',
+            workflow,
+        )
+        self.assertIn("echo \"publish=true\" >> \"$GITHUB_OUTPUT\"", workflow)
+        self.assertIn(
+            "if: steps.preflight.outputs.publish == 'true'",
+            workflow,
+        )
+        self.assertNotIn(
+            'echo "::error::QEMU GPL compatibility review is not approved',
+            workflow,
+        )
+
+    def test_real_build_failures_and_skipped_jobs_remain_fatal(self):
+        workflow = WORKFLOW.read_text()
+        self.assertIn('if [ "$result" != "success" ]; then', workflow)
+        self.assertIn('if [ "$freshness" != "true" ]; then', workflow)
+        self.assertIn("enforce-no-skipped-jobs:", workflow)
+        self.assertIn('if job.get("result") != "success"', workflow)
+        self.assertIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()
