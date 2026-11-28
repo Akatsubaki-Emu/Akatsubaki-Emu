@@ -184,6 +184,7 @@ jobs:
               "actions/download-artifact@",
               "name: AkatsubakiEmu-qemu-runtime-ios-arm64",
               "if-no-files-found: error",
+              "bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa",
               "validate-release-channel:",
               "target_commitish: " + "$" + "{{ github.sha }}",
               "EXPECTED_BUNDLE=\"com.xthrx.isteam.visionos.nightly\"",
@@ -205,13 +206,31 @@ jobs:
               raise SystemExit("Push freshness must not skip the QEMU runtime job.")
           if "if: needs.check-platform-build-freshness.outputs.build" in release:
               raise SystemExit("Freshness must not skip the platform build matrix.")
-          if "if: vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in release:
-              raise SystemExit("GPL approval must fail publisher preflight, not skip jobs.")
+          if "if: needs.check-validation-freshness.outputs.current == 'true'" in platform_validation:
+              raise SystemExit("Validation freshness must not skip simulator/device compilation.")
+          if "enforce-no-skipped-jobs:" not in platform_validation:
+              raise SystemExit("Platform validation must reject skipped simulator/device jobs.")
+          if "if: " + chr(36) + "{{ always() }}" not in platform_validation:
+              raise SystemExit("Platform validation enforcement must run after failed or skipped jobs.")
+          if "concurrency:" in platform_validation:
+              raise SystemExit("Platform compile validation must not serialize independent builds.")
           approval_binding = "QEMU_GPL_APPROVED: " + chr(36) + "{{ vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED }}"
           if approval_binding not in release:
               raise SystemExit("Publisher must read the QEMU GPL compatibility approval.")
-          if 'if [ "$QEMU_GPL_APPROVED" != "true" ]; then' not in release:
-              raise SystemExit("Publisher must fail closed when QEMU GPL approval is absent.")
+          for required in (
+              "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
+              "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true'",
+              "Build and package QEMU-free diagnostic iOS IPA",
+              'bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa',
+              'echo "publish=false" >> "$GITHUB_OUTPUT"',
+              "::notice::QEMU-free diagnostic iOS IPA built successfully.",
+              'echo "publish=true" >> "$GITHUB_OUTPUT"',
+              "if: steps.preflight.outputs.publish == 'true'",
+              "if: steps.freshness.outputs.publish == 'true'",
+              'if [ "$QEMU_GPL_APPROVED" != "true" ]; then',
+          ):
+              if required not in release:
+                  raise SystemExit("Release licensing-gate contract is missing: " + required)
           for required in (
               "needs.validate-release-channel.result",
               "needs.check-push-freshness.result",
