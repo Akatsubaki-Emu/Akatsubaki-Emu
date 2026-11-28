@@ -456,13 +456,17 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     spdx_counts = Counter({key: len(value) for key, value in spdx_files.items()})
     qemu_source_roots = qemu_source_root_inventory(utm_root)
     compile_database_paths, compiled_sources = compiled_source_object_inventory(utm_root, qemu_source_roots)
+    # Meson databases can contain unbuilt targets and PHONY entries. Count a source
+    # as compiled only when its object file is present in the completed build tree.
+    compiled_objects = [item for item in compiled_sources if item["object_exists"]]
+    compiled_source_object_unverified_count = len(compiled_sources) - len(compiled_objects)
     compiled_source_license_counts = Counter(
-        item["effective_license"] or "UNMAPPED" for item in compiled_sources
+        item["effective_license"] or "UNMAPPED" for item in compiled_objects
     )
-    compiled_gpl2_only_count = sum(item["gpl2_only_candidate"] for item in compiled_sources)
-    compiled_restricted_policy_count = sum(item["qemu_restricted_gpl2_policy_path"] for item in compiled_sources)
-    compiled_missing_spdx_count = sum(item["source_spdx"] is None for item in compiled_sources)
-    compiled_unmapped_count = sum(item["effective_license"] is None for item in compiled_sources)
+    compiled_gpl2_only_count = sum(item["gpl2_only_candidate"] for item in compiled_objects)
+    compiled_restricted_policy_count = sum(item["qemu_restricted_gpl2_policy_path"] for item in compiled_objects)
+    compiled_missing_spdx_count = sum(item["source_spdx"] is None for item in compiled_objects)
+    compiled_unmapped_count = sum(item["effective_license"] is None for item in compiled_objects)
     frameworks = framework_inventory(package_root)
     runtime_libraries = runtime_library_inventory(package_root)
     package_files = package_file_inventory(package_root)
@@ -499,7 +503,9 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "qemu_source_roots": qemu_source_roots,
         "compile_database_count": len(compile_database_paths),
         "compile_database_paths": compile_database_paths,
-        "compiled_source_count": len(compiled_sources),
+        "compile_database_entry_count": len(compiled_sources),
+        "compiled_source_count": len(compiled_objects),
+        "compiled_source_object_unverified_count": compiled_source_object_unverified_count,
         "compiled_source_license_counts": dict(sorted(compiled_source_license_counts.items())),
         "compiled_gpl2_only_candidate_count": compiled_gpl2_only_count,
         "compiled_restricted_policy_path_count": compiled_restricted_policy_count,
@@ -549,7 +555,9 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         f"- Distinct SPDX expressions found in scanned source headers: {len(spdx_counts)}",
         f"- QEMU source roots discovered: {len(qemu_source_roots)}",
         f"- Meson compile databases discovered: {len(compile_database_paths)}",
-        f"- Compiled source/object records: {len(compiled_sources)}",
+        f"- Meson compile-database entries: {len(compiled_sources)}",
+        f"- Entries with verified object files present: {len(compiled_objects)}",
+        f"- Entries without a verified object file: {compiled_source_object_unverified_count}",
         f"- Compiled GPL-2.0-only candidates: {compiled_gpl2_only_count}",
         f"- Compiled files in QEMU GPL-2-only contribution-policy paths: {compiled_restricted_policy_count}",
         f"- Compiled files without SPDX headers: {compiled_missing_spdx_count}",
@@ -585,13 +593,15 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         lines.append("- No QEMU source roots matching build-*/qemu-* were found.")
     lines.extend(["", "## Compiled source/object inventory", ""])
     lines.append(
-        f"- Full source/object records and hashes: compiled-source-object-inventory.json "
-        f"({len(compiled_sources)} records across {len(compile_database_paths)} compile databases)"
+        f"- Full compile-database records and hashes: compiled-source-object-inventory.json "
+        f"({len(compiled_sources)} entries across {len(compile_database_paths)} compile databases)"
     )
+    lines.append(f"- Entries with verified object files present: {len(compiled_objects)}")
+    lines.append(f"- Entries without a verified object file: {compiled_source_object_unverified_count}")
     lines.append(
-        "- This is a Meson compile-input inventory, not the final linker closure; it does not cover every Autotools/CMake target."
+        "- This is a compile-input inventory, not the final linker closure; it does not cover every Autotools/CMake target."
     )
-    gpl2_candidates = [item for item in compiled_sources if item["gpl2_only_candidate"]]
+    gpl2_candidates = [item for item in compiled_objects if item["gpl2_only_candidate"]]
     if gpl2_candidates:
         lines.append("- GPL-2.0-only candidates found in compiled sources:")
         lines.extend(
@@ -599,19 +609,21 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
             for item in gpl2_candidates
         )
     else:
-        lines.append("- No GPL-2.0-only SPDX candidates were found in captured Meson compile databases.")
-    restricted_candidates = [item for item in compiled_sources if item["qemu_restricted_gpl2_policy_path"]]
+        lines.append("- No GPL-2.0-only SPDX candidates were found among entries with verified object files.")
+    restricted_candidates = [item for item in compiled_objects if item["qemu_restricted_gpl2_policy_path"]]
     if restricted_candidates:
         lines.append("- Compiled sources under QEMU LICENSE contribution-policy paths:")
         lines.extend(f"  - {item['source_path']}" for item in restricted_candidates)
     else:
-        lines.append("- No captured compiled sources fall under the restricted paths listed by the QEMU LICENSE file.")
-    unmapped_candidates = [item for item in compiled_sources if item["effective_license"] is None]
+        lines.append("- No verified compiled objects fall under the restricted paths listed by the QEMU LICENSE file.")
+    unmapped_candidates = [item for item in compiled_objects if item["effective_license"] is None]
     if unmapped_candidates:
         lines.append("- Compiled sources requiring manual license mapping:")
         lines.extend(f"  - {item['source_path']}" for item in unmapped_candidates)
+    elif compiled_objects:
+        lines.append("- All entries with verified object files have an SPDX header or a recorded QEMU project-level default.")
     else:
-        lines.append("- All captured compiled sources have an SPDX header or a recorded QEMU project-level default.")
+        lines.append("- No compile-database object files were verified as present.")
     lines.extend(["", "## Packaged frameworks", ""])
     if frameworks:
         lines.extend(

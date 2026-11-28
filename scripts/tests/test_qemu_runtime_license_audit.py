@@ -191,6 +191,8 @@ class QEMULicenseAuditTests(unittest.TestCase):
             )
             generated_source = build / "generated" / "qapi.c"
             generated_source.write_text("int generated(void) { return 0; }\n", encoding="utf-8")
+            unbuilt_source = qemu / "hw" / "unbuilt.c"
+            unbuilt_source.write_text("int unbuilt(void) { return 0; }\n", encoding="utf-8")
             (build / "objects" / "tcg.c.o").write_bytes(b"compiled tcg object")
             (build / "objects" / "vfio.c.o").write_bytes(b"compiled vfio object")
             (build / "objects" / "qapi.c.o").write_bytes(b"compiled generated object")
@@ -213,6 +215,12 @@ class QEMULicenseAuditTests(unittest.TestCase):
                     "output": "objects/qapi.c.o",
                     "command": "clang -c generated/qapi.c -o objects/qapi.c.o",
                 },
+                {
+                    "directory": str(build),
+                    "file": "../hw/unbuilt.c",
+                    "output": "objects/unbuilt.c.o",
+                    "command": "clang -c ../hw/unbuilt.c -o objects/unbuilt.c.o",
+                },
             ]
             (build / "compile_commands.json").write_text(
                 json.dumps(compile_database), encoding="utf-8"
@@ -225,7 +233,9 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertEqual(manifest["qemu_source_root_count"], 1)
             self.assertEqual(manifest["qemu_source_roots"][0]["unannotated_source_default"], "GPL-2.0-or-later")
             self.assertEqual(manifest["compile_database_count"], 1)
+            self.assertEqual(manifest["compile_database_entry_count"], 4)
             self.assertEqual(manifest["compiled_source_count"], 3)
+            self.assertEqual(manifest["compiled_source_object_unverified_count"], 1)
             self.assertEqual(
                 manifest["compiled_source_license_counts"],
                 {"GPL-2.0-only": 2, "GPL-2.0-or-later": 1},
@@ -249,10 +259,14 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertEqual(
                 generated_record["license_basis"], "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE"
             )
+            unbuilt_record = by_source["build-ios-tci-arm64/qemu-10.0.12-utm/hw/unbuilt.c"]
+            self.assertFalse(unbuilt_record["object_exists"])
+            self.assertEqual(unbuilt_record["license_basis"], "NO_SPDX_OR_PROJECT_DEFAULT")
             self.assertTrue((output / "qemu-source-root-inventory.json").is_file())
             self.assertTrue((output / "compiled-source-object-inventory.json").is_file())
             review_text = (output / "license-review.md").read_text(encoding="utf-8")
             self.assertIn("GPL-2.0-only candidates found in compiled sources", review_text)
+            self.assertIn("Entries without a verified object file: 1", review_text)
             self.assertIn("hw/vfio/vfio.c", review_text)
             self.assertIn("not the final linker closure", review_text)
 
