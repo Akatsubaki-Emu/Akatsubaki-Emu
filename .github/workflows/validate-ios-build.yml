@@ -19,10 +19,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: platform-compile-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
-
 
 jobs:
   check-validation-freshness:
@@ -42,10 +38,12 @@ jobs:
           current="$(bash scripts/check-validation-freshness.sh "$GITHUB_SHA")"
           echo "current=$current" >> "$GITHUB_OUTPUT"
           echo "Validation freshness: $current"
+          if [ "$current" != "true" ]; then
+            echo "This platform validation run is behind main; required builds still execute."
+          fi
 
   build-platform-simulators:
     needs: check-validation-freshness
-    if: needs.check-validation-freshness.outputs.current == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
@@ -238,7 +236,6 @@ jobs:
 
   build-ios-device:
     needs: check-validation-freshness
-    if: needs.check-validation-freshness.outputs.current == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -277,3 +274,43 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData-iOS-device" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+  enforce-no-skipped-jobs:
+    name: Require every platform validation job to complete
+    if: always()
+    needs:
+      - check-validation-freshness
+      - build-platform-simulators
+      - build-ios-device
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail if any required job was skipped or did not succeed
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          jobs = json.loads(os.environ["JOB_RESULTS"])
+          non_success = {
+              name: job.get("result", "missing")
+              for name, job in jobs.items()
+              if job.get("result") != "success"
+          }
+          if non_success:
+              for name, result in sorted(non_success.items()):
+                  print(
+                      f"ERROR: required platform validation job '{name}' finished with '{result}'.",
+                      file=sys.stderr,
+                  )
+              print(
+                  "Platform validation cannot report success unless every required build job succeeds and none are skipped.",
+                  file=sys.stderr,
+              )
+              raise SystemExit(1)
+          print("All required platform validation jobs completed successfully.")
+          PY
