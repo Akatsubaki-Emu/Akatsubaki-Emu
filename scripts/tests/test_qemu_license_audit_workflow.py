@@ -40,6 +40,15 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             self.workflow,
         )
 
+    def test_main_pushes_use_release_workflow_without_duplicate_qemu_build(self):
+        event_header = self.workflow.split("  workflow_dispatch:", 1)[0]
+        self.assertNotIn("\n  push:\n", event_header)
+        self.assertIn("  workflow_dispatch:", self.workflow)
+        self.assertIn("  workflow_call:", self.workflow)
+        release = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+        self.assertIn("push:\n    branches: [main]", release)
+        self.assertIn("uses: ./.github/workflows/build-qemu-runtime.yml", release)
+
 
 if __name__ == "__main__":
     unittest.main()
