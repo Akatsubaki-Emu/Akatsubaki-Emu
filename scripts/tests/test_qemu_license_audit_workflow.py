@@ -26,5 +26,20 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("scripts/audit_qemu_runtime_licenses.py", self.workflow)
 
 
+    def test_stale_queued_run_never_skips_required_runtime_build_steps(self):
+        self.assertIn(
+            "This QEMU run is behind main; continuing with the runtime build.",
+            self.workflow,
+        )
+        self.assertNotIn("if: steps.freshness.outputs.build", self.workflow)
+        self.assertNotIn("steps.freshness.outputs.build == 'true' &&", self.workflow)
+        # Freshness is diagnostic only; only the qualified licence approval
+        # may withhold the distributable runtime artifact.
+        self.assertIn(
+            "if: vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
+            self.workflow,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
