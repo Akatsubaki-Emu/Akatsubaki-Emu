@@ -133,7 +133,7 @@ jobs:
           echo "Using Xcode $XCODE_VERSION at $XCODE_DEVELOPER_DIR"
           xcodebuild -version
       - name: Download required iOS QEMU runtime artifact from this run
-        if: matrix.platform == 'iOS'
+        if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'
         uses: actions/download-artifact@v8
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
@@ -154,7 +154,7 @@ jobs:
         run: xcodegen generate --spec project.yml
 
       - name: Build and package iOS IPA
-        if: matrix.platform == 'iOS'
+        if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -262,6 +262,33 @@ jobs:
           unzip -t build/iSteam-ios.ipa >/dev/null
           bash scripts/validate-apple-package.sh build/iSteam-ios.ipa iSteam.app "$EXPECTED_BUNDLE"
           shasum -a 256 build/iSteam-ios.ipa > build/iSteam-ios.ipa.sha256
+      - name: Build and package QEMU-free diagnostic iOS IPA
+        if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE_CHANNEL" = "main" ]; then
+            SCHEME="iSteam"
+            EXPECTED_BUNDLE="com.xthrx.isteam"
+            EXPECTED_PRIMARY_ICON="AkatsubakiDefault"
+          else
+            SCHEME="iSteamNightly"
+            EXPECTED_BUNDLE="com.xthrx.isteam.nightly"
+            EXPECTED_PRIMARY_ICON="AkatsubakiSimple"
+          fi
+          VERSION="0.1.$(printf '%03d' "$GITHUB_RUN_NUMBER")"
+          xcodebuild -project iSteam.xcodeproj -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$PWD/build/iSteam-core-only.xcarchive" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ARCHS=arm64 archive
+          APP="build/iSteam-core-only.xcarchive/Products/Applications/iSteam.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" | grep -Fx "$EXPECTED_BUNDLE"
+          /usr/libexec/PlistBuddy -c "Print :AkatsubakiPrimaryIconName" "$APP/Info.plist" | grep -Fx "$EXPECTED_PRIMARY_ICON"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/iSteam.app
+          ditto -c -k --sequesterRsrc --keepParent build/Payload build/iSteam-ios.ipa
+          unzip -t build/iSteam-ios.ipa >/dev/null
+          bash scripts/validate-apple-package.sh build/iSteam-ios.ipa iSteam.app "$EXPECTED_BUNDLE"
+          shasum -a 256 build/iSteam-ios.ipa > build/iSteam-ios.ipa.sha256
+
       - name: Build and package tvOS IPA
         if: matrix.platform == 'tvOS'
         shell: bash
@@ -309,7 +336,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: AkatsubakiEmu-${{ matrix.platform }}-${{ matrix.channel }}
+          name: AkatsubakiEmu-${{ matrix.platform }}-${{ matrix.channel }}${{ matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' && '-CoreOnly' || '' }}
           path: |
             build/iSteam-${{ matrix.platform == 'iOS' && 'ios' || matrix.platform == 'tvOS' && 'tvOS' || 'visionOS' }}.ipa
             build/iSteam-${{ matrix.platform == 'iOS' && 'ios' || matrix.platform == 'tvOS' && 'tvOS' || 'visionOS' }}.ipa.sha256
@@ -340,7 +367,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Require successful build prerequisites and QEMU GPL compatibility approval
+      - name: Validate build prerequisites and decide whether combined release is permitted
+        id: preflight
         env:
           CHANNEL_VALIDATION_RESULT: ${{ needs.validate-release-channel.result }}
           PUSH_FRESHNESS_RESULT: ${{ needs.check-push-freshness.result }}
@@ -353,6 +381,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "publish=false" >> "$GITHUB_OUTPUT"
           for result in "$CHANNEL_VALIDATION_RESULT" "$PUSH_FRESHNESS_RESULT" "$QEMU_RUNTIME_RESULT" "$PLATFORM_CHECK_RESULT" "$PLATFORM_BUILD_RESULT"; do
             if [ "$result" != "success" ]; then
               echo "::error::A required build prerequisite did not succeed (result: $result)." >&2
@@ -366,11 +395,13 @@ jobs:
             fi
           done
           if [ "$QEMU_GPL_APPROVED" != "true" ]; then
-            echo "::error::QEMU GPL compatibility review is not approved; refusing to publish combined binaries." >&2
-            exit 1
+            echo "::notice::QEMU-free diagnostic iOS IPA built successfully. Combined release publication remains disabled until qualified QEMU/UTM licensing approval is recorded."
+            exit 0
           fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Check that this run still targets the latest main commit
+        if: steps.preflight.outputs.publish == 'true'
         id: freshness
         shell: bash
         run: |
