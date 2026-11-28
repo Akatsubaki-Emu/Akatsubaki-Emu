@@ -28,18 +28,18 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         )
         self.assertIn('ARCHS=arm64 archive', workflow)
         self.assertIn("scripts/validate-apple-package.sh build/iSteam-ios.ipa", workflow)
-                full_system = workflow.split("Build and package iOS IPA", 1)[1].split(
-                    "Build and package QEMU-free diagnostic iOS IPA", 1
-                )[0]
-                diagnostic = workflow.split(
-                    "Build and package QEMU-free diagnostic iOS IPA", 1
-                )[1].split("Build and package tvOS IPA", 1)[0]
-                self.assertNotIn("validate-core-only-ipa.sh", full_system)
-                self.assertIn(
-                    "bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa",
-                    diagnostic,
-                )
-        
+        full_system = workflow.split("Build and package iOS IPA", 1)[1].split(
+            "Build and package QEMU-free diagnostic iOS IPA", 1
+        )[0]
+        diagnostic = workflow.split(
+            "Build and package QEMU-free diagnostic iOS IPA", 1
+        )[1].split("Build and package tvOS IPA", 1)[0]
+        self.assertNotIn("validate-core-only-ipa.sh", full_system)
+        self.assertIn(
+            "bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa",
+            diagnostic,
+        )
+
         self.assertIn(
             "vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' && '-CoreOnly'",
             workflow,
