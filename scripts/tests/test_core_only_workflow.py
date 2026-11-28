@@ -8,7 +8,7 @@ DOC = ROOT / "docs/CORE_ONLY_IOS_TEST_BUILD.md"
 
 
 class CoreOnlyIOSWorkflowTests(unittest.TestCase):
-    def test_manual_unsigned_build_does_not_publish_release(self):
+    def test_main_build_publishes_diagnostic_prerelease_without_serializing_builds(self):
         workflow = WORKFLOW.read_text()
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("runs-on: xcode-27", workflow)
@@ -42,7 +42,15 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn('cp "$RUNNER_TEMP/hybrid_xchg_smoke.elf" "$DIST/hybrid_xchg_smoke.elf"', workflow)
         project = (ROOT / "project.yml").read_text()
         self.assertIn('CLANG_CXX_LANGUAGE_STANDARD: "gnu++17"', project)
-        self.assertNotIn("softprops/action-gh-release", workflow)
+        self.assertIn("permissions:\n  contents: write", workflow)
+        self.assertNotIn("\nconcurrency:\n", workflow)
+        self.assertIn("softprops/action-gh-release@v3", workflow)
+        self.assertIn('echo "tag=core-only-$VERSION-r${GITHUB_RUN_ATTEMPT}"', workflow)
+        self.assertIn("prerelease: true", workflow)
+        self.assertIn("make_latest: false", workflow)
+        self.assertIn("files: dist-core-only/*", workflow)
+        self.assertLess(workflow.index("Validate core-only IPA"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
+        self.assertLess(workflow.index("Upload diagnostic build artifact"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
         self.assertNotIn("gh release create", workflow)
 
     def test_core_only_validator_rejects_embedded_qemu_runtime(self):

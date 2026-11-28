@@ -23,11 +23,7 @@ on:
       - 'scripts/validate-qemu-source.py'
 
 permissions:
-  contents: read
-
-concurrency:
-  group: core-only-ios-${{ github.ref }}
-  cancel-in-progress: false
+  contents: write
 
 jobs:
   build-core-only-ios:
@@ -307,10 +303,46 @@ jobs:
         shell: bash
         run: bash scripts/validate-core-only-ipa.sh dist-core-only/Akatsubaki-Emu-CoreOnly-iOS.ipa
 
-      - name: Upload private test-build artifact (not a release)
+      - name: Upload diagnostic build artifact
         uses: actions/upload-artifact@v7
         with:
           name: Akatsubaki-Emu-CoreOnly-iOS-${{ github.run_number }}
           path: dist-core-only/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Prepare diagnostic release metadata
+        id: release-meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="0.1.$(printf '%03d' "$GITHUB_RUN_NUMBER")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=core-only-$VERSION-r${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "name=$VERSION Core-Only iOS Diagnostic (attempt $GITHUB_RUN_ATTEMPT)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Core-Only iOS diagnostic prerelease
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.release-meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ steps.release-meta.outputs.name }}
+          prerelease: true
+          make_latest: false
+          files: dist-core-only/*
+          body: |
+            Akatsubaki Emu ${{ steps.release-meta.outputs.version }} — Core-Only iOS diagnostic build.
+
+            This unsigned iOS ARM64 build intentionally contains no QEMU runtime or firmware.
+            It supports only the bounded static x86-64 Linux ELF diagnostic subset; it is not a
+            full-system PC emulator and cannot boot Ubuntu/Windows or run general dynamic Linux
+            applications. Sign the IPA with SideStore or another compatible signer before install.
+
+            The release assets include the three static ELF smoke guests, builders, tests,
+            checksums, build information and Xcode build log.
+
+            This uniquely tagged diagnostic prerelease does not replace the main/nightly
+            combined release channels. QEMU-enabled releases remain blocked until the
+            qualified QEMU/UTM licensing review is approved.
+
+            Source commit: ${{ github.sha }}
