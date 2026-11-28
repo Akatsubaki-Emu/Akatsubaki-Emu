@@ -261,6 +261,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent build/Payload build/iSteam-ios.ipa
           unzip -t build/iSteam-ios.ipa >/dev/null
           bash scripts/validate-apple-package.sh build/iSteam-ios.ipa iSteam.app "$EXPECTED_BUNDLE"
+          bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa
           shasum -a 256 build/iSteam-ios.ipa > build/iSteam-ios.ipa.sha256
       - name: Build and package QEMU-free diagnostic iOS IPA
         if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true'
