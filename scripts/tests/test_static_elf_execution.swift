@@ -685,6 +685,69 @@ struct StaticELFExecutionTests {
         print("BSWAP EAX/R8D/R9 AOT execution, side-exit and RFLAGS tests passed")
     }
 
+    static func testRFlagsInstructions() throws {
+        let stackMemory = GuestMemory(size: 4096)
+        precondition(stackMemory.write(Data([0xF9, 0x9C, 0xF8, 0x9D, 0xF4]), offset: 0))
+#if KENRAN_BUTO_AOT_TESTS
+        let aotExecutor = KenranButoAOTExecutor()
+        precondition(aotExecutor.refreshAvailability(),
+                     "ARM64 RFLAGS fallback test must provide executable memory")
+        let stackInterpreter = X86_64Interpreter(memory: stackMemory, aotExecutor: aotExecutor)
+#else
+        let stackInterpreter = X86_64Interpreter(memory: stackMemory)
+#endif
+        try stackInterpreter.reset(entryPoint: 0)
+        try stackInterpreter.setInitialStackPointer(0x800)
+        let stackExit = try stackInterpreter.run(maxInstructions: 8)
+        precondition(stackExit == .halted, "PUSHFQ/POPFQ sequence did not halt")
+        precondition(stackInterpreter.conditionFlags == 0x3,
+                     "POPFQ did not restore the saved carry flag")
+        precondition(stackInterpreter.registerValue(4) == 0x800,
+                     "PUSHFQ/POPFQ did not restore RSP")
+        precondition(stackMemory.readUInt64(offset: 0x7F8) == 0x3,
+                     "PUSHFQ did not save the architectural RFLAGS image")
+#if KENRAN_BUTO_AOT_TESTS
+        precondition(aotExecutor.blocksExecuted == 0,
+                     "Unsupported RFLAGS instructions must use the interpreter fallback")
+#endif
+
+        let transferMemory = GuestMemory(size: 4096)
+        precondition(transferMemory.write(
+            Data([0xF9, 0x9F, 0xF8, 0x9E, 0xF5, 0xFC, 0xFD, 0xF4]), offset: 0
+        ))
+        let transferInterpreter = X86_64Interpreter(memory: transferMemory)
+        try transferInterpreter.reset(entryPoint: 0)
+        let transferExit = try transferInterpreter.run(maxInstructions: 12)
+        precondition(transferExit == .halted, "LAHF/SAHF/CMC/CLD/STD sequence did not halt")
+        precondition(transferInterpreter.conditionFlags == 0x402,
+                     "LAHF/SAHF or carry/direction flag controls produced the wrong RFLAGS")
+
+        let privilegeMemory = GuestMemory(size: 4096)
+        precondition(privilegeMemory.writeUInt64(UInt64.max, offset: 0x800))
+        precondition(privilegeMemory.write(Data([0x9D, 0xF4]), offset: 0))
+        let privilegeInterpreter = X86_64Interpreter(memory: privilegeMemory)
+        try privilegeInterpreter.reset(entryPoint: 0)
+        try privilegeInterpreter.setInitialStackPointer(0x800)
+        let privilegeExit = try privilegeInterpreter.run(maxInstructions: 4)
+        precondition(privilegeExit == .halted, "POPFQ privilege-mask sequence did not halt")
+        precondition(privilegeInterpreter.conditionFlags == 0x0024_0DD7,
+                     "POPFQ modified privileged/reserved flags or lost user-modifiable flags")
+        precondition(privilegeInterpreter.registerValue(4) == 0x808,
+                     "POPFQ did not advance the guest stack pointer")
+
+        let unsupportedMemory = GuestMemory(size: 4096)
+        precondition(unsupportedMemory.write(Data([0x66, 0x9C]), offset: 0))
+        let unsupportedInterpreter = X86_64Interpreter(memory: unsupportedMemory)
+        try unsupportedInterpreter.reset(entryPoint: 0)
+        let unsupportedExit = try unsupportedInterpreter.run(maxInstructions: 1)
+        precondition(unsupportedExit == .unsupportedInstruction(address: 0),
+                     "16-bit PUSHF must remain explicitly unsupported in 64-bit mode")
+        precondition(unsupportedInterpreter.instructionPointer == 0,
+                     "Unsupported 16-bit PUSHF did not preserve the side-exit RIP")
+
+        print("PUSHFQ/POPFQ, LAHF/SAHF and flag-control interpreter fallback tests passed")
+    }
+
     static func testDescriptorBoundELFSnapshot() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -999,6 +1062,7 @@ struct StaticELFExecutionTests {
         try testSignExtensionInstructions()
         try testByteImmediateInstructions()
         try testByteSwapInstructions()
+        try testRFlagsInstructions()
         try testDescriptorBoundELFSnapshot()
         try testRejectsNonRegularELFSnapshot()
         try testFailedPIERelocationClearsGuestMemory()

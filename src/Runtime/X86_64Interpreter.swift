@@ -24,6 +24,13 @@ final class X86_64Interpreter: GuestCPUBackend {
     // 16 x86 instructions × the architectural 15-byte instruction limit.
     private static let maximumAOTInstructionBatch = 16
     private static let maximumX86InstructionLength = 15
+    private static let rflagsFixedBit: UInt64 = 1 << 1
+    private static let rflagsCarryMask: UInt64 = 1 << 0
+    private static let rflagsDirectionMask: UInt64 = 1 << 10
+    private static let rflagsResumeFlag: UInt64 = 1 << 16
+    private static let rflagsVirtual8086Mask: UInt64 = 1 << 17
+    private static let rflagsStatusMask: UInt64 = 0xD5
+    private static let rflagsUserMutableMask: UInt64 = 0x0000_0000_0024_0DD5
     private var aotInstructionWindow = [UInt8](repeating: 0, count: 240)
     private var instructionWindowLength = 0
     private var instructionWindowCursor = 0
@@ -315,6 +322,39 @@ final class X86_64Interpreter: GuestCPUBackend {
                         registers[index] = UInt64(accumulator)
                     }
                 }
+            case 0x9C: // PUSHFQ
+                guard !operandSizeOverride else {
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
+                }
+                guard registers[4] >= 8 else { return .memoryFault(address: registers[4]) }
+                let nextStackPointer = registers[4] - 8
+                let pushedFlags = (flags | Self.rflagsFixedBit)
+                    & ~(Self.rflagsResumeFlag | Self.rflagsVirtual8086Mask)
+                guard memory.writeUInt64(pushedFlags, offset: nextStackPointer) else {
+                    return .memoryFault(address: nextStackPointer)
+                }
+                registers[4] = nextStackPointer
+            case 0x9D: // POPFQ; CPL3 cannot change IF, IOPL, or reserved bits.
+                guard !operandSizeOverride else {
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
+                }
+                guard let poppedFlags = readUInt64(at: registers[4]) else {
+                    return .memoryFault(address: registers[4])
+                }
+                let (nextStackPointer, overflow) = registers[4].addingReportingOverflow(8)
+                guard !overflow else { return .memoryFault(address: registers[4]) }
+                registers[4] = nextStackPointer
+                flags = (flags & ~Self.rflagsUserMutableMask)
+                    | (poppedFlags & Self.rflagsUserMutableMask)
+                    | Self.rflagsFixedBit
+            case 0x9E: // SAHF
+                let status = (registers[0] >> 8) & Self.rflagsStatusMask
+                flags = (flags & ~Self.rflagsStatusMask) | status | Self.rflagsFixedBit
+            case 0x9F: // LAHF
+                let status = (flags & Self.rflagsStatusMask) | Self.rflagsFixedBit
+                registers[0] = (registers[0] & ~UInt64(0xFF00)) | (status << 8)
             case 0x86: // XCHG r/m8,r8; memory form is implicitly atomic.
                 guard let modRM = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 guard let decoded = decodeRM(modRM, rex: rex) else {
@@ -374,6 +414,16 @@ final class X86_64Interpreter: GuestCPUBackend {
                 halted = true
                 instructionCount &+= 1
                 return .halted
+            case 0xF5: // CMC
+                flags ^= Self.rflagsCarryMask
+            case 0xF8: // CLC
+                flags &= ~Self.rflagsCarryMask
+            case 0xF9: // STC
+                flags |= Self.rflagsCarryMask
+            case 0xFC: // CLD
+                flags &= ~Self.rflagsDirectionMask
+            case 0xFD: // STD
+                flags |= Self.rflagsDirectionMask
             case 0xCC: // INT3
                 rip = instructionAddress
                 return .unsupportedInstruction(address: instructionAddress)
