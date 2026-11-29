@@ -351,7 +351,6 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertTrue(all(item["object_exists"] for item in records.values()))
             report = (output / "license-review.md").read_text(encoding="utf-8")
             self.assertIn("QEMU source/object pairs captured from Xcode archives: 2", report)
-            self.assertIn("QEMU source licensing remains incomplete", report) if False else None
 
     def test_rejects_output_inside_source_or_package(self):
         with tempfile.TemporaryDirectory() as temp:
