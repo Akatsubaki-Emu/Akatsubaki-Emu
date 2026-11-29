@@ -42,17 +42,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Check whether this build is still current
-        id: freshness
-        shell: bash
-        run: |
-          set -euo pipefail
-          build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA")"
-          echo "build=$build_current" >> "$GITHUB_OUTPUT"
-          if [ "$build_current" != "true" ]; then
-            echo "A newer build-relevant commit exists; completing diagnostics without publishing a stale release."
-          fi
-
       - name: Select Xcode and report toolchain
         shell: bash
         run: |
@@ -339,8 +328,19 @@ jobs:
           echo "tag=core-only-$VERSION-r${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION Core-Only iOS Diagnostic (attempt $GITHUB_RUN_ATTEMPT)" >> "$GITHUB_OUTPUT"
 
+      - name: Check whether this build is still current before publishing
+        id: publish-freshness
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA")"
+          echo "build=$build_current" >> "$GITHUB_OUTPUT"
+          if [ "$build_current" != "true" ]; then
+            echo "A newer build-relevant commit exists; retaining the Actions artifact without publishing a stale release."
+          fi
+
       - name: Publish Core-Only iOS diagnostic prerelease
-        if: steps.freshness.outputs.build == 'true'
+        if: steps.publish-freshness.outputs.build == 'true'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.release-meta.outputs.tag }}

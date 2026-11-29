@@ -1,6 +1,6 @@
 # Core-only iOS test build (no QEMU runtime)
 
-This workflow runs manually or on relevant pushes to `main`. It produces an unsigned iOS arm64 IPA containing the Akatsubaki Emu application and its interpreter/AOT code, but **no QEMU engine, QEMU firmware, or QEMU runtime manifest**. Every successful main-branch build publishes a uniquely tagged GitHub prerelease named `0.1.NNN Core-Only iOS Diagnostic`; the run also retains its full smoke-kit artifact for seven days. Stale queued builds still complete their tests and retain the Actions artifact, but they do not publish a release.
+This workflow runs manually or on relevant pushes to `main`. It produces an unsigned iOS arm64 IPA containing the Akatsubaki Emu application and its interpreter/AOT code, but **no QEMU engine, QEMU firmware, or QEMU runtime manifest**. Every successful main-branch build publishes a uniquely tagged GitHub prerelease named `0.1.NNN Core-Only iOS Diagnostic`; the run also retains its full smoke-kit artifact for seven days. Stale queued builds still complete their tests and retain the Actions artifact; freshness is rechecked immediately before release publication, so a build that becomes stale during compilation cannot publish.
 
 It exists to validate the iOS app shell and the bounded static x86-64 ELF execution path while the separate QEMU combined-work licensing review remains open. It is not a full-system VM build and does not enable Windows 10, QEMU TCI/JIT, or guest graphics through QEMU.
 

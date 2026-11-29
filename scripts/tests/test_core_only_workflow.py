@@ -54,9 +54,10 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertLess(workflow.index("Validate core-only IPA"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
         self.assertLess(workflow.index("Upload diagnostic build artifact"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
         self.assertIn('bash scripts/check-build-freshness.sh "$GITHUB_SHA"', workflow)
-        self.assertIn("id: freshness", workflow)
-        self.assertIn("if: steps.freshness.outputs.build == 'true'", workflow)
-        self.assertLess(workflow.index("Check whether this build is still current"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
+        self.assertIn("id: publish-freshness", workflow)
+        self.assertIn("if: steps.publish-freshness.outputs.build == 'true'", workflow)
+        self.assertLess(workflow.index("Upload diagnostic build artifact"), workflow.index("Check whether this build is still current before publishing"))
+        self.assertLess(workflow.index("Check whether this build is still current before publishing"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
         self.assertNotIn("gh release create", workflow)
 
     def test_core_only_validator_rejects_embedded_qemu_runtime(self):
