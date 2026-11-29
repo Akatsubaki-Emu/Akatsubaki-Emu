@@ -276,16 +276,15 @@ def compiled_source_object_inventory(
 
 
 
-def xcode_archive_qemu_source_object_inventory(
+def xcode_derived_data_qemu_source_object_inventory(
     root: Path,
     qemu_source_roots: list[dict[str, Any]],
 ) -> tuple[list[str], list[str], list[dict[str, Any]]]:
-    """Inventory QEMU source/object pairs retained in Xcode archive intermediates.
+    """Inventory QEMU source/object pairs retained in dedicated Xcode DerivedData trees.
 
-    UTM builds the QEMU frameworks with Xcode. Meson compile databases therefore
-    do not describe the QEMU framework's actual source/object closure. Clang's
-    dependency files in each .xcarchive retain the object target and first
-    source dependency; hash those pairs while the archives still exist.
+    UTM builds QEMU frameworks with Xcode. The build patcher assigns each archive
+    a separate UTM-local DerivedData directory so Clang dependency files and
+    object files remain available for a reproducible source/object license audit.
     """
     root = root.resolve()
     qemu_paths: list[tuple[Path, dict[str, Any]]] = []
@@ -297,22 +296,22 @@ def xcode_archive_qemu_source_object_inventory(
         if candidate is not None and candidate.is_dir():
             qemu_paths.append((candidate, item))
 
-    archive_paths: list[str] = []
+    derived_data_paths: list[str] = []
     dependency_paths: list[str] = []
     records: list[dict[str, Any]] = []
 
-    for archive in sorted(root.rglob("*.xcarchive")):
-        archive_resolved = resolve_inside_root(archive, root)
-        if archive_resolved is None or not archive_resolved.is_dir():
+    for derived_data in sorted(root.rglob("*-derived-data")):
+        derived_resolved = resolve_inside_root(derived_data, root)
+        if derived_resolved is None or not derived_resolved.is_dir():
             continue
         intermediates = resolve_inside_root(
-            archive_resolved / "Intermediates.noindex", root
+            derived_resolved / "Build" / "Intermediates.noindex", root
         )
         if intermediates is None or not intermediates.is_dir():
             continue
 
-        archive_relative = archive_resolved.relative_to(root).as_posix()
-        archive_paths.append(archive_relative)
+        derived_relative = derived_resolved.relative_to(root).as_posix()
+        derived_data_paths.append(derived_relative)
 
         for dependency_file in sorted(intermediates.rglob("*.d")):
             dependency_resolved = resolve_inside_root(dependency_file, root)
@@ -320,8 +319,6 @@ def xcode_archive_qemu_source_object_inventory(
                 continue
             if "Objects-normal" not in dependency_resolved.parts:
                 continue
-            dependency_relative = dependency_resolved.relative_to(root).as_posix()
-            dependency_paths.append(dependency_relative)
             try:
                 dependency_text = dependency_resolved.read_text(
                     encoding="utf-8", errors="replace"
@@ -343,7 +340,7 @@ def xcode_archive_qemu_source_object_inventory(
             if not target_tokens or not prerequisite_tokens:
                 continue
 
-            def resolve_archive_path(value: str) -> Path | None:
+            def resolve_derived_path(value: str) -> Path | None:
                 candidate = Path(value)
                 candidates = (
                     [candidate]
@@ -356,12 +353,12 @@ def xcode_archive_qemu_source_object_inventory(
                         return resolved
                 return None
 
-            object_resolved = resolve_archive_path(target_tokens[0])
+            object_resolved = resolve_derived_path(target_tokens[0])
             if object_resolved is None:
-                object_resolved = resolve_archive_path(
+                object_resolved = resolve_derived_path(
                     str(dependency_resolved.with_suffix(".o"))
                 )
-            source_resolved = resolve_archive_path(prerequisite_tokens[0])
+            source_resolved = resolve_derived_path(prerequisite_tokens[0])
             if (
                 source_resolved is None
                 or object_resolved is None
@@ -405,8 +402,10 @@ def xcode_archive_qemu_source_object_inventory(
                 )
             )
             object_relative = object_resolved.relative_to(root).as_posix()
+            dependency_relative = dependency_resolved.relative_to(root).as_posix()
+            dependency_paths.append(dependency_relative)
             records.append({
-                "compile_database": f"XCODE_ARCHIVE:{archive_relative}",
+                "compile_database": f"XCODE_DERIVED_DATA:{derived_relative}",
                 "entry_index": len(records),
                 "source_path": source_resolved.relative_to(root).as_posix(),
                 "source_exists": True,
@@ -428,19 +427,19 @@ def xcode_archive_qemu_source_object_inventory(
                 "object_exists": True,
                 "object_size": object_resolved.stat().st_size,
                 "object_sha256": sha256_file(object_resolved),
-                "xcode_archive": archive_relative,
+                "xcode_derived_data": derived_relative,
                 "dependency_file": dependency_relative,
             })
 
     return (
-        sorted(set(archive_paths)),
+        sorted(set(derived_data_paths)),
         sorted(set(dependency_paths)),
         sorted(
             records,
             key=lambda item: (
-                item["xcode_archive"],
+                item["xcode_derived_data"],
                 item["source_path"],
-                item["object_path"],
+                item["object_path"] or "",
             ),
         ),
     )
