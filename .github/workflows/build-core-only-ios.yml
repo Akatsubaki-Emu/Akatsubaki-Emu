@@ -12,9 +12,7 @@ on:
       - 'Icons/**'
       - 'scripts/prepare-app-icons.sh'
       - 'iSteam/**'
-      - 'src/Core/**'
-      - 'src/Runtime/**'
-      - 'src/Steam/**'
+      - 'src/**'
       - 'scripts/build_hybrid_xchg_smoke_elf.py'
       - 'scripts/build_hybrid_runtime_smoke_elf.py'
       - 'scripts/build_hybrid_stdin_smoke_elf.py'
@@ -340,7 +338,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA")"
+          build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA" core-only)"
           echo "build=$build_current" >> "$GITHUB_OUTPUT"
           if [ "$build_current" != "true" ]; then
             echo "A newer build-relevant commit exists; retaining the Actions artifact without publishing a stale release."

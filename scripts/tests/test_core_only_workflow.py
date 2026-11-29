@@ -60,7 +60,7 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn("files: dist-core-only/*", workflow)
         self.assertLess(workflow.index("Validate core-only IPA"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
         self.assertLess(workflow.index("Upload diagnostic build artifact"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
-        self.assertIn('bash scripts/check-build-freshness.sh "$GITHUB_SHA"', workflow)
+        self.assertIn('bash scripts/check-build-freshness.sh "$GITHUB_SHA" core-only', workflow)
         self.assertIn("id: publish-freshness", workflow)
         self.assertIn("if: steps.publish-freshness.outputs.build == 'true'", workflow)
         self.assertLess(workflow.index("Upload diagnostic build artifact"), workflow.index("Check whether this build is still current before publishing"))
@@ -72,7 +72,7 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         push_paths = workflow.split("  push:", 1)[1].split("  workflow_dispatch:", 1)[0]
         self.assertIn("paths:", push_paths)
         for path in (
-            "'src/Runtime/**'",
+            "'src/**'",
             "'iSteam.xcodeproj/**'",
             "'scripts/validate-core-only-ipa.sh'",
             "'scripts/tests/test_hybrid_xchg_smoke_elf.py'",

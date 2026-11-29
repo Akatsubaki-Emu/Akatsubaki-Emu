@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # Return true when this run is still the newest build-relevant revision of main.
-# Commits limited to paths ignored by release.yml must not invalidate a valid build.
+# Scope defaults to the full release; CoreOnly uses its narrower app/diagnostic inputs.
 set -euo pipefail
 
 base_sha="${1:-${GITHUB_SHA:-}}"
+scope="${2:-full}"
 if [ -z "$base_sha" ]; then
   echo "A base commit SHA is required." >&2
   exit 2
 fi
+case "$scope" in
+  full|core-only) ;;
+  *)
+    echo "Unknown build freshness scope: $scope (expected full or core-only)." >&2
+    exit 2
+    ;;
+esac
 
 if [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
   printf 'true\n'
@@ -37,21 +45,32 @@ fi
 
 build_relevant_change=false
 while IFS= read -r -d '' path; do
-  case "$path" in
-    ".github/workflows/Update stats.yml"|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|scripts/tests/*|README.md|CONTRIBUTING.md|INSTALL.md|LICENSE|docs/*|scripts/validate-qemu-source.py)
-      # These paths are excluded by release.yml paths-ignore.
-      ;;
-    *)
-      build_relevant_change=true
-      break
-      ;;
-  esac
+  if [ "$scope" = "core-only" ]; then
+    case "$path" in
+      .github/workflows/build-core-only-ios.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|Icons/*|scripts/prepare-app-icons.sh|scripts/build_hybrid_xchg_smoke_elf.py|scripts/build_hybrid_runtime_smoke_elf.py|scripts/build_hybrid_stdin_smoke_elf.py|scripts/tests/test_hybrid_xchg_smoke_elf.py|scripts/tests/test_hybrid_runtime_smoke_elf.py|scripts/tests/test_hybrid_stdin_smoke_elf.py|scripts/validate-core-only-ipa.sh|scripts/validate-qemu-source.py|scripts/check-build-freshness.sh)
+        build_relevant_change=true
+        break
+        ;;
+      *)
+        ;;
+    esac
+  else
+    case "$path" in
+      .github/workflows/Update\ stats.yml|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/validate-kenran-buto-aot.yml|.github/workflows/build-fexcore-ios.yml|scripts/tests/*|scripts/build_fexcore_ios.sh|scripts/build_hybrid_*_smoke_elf.py|README.md|CONTRIBUTING.md|INSTALL.md|docs/*)
+        # These paths are excluded by release.yml push.paths.
+        ;;
+      *)
+        build_relevant_change=true
+        break
+        ;;
+    esac
+  fi
 done < <(git diff --name-only -z "$base_sha" "$latest_main")
 
 if [ "$build_relevant_change" = true ]; then
-  echo "A newer build-relevant commit exists on main ($latest_main)." >&2
+  echo "A newer $scope build-relevant commit exists on main ($latest_main)." >&2
   printf 'false\n'
 else
-  echo "Only release.yml paths-ignore files changed after $base_sha; this build remains current." >&2
+  echo "Only changes outside the $scope build input scope followed $base_sha; this build remains current." >&2
   printf 'true\n'
 fi
