@@ -31,8 +31,17 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "This QEMU run is behind main; continuing with the runtime build.",
             self.workflow,
         )
-        self.assertNotIn("if: steps.freshness.outputs.build", self.workflow)
-        self.assertNotIn("steps.freshness.outputs.build == 'true' &&", self.workflow)
+        required_build_steps = self.workflow.split(
+            "Upload verified QEMU runtime artifact", 1
+        )[0]
+        self.assertNotIn("if: steps.freshness.outputs.build", required_build_steps)
+        binary_upload = self.workflow.split(
+            "Upload verified QEMU runtime artifact", 1
+        )[1]
+        self.assertIn(
+            "if: steps.freshness.outputs.build == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
+            binary_upload,
+        )
         # Freshness is diagnostic only; only the qualified licence approval
         # may withhold the distributable runtime artifact.
         self.assertIn(
