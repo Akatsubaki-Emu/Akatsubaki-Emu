@@ -169,6 +169,22 @@ build $QEMU_DIR --cross-prefix="" $QEMU_PLATFORM_BUILD_FLAGS $QEMU_DEBUG_FLAGS
         shell_check = subprocess.run(["bash", "-n"], input=twice, text=True, capture_output=True)
         self.assertEqual(shell_check.returncode, 0, shell_check.stderr)
 
+
+    def test_utm_xcode_build_uses_dedicated_derived_data(self):
+        source = '''#!/bin/sh
+OUTPUT="UTMBuild"
+xcodebuild archive -project "$PROJECT_PATH" -scheme "$SCHEME" -archivePath "$OUTPUT.xcarchive"
+'''
+        once = patch_utm_qemu_ios.patch_build_utm_script(source)
+        twice = patch_utm_qemu_ios.patch_build_utm_script(once)
+        self.assertEqual(once, twice)
+        self.assertIn(
+            'xcodebuild archive -derivedDataPath "$OUTPUT-derived-data" -project',
+            twice,
+        )
+        with self.assertRaises(SystemExit):
+            patch_utm_qemu_ios.patch_build_utm_script('xcodebuild build -project "$PROJECT_PATH"')
+
     def test_tci_guest_target_input_defaults_to_x86_64(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
