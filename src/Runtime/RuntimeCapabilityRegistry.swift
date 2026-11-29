@@ -26,9 +26,11 @@ struct RuntimeCapabilityRegistry {
         self.records = records
     }
 
-    /// The app bundle is immutable for this process, so cache the first probe
-    /// rather than repeatedly dlopen/close QEMU on every game launch.
-    static let current = inspect(probeQEMU: false)
+    /// JIT/TXM readiness can change after pairing or revocation, so refresh the
+    /// lightweight AOT capability snapshot at each launch. QEMU remains deferred.
+    static var current: RuntimeCapabilityRegistry {
+        inspect(probeQEMU: false)
+    }
 
     static func inspect(bundle: Bundle = .main,
                         probeQEMU: Bool = false) -> RuntimeCapabilityRegistry {
@@ -44,6 +46,14 @@ struct RuntimeCapabilityRegistry {
             level: .validatedSubset,
             detail: "The bounded static-ELF diagnostic interpreter has a synthetic end-to-end smoke test; it is not a general Linux execution backend."
         )
+
+        let aotExecutor = KenranButoAOTExecutor()
+        if aotExecutor.canActivate {
+            records[.staticAOT] = RuntimeCapabilityRecord(
+                level: .validatedSubset,
+                detail: "The bounded x86-64-to-ARM64 AOT path can activate with the current JIT provider; unsupported blocks side-exit to the diagnostic interpreter. This is not a general dynamic translator."
+            )
+        }
 
         if probeQEMU {
             let jitStatus = QEMURuntimeStatus.inspect(bundle: bundle, requiresJIT: true)
@@ -84,12 +94,13 @@ struct RuntimeCapabilityRegistry {
         )
     }
 
-    /// Operational backends and the explicitly subset-validated diagnostic
-    /// interpreter are exposed with distinct routing semantics.
+    /// Operational backends and explicitly subset-validated AOT/interpreter
+    /// paths are exposed with distinct routing semantics.
     var backendAvailability: RuntimeBackendAvailability {
         let installed = Set(RuntimeBackend.allCases.filter {
             let level = record(for: $0).level
             return level == .operational
+                || ($0 == .staticAOT && level == .validatedSubset)
                 || ($0 == .x86Interpreter && level == .validatedSubset)
         })
         // The syscall shim is only a subset; never advertise the full Linux ABI.

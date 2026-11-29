@@ -44,6 +44,23 @@ final class KenranButoAOTExecutor: KenranButoAOTExecuting {
         return iSteamAOTExecutableMemoryIsAvailable()
         #endif
     }
+    /// Reports whether the active host/JIT mode can activate AOT without
+    /// allocating or preparing the TXM executable arena.
+    var canActivate: Bool {
+        #if os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
+        let coordinator=JITCoordinator.shared
+        let mode=iSteamJITGetProtocolMode()
+        guard coordinator.hasGetTaskAllow else { return false }
+        if mode == ISTEAM_JIT_PROTOCOL_STIKDEBUG {
+            return coordinator.isStikDebugJITSessionReady
+        }
+        return mode == ISTEAM_JIT_PROTOCOL_STANDARD
+            && coordinator.isJITReady
+            && iSteamAOTExecutableMemoryIsAvailable()
+        #else
+        return iSteamAOTExecutableMemoryIsAvailable()
+        #endif
+    }
     func invalidateAll(){lock.lock();blocks.removeAll(keepingCapacity:true);order.removeAll(keepingCapacity:true);cachedExecutableBytesStorage=0;lock.unlock()}
     static func makeMemoryCallbacks(for memory:GuestMemory)->KenranButoAOTMemoryCallbacks{
         var c=KenranButoAOTMemoryCallbacks();c.abi_version=KenranButoAOTCompiler.executionABIVersion;c.struct_size=UInt32(MemoryLayout<KenranButoAOTMemoryCallbacks>.size)

@@ -13,6 +13,19 @@ struct ExecutionBackendRouterTests {
         precondition(diagnosticPlan.isRunnableAsDiagnosticBringUp)
         precondition(!diagnosticPlan.isExecutableWithInstalledBackends)
 
+        // AOT is a bounded acceleration path, not a substitute for the
+        // interpreter fallback or the missing Linux syscall ABI.
+        let hybridDiagnosticPlan = RuntimeBackendRouter.plan(
+            for: diagnosticRequest,
+            availability: RuntimeBackendAvailability(installed: [.staticAOT, .x86Interpreter])
+        )
+        precondition(hybridDiagnosticPlan.staticTranslationBackend == .staticAOT)
+        precondition(hybridDiagnosticPlan.candidateOrder.first == .staticAOT)
+        precondition(hybridDiagnosticPlan.diagnosticFallback == .x86Interpreter)
+        precondition(hybridDiagnosticPlan.executionStages == [.cachedStaticTranslation, .diagnosticInterpreter])
+        precondition(hybridDiagnosticPlan.isRunnableAsDiagnosticBringUp)
+        precondition(!hybridDiagnosticPlan.isExecutableWithInstalledBackends)
+
         // FEXCore is the primary Linux x86-64 dynamic translator. If both
         // engines are installed, Box64 must not be selected for this process.
         let competingTranslatorPlan = RuntimeBackendRouter.plan(
