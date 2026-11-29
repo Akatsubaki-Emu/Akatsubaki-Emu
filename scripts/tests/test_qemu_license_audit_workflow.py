@@ -42,8 +42,8 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "if: steps.freshness.outputs.build == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
             binary_upload,
         )
-        # Freshness and licence approval may withhold only the distributable
-        # artifact; neither may skip the required runtime build steps.
+        # Stale runs still build and validate, but must not upload a stale
+        # runtime artifact. Licence approval remains an independent gate.
 
     def test_main_pushes_use_release_workflow_without_duplicate_qemu_build(self):
         event_header = self.workflow.split("  workflow_dispatch:", 1)[0]
