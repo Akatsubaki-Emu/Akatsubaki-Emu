@@ -1218,7 +1218,6 @@ required = {
         "      - src/**",
         "      - iSteam/**",
         "      - project.yml",
-        "      - scripts/tests/**",
         "build-ios-device:",
         "-sdk iphoneos",
         "-destination 'generic/platform=iOS'",
@@ -1511,9 +1510,9 @@ for token in [
     if token not in release_workflow:
         print(f"release workflow: build freshness or release serialization contract is missing: {token}", file=sys.stderr)
         failed = True
-# Release builds intentionally run on every main push and after GitLab mirror
-# reconciliation. Do not restore the old paths-ignore contract: it could hide
-# a mirror update from the release/build validation chain.
+# Release builds run for relevant app/runtime/build/licence inputs and after
+# mirror reconciliation. Exclude docs/tests and standalone FEXCore/smoke-guest
+# changes so those workflows do not enqueue an unrelated full QEMU release.
 for token in (
     "  push:\n    branches: [main]\n",
     "  workflow_run:\n    workflows: [\"Reconcile GitLab mirror history\"]\n    types: [completed]\n    branches: [main]\n",
@@ -1528,8 +1527,38 @@ if push_start < 0 or push_end < 0:
     failed = True
 else:
     push_trigger = release_workflow[push_start:push_end]
-    if "paths:" in push_trigger or "paths-ignore:" in push_trigger:
-        print("release workflow: main push must not be path-filtered", file=sys.stderr)
+    if "paths:" not in push_trigger or "paths-ignore:" in push_trigger:
+        print("release workflow: main push must use an explicit relevant-input path filter", file=sys.stderr)
+        failed = True
+    required_push_paths = (
+        "'.github/workflows/release.yml'",
+        "'.github/workflows/build-qemu-runtime.yml'",
+        "'project.yml'",
+        "'iSteam.xcodeproj/**'",
+        "'iSteam/**'",
+        "'src/**'",
+        "'tvOSApp/**'",
+        "'Icons/**'",
+        "'.reuse/**'",
+        "'LICENSE'",
+        "'THIRD_PARTY_NOTICES.md'",
+        "'scripts/**'",
+    )
+    for token in required_push_paths:
+        if token not in push_trigger:
+            print(f"release workflow: relevant main push path is missing: {token}", file=sys.stderr)
+            failed = True
+    excluded_push_paths = (
+        "'!scripts/tests/**'",
+        "'!scripts/build_fexcore_ios.sh'",
+        "'!scripts/build_hybrid_*_smoke_elf.py'",
+    )
+    for token in excluded_push_paths:
+        if token not in push_trigger:
+            print(f"release workflow: unrelated workflow input should be excluded: {token}", file=sys.stderr)
+            failed = True
+    if "docs/**" in push_trigger:
+        print("release workflow: documentation-only changes must not enqueue full QEMU builds", file=sys.stderr)
         failed = True
 release_job_count = release_workflow.count("\n  release:\n")
 if release_job_count != 1:

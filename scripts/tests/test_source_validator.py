@@ -679,9 +679,17 @@ class SourceValidatorTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "validate-ios-build.yml").read_text(encoding="utf-8")
         push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
-        for path in ("- src/**", "- iSteam/**", "- project.yml", "- scripts/tests/**"):
+        for path in (
+            "- src/**",
+            "- iSteam/**",
+            "- iSteam.xcodeproj/**",
+            "- tvOSApp/**",
+            "- project.yml",
+            "- scripts/validate-qemu-source.py",
+        ):
             with self.subTest(path=path):
                 self.assertIn(path, push)
+        self.assertNotIn("scripts/tests/**", push)
         device = workflow.split("\n  build-ios-device:\n", 1)[1]
         self.assertIn("-sdk iphoneos", device)
         self.assertIn("-destination 'generic/platform=iOS'", device)
@@ -917,15 +925,41 @@ class SourceValidatorTests(unittest.TestCase):
         workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         freshness = (root / "scripts" / "check-build-freshness.sh").read_text(encoding="utf-8")
         self.assertIn("  push:\n    branches: [main]\n", workflow)
-        self.assertNotIn("paths-ignore:", workflow)
+        push_trigger = workflow.split("  push:", 1)[1].split("  schedule:", 1)[0]
+        self.assertIn("paths:", push_trigger)
+        for path in (
+            "'.github/workflows/release.yml'",
+            "'.github/workflows/build-qemu-runtime.yml'",
+            "'project.yml'",
+            "'iSteam.xcodeproj/**'",
+            "'iSteam/**'",
+            "'src/**'",
+            "'tvOSApp/**'",
+            "'Icons/**'",
+            "'.reuse/**'",
+            "'LICENSE'",
+            "'THIRD_PARTY_NOTICES.md'",
+            "'scripts/**'",
+        ):
+            self.assertIn(path, push_trigger)
+        for path in (
+            "'!scripts/tests/**'",
+            "'!scripts/build_fexcore_ios.sh'",
+            "'!scripts/build_hybrid_*_smoke_elf.py'",
+        ):
+            self.assertIn(path, push_trigger)
+        self.assertNotIn("docs/**", push_trigger)
+        self.assertNotIn("paths-ignore:", push_trigger)
         self.assertIn(
             '  workflow_run:\n    workflows: ["Reconcile GitLab mirror history"]\n    types: [completed]\n    branches: [main]\n',
             workflow,
         )
         self.assertIn(".github/workflows/reconcile-gitlab-main.yml", freshness)
         validator = (root / "scripts" / "validate-qemu-source.py").read_text(encoding="utf-8")
-        self.assertIn('if "paths:" in push_trigger or "paths-ignore:" in push_trigger:', validator)
-        self.assertIn("main push must not be path-filtered", validator)
+        self.assertIn('if "paths:" not in push_trigger or "paths-ignore:" in push_trigger:', validator)
+        self.assertIn("required_push_paths", validator)
+        self.assertIn("excluded_push_paths", validator)
+        self.assertIn("main push must use an explicit relevant-input path filter", validator)
         self.assertIn("Reconcile GitLab mirror history", validator)
         self.assertNotIn('if "- scripts/validate-qemu-source.py" not in release_workflow:', validator)
         self.assertNotIn('"scripts/tests/**"', validator)
