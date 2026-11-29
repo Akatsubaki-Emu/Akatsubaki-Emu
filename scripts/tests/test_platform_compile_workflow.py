@@ -21,6 +21,14 @@ class PlatformCompileWorkflowTests(unittest.TestCase):
             header = workflow.split(f"  {job}:", 1)[1].split("    steps:", 1)[0]
             self.assertNotIn("\n    if:", "\n" + header)
 
+    def test_push_trigger_avoids_platform_builds_for_test_only_changes(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        push_paths = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
+        self.assertIn("paths:", push_paths)
+        for path in ("src/**", "iSteam/**", "iSteam.xcodeproj/**", "tvOSApp/**", "project.yml"):
+            self.assertIn(path, push_paths)
+        self.assertNotIn("scripts/tests/**", push_paths)
+
     def test_every_required_validation_job_must_succeed(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("enforce-no-skipped-jobs:", workflow)

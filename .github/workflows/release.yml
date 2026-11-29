@@ -4,6 +4,22 @@ on:
   # Build the runtime in this workflow before any platform app builds.
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/workflows/build-qemu-runtime.yml'
+      - 'project.yml'
+      - 'iSteam.xcodeproj/**'
+      - 'iSteam/**'
+      - 'src/**'
+      - 'tvOSApp/**'
+      - 'Icons/**'
+      - '.reuse/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'scripts/**'
+      - '!scripts/tests/**'
+      - '!scripts/build_fexcore_ios.sh'
+      - '!scripts/build_hybrid_*_smoke_elf.py'
   schedule:
     - cron: "0 2 * * *"
   # Reconciliation may push a merge commit with GITHUB_TOKEN, which does not

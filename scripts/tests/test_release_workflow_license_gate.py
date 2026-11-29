@@ -6,6 +6,25 @@ WORKFLOW = ROOT / ".github/workflows/release.yml"
 
 
 class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
+    def test_main_push_trigger_is_scoped_to_build_inputs(self):
+        workflow = WORKFLOW.read_text()
+        push_paths = workflow.split("  push:", 1)[1].split("  schedule:", 1)[0]
+        self.assertIn("paths:", push_paths)
+        for path in (
+            "'.github/workflows/release.yml'",
+            "'.github/workflows/build-qemu-runtime.yml'",
+            "'src/**'",
+            "'iSteam/**'",
+            "'scripts/**'",
+            "'project.yml'",
+        ):
+            self.assertIn(path, push_paths)
+        self.assertIn("'!scripts/tests/**'", push_paths)
+        self.assertIn("'!scripts/build_fexcore_ios.sh'", push_paths)
+        self.assertIn("'!scripts/build_hybrid_*_smoke_elf.py'", push_paths)
+        self.assertNotIn("docs/**", push_paths)
+        self.assertIn("workflow_run:", workflow)
+
     def test_qemu_artifact_is_only_downloaded_when_approved(self):
         workflow = WORKFLOW.read_text()
         self.assertIn(

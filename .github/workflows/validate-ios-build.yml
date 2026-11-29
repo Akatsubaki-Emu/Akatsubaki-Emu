@@ -7,10 +7,11 @@ on:
       - .github/workflows/validate-ios-build.yml
       - src/**
       - iSteam/**
+      - iSteam.xcodeproj/**
+      - tvOSApp/**
       - project.yml
       - Icons/**
       - scripts/prepare-app-icons.sh
-      - scripts/tests/**
       - scripts/validate-qemu-source.py
       - scripts/check-validation-freshness.sh
   pull_request:
