@@ -22,7 +22,7 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
         self.assertIn("submodules: recursive", self.workflow)
         self.assertIn("runs-on: xcode-27", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
-        self.assertNotIn("\\nconcurrency:\\n", self.workflow)
+        self.assertNotIn("concurrency:", self.workflow)
         self.assertNotIn("if: github.ref == 'refs/heads/main'", self.workflow)
         self.assertIn("Require main branch", self.workflow)
         self.assertIn('if [ "$GITHUB_REF" != "refs/heads/main" ]; then', self.workflow)
