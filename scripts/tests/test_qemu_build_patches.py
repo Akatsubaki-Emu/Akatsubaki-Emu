@@ -204,23 +204,16 @@ build $QEMU_DIR --cross-prefix="" $QEMU_PLATFORM_BUILD_FLAGS $QEMU_DEBUG_FLAGS
         self.assertIn('or "utm-ios-arm64-deps-v14-" in repository_validation', validator)
 
 
-    def test_qemu_runtime_build_runs_for_relevant_main_pushes(self):
+    def test_qemu_runtime_is_reused_by_main_release_workflow_without_duplicate_push_builds(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         trigger = source.split("permissions:", 1)[0]
-        self.assertIn("  push:\n    branches: [main]\n    paths:\n", trigger)
+        self.assertNotIn("\\n  push:\\n", trigger)
         self.assertIn("workflow_dispatch:", trigger)
         self.assertIn("workflow_call:", trigger)
-        for path in (
-            ".github/workflows/build-qemu-runtime.yml",
-            "scripts/package-utm-qemu-tci-runtime.sh",
-            "scripts/patch_qemu_tci_exports.py",
-            "src/QEMU/**",
-            "src/Display/VMDisplayViewController.swift",
-        ):
-            self.assertIn(f'      - "{path}"', trigger)
-        # The build may validate an internal runtime, but public artifact upload
-        # remains behind the independent licensing approval gate.
+        release = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn("push:\\n    branches: [main]", release)
+        self.assertIn("uses: ./.github/workflows/build-qemu-runtime.yml", release)
         self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", source)
 
     def test_qemu_runtime_pr_workflow_calls_reusable_build(self):
@@ -710,14 +703,24 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
         self.assertNotIn("git tag --force", release_job)
         self.assertNotIn("git push --force", release_job)
 
-        ios_package = source.split("- name: Build and package iOS IPA", 1)[1].split(
-            "- name: Build and package tvOS IPA", 1
-        )[0]
+        full_system_package = source.split(
+            "- name: Build and package iOS IPA", 1
+        )[1].split("- name: Build and package QEMU-free diagnostic iOS IPA", 1)[0]
+        diagnostic_package = source.split(
+            "- name: Build and package QEMU-free diagnostic iOS IPA", 1
+        )[1].split("- name: Build and package tvOS IPA", 1)[0]
         run_marker = "        run: |\n"
-        self.assertEqual(ios_package.count(run_marker), 1)
-        ios_script = textwrap.dedent(ios_package.split(run_marker, 1)[1])
-        syntax = subprocess.run(["bash", "-n"], input=ios_script, text=True, capture_output=True)
-        self.assertEqual(syntax.returncode, 0, syntax.stderr)
+        for label, section in (
+            ("QEMU-enabled", full_system_package),
+            ("Core-Only", diagnostic_package),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(section.count(run_marker), 1)
+                script = textwrap.dedent(section.split(run_marker, 1)[1])
+                syntax = subprocess.run(
+                    ["bash", "-n"], input=script, text=True, capture_output=True
+                )
+                self.assertEqual(syntax.returncode, 0, syntax.stderr)
 
 
     def test_release_tag_is_created_from_the_workflow_commit(self):

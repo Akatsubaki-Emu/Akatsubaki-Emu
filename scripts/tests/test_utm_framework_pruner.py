@@ -55,7 +55,7 @@ CCCCCCCCCCCCCCCCCCCCCCCC /* qemu-xtensa-softmmu.framework in Embed Libraries */,
         if not workflow.exists():
             workflow = root / ".github" / "workflows" / "build-qemu-runtime.yml"
         source = workflow.read_text(encoding="utf-8")
-        self.assertIn('"scripts/prune_utm_missing_qemu_frameworks.py"', source)
+        self.assertIn('python3 "$GITHUB_WORKSPACE/scripts/prune_utm_missing_qemu_frameworks.py"', source)
         original = source.index('cp -p UTM/UTM.xcodeproj/project.pbxproj "$RUNNER_TEMP/UTM-project.pbxproj.original"')
         jit_prune = source.index("UTM/sysroot-iOS-arm64/Frameworks")
         jit_archive = source.index("- name: Build UTM iOS archive")

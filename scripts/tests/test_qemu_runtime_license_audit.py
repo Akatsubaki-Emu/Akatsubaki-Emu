@@ -261,7 +261,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
             )
             unbuilt_record = by_source["build-ios-tci-arm64/qemu-10.0.12-utm/hw/unbuilt.c"]
             self.assertFalse(unbuilt_record["object_exists"])
-            self.assertEqual(unbuilt_record["license_basis"], "NO_SPDX_OR_PROJECT_DEFAULT")
+            self.assertEqual(unbuilt_record["license_basis"], "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE")
             self.assertTrue((output / "qemu-source-root-inventory.json").is_file())
             self.assertTrue((output / "compiled-source-object-inventory.json").is_file())
             review_text = (output / "license-review.md").read_text(encoding="utf-8")

@@ -68,15 +68,26 @@ class ValidationFreshnessTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "true")
 
-    def test_platform_workflow_checks_freshness_before_apple_runners(self):
-        workflow = WORKFLOW.read_text()
+    def test_platform_workflow_uses_freshness_for_diagnostics_without_skipping_builds(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("check-validation-freshness:", workflow)
         self.assertIn("runs-on: ubuntu-24.04", workflow)
         self.assertIn("scripts/check-validation-freshness.sh", workflow)
         self.assertIn("needs: check-validation-freshness", workflow)
-        self.assertIn("if: needs.check-validation-freshness.outputs.current == 'true'", workflow)
-        self.assertIn("group: platform-compile-${{ github.event.pull_request.number || github.ref }}", workflow)
-        self.assertIn("cancel-in-progress: false", workflow)
+        self.assertIn(
+            "This platform validation run is behind main; required builds still execute.",
+            workflow,
+        )
+        self.assertNotIn(
+            "if: needs.check-validation-freshness.outputs.current == 'true'",
+            workflow,
+        )
+        self.assertNotIn("\\nconcurrency:\\n", workflow)
+        for job in ("build-platform-simulators", "build-ios-device"):
+            header = workflow.split(f"  {job}:", 1)[1].split("    steps:", 1)[0]
+            self.assertNotIn("\\n    if:", "\\n" + header)
+        self.assertIn("enforce-no-skipped-jobs:", workflow)
+        self.assertIn("if: always()", workflow)
 
 
 if __name__ == "__main__":
