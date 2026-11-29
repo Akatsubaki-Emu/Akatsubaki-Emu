@@ -344,7 +344,7 @@ jobs:
           retention-days: 30
 
       - name: Upload verified QEMU runtime artifact
-        if: vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'
+        if: steps.freshness.outputs.build == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
