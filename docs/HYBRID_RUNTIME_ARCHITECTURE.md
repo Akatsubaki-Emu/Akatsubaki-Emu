@@ -31,6 +31,12 @@
 | Native ARM64 process | native ARM64 under a compatible ABI |
 | Complete OS/kernel | QEMU TCI/TCG is the selected no-JIT first-playable path but remains distribution-gated; Bochs is an unselected contingency, not a current backend |
 
+### ARM32 and AnyPS5 provenance check
+
+Earlier conversations referred to an `a32rt` ARM32 execution route and separately mentioned AnyPS5. These are not interchangeable. The currently located canonical [AnyPS5 repository](https://github.com/boykopovar/AnyPS5) describes itself as an automatic executable-porting tool for Linux and Windows with a relinker-only build and explicitly says it has no emulation or separate runtime process. Its README identifies the project as **GPL-2.0-only**. It is a PS5 executable relinker, not a general ARM32 CPU runtime, and its source is not imported into this GPL-3.0-or-later project.
+
+The exact canonical repository, revision, API and licence for the earlier `a32rt` reference were not specified in the prior discussion and could not be unambiguously identified. Keep the `.a32rt` route unavailable until the intended upstream is identified, its host-OS support and licence are audited, and an ARM32 Linux guest corpus proves the adapter. Do not substitute AnyPS5 or a similarly named game-specific project. This ARM32 investigation does not replace the x86-64 first-playable priority.
+
 ## Upstream reuse and porting plan
 
 The development strategy is to reuse mature upstream implementations wherever they solve a subsystem better than a new in-house implementation. Kenran Butō owns orchestration, platform adapters, guest-state contracts, policy, validation and integration; it should not reimplement a mature CPU translator or Windows compatibility layer without a measured reason.
