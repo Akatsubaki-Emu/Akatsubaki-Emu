@@ -169,6 +169,19 @@ def patch_script(source: str) -> str:
     return source
 
 
+def patch_build_utm_script(source: str) -> str:
+    """Keep each Xcode archive's object/dependency files in a dedicated UTM-local tree."""
+    marker = 'xcodebuild archive -project'
+    replacement = 'xcodebuild archive -derivedDataPath "$OUTPUT-derived-data" -project'
+    if replacement in source:
+        if source.count(replacement) != 1:
+            raise SystemExit("UTM build_utm.sh has duplicate dedicated DerivedData arguments")
+        return source
+    if source.count(marker) != 1:
+        raise SystemExit("UTM build_utm.sh changed: cannot locate the Xcode archive command")
+    return source.replace(marker, replacement, 1)
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("usage: patch_utm_qemu_ios.py /path/to/UTM/scripts/build_dependencies.sh")
@@ -177,7 +190,13 @@ def main() -> None:
     validate_tci_build_directory(source)
     patched = patch_script(source)
     path.write_text(patched, encoding="utf-8")
-    print("Installed idempotent iOS QEMU JIT/TCI, Meson-link and pre-build verification hooks.")
+    utm_root = path.parent.parent
+    build_utm_path = utm_root / "scripts" / "build_utm.sh"
+    if not build_utm_path.is_file():
+        raise SystemExit("Required UTM Xcode build script is missing: scripts/build_utm.sh")
+    build_utm_source = build_utm_path.read_text(encoding="utf-8")
+    build_utm_path.write_text(patch_build_utm_script(build_utm_source), encoding="utf-8")
+    print("Installed idempotent iOS QEMU JIT/TCI, Meson-link, Xcode DerivedData and pre-build verification hooks.")
 
 
 if __name__ == "__main__":
