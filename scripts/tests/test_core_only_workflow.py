@@ -17,7 +17,12 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn('if [ "$GITHUB_REF" != "refs/heads/main" ]; then', workflow)
         self.assertIn("Xcode 27.1 or newer is required", workflow)
         self.assertIn("CODE_SIGNING_ALLOWED=NO", workflow)
+        self.assertIn('MARKETING_VERSION="${{ steps.release-meta.outputs.version }}"', workflow)
+        self.assertIn('CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"', workflow)
+        self.assertIn('bash scripts/validate-core-only-ipa.sh dist-core-only/Akatsubaki-Emu-CoreOnly-iOS.ipa "${{ steps.release-meta.outputs.version }}" "$GITHUB_RUN_NUMBER"', workflow)
+        self.assertIn('echo "Marketing version: ${{ steps.release-meta.outputs.version }}"', workflow)
         self.assertIn("scripts/validate-core-only-ipa.sh", workflow)
+        self.assertLess(workflow.index("Prepare diagnostic release metadata"), workflow.index("Build iOS device app without code signing"))
         ipa_checksum = 'shasum -a 256 "$DIST/Akatsubaki-Emu-CoreOnly-iOS.ipa" > "$DIST/Akatsubaki-Emu-CoreOnly-iOS.ipa.sha256"'
         self.assertIn(ipa_checksum, workflow)
         self.assertLess(workflow.index(ipa_checksum), workflow.index("Validate core-only IPA"))
@@ -43,6 +48,8 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn("scripts/build_hybrid_xchg_smoke_elf.py", workflow)
         self.assertIn('cp "$RUNNER_TEMP/hybrid_xchg_smoke.elf" "$DIST/hybrid_xchg_smoke.elf"', workflow)
         project = (ROOT / "project.yml").read_text()
+        self.assertIn('MARKETING_VERSION: "0.1.0"', project)
+        self.assertIn('CURRENT_PROJECT_VERSION: "1"', project)
         self.assertIn('CLANG_CXX_LANGUAGE_STANDARD: "gnu++17"', project)
         self.assertIn("permissions:\n  contents: write", workflow)
         self.assertNotIn("\nconcurrency:\n", workflow)
@@ -72,6 +79,9 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn("QEMU_EFI", validator)
         self.assertIn("otool -L", validator)
         self.assertIn("embedded.mobileprovision", validator)
+        self.assertIn("CFBundleShortVersionString", validator)
+        self.assertIn("CFBundleVersion", validator)
+        self.assertIn("does not match expected", validator)
 
     def test_document_explains_scope_and_signing(self):
         doc = DOC.read_text()

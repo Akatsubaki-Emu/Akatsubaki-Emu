@@ -242,6 +242,16 @@ jobs:
             -o "$RUNNER_TEMP/localdevvpn-callback-tests"
           "$RUNNER_TEMP/localdevvpn-callback-tests"
 
+      - name: Prepare diagnostic release metadata
+        id: release-meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="0.1.$(printf '%03d' "$GITHUB_RUN_NUMBER")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=core-only-$VERSION-r${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "name=$VERSION Core-Only iOS Diagnostic (attempt $GITHUB_RUN_ATTEMPT)" >> "$GITHUB_OUTPUT"
+
       - name: Build iOS device app without code signing
         shell: bash
         run: |
@@ -256,6 +266,8 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$DERIVED" \
+            MARKETING_VERSION="${{ steps.release-meta.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \
@@ -282,6 +294,8 @@ jobs:
           {
             echo "Commit: $GITHUB_SHA"
             echo "Xcode: $(xcodebuild -version | tr '\n' ' ')"
+            echo "Marketing version: ${{ steps.release-meta.outputs.version }}"
+            echo "Build number: $GITHUB_RUN_NUMBER"
             echo "QEMU runtime embedded: no"
             echo "Signing: unsigned; install with SideStore or another permitted signer"
             echo "IPA SHA-256: $(cut -d' ' -f1 "$DIST/Akatsubaki-Emu-CoreOnly-iOS.ipa.sha256")"
@@ -308,7 +322,7 @@ jobs:
 
       - name: Validate core-only IPA
         shell: bash
-        run: bash scripts/validate-core-only-ipa.sh dist-core-only/Akatsubaki-Emu-CoreOnly-iOS.ipa
+        run: bash scripts/validate-core-only-ipa.sh dist-core-only/Akatsubaki-Emu-CoreOnly-iOS.ipa "${{ steps.release-meta.outputs.version }}" "$GITHUB_RUN_NUMBER"
 
       - name: Upload diagnostic build artifact
         uses: actions/upload-artifact@v7
@@ -317,16 +331,6 @@ jobs:
           path: dist-core-only/
           if-no-files-found: error
           retention-days: 7
-
-      - name: Prepare diagnostic release metadata
-        id: release-meta
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION="0.1.$(printf '%03d' "$GITHUB_RUN_NUMBER")"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=core-only-$VERSION-r${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
-          echo "name=$VERSION Core-Only iOS Diagnostic (attempt $GITHUB_RUN_ATTEMPT)" >> "$GITHUB_OUTPUT"
 
       - name: Check whether this build is still current before publishing
         id: publish-freshness

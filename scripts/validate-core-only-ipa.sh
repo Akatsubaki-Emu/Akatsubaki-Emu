@@ -2,8 +2,10 @@
 set -euo pipefail
 
 IPA="${1:-}"
+EXPECTED_MARKETING_VERSION="${2:-}"
+EXPECTED_BUILD_VERSION="${3:-}"
 if [[ -z "$IPA" || ! -f "$IPA" ]]; then
-  echo "Usage: $0 path/to/Akatsubaki-Emu-CoreOnly-iOS.ipa" >&2
+  echo "Usage: $0 path/to/Akatsubaki-Emu-CoreOnly-iOS.ipa [expected-marketing-version] [expected-build-number]" >&2
   exit 2
 fi
 
@@ -25,6 +27,24 @@ PLIST_BUDDY="${PLIST_BUDDY:-/usr/libexec/PlistBuddy}"
 EXECUTABLE="$("$PLIST_BUDDY" -c 'Print :CFBundleExecutable' "$INFO")"
 BUNDLE_ID="$("$PLIST_BUDDY" -c 'Print :CFBundleIdentifier' "$INFO")"
 MINIMUM_OS="$("$PLIST_BUDDY" -c 'Print :MinimumOSVersion' "$INFO")"
+MARKETING_VERSION="$("$PLIST_BUDDY" -c 'Print :CFBundleShortVersionString' "$INFO" 2>/dev/null || true)"
+BUILD_VERSION="$("$PLIST_BUDDY" -c 'Print :CFBundleVersion' "$INFO" 2>/dev/null || true)"
+if [[ ! "$MARKETING_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid or missing CFBundleShortVersionString: ${MARKETING_VERSION:-missing}." >&2
+  exit 1
+fi
+if [[ ! "$BUILD_VERSION" =~ ^[0-9]+$ ]]; then
+  echo "Invalid or missing CFBundleVersion: ${BUILD_VERSION:-missing}." >&2
+  exit 1
+fi
+if [[ -n "$EXPECTED_MARKETING_VERSION" && "$MARKETING_VERSION" != "$EXPECTED_MARKETING_VERSION" ]]; then
+  echo "CFBundleShortVersionString $MARKETING_VERSION does not match expected $EXPECTED_MARKETING_VERSION." >&2
+  exit 1
+fi
+if [[ -n "$EXPECTED_BUILD_VERSION" && "$BUILD_VERSION" != "$EXPECTED_BUILD_VERSION" ]]; then
+  echo "CFBundleVersion $BUILD_VERSION does not match expected $EXPECTED_BUILD_VERSION." >&2
+  exit 1
+fi
 BINARY="$APP/$EXECUTABLE"
 [[ -n "$BUNDLE_ID" && -f "$BINARY" ]] || { echo 'App identity or executable missing.' >&2; exit 1; }
 lipo -verify_arch arm64 "$BINARY"
@@ -65,6 +85,8 @@ fi
 
 printf 'Core-only IPA validation: PASS\n'
 printf 'Bundle ID: %s\n' "$BUNDLE_ID"
+printf 'Marketing version: %s\n' "$MARKETING_VERSION"
+printf 'Build number: %s\n' "$BUILD_VERSION"
 printf 'Minimum iOS: %s\n' "$MINIMUM_OS"
 printf 'Architecture: arm64\n'
 printf 'Device platform: %s (Mach-O %s)\n' "$SUPPORTED_PLATFORM" "$BUILD_PLATFORM"
