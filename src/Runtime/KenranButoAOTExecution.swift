@@ -52,7 +52,8 @@ final class KenranButoAOTExecutor: KenranButoAOTExecuting {
         let mode=iSteamJITGetProtocolMode()
         guard coordinator.hasGetTaskAllow else { return false }
         if mode == ISTEAM_JIT_PROTOCOL_STIKDEBUG {
-            return coordinator.isStikDebugJITSessionReady
+            return iSteamAOTExecutableMemoryIsPrepared()
+                || coordinator.isStikDebugJITSessionReady
         }
         return mode == ISTEAM_JIT_PROTOCOL_STANDARD
             && coordinator.isJITReady

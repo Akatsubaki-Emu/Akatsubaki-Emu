@@ -103,6 +103,8 @@ class IOSJITMemoryContractTests(unittest.TestCase):
         self.assertNotIn("iSteamAOTExecutableMemoryPrepare()", availability)
         activation = execution.split("var canActivate: Bool", 1)[1].split("func invalidateAll()", 1)[0]
         self.assertIn("coordinator.isStikDebugJITSessionReady", activation)
+        self.assertIn("return iSteamAOTExecutableMemoryIsPrepared()", activation)
+        self.assertIn("|| coordinator.isStikDebugJITSessionReady", activation)
         self.assertIn("mode == ISTEAM_JIT_PROTOCOL_STANDARD", activation)
         self.assertNotIn("iSteamAOTExecutableMemoryPrepare()", activation)
 
