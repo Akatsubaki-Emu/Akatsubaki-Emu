@@ -65,7 +65,7 @@ The development strategy is to reuse mature upstream implementations wherever th
 3. Complete a qualified file-level and combined-work QEMU/UTM licensing review. Do not set `QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED=true` or distribute a QEMU-linked IPA until a compatible distribution strategy is approved.
 4. After approval, package the legacy TCI/TCTI runtime into a current iOS device IPA, validate its manifest and checksum, sign/install it on a physical iPad, and boot a known-good x86-64 Linux image with JIT disabled.
 5. Verify VNC-to-Metal display, touch/hardware-keyboard/controller input, writable disk persistence, clean shutdown, repeat boots and cleanup. Record device/OS/build versions, image checksums, logs and a screen recording.
-6. If QEMU distribution cannot be approved, evaluate Bochs 3.1 as a separate LGPL-2.1-or-later full-system alternative; first prove a headless ARM64 iOS build and Linux boot, then add Metal and input adapters. Bochs is not an integrated fallback until those tests pass.
+6. If QEMU distribution cannot be approved, evaluate Bochs 3.1 as a separate LGPL-2.0-or-later full-system alternative; first prove a headless ARM64 iOS build and Linux boot, then add Metal and input adapters. Its `--with-nogui` mode has no video output; the built-in RFB mode is unauthenticated and limited to 8 bpp, while `--with-vncsrv` supports higher color depth through LibVNCServer and requires that dependency to be ported and audited. Bochs is not an integrated fallback until those tests pass.
 
 **Track A-D — bounded Kenran Butō diagnostics (parallel, not first playable):**
 1. Keep the QEMU-free core-only IPA separate from the full-system release; it must not contain QEMU libraries, firmware or manifests.
@@ -83,7 +83,7 @@ The development strategy is to reuse mature upstream implementations wherever th
 7. Audit and integrate a32rt against a named upstream source and ARM32 test corpus; connect its Linux syscall/runtime adapter before advertising ARM32 support.
 
 **Track C — alternate full-system backend (only if the QEMU licensing route is unavailable):**
-1. Audit Bochs 3.1 source files, firmware, plugins and transitive dependencies individually; its upstream LGPL-2.1-or-later notices are promising but do not replace a complete provenance review.
+1. Audit Bochs 3.1 source files, firmware, plugins and transitive dependencies individually; its upstream LGPL-2.0-or-later notices are promising but do not replace a complete provenance review.
 2. Build an ARM64 iOS static library with `--enable-x86-64` and `--with-nogui`; prove a known-good Linux image boots headlessly before investing in UI integration.
 3. Add a custom display bridge for Metal and native keyboard/gamepad/touch input. Bochs' RFB backend is diagnostic only and is not the target high-resolution display path.
 4. Measure boot time, instruction throughput, guest RAM pressure, storage, suspend/resume and repeat launches on a physical iPad before selecting Bochs for Windows 10 or other full-system guests.
