@@ -1,3 +1,41 @@
+# Current snapshot — 2026-11-29 00:25 UTC
+
+**Canonical repository:** `Akatsubaki-Emu/Akatsubaki-Emu`  
+**GitHub main:** `c751fe41c4d9c3f906df80a28d718dad73a3ae61`  
+**GitLab mirror main:** `c751fe41c4d9c3f906df80a28d718dad73a3ae61` (last verified after sync run `46205351517`; recheck after the next commit)
+
+## Current acceptance status
+
+**PARTIALLY VERIFIED — bounded static x86-64 Linux ELF diagnostic execution is demonstrated; the full first-playable PC emulator acceptance criteria are not yet met.**
+
+- AOT capability routing is now visible to the runtime registry as a `validatedSubset` only when the active JIT provider can activate. The registry refreshes at launch rather than caching a stale snapshot. Commits: `654b8ba7`.
+- StikDebug AOT readiness correctly survives debugger detachment when the TXM executable arena is already prepared; an unprepared arena still requires a ready session. Capability probing does not allocate/prepare TXM. Commit: `cb91b590`.
+- The router now represents cached static AOT followed by the bounded interpreter fallback. It explicitly does **not** report the Linux syscall ABI as operational. Unsupported blocks side-exit to the interpreter; this remains a diagnostic subset, not a general Linux runtime.
+- Core-Only iOS artifact #127 (source commit `3a24b881`, workflow run [46203304902](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46203304902), artifact `15286379401`) is a complete 17-file test kit. It contains an unsigned ARM64 iOS IPA, three static x86-64 Linux ELF smoke guests, builders, tests, checksums, build information and Xcode log. All 25 workflow steps passed. The three guests pass on the x86-64 host; the hosted Apple Silicon workflow also passed native `GuestMachine` execution, including blocked stdin wake/echo and guest-page cleanup.
+- IPA metadata: `com.xthrx.isteam`, iOS/iPadOS, minimum iOS 16.0, ARM64, unsigned. It contains no QEMU/UTM/Bochs/FEXCore/Box64/Wine/Proton runtime. SideStore or another signer is required.
+- FEXCore iOS ARM64 static SDK artifact `15287038437` (workflow run `46204672115`) builds 7 static archives and headers at `arm64-apple-ios16.0`. Archive object headers are Mach-O ARM64. It is **not linked into the app**; there is no FEXCore execution bridge yet.
+- QEMU ARM64 TCI/JIT package build run `46203304851` succeeded on the older source snapshot, but its runtime artifact was withheld by the licensing gate. The latest license inventory is incomplete for nested third-party roots; do not approve runtime distribution yet. The current QEMU release workflow remains pending.
+
+## Current-main CI checkpoint
+
+- Repository validation run `46205954800`: workflow/configuration job SUCCESS, including 500 Python regression tests; the separate Swift guest-runtime regression job is still queued. Overall run is not yet green.
+- AOT validation run `46205295825`: queued.
+- Platform compile run `46205954822`: queued.
+- Core-Only IPA run `46205954845`: queued.
+- Build & Release run `46205954801`: queued.
+
+## Remaining blockers to first playable iOS
+
+1. Complete and link a production x86-64 guest execution backend. FEXCore still needs a guest-address-space adapter compatible with 16 KiB iOS host pages and 4 KiB Linux guest semantics, Linux syscall handling, signals, thread scheduling, TLS and futexes. The static AOT/interpreter path remains bounded.
+2. Finish a legally distributable full-system runtime. QEMU's current build succeeds, but the compiled dependency closure and file-level license mapping are not complete enough to authorize publication. Keep the approval variable closed until a complete audit is independently reviewed.
+3. Integrate graphics and input into the actual guest execution path, including a usable display/framebuffer path and basic interaction. 3D acceleration remains separate future work.
+4. Run a known-good guest on a physical iPad, verify interactive output/input, repeat launches, cleanup and persistent guest state. Hosted Apple Silicon builds and simulator builds do not satisfy this criterion.
+5. Keep Box64, Wine/Proton and `.a32rt` unavailable until their exact upstream sources, licenses and executable adapters are validated. The AnyPS5 repository previously found is a GPL-2.0-only PS5 relinker, not an ARM32 runtime; it is not integrated.
+
+The Core-Only IPA is useful for diagnostic testing and proves a narrow execution path. It is not evidence that Windows/Steam games, general Linux distributions or full PC operating systems run on iOS.
+
+---
+
 # First playable iOS acceptance and remaining feature backlog
 
 **Last audited:** 2026-11-28 23:52 UTC  
