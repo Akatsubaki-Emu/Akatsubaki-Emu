@@ -97,7 +97,7 @@ def qemu_source_root_inventory(root: Path) -> list[dict[str, Any]]:
             license_relative = license_path.relative_to(root).as_posix()
             license_hash = sha256_file(license_path)
             try:
-                license_text = license_path.read_text(encoding="utf-8", errors="replace").lower()
+                license_text = " ".join(license_path.read_text(encoding="utf-8", errors="replace").lower().split())
             except OSError:
                 license_text = ""
         unannotated_default = None
