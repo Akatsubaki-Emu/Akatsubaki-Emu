@@ -175,8 +175,12 @@ class QEMULicenseAuditTests(unittest.TestCase):
             (build / "objects").mkdir(parents=True)
             (qemu / "LICENSE").write_text(
                 "The QEMU emulator as a whole is released under the GNU General Public License, version 2.\n"
-                "Source files with no licensing information are released under the GNU General Public License, version 2 or (at your option) any later version.\n"
-                "As of July 2013, contributions under version 2 of the GNU General Public License (and no later version) are only accepted for the following files or directories: bsd-user/, linux-user/, hw/vfio/, hw/xen/xen_pt*.\n",
+                "Source files with no licensing\\n"
+                "information are released under the GNU General Public License, version\\n"
+                "2 or (at your option) any later version.\\n"
+                "As of July 2013, contributions under version 2 of the GNU General Public\\n"
+                "License (and no later version) are only accepted for the following files\\n"
+                "or directories: bsd-user/, linux-user/, hw/vfio/, hw/xen/xen_pt*.\\n",
                 encoding="utf-8",
             )
             tcg_source = qemu / "hw" / "tcg.c"
