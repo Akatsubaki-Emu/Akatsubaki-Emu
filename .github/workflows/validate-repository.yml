@@ -254,6 +254,17 @@ jobs:
               raise SystemExit("Release artifacts must not silently ignore missing files.")
           if "workflow_call:" not in qemu or "workflow_dispatch:" not in qemu:
               raise SystemExit("QEMU workflow must support both reusable and manual execution.")
+          audit = Path("scripts/audit_qemu_runtime_licenses.py").read_text()
+          if "python3 scripts/audit_qemu_runtime_licenses.py" not in qemu:
+              raise SystemExit("QEMU build must generate its file-level license inventory.")
+          for required in (
+              "def xcode_archive_qemu_source_object_inventory(" ,
+              "xcode_archive_dependency_file_count",
+              "qemu_xcode_compiled_gpl2_only_candidate_count",
+              "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE",
+          ):
+              if required not in audit:
+                  raise SystemExit("QEMU source audit is missing Xcode/object coverage: " + required)
           qemu_job = qemu.split("\n  build-utm-runtime:\n", 1)[1].split("\n    steps:\n", 1)[0]
           if "concurrency:" in qemu_job or "group: qemu-runtime-" in qemu_job:
               raise SystemExit("QEMU builds must not be serialized by a concurrency group.")
