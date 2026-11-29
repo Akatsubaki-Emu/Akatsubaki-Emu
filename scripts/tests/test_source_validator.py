@@ -835,11 +835,10 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertNotIn("applyDefaultLayout()\n            } else if", layout)
 
 
-    def test_repository_validation_does_not_cancel_active_runs(self):
+    def test_repository_validation_does_not_serialize_main_pushes(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "validate-repository.yml").read_text(encoding="utf-8")
-        self.assertIn("  cancel-in-progress: false", workflow)
-        self.assertNotIn("  cancel-in-progress: true", workflow)
+        self.assertNotIn("concurrency:", workflow)
 
 
     def test_guest_shared_paths_reject_embedded_nul_before_url_resolution(self):
