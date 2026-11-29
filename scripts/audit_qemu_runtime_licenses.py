@@ -275,6 +275,177 @@ def compiled_source_object_inventory(
     )
 
 
+
+def xcode_archive_qemu_source_object_inventory(
+    root: Path,
+    qemu_source_roots: list[dict[str, Any]],
+) -> tuple[list[str], list[str], list[dict[str, Any]]]:
+    """Inventory QEMU source/object pairs retained in Xcode archive intermediates.
+
+    UTM builds the QEMU frameworks with Xcode. Meson compile databases therefore
+    do not describe the QEMU framework's actual source/object closure. Clang's
+    dependency files in each .xcarchive retain the object target and first
+    source dependency; hash those pairs while the archives still exist.
+    """
+    root = root.resolve()
+    qemu_paths: list[tuple[Path, dict[str, Any]]] = []
+    for item in qemu_source_roots:
+        relative = item.get("path")
+        if not isinstance(relative, str) or not relative:
+            continue
+        candidate = resolve_inside_root(root / relative, root)
+        if candidate is not None and candidate.is_dir():
+            qemu_paths.append((candidate, item))
+
+    archive_paths: list[str] = []
+    dependency_paths: list[str] = []
+    records: list[dict[str, Any]] = []
+
+    for archive in sorted(root.rglob("*.xcarchive")):
+        archive_resolved = resolve_inside_root(archive, root)
+        if archive_resolved is None or not archive_resolved.is_dir():
+            continue
+        intermediates = resolve_inside_root(
+            archive_resolved / "Intermediates.noindex", root
+        )
+        if intermediates is None or not intermediates.is_dir():
+            continue
+
+        archive_relative = archive_resolved.relative_to(root).as_posix()
+        archive_paths.append(archive_relative)
+
+        for dependency_file in sorted(intermediates.rglob("*.d")):
+            dependency_resolved = resolve_inside_root(dependency_file, root)
+            if dependency_resolved is None or not dependency_resolved.is_file():
+                continue
+            if "Objects-normal" not in dependency_resolved.parts:
+                continue
+            dependency_relative = dependency_resolved.relative_to(root).as_posix()
+            dependency_paths.append(dependency_relative)
+            try:
+                dependency_text = dependency_resolved.read_text(
+                    encoding="utf-8", errors="replace"
+                )
+            except OSError:
+                continue
+            dependency_text = re.sub(r"\\\r?\n", " ", dependency_text)
+            first_rule = next(
+                (line for line in dependency_text.splitlines() if ":" in line), ""
+            )
+            if not first_rule:
+                continue
+            target_text, prerequisites_text = first_rule.split(":", 1)
+            try:
+                target_tokens = shlex.split(target_text)
+                prerequisite_tokens = shlex.split(prerequisites_text)
+            except ValueError:
+                continue
+            if not target_tokens or not prerequisite_tokens:
+                continue
+
+            def resolve_archive_path(value: str) -> Path | None:
+                candidate = Path(value)
+                candidates = (
+                    [candidate]
+                    if candidate.is_absolute()
+                    else [root / candidate, dependency_resolved.parent / candidate]
+                )
+                for path_candidate in candidates:
+                    resolved = resolve_inside_root(path_candidate, root)
+                    if resolved is not None and resolved.is_file():
+                        return resolved
+                return None
+
+            object_resolved = resolve_archive_path(target_tokens[0])
+            if object_resolved is None:
+                object_resolved = resolve_archive_path(
+                    str(dependency_resolved.with_suffix(".o"))
+                )
+            source_resolved = resolve_archive_path(prerequisite_tokens[0])
+            if (
+                source_resolved is None
+                or object_resolved is None
+                or source_resolved.suffix not in SOURCE_SUFFIXES
+            ):
+                continue
+
+            qemu_root_info: dict[str, Any] | None = None
+            qemu_relative: str | None = None
+            for qemu_path, qemu_info in qemu_paths:
+                try:
+                    qemu_relative = source_resolved.relative_to(qemu_path).as_posix()
+                    qemu_root_info = qemu_info
+                    break
+                except ValueError:
+                    continue
+            if qemu_root_info is None:
+                continue
+
+            source_spdx = spdx_expression_for_file(source_resolved)
+            if source_spdx:
+                effective_license = source_spdx
+                license_basis = "SPDX_HEADER"
+            elif qemu_root_info.get("unannotated_source_default"):
+                effective_license = qemu_root_info["unannotated_source_default"]
+                license_basis = "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE"
+            else:
+                effective_license = None
+                license_basis = "NO_SPDX_OR_PROJECT_DEFAULT"
+
+            policy_paths = qemu_root_info.get(
+                "gpl2_only_contribution_policy_paths", []
+            )
+            restricted_policy_path = bool(
+                qemu_relative
+                and any(
+                    qemu_relative.startswith(
+                        policy[:-1] if policy.endswith("*") else policy
+                    )
+                    for policy in policy_paths
+                )
+            )
+            object_relative = object_resolved.relative_to(root).as_posix()
+            records.append({
+                "compile_database": f"XCODE_ARCHIVE:{archive_relative}",
+                "entry_index": len(records),
+                "source_path": source_resolved.relative_to(root).as_posix(),
+                "source_exists": True,
+                "source_size": source_resolved.stat().st_size,
+                "source_sha256": sha256_file(source_resolved),
+                "source_spdx": source_spdx,
+                "effective_license": effective_license,
+                "license_basis": license_basis,
+                "qemu_source_root": qemu_root_info.get("path"),
+                "qemu_restricted_gpl2_policy_path": restricted_policy_path,
+                "gpl2_only_candidate": bool(
+                    effective_license
+                    and (
+                        "GPL-2.0-only" in effective_license
+                        or effective_license.strip() == "GPL-2.0"
+                    )
+                ),
+                "object_path": object_relative,
+                "object_exists": True,
+                "object_size": object_resolved.stat().st_size,
+                "object_sha256": sha256_file(object_resolved),
+                "xcode_archive": archive_relative,
+                "dependency_file": dependency_relative,
+            })
+
+    return (
+        sorted(set(archive_paths)),
+        sorted(set(dependency_paths)),
+        sorted(
+            records,
+            key=lambda item: (
+                item["xcode_archive"],
+                item["source_path"],
+                item["object_path"],
+            ),
+        ),
+    )
+
+
 def source_inventory(root: Path) -> tuple[list[str], dict[str, list[str]]]:
     license_files: list[str] = []
     spdx_files: dict[str, list[str]] = defaultdict(list)
