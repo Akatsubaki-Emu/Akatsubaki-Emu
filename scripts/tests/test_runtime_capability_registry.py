@@ -13,6 +13,12 @@ class RuntimeCapabilityRegistryTests(unittest.TestCase):
         availability = source.split("var backendAvailability:", 1)[1].split("var diagnostics:", 1)[0]
         self.assertNotIn("linuxSyscallABI", availability)
 
+    def test_qemu_source_validator_tracks_the_live_aot_registry_contract(self):
+        validator = (ROOT / "scripts/validate-qemu-source.py").read_text()
+        self.assertIn('"static var current: RuntimeCapabilityRegistry"', validator)
+        self.assertIn('"if aotExecutor.canActivate"', validator)
+        self.assertNotIn('"static let current = inspect(probeQEMU: false)"', validator)
+
     def test_aot_is_reported_only_when_the_current_provider_can_activate(self):
         source = (ROOT / "src/Runtime/RuntimeCapabilityRegistry.swift").read_text()
         self.assertIn("static var current: RuntimeCapabilityRegistry", source)

@@ -849,7 +849,10 @@ required = {
     "src/Runtime/RuntimeCapabilityRegistry.swift": [
         "enum RuntimeCapabilityLevel: String, CaseIterable",
         "case notProbed",
-        "static let current = inspect(probeQEMU: false)",
+        "static var current: RuntimeCapabilityRegistry",
+        "inspect(probeQEMU: false)",
+        "if aotExecutor.canActivate",
+        "($0 == .staticAOT && level == .validatedSubset)",
         "level: .loadable",
         "level == .operational",
         "if probeQEMU",
