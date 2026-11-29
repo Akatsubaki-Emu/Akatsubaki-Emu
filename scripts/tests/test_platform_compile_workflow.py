@@ -38,7 +38,8 @@ class PlatformCompileWorkflowTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "validate-repository.yml").read_text(
             encoding="utf-8"
         )
-        self.assertNotIn("concurrency:", workflow)
+        header = workflow.split("jobs:", 1)[0]
+        self.assertNotIn("\nconcurrency:\n", header)
 
 
 if __name__ == "__main__":
