@@ -12,17 +12,20 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: fexcore-ios-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   build-fexcore-ios:
-    if: github.ref == 'refs/heads/main'
     name: Build pinned FEXCore for physical iOS ARM64
     runs-on: xcode-27
     timeout-minutes: 120
     steps:
+      - name: Require main branch
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "FEXCore iOS builds may only run from the existing main branch." >&2
+            exit 1
+          fi
+
       - name: Checkout Akatsubaki Emu
         uses: actions/checkout@v7
 

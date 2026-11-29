@@ -27,11 +27,18 @@ permissions:
 
 jobs:
   build-core-only-ios:
-    if: github.ref == 'refs/heads/main'
     name: Build unsigned iOS IPA without QEMU
     runs-on: xcode-27
     timeout-minutes: 120
     steps:
+      - name: Require main branch
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Core-only iOS builds may only run from the existing main branch." >&2
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v7
 
