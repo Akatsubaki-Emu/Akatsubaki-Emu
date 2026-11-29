@@ -25,9 +25,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: repository-validation-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   validate-configuration:
