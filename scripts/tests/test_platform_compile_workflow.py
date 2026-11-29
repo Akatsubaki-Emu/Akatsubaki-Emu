@@ -34,6 +34,12 @@ class PlatformCompileWorkflowTests(unittest.TestCase):
         self.assertIn('if job.get("result") != "success"', enforcement)
         self.assertIn("Require every platform validation job to complete", workflow)
 
+    def test_repository_validation_does_not_serialize_main_pushes(self):
+        workflow = (ROOT / ".github" / "workflows" / "validate-repository.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("concurrency:", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
