@@ -106,10 +106,6 @@ on:
       - "scripts/tests/test_jit_coordinator.py"
   workflow_dispatch:
 
-concurrency:
-  group: kenran-buto-aot-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
