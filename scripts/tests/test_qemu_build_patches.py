@@ -208,11 +208,11 @@ build $QEMU_DIR --cross-prefix="" $QEMU_PLATFORM_BUILD_FLAGS $QEMU_DEBUG_FLAGS
         root = Path(__file__).resolve().parents[2]
         source = (root / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         trigger = source.split("permissions:", 1)[0]
-        self.assertNotIn("\\n  push:\\n", trigger)
+        self.assertNotIn("\n  push:\n", trigger)
         self.assertIn("workflow_dispatch:", trigger)
         self.assertIn("workflow_call:", trigger)
         release = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
-        self.assertIn("push:\\n    branches: [main]", release)
+        self.assertIn("push:\n    branches: [main]", release)
         self.assertIn("uses: ./.github/workflows/build-qemu-runtime.yml", release)
         self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", source)
 
@@ -321,7 +321,7 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
         once = patch_qemu_stikjit_ios.patch_source(source)
         twice = patch_qemu_stikjit_ios.patch_source(once)
         self.assertEqual(once, twice)
-        self.assertNotIn(r'\\n', once)
+        self.assertNotIn(r'\n', once)
         self.assertNotIn(r'\\\"', once)
         self.assertIn("#include <mach/mach_vm.h>", once)
         self.assertIn("#if TARGET_OS_IPHONE\n#include <mach/mach_init.h>\n#include <mach/vm_map.h>", once)
@@ -356,7 +356,7 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
         )
         with self.assertRaisesRegex(SystemExit, "unexpected host-symbol lookup"):
             patch_qemu_stikjit_ios.patch_source(
-                once + '\\nvoid *invalid_callback = dlsym(RTLD_DEFAULT, "iSteamJITPrepareRegion");'
+                once + '\nvoid *invalid_callback = dlsym(RTLD_DEFAULT, "iSteamJITPrepareRegion");'
             )
         self.assertIn("mach_vm_remap(mach_task_self(), &buf_rw", once)
         self.assertIn("mach_vm_protect(mach_task_self(), buf_rw", once)
@@ -599,7 +599,7 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
             git("config", "user.email", "build-freshness@example.invalid")
             (repository / "src").mkdir()
             (repository / "scripts").mkdir()
-            (repository / "src/Runtime.swift").write_text("let runtime = 1\\n", encoding="utf-8")
+            (repository / "src/Runtime.swift").write_text("let runtime = 1\n", encoding="utf-8")
             (repository / "scripts/check-build-freshness.sh").write_text(
                 script_source.read_text(encoding="utf-8"), encoding="utf-8"
             )
@@ -611,7 +611,7 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
             base_sha = git("rev-parse", "HEAD")
 
             (repository / "scripts/tests").mkdir()
-            (repository / "scripts/tests/test_only.py").write_text("value = 2\\n", encoding="utf-8")
+            (repository / "scripts/tests/test_only.py").write_text("value = 2\n", encoding="utf-8")
             git("add", ".")
             git("commit", "-m", "test-only change")
             git("push", "origin", "main")
@@ -645,7 +645,7 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
             )
             self.assertEqual(result.stdout.strip(), "true", result.stderr)
 
-            (repository / "src/Runtime.swift").write_text("let runtime = 3\\n", encoding="utf-8")
+            (repository / "src/Runtime.swift").write_text("let runtime = 3\n", encoding="utf-8")
             git("add", ".")
             git("commit", "-m", "build-relevant source change")
             git("push", "origin", "main")
