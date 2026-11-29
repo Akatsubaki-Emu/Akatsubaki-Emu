@@ -216,7 +216,7 @@ jobs:
               raise SystemExit("Publisher must read the QEMU GPL compatibility approval.")
           for required in (
               "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
-              "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true'",
+              "if: matrix.platform == 'iOS' && (vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' || needs.check-platform-build-freshness.outputs.build != 'true')",
               "Build and package QEMU-free diagnostic iOS IPA",
               'bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa',
               'echo "publish=false" >> "$GITHUB_OUTPUT"',
