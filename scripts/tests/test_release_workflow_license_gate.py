@@ -9,12 +9,14 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
     def test_qemu_artifact_is_only_downloaded_when_approved(self):
         workflow = WORKFLOW.read_text()
         self.assertIn(
-            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'\n"
+            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true' "
+            "&& needs.check-platform-build-freshness.outputs.build == 'true'\n"
             "        uses: actions/download-artifact@v8",
             workflow,
         )
         self.assertIn(
-            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'\n"
+            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true' "
+            "&& needs.check-platform-build-freshness.outputs.build == 'true'\n"
             "        shell: bash",
             workflow,
         )
@@ -23,7 +25,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         workflow = WORKFLOW.read_text()
         self.assertIn("Build and package QEMU-free diagnostic iOS IPA", workflow)
         self.assertIn(
-            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true'",
+            "if: matrix.platform == 'iOS' && (vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' || needs.check-platform-build-freshness.outputs.build != 'true')",
             workflow,
         )
         self.assertIn('ARCHS=arm64 archive', workflow)
@@ -41,7 +43,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         )
 
         self.assertIn(
-            "vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' && '-CoreOnly'",
+            "(vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly'",
             workflow,
         )
         self.assertIn("AkatsubakiEmu-qemu-runtime-ios-arm64", workflow)
