@@ -82,10 +82,10 @@ class ValidationFreshnessTests(unittest.TestCase):
             "if: needs.check-validation-freshness.outputs.current == 'true'",
             workflow,
         )
-        self.assertNotIn("\\nconcurrency:\\n", workflow)
+        self.assertNotIn("\nconcurrency:\n", workflow)
         for job in ("build-platform-simulators", "build-ios-device"):
             header = workflow.split(f"  {job}:", 1)[1].split("    steps:", 1)[0]
-            self.assertNotIn("\\n    if:", "\\n" + header)
+            self.assertNotIn("\n    if:", "\n" + header)
         self.assertIn("enforce-no-skipped-jobs:", workflow)
         self.assertIn("if: always()", workflow)
 
