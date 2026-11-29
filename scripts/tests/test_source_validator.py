@@ -838,7 +838,8 @@ class SourceValidatorTests(unittest.TestCase):
     def test_repository_validation_does_not_serialize_main_pushes(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "validate-repository.yml").read_text(encoding="utf-8")
-        self.assertNotIn("concurrency:", workflow)
+        # The embedded validator mentions this token as text; reject only YAML keys.
+        self.assertNotRegex(workflow, r"(?m)^\s{0,6}concurrency:")
 
 
     def test_guest_shared_paths_reject_embedded_nul_before_url_resolution(self):
