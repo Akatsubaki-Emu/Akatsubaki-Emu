@@ -6,6 +6,10 @@ It exists to validate the iOS app shell and the bounded static x86-64 ELF execut
 
 The workflow extracts the four checked-in Icon Composer archives with `scripts/prepare-app-icons.sh`, then installs XcodeGen and regenerates iSteam.xcodeproj from project.yml before building. This ensures the main/nightly icon sets are present and the device project receives the configured GNU C++17 language standard.
 
+## Push trigger scope
+
+Automatic main-branch IPA builds are limited to app/runtime sources, the project and icon configuration, packaging/validation scripts, and the three smoke guests shipped in the artifact. Documentation-only changes and unrelated test-only changes are handled by repository validation rather than starting another expensive Xcode build.
+
 ## Run
 
 1. Open GitHub Actions and select **Build Core-Only iOS IPA**.

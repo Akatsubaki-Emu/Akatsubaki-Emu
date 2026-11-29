@@ -7,20 +7,23 @@ on:
       - main
     paths:
       - '.github/workflows/build-core-only-ios.yml'
-      - 'docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md'
       - 'project.yml'
+      - 'iSteam.xcodeproj/**'
       - 'Icons/**'
       - 'scripts/prepare-app-icons.sh'
       - 'iSteam/**'
       - 'src/Core/**'
       - 'src/Runtime/**'
       - 'src/Steam/**'
-      - 'scripts/tests/**'
       - 'scripts/build_hybrid_xchg_smoke_elf.py'
       - 'scripts/build_hybrid_runtime_smoke_elf.py'
       - 'scripts/build_hybrid_stdin_smoke_elf.py'
+      - 'scripts/tests/test_hybrid_xchg_smoke_elf.py'
+      - 'scripts/tests/test_hybrid_runtime_smoke_elf.py'
       - 'scripts/tests/test_hybrid_stdin_smoke_elf.py'
+      - 'scripts/validate-core-only-ipa.sh'
       - 'scripts/validate-qemu-source.py'
+      - 'scripts/check-build-freshness.sh'
 
 permissions:
   contents: write

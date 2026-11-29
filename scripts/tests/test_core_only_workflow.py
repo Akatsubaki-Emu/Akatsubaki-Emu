@@ -67,6 +67,22 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertLess(workflow.index("Check whether this build is still current before publishing"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
         self.assertNotIn("gh release create", workflow)
 
+    def test_push_trigger_is_limited_to_app_and_shipped_smoke_inputs(self):
+        workflow = WORKFLOW.read_text()
+        push_paths = workflow.split("  push:", 1)[1].split("  workflow_dispatch:", 1)[0]
+        self.assertIn("paths:", push_paths)
+        for path in (
+            "'src/Runtime/**'",
+            "'iSteam.xcodeproj/**'",
+            "'scripts/validate-core-only-ipa.sh'",
+            "'scripts/tests/test_hybrid_xchg_smoke_elf.py'",
+            "'scripts/tests/test_hybrid_runtime_smoke_elf.py'",
+            "'scripts/tests/test_hybrid_stdin_smoke_elf.py'",
+        ):
+            self.assertIn(path, push_paths)
+        self.assertNotIn("'scripts/tests/**'", push_paths)
+        self.assertNotIn("docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md", push_paths)
+
     def test_core_only_validator_rejects_embedded_qemu_runtime(self):
         validator = VALIDATOR.read_text()
         self.assertIn("lipo -verify_arch arm64", validator)
