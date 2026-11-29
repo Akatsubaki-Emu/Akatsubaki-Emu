@@ -210,7 +210,7 @@ jobs:
               raise SystemExit("Validation freshness must not skip simulator/device compilation.")
           if "enforce-no-skipped-jobs:" not in platform_validation:
               raise SystemExit("Platform validation must reject skipped simulator/device jobs.")
-          if "if: " + chr(36) + "{{ always() }}" not in platform_validation:
+          if "if: always()" not in platform_validation:
               raise SystemExit("Platform validation enforcement must run after failed or skipped jobs.")
           if "concurrency:" in platform_validation:
               raise SystemExit("Platform compile validation must not serialize independent builds.")
