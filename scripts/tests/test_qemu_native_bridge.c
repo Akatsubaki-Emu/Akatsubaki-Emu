@@ -180,6 +180,12 @@ int main(int argc, char **argv) {
         assert(!isteam_qemu_validate_library(library, true,
                                              validation_error, (int)sizeof(validation_error)));
         assert(strstr(validation_error, "isteam_qemu_set_jit_callbacks") != NULL);
+        const char *rejected_arguments[] = {"qemu-system-x86_64"};
+        char mode_error[512] = {0};
+        assert(!isteam_qemu_start(1, rejected_arguments, library, true,
+                                  mode_error, (int)sizeof(mode_error)));
+        assert(strstr(mode_error, "QEMU runtime mode mismatch") != NULL);
+        assert(!isteam_qemu_is_active());
         assert(dlsym(probe, "isteam_qemu_set_jit_callbacks") == NULL);
     } else {
         assert(read_counter(probe, "fake_qemu_jit_callbacks_installed") == 0);
