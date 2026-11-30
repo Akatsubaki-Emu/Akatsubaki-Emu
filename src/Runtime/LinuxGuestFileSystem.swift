@@ -169,6 +169,56 @@ final class LinuxGuestFileSystem {
         }
     }
 
+    /// Reads a guest file descriptor into guest memory without consuming file
+    /// bytes when the guest destination is invalid or cannot be written.
+    func readIntoGuest(fd: UInt64, count: UInt64,
+                       writeGuest: (Data) -> Bool) -> Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let descriptor = descriptors[fd] else { return -9 }
+        guard descriptor.readable else { return -9 }
+        guard !descriptor.isDirectory, let handle = descriptor.handle else { return -21 }
+        guard count <= 1_048_576, count <= UInt64(Int.max) else { return -22 }
+        if count == 0 { return 0 }
+
+        let originalOffset = handle.offsetInFile
+        do {
+            let data = try handle.read(upToCount: Int(count)) ?? Data()
+            guard data.isEmpty || writeGuest(data) else {
+                do {
+                    try handle.seek(toOffset: originalOffset)
+                } catch {
+                    return -5
+                }
+                return -14
+            }
+            return Int64(data.count)
+        } catch {
+            return -5
+        }
+    }
+
+    /// Validates the guest descriptor before consulting guest memory, preserving
+    /// EBADF/EISDIR precedence over EFAULT.
+    func writeFromGuest(fd: UInt64, count: UInt64,
+                        readGuest: (Int) -> Data?) -> Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let descriptor = descriptors[fd] else { return -9 }
+        guard descriptor.writable else { return -9 }
+        guard !descriptor.isDirectory, let handle = descriptor.handle else { return -21 }
+        guard count <= 1_048_576, count <= UInt64(Int.max) else { return -22 }
+        if count == 0 { return 0 }
+        guard let data = readGuest(Int(count)), data.count == Int(count) else { return -14 }
+        do {
+            if descriptor.append { _ = try handle.seekToEnd() }
+            try handle.write(contentsOf: data)
+            return Int64(data.count)
+        } catch {
+            return -5
+        }
+    }
+
     func close(fd: UInt64) -> Int64 {
         lock.lock()
         guard let descriptor = descriptors.removeValue(forKey: fd) else {
