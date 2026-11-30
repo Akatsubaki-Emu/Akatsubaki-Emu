@@ -3,6 +3,12 @@
 <div align="center">
    <img width="217" height="217" src="./screenshots/akatsubaki-emu_icon.png" alt="Logo">
 </div>
+<div align="center">
+  <h1><b>Akatsubaki-Emu</b></h1>
+  <p><i>A windows emulator launcher that runs windows games without actually installing them! </i></p>
+</div>
+
+
 
 > **DISCLAIMER !**
 >
