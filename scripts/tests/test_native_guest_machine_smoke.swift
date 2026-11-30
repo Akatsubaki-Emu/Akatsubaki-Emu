@@ -100,6 +100,54 @@ struct NativeGuestMachineSmoke {
         )
     }
 
+    private static func testBuiltInLinuxRuntimeSelfTest() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KenranButoBuiltInSmoke-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let executable = directory.appendingPathComponent("kenran-buto-runtime-smoke.elf")
+        try LinuxRuntimeSmokeGuest.makeELF().write(to: executable, options: .atomic)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: 0o755)],
+            ofItemAtPath: executable.path
+        )
+
+        let capture = LogCapture()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .emulationLogDidWrite,
+            object: EmulationLog.shared,
+            queue: nil
+        ) { notification in
+            if let message = notification.userInfo?["message"] as? String {
+                capture.append(message)
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let configuration = VMConfiguration(architecture: .x86_64, memoryMB: 256)
+        let machine = GuestMachine(
+            configuration: configuration,
+            memorySize: UInt64(64 * 1024 * 1024)
+        )
+        precondition(machine.memory.isAvailable, "Built-in smoke GuestMemory initialization failed")
+        let image = try machine.loadELFImage(
+            at: executable,
+            arguments: [executable.lastPathComponent],
+            environment: ["PATH": "/bin"],
+            workingDirectory: directory
+        )
+        precondition(image.entryPoint == 0x401000, "Built-in Linux smoke guest entry point changed")
+        let exit = try runToExit(machine)
+        precondition(exit == .exited(0), "Built-in Linux runtime self-test guest did not exit successfully")
+        precondition(capture.guestStdout() == "Linuxx86_64KENRAN_BUTO_RUNTIME_OK\n",
+                     "Built-in Linux runtime self-test output did not match its expected syscall results")
+        machine.stop()
+        precondition(machine.memory.allocatedPageCount == 0,
+                     "Built-in Linux runtime self-test did not release guest memory after exit")
+        print("Built-in iOS Linux runtime self-test ELF executed through GuestMachine: uname, write, exit and cleanup passed")
+    }
+
     static func main() throws {
         guard CommandLine.arguments.count == 4 else {
             throw NSError(domain: "NativeGuestMachineSmoke", code: 1,
@@ -439,5 +487,6 @@ struct NativeGuestMachineSmoke {
         print("C-backed GuestMachine opened, read and closed a sandboxed guest file; traversal and symlink escapes were rejected")
         print("C-backed GuestMachine paused and resumed blocked read(0) without delivering EINTR")
         print("C-backed GuestMachine loaded, ran twice, captured stdout and released guest pages")
+        try testBuiltInLinuxRuntimeSelfTest()
     }
 }

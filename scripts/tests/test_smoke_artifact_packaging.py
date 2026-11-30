@@ -14,6 +14,26 @@ class SmokeArtifactPackagingTests(unittest.TestCase):
         self.assertIn('shasum -a 256 "$DIST/hybrid_xchg_smoke.elf"', workflow)
         self.assertIn("Smoke guest expected output: KENRAN_BUTO_XCHG_OK", workflow)
 
+    def test_ios_library_exposes_and_executes_the_built_in_linux_runtime_self_test(self):
+        library = (ROOT / "iSteam" / "LibraryViewController.swift").read_text(encoding="utf-8")
+        guest = (ROOT / "src" / "Runtime" / "LinuxProcessStackBuilder.swift").read_text(encoding="utf-8")
+        console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
+        native = (ROOT / "scripts" / "tests" / "test_native_guest_machine_smoke.swift").read_text(encoding="utf-8")
+
+        for token in (
+            "Run Linux Runtime Self-Test",
+            "runLinuxRuntimeSelfTest()",
+            "LinuxRuntimeSmokeGuest.makeELF()",
+            "ConsoleViewController(game: game)",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, library)
+        self.assertIn("KENRAN_BUTO_RUNTIME_OK", guest)
+        self.assertIn("GameLauncher.shared.launch(", console)
+        self.assertIn("Linux static ELF bring-up is supported", console)
+        self.assertIn("testBuiltInLinuxRuntimeSelfTest()", native)
+        self.assertIn('capture.guestStdout() == "Linuxx86_64KENRAN_BUTO_RUNTIME_OK\\n"', native)
+
     def test_core_only_documentation_matches_guest_artifact(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         docs = DOCS.read_text(encoding="utf-8")
