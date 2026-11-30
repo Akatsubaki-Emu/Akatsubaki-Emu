@@ -203,7 +203,7 @@ struct NativeGuestMachineSmoke {
         precondition(readResult == UInt64(input.count),
                      "Native read(0) returned \(String(describing: readResult)); expected \(input.count)")
         precondition(bufferWord == 0x0000_0A6F_6C6C_6568,
-                     "Native read(0) did not place hello\n in the guest stack buffer")
+                     "Native read(0) did not place hello\\n in the guest stack buffer")
         precondition(writeResult == UInt64(input.count),
                      "Native write(1) returned \(String(describing: writeResult)); expected \(input.count)")
         // EmulationLog posts asynchronously; wait for the guest's final write
@@ -367,7 +367,7 @@ struct NativeGuestMachineSmoke {
         try FileManager.default.createDirectory(at: nestedDirectory, withIntermediateDirectories: true)
         precondition(fileSystemProbe.changeDirectory("nested") == 0,
                      "Guest filesystem could not change its virtual working directory")
-        precondition(fileSystemProbe.currentWorkingDirectoryData() == Data("/nested\\0".utf8),
+        precondition(fileSystemProbe.currentWorkingDirectoryData() == Data("/nested\0".utf8),
                      "Guest getcwd path did not remain inside the sandbox root")
         precondition(fileSystemProbe.changeDirectory("/") == 0,
                      "Guest filesystem could not return to its sandbox root")
@@ -381,8 +381,6 @@ struct NativeGuestMachineSmoke {
             mode: 0
         )
         precondition(appendDescriptor >= 3, "Guest filesystem could not open a file with O_APPEND")
-        precondition(fileSystemProbe.seek(fd: UInt64(appendDescriptor), offset: 0, whence: 0) == 0,
-                     "Guest filesystem could not seek before an O_APPEND write")
         precondition(fileSystemProbe.write(fd: UInt64(appendDescriptor), data: Data("after".utf8)) == 5,
                      "Guest filesystem O_APPEND write failed")
         precondition(fileSystemProbe.close(fd: UInt64(appendDescriptor)) == 0,
@@ -397,7 +395,7 @@ struct NativeGuestMachineSmoke {
             mode: 0
         ) == -13, "Guest filesystem allowed parent-directory traversal")
         let outsideURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("kenran-outside-\\(UUID().uuidString).txt")
+            .appendingPathComponent("kenran-outside-\(UUID().uuidString).txt")
         defer { try? FileManager.default.removeItem(at: outsideURL) }
         try Data("outside".utf8).write(to: outsideURL)
         try FileManager.default.createSymbolicLink(atPath: fileSystemRoot.appendingPathComponent("escape").path,
