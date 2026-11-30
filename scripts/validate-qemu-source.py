@@ -1916,17 +1916,23 @@ aot_test_flag_imports = aot_workflow.count("-Xcc -DKENRAN_BUTO_AOT_TESTS")
 guest_memory_import_step = aot_workflow.split(
     "- name: Compile and test production Swift/C++ guest-memory C ABI", 1
 )[-1].split("\n      - name:", 1)[0]
+fileio_test_step = aot_workflow.split(
+    "- name: Compile and test Linux file-I/O syscall transactions", 1
+)[-1].split("\n      - name:", 1)[0]
 if (
-    swift_clang_imports != 4
+    swift_clang_imports != 5
     or aot_test_flag_imports != 3
     or "-Xcc -DKENRAN_BUTO_AOT_TESTS" in guest_memory_import_step
     or "-DKENRAN_BUTO_AOT_TESTS=1" in guest_memory_import_step
+    or "-D ISTEAM_GUEST_MEMORY_TESTING=1" not in fileio_test_step
+    or "scripts/tests/test_linux_fileio_transactions.swift" not in fileio_test_step
+    or "-Xcc -DKENRAN_BUTO_AOT_TESTS" in fileio_test_step
 ):
     print(
-        "AOT workflow must flag the three bridge/JIT imports only; the production "
-        f"guest-memory import must remain unflagged (flags={aot_test_flag_imports}, "
-        f"bridge_imports={swift_clang_imports - 1}, guest_memory_imports=1, "
-        f"total={swift_clang_imports})",
+        "AOT workflow must flag the three bridge/JIT imports only, keep the production "
+        "guest-memory import unflagged, and isolate the file-I/O allocation-failure "
+        f"test (flags={aot_test_flag_imports}, bridge_imports=3, guest_memory_imports=1, "
+        f"fileio_test_imports=1, total={swift_clang_imports})",
         file=sys.stderr,
     )
     failed = True
