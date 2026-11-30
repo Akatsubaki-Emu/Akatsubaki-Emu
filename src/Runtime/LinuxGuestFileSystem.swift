@@ -83,7 +83,7 @@ final class LinuxGuestFileSystem {
 
         let fileManager = FileManager.default
         if Self.isSymbolicLink(url) { return -40 }
-        var isDirectory = false
+        var isDirectory = ObjCBool(false)
         var exists = fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory)
 
         let create = flags & 0x40 != 0
@@ -106,12 +106,12 @@ final class LinuxGuestFileSystem {
         }
 
         guard exists else { return -2 }
-        if requireDirectory && !isDirectory { return -20 }
-        if isDirectory && accessMode != 0 { return -21 }
+        if requireDirectory && !isDirectory.boolValue { return -20 }
+        if isDirectory.boolValue && accessMode != 0 { return -21 }
         if truncate && accessMode == 0 { return -22 }
 
         var handle: FileHandle?
-        if !isDirectory {
+        if !isDirectory.boolValue {
             do {
                 switch accessMode {
                 case 0: handle = try FileHandle(forReadingFrom: url)
@@ -139,7 +139,7 @@ final class LinuxGuestFileSystem {
             readable: accessMode == 0 || accessMode == 2,
             writable: accessMode == 1 || accessMode == 2,
             append: append,
-            isDirectory: isDirectory
+            isDirectory: isDirectory.boolValue
         )
         return Int64(guestDescriptor)
     }
@@ -530,8 +530,8 @@ final class LinuxGuestFileSystem {
     }
 
     private static func isDirectory(_ url: URL) -> Bool {
-        var isDirectory = false
-        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory
+        var isDirectory = ObjCBool(false)
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
     private static func isSymbolicLink(_ url: URL) -> Bool {
