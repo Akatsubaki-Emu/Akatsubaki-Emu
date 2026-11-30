@@ -11,11 +11,11 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
     def test_main_build_publishes_diagnostic_prerelease_without_serializing_builds(self):
         workflow = WORKFLOW.read_text()
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("runs-on: xcode-27", workflow)
+        self.assertIn("runs-on: macos-26", workflow)
         self.assertNotIn("if: github.ref == 'refs/heads/main'", workflow)
         self.assertIn("Require main branch", workflow)
         self.assertIn('if [ "$GITHUB_REF" != "refs/heads/main" ]; then', workflow)
-        self.assertIn("Xcode 27.1 or newer is required", workflow)
+        self.assertIn("Xcode 26.0 or newer is required", workflow)
         self.assertIn("CODE_SIGNING_ALLOWED=NO", workflow)
         self.assertIn('MARKETING_VERSION="${{ steps.release-meta.outputs.version }}"', workflow)
         self.assertIn('CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"', workflow)
