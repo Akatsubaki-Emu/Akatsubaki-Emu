@@ -361,7 +361,7 @@ jobs:
           print(f"Xcode TCI source/object pairs: {counts.get('TCI', 0)}")
           print(f"Complete Xcode inventory: {complete}")
           with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"complete={'true' if complete else 'false'}\\n")
+              output.write("complete=" + ("true" if complete else "false") + chr(10))
           if not complete and __import__("os").environ.get("QEMU_GPL_APPROVED") == "true":
               raise SystemExit("Refusing QEMU runtime approval: both JIT and TCI require verified Xcode source/object coverage.")
           PY
