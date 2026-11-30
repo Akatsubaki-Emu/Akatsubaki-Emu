@@ -1021,6 +1021,43 @@ final class X86_64Interpreter: GuestCPUBackend {
                     registers[3] = UInt64(ebx)
                     registers[1] = UInt64(ecx)
                     registers[2] = UInt64(edx)
+                } else if (0x40...0x4F).contains(second) {
+                    // CMOVcc reads its source even when the condition is false; a
+                    // memory source may still fault. Honour 16/32/64-bit operand sizes.
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    let width64 = rex & 0x08 != 0
+                    let width16 = operandSizeOverride && !width64
+                    let source: UInt64?
+                    if width64 {
+                        source = readOperand(decoded.operand, width64: true)
+                    } else if width16 {
+                        source = readWordOperand(decoded.operand).map { UInt64($0) }
+                    } else {
+                        source = readOperand(decoded.operand, width64: false)
+                    }
+                    guard let source else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    if X86_64ALU.condition(second & 0x0F, flags: flags) {
+                        if width64 {
+                            registers[decoded.reg] = source
+                        } else if width16 {
+                            registers[decoded.reg] = (registers[decoded.reg] & ~UInt64(0xFFFF)) | (source & 0xFFFF)
+                        } else {
+                            registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: source))
+                        }
+                    }
+                } else if (0x90...0x9F).contains(second) {
+                    // SETcc writes one byte and preserves legacy AH/BH/CH/DH selection.
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    let value: UInt8 = X86_64ALU.condition(second & 0x0F, flags: flags) ? 1 : 0
+                    if !writeByteOperand(value, to: decoded.operand, modrm: modrm, rex: rex) {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
                 } else if second >= 0xC8 && second <= 0xCF {
                     // BSWAP is flag-neutral; REX.B selects r8-r15 and REX.W selects 64-bit width.
                     let register = Int(second - 0xC8) | ((rex & 0x01) != 0 ? 8 : 0)
