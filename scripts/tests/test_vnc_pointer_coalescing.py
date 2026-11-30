@@ -26,7 +26,7 @@ class VNCPointerCoalescingTests(unittest.TestCase):
     def test_cancelled_reader_cannot_install_connection_after_stop(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / "src" / "QEMU" / "QEMUVNCClient.swift").read_text(encoding="utf-8")
-        start = source.split("func start(port:", 1)[1].split("func stop()", 1)[0]
+        start = source.split("func start(socketPath:", 1)[1].split("func stop()", 1)[0]
         self.assertIn("let installed = self.withStateLock", start)
         self.assertIn("guard !Task.isCancelled, self.sessionGeneration == generation else { return false }", start)
         self.assertIn("self.connection = candidate", start)
@@ -48,7 +48,7 @@ class VNCPointerCoalescingTests(unittest.TestCase):
     def test_reconnect_does_not_publish_unhandshaken_or_stale_connection(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / "src" / "QEMU" / "QEMUVNCClient.swift").read_text(encoding="utf-8")
-        start = source.split("func start(port:", 1)[1].split("func stop()", 1)[0]
+        start = source.split("func start(socketPath:", 1)[1].split("func stop()", 1)[0]
         install = start.split("let installed = self.withStateLock", 1)[1].split("guard installed", 1)[0]
         self.assertIn("self.connected = false", install)
         self.assertIn("self.pointerSendBatch = nil", install)
