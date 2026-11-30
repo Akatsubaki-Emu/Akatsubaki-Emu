@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a static x86-64 Linux ELF that opens and reads a file in its guest working directory."""
+"""Build a static x86-64 Linux ELF that creates, writes and reads a sandboxed file."""
 from __future__ import annotations
 
 import argparse
@@ -10,14 +10,20 @@ BASE = 0x401000
 DATA = 0x402000
 PAGE = 0x1000
 PATH_OFFSET = 0
+EXPECTED_OFFSET = 0x80
 BUFFER_OFFSET = 0x100
 PATH = b"/sample.txt\0"
-BUFFER_SIZE = 128
 EXPECTED = b"KENRAN_BUTO_FILE_IO_OK\n"
+BUFFER_SIZE = len(EXPECTED)
 
 
 def mov_imm32(opcode: int, value: int) -> bytes:
     return bytes((opcode,)) + struct.pack("<I", value)
+
+
+def mov_rdi_at_fdcwd() -> bytes:
+    # movabs rdi, -100 (AT_FDCWD), preserving the signed 64-bit syscall argument.
+    return b"\x48\xBF" + struct.pack("<Q", (1 << 64) - 100)
 
 
 def lea_rsi_rip(code: bytearray, target: int) -> None:
@@ -29,24 +35,46 @@ def lea_rsi_rip(code: bytearray, target: int) -> None:
 
 def build_code() -> bytes:
     code = bytearray()
-    # openat(AT_FDCWD, "/sample.txt", O_RDONLY, 0)
+
+    # fd = openat(AT_FDCWD, "/sample.txt", O_WRONLY|O_CREAT|O_TRUNC, 0644)
     code += mov_imm32(0xB8, 257)
-    code += mov_imm32(0xBF, 0xFFFFFF9C)
+    code += mov_rdi_at_fdcwd()
+    lea_rsi_rip(code, DATA + PATH_OFFSET)
+    code += mov_imm32(0xBA, 0x241)
+    code += b"\x41\xBA" + struct.pack("<I", 0o644)
+    code += b"\x0F\x05"
+    code += b"\x48\x89\xC3"  # save returned guest fd in RBX
+
+    # write(fd, EXPECTED, sizeof(EXPECTED))
+    code += mov_imm32(0xB8, 1)
+    code += b"\x48\x89\xDF"  # RDI = RBX
+    lea_rsi_rip(code, DATA + EXPECTED_OFFSET)
+    code += mov_imm32(0xBA, len(EXPECTED))
+    code += b"\x0F\x05"
+
+    # close(fd)
+    code += mov_imm32(0xB8, 3)
+    code += b"\x48\x89\xDF"
+    code += b"\x0F\x05"
+
+    # fd = openat(AT_FDCWD, "/sample.txt", O_RDONLY, 0)
+    code += mov_imm32(0xB8, 257)
+    code += mov_rdi_at_fdcwd()
     lea_rsi_rip(code, DATA + PATH_OFFSET)
     code += mov_imm32(0xBA, 0)
     code += b"\x41\xBA\x00\x00\x00\x00"
     code += b"\x0F\x05"
-    code += b"\x48\x89\xC3"  # save returned guest fd in RBX
+    code += b"\x48\x89\xC3"
 
-    # read(fd, buffer, BUFFER_SIZE)
+    # count = read(fd, BUFFER, sizeof(EXPECTED))
     code += mov_imm32(0xB8, 0)
-    code += b"\x48\x89\xDF"  # RDI = RBX
+    code += b"\x48\x89\xDF"
     lea_rsi_rip(code, DATA + BUFFER_OFFSET)
     code += mov_imm32(0xBA, BUFFER_SIZE)
     code += b"\x0F\x05"
     code += b"\x48\x89\xC2"  # RDX = bytes read
 
-    # write(1, buffer, bytes_read)
+    # write(1, BUFFER, count)
     code += mov_imm32(0xB8, 1)
     code += mov_imm32(0xBF, 1)
     lea_rsi_rip(code, DATA + BUFFER_OFFSET)
@@ -68,6 +96,7 @@ def build_elf() -> bytes:
     text[:len(code)] = code
     data = bytearray(PAGE)
     data[PATH_OFFSET:PATH_OFFSET + len(PATH)] = PATH
+    data[EXPECTED_OFFSET:EXPECTED_OFFSET + len(EXPECTED)] = EXPECTED
 
     ident = b"\x7fELF" + bytes((2, 1, 1, 0, 0)) + bytes(7)
     ehdr = struct.pack("<16sHHIQQQIHHHHHH", ident, 2, 62, 1, BASE, 64, 0, 0, 64, 56, 2, 64, 0, 0)
