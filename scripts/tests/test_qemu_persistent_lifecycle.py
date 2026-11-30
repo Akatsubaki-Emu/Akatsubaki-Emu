@@ -36,7 +36,8 @@ class QEMUPersistentLifecycleTests(unittest.TestCase):
         docs = (root / "docs" / "HYBRID_RUNTIME_ARCHITECTURE.md").read_text(encoding="utf-8")
         native_test = (root / "scripts" / "tests" / "test_qemu_native_bridge.c").read_text(encoding="utf-8")
         self.assertIn('FileManager.default.temporaryDirectory.appendingPathComponent("q.sock").path', builder)
-        self.assertIn("guard QEMUCommandBuilder.qmpSocketPath.utf8.count < 104 else", runtime)
+        self.assertIn("guard QEMUCommandBuilder.qmpSocketPath.utf8.count < 104,", runtime)
+        self.assertIn("QEMUCommandBuilder.vncSocketPath.utf8.count < 104 else", runtime)
         self.assertIn("q.sock", docs)
         self.assertNotIn("/tmp/akatsubaki-qmp.sock", docs)
         self.assertIn("tooLongSocketPath", native_test)
@@ -77,7 +78,7 @@ class QEMUPersistentLifecycleTests(unittest.TestCase):
     def test_qmp_socket_path_failure_releases_scoped_resources(self):
         root = Path(__file__).resolve().parents[2]
         runtime = (root / "src" / "QEMU" / "QEMUNativeRuntime.swift").read_text(encoding="utf-8")
-        guard = runtime.split("guard QEMUCommandBuilder.qmpSocketPath.utf8.count < 104 else {", 1)[1].split("let args =", 1)[0]
+        guard = runtime.split("guard QEMUCommandBuilder.qmpSocketPath.utf8.count < 104,", 1)[1].split("let args =", 1)[0]
         cleanup = "newlyScoped.forEach { $0.stopAccessingSecurityScopedResource() }"
         self.assertIn(cleanup, guard)
         self.assertLess(guard.index(cleanup), guard.index("throw RuntimeError.runtimeUnavailable"))
