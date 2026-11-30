@@ -856,6 +856,25 @@ struct LinuxSyscallDispatcherTests {
         precondition(fileAfterPrivateWrite == mmapData,
                      "MAP_PRIVATE writes must never modify the host file.")
 
+        // MAP_FIXED must replace an existing anonymous mapping, and legacy
+        // loader flags must not prevent a private file mapping from succeeding.
+        let fixedAnonymousMapping = dispatcher.dispatch(
+            number: 9, arguments: [0x230000, 8192, 3, 0x32, UInt64.max, 0]
+        )!
+        guard case .returned(let fixedAnonymousAddress) = fixedAnonymousMapping else { preconditionFailure() }
+        precondition(fixedAnonymousAddress == 0x230000)
+        precondition(memory.write(Data([0xAA]), offset: fixedAnonymousAddress))
+        let fixedPrivateFileMapping = dispatcher.dispatch(
+            number: 9, arguments: [fixedAnonymousAddress, 8192, 1, 0x1812, mappedFileDescriptor, 0]
+        )!
+        guard case .returned(let fixedPrivateFileAddress) = fixedPrivateFileMapping else { preconditionFailure() }
+        precondition(fixedPrivateFileAddress == fixedAnonymousAddress)
+        precondition(memory.read(offset: fixedPrivateFileAddress, length: mmapData.count) == mmapData)
+        precondition(memory.read(offset: fixedPrivateFileAddress + 5000, length: 3192)
+                     == Data(repeating: 0, count: 3192))
+        precondition(!memory.write(Data([0xFF]), offset: fixedPrivateFileAddress),
+                     "The fixed file mapping must retain its requested read-only protection.")
+
         let sharedFileMapping = dispatcher.dispatch(
             number: 9, arguments: [0x210000, 4096, 1, 0x01, mappedFileDescriptor, 0]
         )!
