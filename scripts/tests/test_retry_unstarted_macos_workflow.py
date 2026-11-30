@@ -39,7 +39,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(job["runs-on"], "ubuntu-latest")
         self.assertEqual(
             job["if"],
-            "\${{ github.event.workflow_run.run_attempt < 5 }}",
+            "${{ github.event.workflow_run.run_attempt < 5 }}",
         )
 
     def test_only_unstarted_cancelled_macos_jobs_are_retried(self):
@@ -47,7 +47,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('.conclusion == "cancelled"', script)
         self.assertIn('((.steps // []) | length) == 0', script)
         self.assertIn('any(.labels[]?; test("^(macos|xcode)-"))', script)
-        self.assertIn('actions/jobs/\${job_id}/rerun', script)
+        self.assertIn('actions/jobs/${job_id}/rerun', script)
         self.assertNotIn("rerun-failed-jobs", script)
 
     def test_api_failures_are_retried(self):
@@ -59,3 +59,6 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_no_escaped_expressions_or_shell_variables(self):
+        self.assertNotIn("\\${", self.source)
