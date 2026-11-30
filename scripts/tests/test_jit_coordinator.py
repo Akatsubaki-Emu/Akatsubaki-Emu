@@ -172,6 +172,21 @@ class JITCoordinatorSourceTests(unittest.TestCase):
         self.assertIn("alert.dismiss(animated: false", dismiss)
         self.assertIn("dismissActiveAlert", show)
 
+
+    def test_pending_alert_presentations_are_invalidated_when_jit_completes_or_fails(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
+        show = source.split("private func show(", 1)[1]
+        complete = source.split("private func completeJITRequest()", 1)[1].split("private func failRequest", 1)[0]
+        failure = source.split("private func failRequest", 1)[1].split("private func dismissActiveAlert", 1)[0]
+        self.assertIn("private var alertPresentationGeneration: UInt64 = 0", source)
+        self.assertIn("let generation = alertPresentationGeneration", show)
+        self.assertIn("self.alertPresentationGeneration == generation", show)
+        self.assertLess(show.index("alertPresentationGeneration &+= 1"), show.index("dismissActiveAlert"))
+        self.assertIn("alertPresentationGeneration &+= 1", complete)
+        self.assertLess(complete.index("alertPresentationGeneration &+= 1"), complete.index("dismissActiveAlert"))
+        self.assertIn("alertPresentationGeneration &+= 1", failure)
+
     def test_jit_failure_callback_uses_fallback_without_a_duplicate_alert(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
