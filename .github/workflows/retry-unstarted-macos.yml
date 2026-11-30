@@ -1,0 +1,77 @@
+name: Retry unstarted hosted macOS jobs
+
+on:
+  workflow_run:
+    workflows:
+      - "Build Core-Only iOS IPA"
+      - "FEXCore iOS ARM64 build"
+      - "Build UTM iOS QEMU runtime (manual)"
+      - "Akatsubaki Emu Build & Release"
+      - "Akatsubaki Emu platform compile validation"
+      - "Kenran Butō AOT validation"
+      - "Akatsubaki Emu GitHub Actions validation"
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry-unstarted-macos:
+    if: \${{ github.event.workflow_run.run_attempt < 5 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retry only hosted macOS jobs cancelled before their first step
+        env:
+          GH_TOKEN: \${{ github.token }}
+          GH_REPO: \${{ github.repository }}
+          RUN_ID: \${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sleep 10
+
+          jobs_json=""
+          for attempt in 1 2 3; do
+            if jobs_json="$(gh api "repos/\${GH_REPO}/actions/runs/\${RUN_ID}/jobs?per_page=100")"; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo "Unable to inspect jobs for run \${RUN_ID} after retries." >&2
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+
+          mapfile -t job_ids < <(
+            jq -r '
+              .jobs[]
+              | select(
+                  .conclusion == "cancelled"
+                  and ((.steps // []) | length) == 0
+                  and any(.labels[]?; test("^(macos|xcode)-"))
+                )
+              | .id
+            ' <<< "$jobs_json"
+          )
+
+          if (( \${#job_ids[@]} == 0 )); then
+            echo "No hosted macOS jobs were cancelled before their first step."
+            exit 0
+          fi
+
+          for job_id in "\${job_ids[@]}"; do
+            for attempt in 1 2 3; do
+              if gh api --method POST "repos/\${GH_REPO}/actions/jobs/\${job_id}/rerun"; then
+                echo "Requested retry for unstarted hosted macOS job \${job_id}."
+                break
+              fi
+              if (( attempt == 3 )); then
+                echo "Unable to request retry for job \${job_id} after retries." >&2
+                exit 1
+              fi
+              sleep $((attempt * 15))
+            done
+          done
