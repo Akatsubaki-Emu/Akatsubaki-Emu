@@ -98,6 +98,7 @@ on:
       - "scripts/tests/test_native_guest_machine_smoke.swift"
       - "scripts/tests/NativeGuestMachine-Bridging-Header.h"
       - "scripts/tests/test_native_guest_machine_workflow.py"
+      - "scripts/tests/test_linux_fileio_transactions.swift"
       - "scripts/build_hybrid_runtime_smoke_elf.py"
       - "iSteam/NativeGuestMemory.cpp"
       - "iSteam/NativeGuestMemory.h"
