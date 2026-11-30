@@ -28,7 +28,7 @@ class QEMUObjectiveCCompileFlagTests(unittest.TestCase):
             "build libqemu-x86_64-softmmu.dylib.p/ui_spice-display-metal.m.o: objc_COMPILER ../ui/spice-display-metal.m\n"
             f"  FLAGS = -O2 {compile_flags}\n"
             "build libqemu-x86_64-softmmu.dylib: c_LINKER objects\n"
-            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a\n"
+            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-link.map\n"
         )
 
     def test_meson_patcher_adds_required_objc_flag_and_is_idempotent(self):
@@ -169,7 +169,7 @@ class QEMUObjectiveCCompileFlagTests(unittest.TestCase):
     def test_ninja_verifier_rejects_missing_metal_compile_edge(self):
         ninja = (
             "build libqemu-x86_64-softmmu.dylib: c_LINKER objects\n"
-            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a\n"
+            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-link.map\n"
         )
         with self.assertRaisesRegex(SystemExit, "no Metal Objective-C compile edge"):
             verify_qemu_meson_link.verify_link(
