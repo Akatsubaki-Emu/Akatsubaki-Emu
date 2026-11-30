@@ -866,6 +866,7 @@ struct LinuxSyscallDispatcherTests {
         )!
         guard case .returned(let statxInvalidSyncFlagsValue) = statxInvalidSyncFlags else { preconditionFailure() }
         precondition(statxInvalidSyncFlagsValue == UInt64(bitPattern: Int64(-22)))
+        writeStatPath("/sample.txt")
         let statxInvalidOutput = dispatcher.dispatch(
             number: 332, arguments: [atFDCWD, statPathAddress, 0, 0x7FF, memory.size - 128, 0]
         )!
