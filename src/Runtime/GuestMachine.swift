@@ -253,7 +253,8 @@ final class GuestMachine {
                 try cpu.reset(entryPoint: 0)
                 let image = try ELF64Loader().load(url, into: memory,
                                                    expectedArchitecture: configuration.architecture)
-                let stack = try LinuxProcessStackBuilder().build(
+                let stackBuilder = LinuxProcessStackBuilder()
+                let stack = try stackBuilder.build(
                     executablePath: url.path,
                     arguments: arguments,
                     environment: environment,
