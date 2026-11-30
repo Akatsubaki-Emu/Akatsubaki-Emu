@@ -61,4 +61,6 @@ class FEXCoreDualMapContractTests(unittest.TestCase):
     def test_manifest_does_not_claim_fexcore_is_app_integrated(self):
         self.assertIn("CONSUMER LINK PROBE PASSED; NOT LINKED INTO AKATSUBAKI EMU", self.build_script)
 
+
+if __name__ == "__main__":
     unittest.main()
