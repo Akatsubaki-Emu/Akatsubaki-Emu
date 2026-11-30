@@ -94,6 +94,15 @@ final class X86_64Interpreter: GuestCPUBackend {
         registers[5] = 0
     }
 
+    func setInitialFSBase(_ pointer: UInt64) throws {
+        let maximumUserAddress: UInt64 = 0x0000_7FFF_FFFF_FFFF
+        guard pointer == 0 || (pointer <= maximumUserAddress && pointer < memory.size) else {
+            throw GuestEngineError.invalidState("The Linux initial FS base is outside the guest user address space.")
+        }
+        fsBase = pointer
+        gsBase = 0
+    }
+
     func registerValue(_ index: Int) -> UInt64? {
         registers.indices.contains(index) ? registers[index] : nil
     }
