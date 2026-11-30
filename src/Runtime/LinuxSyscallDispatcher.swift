@@ -516,8 +516,7 @@ final class LinuxSyscallDispatcher {
     private static let maximumVectorCount: UInt64 = 1024
     private static let maximumVectorBytes: UInt64 = 1_048_576
 
-    /// Implements the bounded stdout/stderr form of Linux writev. Guest file
-    /// descriptors are not exposed to the host filesystem by this runtime.
+    /// Parses the bounded guest iovec array shared by Linux readv and writev.
     private func parseVectorSegments(vectors: UInt64, count: UInt64)
         -> (error: UInt64?, segments: [(base: UInt64, length: Int)], total: UInt64) {
         guard count <= Self.maximumVectorCount else { return (errno(22), [], 0) }
