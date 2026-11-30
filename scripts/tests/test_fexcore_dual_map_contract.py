@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "iSteam" / "KenranButoAOTExecutableMemory.c"
+BUILD_SCRIPT = ROOT / "scripts" / "build_fexcore_ios.sh"
 
 
 def function_body(source, signature, next_signature):
@@ -16,6 +17,7 @@ class FEXCoreDualMapContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = SOURCE.read_text(encoding="utf-8")
+        cls.build_script = BUILD_SCRIPT.read_text(encoding="utf-8")
         cls.allocate = function_body(
             cls.source,
             "bool iSteamAOTExecutableMemoryAllocateDualMap(",
@@ -44,6 +46,19 @@ class FEXCoreDualMapContractTests(unittest.TestCase):
         self.assertNotIn("memset(", self.free)
         self.assertIn("mapped_size > AOT_TXM_ARENA_BYTES - offset", self.free)
 
+    def test_fexcore_build_defines_host_dual_map_and_links_consumer(self):
+        self.assertIn("-DENABLE_FEX_ALLOCATOR=OFF", self.build_script)
+        self.assertIn("#include <FEXCore/Utils/AllocatorHooks.h>", self.build_script)
+        self.assertIn("#include <FEXCore/Utils/DualMap.h>", self.build_script)
+        self.assertIn("namespace FEXCore::DualMap {\nint64_t WriteOffset = 0;", self.build_script)
+        self.assertIn("FEXCore::Allocator::mmap = &ProbeMmap;", self.build_script)
+        self.assertIn("FEXCore::Allocator::munmap = &ProbeMunmap;", self.build_script)
+        self.assertIn("FEXCore::Context::Context::CreateNewContext", self.build_script)
+        self.assertIn("-dynamiclib", self.build_script)
+        self.assertIn("-Wl,-undefined,error", self.build_script)
+        self.assertIn('xcrun vtool -show-build "$link_probe"', self.build_script)
 
-if __name__ == "__main__":
+    def test_manifest_does_not_claim_fexcore_is_app_integrated(self):
+        self.assertIn("CONSUMER LINK PROBE PASSED; NOT LINKED INTO AKATSUBAKI EMU", self.build_script)
+
     unittest.main()
