@@ -57,8 +57,6 @@ struct QEMUCommandBuilderBehaviorTests {
         let jitArguments = QEMUCommandBuilder(configuration: configuration(.jit)).arguments()
         precondition(accelArgument(jitArguments) == "tcg,tb-size=128,split-wx=on")
 
-        // Pause/resume retains QEMU while the app is open, but guest ACPI
-        // shutdown must let the native worker exit and run qemu_cleanup.
         // Both control sockets must remain inside this app's private temporary directory.
         precondition(QEMUCommandBuilder.qmpSocketPath ==
                      FileManager.default.temporaryDirectory.appendingPathComponent("q.sock").path)
