@@ -1,0 +1,130 @@
+import Foundation
+
+enum GuestEngineError: Error {
+    case invalidState(String)
+}
+
+@_silgen_name("isteam_guest_memory_set_allocation_failure_countdown")
+func setGuestMemoryAllocationFailureCountdown(_ countdown: Int64)
+
+@main
+struct LinuxFileIOTransactionTests {
+    private static func syscall(_ dispatcher: LinuxSyscallDispatcher,
+                                _ number: UInt64,
+                                _ arg0: UInt64 = 0,
+                                _ arg1: UInt64 = 0,
+                                _ arg2: UInt64 = 0,
+                                _ arg3: UInt64 = 0,
+                                _ arg4: UInt64 = 0,
+                                _ arg5: UInt64 = 0) -> Int64 {
+        guard case let .returned(value)? = dispatcher.dispatch(
+            number: number,
+            arguments: [arg0, arg1, arg2, arg3, arg4, arg5]
+        ) else {
+            preconditionFailure("Expected a returned Linux file-I/O syscall result.")
+        }
+        return Int64(bitPattern: value)
+    }
+
+    static func main() throws {
+        let page = GuestMemory.pageSize
+        let memory = GuestMemory(size: page * 8)
+        precondition(memory.isAvailable, "Guest memory allocation failed.")
+        precondition(memory.beginMapping(), "Guest permission map could not be enabled.")
+        for pageIndex in 0..<4 {
+            precondition(memory.map(offset: page * UInt64(pageIndex),
+                                    length: page,
+                                    permissions: 0x3),
+                         "Guest test page could not be mapped read/write.")
+        }
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KenranFileIO-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inputURL = root.appendingPathComponent("input.bin")
+        let outputURL = root.appendingPathComponent("output.bin")
+        try Data("ABCD".utf8).write(to: inputURL)
+
+        let dispatcher = LinuxSyscallDispatcher(memory: memory)
+        try dispatcher.configure(programBreak: page * 4, stackBase: page * 7)
+        try dispatcher.configureFileSystem(rootDirectory: root, workingDirectory: root)
+
+        let inputPath = Data("/input.bin\0".utf8)
+        let outputPath = Data("/output.bin\0".utf8)
+        precondition(memory.write(inputPath, offset: 0x100))
+        precondition(memory.write(outputPath, offset: 0x200))
+        let source = Data("DATA".utf8)
+        let sourceAddress = page * 3 + 0x100
+        precondition(memory.write(source, offset: sourceAddress))
+        precondition(memory.protect(offset: page * 3, length: page, permissions: 0x1),
+                     "Read-only source page could not be protected.")
+
+        let atFDCWD = UInt64(bitPattern: Int64(-100))
+        let inputFD = syscall(dispatcher, 257, atFDCWD, 0x100, 0, 0)
+        precondition(inputFD >= 3, "Guest openat could not open the input file.")
+
+        // Descriptor validation must win over an invalid guest buffer, including
+        // zero-length operations.
+        precondition(syscall(dispatcher, 0, 999, memory.size, 4) == -9,
+                     "read must return EBADF before inspecting an invalid buffer.")
+        precondition(syscall(dispatcher, 1, 999, memory.size, 4) == -9,
+                     "write must return EBADF before inspecting an invalid buffer.")
+        precondition(syscall(dispatcher, 0, 999, memory.size, 0) == -9,
+                     "zero-length read must still validate the descriptor.")
+        precondition(syscall(dispatcher, 1, 999, memory.size, 0) == -9,
+                     "zero-length write must still validate the descriptor.")
+
+        // A read-only destination must fail without consuming file bytes.
+        let readOnlyDestination = page + 0x100
+        precondition(memory.protect(offset: page, length: page, permissions: 0x1))
+        precondition(!memory.canWrite(offset: readOnlyDestination, length: 4))
+        precondition(syscall(dispatcher, 0, UInt64(inputFD),
+                             readOnlyDestination, 4) == -14,
+                     "read into a read-only guest page must return EFAULT.")
+        precondition(memory.protect(offset: page, length: page, permissions: 0x3))
+
+        // The destination crosses two writable guest pages with no backing pages.
+        // Fail the second allocation after the host read, then verify that the
+        // filesystem transaction restored its original file offset.
+        let destination = page * 2 - 2
+        precondition(memory.canWrite(offset: destination, length: 4))
+        precondition(memory.allocatedPageCount == 2,
+                     "Only the pathname and source pages should have backing storage.")
+        setGuestMemoryAllocationFailureCountdown(1)
+        let allocationFailureRead = syscall(dispatcher, 0, UInt64(inputFD),
+                                            destination, 4)
+        setGuestMemoryAllocationFailureCountdown(-1)
+        precondition(allocationFailureRead == -14,
+                     "A guest backing-page allocation failure must return EFAULT.")
+        precondition(memory.read(offset: destination, length: 4) == Data(repeating: 0, count: 4),
+                     "A failed cross-page guest write must not expose partial bytes.")
+        precondition(memory.allocatedPageCount == 3,
+                     "The failed write should allocate only the first backing page.")
+
+        let retryRead = syscall(dispatcher, 0, UInt64(inputFD), destination, 4)
+        precondition(retryRead == 4,
+                     "A failed guest-memory copy must not consume the host file offset.")
+        precondition(memory.read(offset: destination, length: 4) == Data("ABCD".utf8),
+                     "Retry must receive the original input bytes.")
+
+        // A valid output descriptor must return EFAULT for an invalid guest
+        // source, and then accept a valid read-only source buffer.
+        let outputFD = syscall(dispatcher, 257, atFDCWD, 0x200, 0x241, 0o644)
+        precondition(outputFD >= 3, "Guest openat could not create the output file.")
+        precondition(syscall(dispatcher, 1, UInt64(outputFD), memory.size, 4) == -14,
+                     "A valid write descriptor with an invalid guest source must return EFAULT.")
+        precondition(try Data(contentsOf: outputURL).isEmpty,
+                     "A failed guest-source read must not write host file bytes.")
+        precondition(syscall(dispatcher, 1, UInt64(outputFD), sourceAddress, 4) == 4,
+                     "A valid read-only guest source must be writable to the file.")
+        precondition(syscall(dispatcher, 1, UInt64(outputFD), memory.size, 0) == 0,
+                     "A zero-length write to a valid descriptor must succeed.")
+        precondition(syscall(dispatcher, 3, UInt64(inputFD)) == 0)
+        precondition(syscall(dispatcher, 3, UInt64(outputFD)) == 0)
+        precondition(try Data(contentsOf: outputURL) == source,
+                     "The output file must contain exactly the guest source bytes.")
+
+        print("Linux guest file-I/O descriptor ordering, invalid-buffer rollback and allocation-failure offset preservation passed.")
+    }
+}
