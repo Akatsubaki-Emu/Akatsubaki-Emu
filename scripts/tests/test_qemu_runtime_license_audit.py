@@ -580,7 +580,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
 
             # A correctly hashed map without an Object files table must still fail closed.
             jit_map = package / "QEMU" / "JIT" / "qemu-link.map"
-            jit_map.write_text("# Object files:\\n# Sections:\\n", encoding="utf-8")
+            jit_map.write_text("# Object files:\n# Sections:\n", encoding="utf-8")
             jit_digest = hashlib.sha256(jit_map.read_bytes()).hexdigest()
             (package / "QEMU" / "JIT" / "qemu-link-map.sha256").write_text(
                 jit_digest + chr(10), encoding="utf-8"
@@ -588,7 +588,8 @@ class QEMULicenseAuditTests(unittest.TestCase):
             empty_table = build_report(utm, package, root / "empty-object-table-audit")
             self.assertFalse(empty_table["qemu_link_map_inventory_complete"])
             self.assertTrue(empty_table["qemu_link_map_inventory"]["JIT"]["sha256_matches"])
-            self.assertFalse(empty_table["qemu_link_map_inventory"]["JIT"]["object_table_found"])
+            self.assertTrue(empty_table["qemu_link_map_inventory"]["JIT"]["object_table_found"])
+            self.assertEqual(empty_table["qemu_link_map_inventory"]["JIT"]["object_count"], 0)
 
             (package / "QEMU" / "TCI" / "qemu-link.map").write_text("tampered", encoding="utf-8")
             tampered = build_report(utm, package, root / "tampered-audit")
