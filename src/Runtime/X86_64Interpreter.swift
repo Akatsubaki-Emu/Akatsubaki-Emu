@@ -1121,27 +1121,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                     registers[decoded.reg] = width64
                         ? result.value
                         : UInt64(UInt32(truncatingIfNeeded: result.value))
-                } else if second >= 0x40 && second <= 0x4F {
-                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
-                        return instructionFetchFailure(at: instructionAddress)
-                    }
-                    let width64 = rex & 0x08 != 0
-                    guard let source = readOperand(decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
-                    }
-                    if X86_64ALU.condition(second & 0x0F, flags: flags) {
-                        registers[decoded.reg] = width64
-                            ? source
-                            : UInt64(UInt32(truncatingIfNeeded: source))
-                    }
-                } else if second >= 0x90 && second <= 0x9F {
-                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
-                        return instructionFetchFailure(at: instructionAddress)
-                    }
-                    let value: UInt8 = X86_64ALU.condition(second & 0x0F, flags: flags) ? 1 : 0
-                    guard writeByteOperand(value, to: decoded.operand, modrm: modrm, rex: rex) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
-                    }
                 } else if second == 0x1F {
                     guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                     guard ((modrm >> 3) & 7) == 0 else {
