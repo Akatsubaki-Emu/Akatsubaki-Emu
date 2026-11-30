@@ -343,8 +343,31 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Enforce complete JIT and TCI Xcode source inventory
+        id: xcode-inventory
+        shell: bash
+        env:
+          QEMU_GPL_APPROVED: ${{ vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("build/qemu-license-review/license-manifest.json").read_text(encoding="utf-8"))
+          counts = manifest.get("xcode_build_mode_source_counts", {})
+          complete = manifest.get("xcode_inventory_complete") is True
+          complete = complete and counts.get("JIT", 0) > 0 and counts.get("TCI", 0) > 0
+          print(f"Xcode JIT source/object pairs: {counts.get('JIT', 0)}")
+          print(f"Xcode TCI source/object pairs: {counts.get('TCI', 0)}")
+          print(f"Complete Xcode inventory: {complete}")
+          with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"complete={'true' if complete else 'false'}\\n")
+          if not complete and __import__("os").environ.get("QEMU_GPL_APPROVED") == "true":
+              raise SystemExit("Refusing QEMU runtime approval: both JIT and TCI require verified Xcode source/object coverage.")
+          PY
+
       - name: Upload verified QEMU runtime artifact
-        if: steps.freshness.outputs.build == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'
+        if: steps.freshness.outputs.build == 'true' && steps.xcode-inventory.outputs.complete == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
