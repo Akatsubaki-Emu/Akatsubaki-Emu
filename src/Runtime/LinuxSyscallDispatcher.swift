@@ -223,6 +223,10 @@ final class LinuxSyscallDispatcher {
         standardInputCondition.lock()
         while standardInputBuffer.isEmpty && !standardInputClosed &&
               !standardInputInterrupted && !standardInputPauseRequested {
+            if standardDescriptorNonBlockingMask & 0x1 != 0 {
+                standardInputCondition.unlock()
+                return .returned(errno(11))
+            }
             standardInputCondition.wait()
         }
         if standardInputInterrupted {

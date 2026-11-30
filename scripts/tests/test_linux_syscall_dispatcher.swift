@@ -855,6 +855,12 @@ struct LinuxSyscallDispatcherTests {
         let stdinGetFL = dispatcher.dispatch(number: 72, arguments: [0, 3, 0, 0, 0, 0])!
         guard case .returned(let stdinGetFLValue) = stdinGetFL else { preconditionFailure() }
         precondition(stdinGetFLValue == 0x800)
+        let nonblockingStdinRead = dispatcher.dispatch(number: 0, arguments: [0, 0x3F3000, 1, 0, 0, 0])!
+        guard case .returned(let nonblockingStdinReadValue) = nonblockingStdinRead else { preconditionFailure() }
+        precondition(nonblockingStdinReadValue == UInt64(bitPattern: Int64(-11)))
+        let stdinClearFL = dispatcher.dispatch(number: 72, arguments: [0, 4, 0, 0, 0, 0])!
+        guard case .returned(let stdinClearFLValue) = stdinClearFL else { preconditionFailure() }
+        precondition(stdinClearFLValue == 0)
         let invalidStandardFcntl = dispatcher.dispatch(number: 72, arguments: [1, 999, 0, 0, 0, 0])!
         guard case .returned(let invalidStandardFcntlValue) = invalidStandardFcntl else { preconditionFailure() }
         precondition(invalidStandardFcntlValue == UInt64(bitPattern: Int64(-22)))
