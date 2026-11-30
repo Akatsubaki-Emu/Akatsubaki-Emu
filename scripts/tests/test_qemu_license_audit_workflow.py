@@ -22,6 +22,13 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
         self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", binary_upload)
 
+    def test_xcode_inventory_gate_requires_both_runtime_modes(self):
+        self.assertIn("id: xcode-inventory", self.workflow)
+        self.assertIn('counts.get("JIT", 0) > 0', self.workflow)
+        self.assertIn('counts.get("TCI", 0) > 0', self.workflow)
+        self.assertIn('"xcode_inventory_complete") is True', self.workflow)
+        self.assertIn("Refusing QEMU runtime approval", self.workflow)
+
     def test_workflow_tracks_audit_script(self):
         self.assertIn("scripts/audit_qemu_runtime_licenses.py", self.workflow)
 
@@ -39,7 +46,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "Upload verified QEMU runtime artifact", 1
         )[1]
         self.assertIn(
-            "if: steps.freshness.outputs.build == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
+            "if: steps.freshness.outputs.build == 'true' && steps.xcode-inventory.outputs.complete == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
             binary_upload,
         )
         # Stale runs still build and validate, but must not upload a stale
