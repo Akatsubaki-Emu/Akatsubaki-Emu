@@ -227,5 +227,28 @@ class JITCoordinatorSourceTests(unittest.TestCase):
         self.assertLess(failure.index("dismissActiveAlert"), failure.index("show(message, title: title)"))
         self.assertLess(failure.index("failure(message)"), failure.index("show(message, title: title)"))
 
+
+    def test_stikdebug_pairing_guidance_matches_ios_27_on_device_flow(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
+        guidance = source.split("private var stikDebugPairingInstructions: String", 1)[1].split(
+            "var isJITProtocolSupported", 1
+        )[0]
+        self.assertIn("if #available(iOS 27.0, *)", guidance)
+        self.assertIn("StikDebug 3.2.2 or newer", guidance)
+        self.assertIn("Settings > Pair a Device > Pair iPhone or iPad", guidance)
+        self.assertIn("if #available(iOS 26.0, *)", guidance)
+        self.assertIn("RPPairing file", guidance)
+        self.assertIn("Import a valid pairing file", guidance)
+
+        open_failure = source.split("UIApplication.shared.open(url, options: [:])", 1)[1].split(
+            "private func checkReadiness", 1
+        )[0]
+        readiness_timeout = source.split("private func checkReadiness", 1)[1].split(
+            "private func completeJITRequest", 1
+        )[0]
+        self.assertIn("stikDebugPairingInstructions", open_failure)
+        self.assertIn("stikDebugPairingInstructions", readiness_timeout)
+
 if __name__ == "__main__":
     unittest.main()

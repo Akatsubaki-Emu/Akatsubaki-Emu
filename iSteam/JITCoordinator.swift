@@ -53,6 +53,16 @@ final class JITCoordinator {
         return false
     }
 
+    private var stikDebugPairingInstructions: String {
+        if #available(iOS 27.0, *) {
+            return "StikDebug 3.2.2 or newer is required. In StikDebug, open Settings > Pair a Device > Pair iPhone or iPad to pair this device."
+        }
+        if #available(iOS 26.0, *) {
+            return "Use StikDebug 3.2.2 or newer and import a current RPPairing file for this device."
+        }
+        return "Import a valid pairing file for this device into StikDebug."
+    }
+
     var isJITProtocolSupported: Bool {
         #if os(iOS) && !targetEnvironment(simulator) && !targetEnvironment(macCatalyst)
         if #available(iOS 26.0, *) {
@@ -264,7 +274,7 @@ final class JITCoordinator {
         UIApplication.shared.open(url, options: [:]) { [weak self] opened in
             guard let self, self.isRequestInProgress, self.waitingForStikDebugReturn,
                   self.requestGeneration == generation, !opened else { return }
-            self.failRequest("StikDebug could not be opened. Install StikDebug, import this device's pairing file into it, and try again.", title: "StikDebug unavailable")
+            self.failRequest("StikDebug could not be opened. Install StikDebug. \(self.stikDebugPairingInstructions)", title: "StikDebug unavailable")
         }
     }
 
@@ -275,7 +285,7 @@ final class JITCoordinator {
             return
         }
         guard readinessChecksRemaining > 0 else {
-            failRequest("JIT was not confirmed. Check that LocalDevVPN has started, StikDebug has a valid pairing file, Developer Mode is enabled, and this app was signed with get-task-allow. If using LiveContainer, enable Use LiveContainer's Bundle ID. No emulation workload was started.", title: "JIT not confirmed")
+            failRequest("JIT was not confirmed. Check that LocalDevVPN has started, \(stikDebugPairingInstructions) Developer Mode is enabled, and this app was signed with get-task-allow. If using LiveContainer, enable Use LiveContainer's Bundle ID. No emulation workload was started.", title: "JIT not confirmed")
             return
         }
         guard UIApplication.shared.applicationState == .active else { return }
