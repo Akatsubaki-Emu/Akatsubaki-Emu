@@ -17,18 +17,18 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         report_upload = self.workflow.split(
             "Upload QEMU runtime license review report (metadata only)", 1
         )[1].split(
-            "      - name: Enforce complete JIT and TCI Xcode source inventory", 1
+            "      - name: Enforce complete JIT and TCI QEMU Meson source/object inventory", 1
         )[0]
         self.assertIn("path: build/qemu-license-review/", report_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
         self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", binary_upload)
 
-    def test_xcode_inventory_gate_requires_both_runtime_modes(self):
-        self.assertIn("id: xcode-inventory", self.workflow)
+    def test_qemu_meson_inventory_gate_requires_both_runtime_modes(self):
+        self.assertIn("id: qemu-meson-inventory", self.workflow)
         self.assertIn('counts.get("JIT", 0) > 0', self.workflow)
         self.assertIn('counts.get("TCI", 0) > 0', self.workflow)
-        self.assertIn('"xcode_inventory_complete") is True', self.workflow)
+        self.assertIn('"qemu_meson_inventory_complete") is True', self.workflow)
         self.assertIn("Refusing QEMU runtime approval", self.workflow)
 
     def test_workflow_tracks_audit_script(self):
@@ -47,7 +47,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "Upload verified QEMU runtime artifact", 1
         )[1]
         self.assertIn(
-            "if: steps.freshness.outputs.build == 'true' && steps.xcode-inventory.outputs.complete == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
+            "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
             binary_upload,
         )
         # Stale runs still build and validate, but must not upload a stale
