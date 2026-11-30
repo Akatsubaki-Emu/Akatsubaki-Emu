@@ -260,7 +260,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             // when the effective operand size is actually 16 bits.
             if operandSizeOverride && (rex & 0x08) == 0 {
                 let accumulatorNop = opcode == 0x90 && (rex & 0x01) == 0
-                guard opcode == 0x98 || opcode == 0x99 || accumulatorNop else {
+                guard opcode == 0x98 || opcode == 0x99 || accumulatorNop || opcode == 0x0F else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -941,6 +941,18 @@ final class X86_64Interpreter: GuestCPUBackend {
                 if takeBranch { rip = addSigned(Int8(bitPattern: raw), to: rip) }
             case 0x0F: // Two-byte opcode map
                 guard let second = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
+                if operandSizeOverride && (rex & 0x08) == 0 {
+                    let supports16BitPrefix =
+                        (second >= 0x40 && second <= 0x4F) ||
+                        (second >= 0x90 && second <= 0x9F) ||
+                        second == 0x1F || second == 0xA2 ||
+                        (second >= 0x80 && second <= 0x8F) ||
+                        (second >= 0xC8 && second <= 0xCF)
+                    guard supports16BitPrefix else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                }
                 if endbrPrefix {
                     guard second == 0x1E, rex == 0, activeSegmentBase == 0 else {
                         rip = instructionAddress
