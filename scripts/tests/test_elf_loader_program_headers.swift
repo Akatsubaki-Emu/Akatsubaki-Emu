@@ -130,6 +130,26 @@ struct ELFProgramHeaderTests {
         bytes[0x200] = 0xC3
         return Data(bytes)
     }
+    static func makeELFWithExtraProgramHeader(type: UInt32 = 7,
+                                                offset: UInt64 = 0x300,
+                                                address: UInt64 = 0x400300,
+                                                fileSize: UInt64 = 16,
+                                                memorySize: UInt64 = 32,
+                                                alignment: UInt64 = 16) -> Data {
+        var bytes = [UInt8](makeELF(phdrFileSize: 168, phdrMemorySize: 168))
+        put16(3, 56, &bytes)
+        let header = 64 + 2 * 56
+        put32(type, header, &bytes)
+        put32(4, header + 4, &bytes)
+        put64(offset, header + 8, &bytes)
+        put64(address, header + 16, &bytes)
+        put64(0, header + 24, &bytes)
+        put64(fileSize, header + 32, &bytes)
+        put64(memorySize, header + 40, &bytes)
+        put64(alignment, header + 48, &bytes)
+        for index in 0..<16 { bytes[0x300 + index] = UInt8(index + 1) }
+        return Data(bytes)
+    }
     static func load(_ data: Data) throws -> (ELF64Loader.Image, GuestMemory) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".elf")
         try data.write(to: url)
@@ -162,6 +182,33 @@ struct ELFProgramHeaderTests {
             _ = try load(makeELF(phdrMemorySize: 56))
             preconditionFailure("Truncated PT_PHDR memory size was accepted")
         } catch ELF64Loader.LoadError.invalidProgramHeaderTable {}
-        print("ELF PT_PHDR mapping and fallback tests passed")
+        // A static PT_TLS template may be present inside a mapped PT_LOAD segment.
+        let (withTLS, _) = try load(makeELFWithExtraProgramHeader())
+        precondition(withTLS.entryPoint == 0x400200)
+        let (bssTLS, _) = try load(makeELFWithExtraProgramHeader(fileSize: 0, memorySize: 32, alignment: 1))
+        precondition(bssTLS.entryPoint == 0x400200)
+
+        do {
+            _ = try load(makeELFWithExtraProgramHeader(alignment: 3))
+            preconditionFailure("A non-power-of-two PT_TLS alignment was accepted")
+        } catch ELF64Loader.LoadError.unsupportedDynamicImage {}
+        do {
+            _ = try load(makeELFWithExtraProgramHeader(address: 0x400301))
+            preconditionFailure("A non-congruent PT_TLS file/virtual address was accepted")
+        } catch ELF64Loader.LoadError.unsupportedDynamicImage {}
+        do {
+            _ = try load(makeELFWithExtraProgramHeader(address: 0x401000))
+            preconditionFailure("A PT_TLS template outside PT_LOAD was accepted")
+        } catch ELF64Loader.LoadError.unsupportedDynamicImage {}
+        do {
+            _ = try load(makeELFWithExtraProgramHeader(fileSize: 64, memorySize: 32))
+            preconditionFailure("A PT_TLS file size larger than its memory size was accepted")
+        } catch ELF64Loader.LoadError.unsupportedDynamicImage {}
+        do {
+            _ = try load(makeELFWithExtraProgramHeader(type: 3))
+            preconditionFailure("PT_INTERP was accepted by the static ELF loader")
+        } catch ELF64Loader.LoadError.unsupportedDynamicImage {}
+
+        print("ELF PT_PHDR mapping, PT_TLS metadata validation and fallback tests passed")
     }
 }
