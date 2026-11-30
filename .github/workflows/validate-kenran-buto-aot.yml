@@ -45,6 +45,7 @@ on:
       - "iSteam/NativeGuestMemory.cpp"
       - "iSteam/NativeGuestMemory.h"
       - "scripts/tests/test_guest_memory_cabi.swift"
+      - "scripts/tests/test_linux_fileio_transactions.swift"
       - "src/Runtime/ExecutionBackendRouter.swift"
       - "scripts/tests/test_execution_backend_router.swift"
       - ".github/workflows/build-core-only-ios.yml"
@@ -214,6 +215,25 @@ jobs:
             -Xlinker -lc++ \
             -o "$RUNNER_TEMP/test-guest-memory-cabi"
           "$RUNNER_TEMP/test-guest-memory-cabi"
+
+      - name: Compile and test Linux file-I/O syscall transactions
+        shell: bash
+        run: |
+          set -euo pipefail
+          clang++ -D ISTEAM_GUEST_MEMORY_TESTING=1 -std=c++17 -Wall -Wextra -Werror -pthread -I iSteam \
+            -c iSteam/NativeGuestMemory.cpp \
+            -o "$RUNNER_TEMP/native-guest-memory-fileio.o"
+          swiftc -parse-as-library -swift-version 5 \
+            -import-objc-header iSteam/NativeGuestMemory.h \
+            src/Core/EmulationLog.swift \
+            src/Runtime/GuestMemory.swift \
+            src/Runtime/LinuxGuestFileSystem.swift \
+            src/Runtime/LinuxSyscallDispatcher.swift \
+            scripts/tests/test_linux_fileio_transactions.swift \
+            "$RUNNER_TEMP/native-guest-memory-fileio.o" \
+            -Xlinker -lc++ \
+            -o "$RUNNER_TEMP/test-linux-fileio-transactions"
+          "$RUNNER_TEMP/test-linux-fileio-transactions"
 
       - name: Detect complete W^X executable-memory provider
         id: executable-memory-provider
