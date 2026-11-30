@@ -1913,10 +1913,20 @@ for token in ("KenranButoAOTExecutableMemory.c", "KenranButoAOTExecution.swift",
         failed = True
 swift_clang_imports = aot_workflow.count("-import-objc-header")
 aot_test_flag_imports = aot_workflow.count("-Xcc -DKENRAN_BUTO_AOT_TESTS")
-if swift_clang_imports < 2 or aot_test_flag_imports != swift_clang_imports:
+guest_memory_import_step = aot_workflow.split(
+    "- name: Compile and test production Swift/C++ guest-memory C ABI", 1
+)[-1].split("\n      - name:", 1)[0]
+if (
+    swift_clang_imports != 4
+    or aot_test_flag_imports != 3
+    or "-Xcc -DKENRAN_BUTO_AOT_TESTS" in guest_memory_import_step
+    or "-DKENRAN_BUTO_AOT_TESTS=1" in guest_memory_import_step
+):
     print(
-        "AOT workflow must forward KENRAN_BUTO_AOT_TESTS to every Swift Clang import "
-        f"({aot_test_flag_imports}/{swift_clang_imports})",
+        "AOT workflow must flag the three bridge/JIT imports only; the production "
+        f"guest-memory import must remain unflagged (flags={aot_test_flag_imports}, "
+        f"bridge_imports={swift_clang_imports - 1}, guest_memory_imports=1, "
+        f"total={swift_clang_imports})",
         file=sys.stderr,
     )
     failed = True
