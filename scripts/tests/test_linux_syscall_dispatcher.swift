@@ -167,6 +167,10 @@ final class GuestMemory {
         return true
     }
 
+    func canWrite(offset: UInt64, length: Int) -> Bool {
+        hasPermission(offset: offset, length: length, required: 0x2)
+    }
+
     func write(_ data: Data, offset: UInt64) -> Bool {
         guard hasPermission(offset: offset, length: data.count, required: 0x2) else { return false }
         bytes.replaceSubrange(Int(offset)..<Int(offset) + data.count, with: data)
