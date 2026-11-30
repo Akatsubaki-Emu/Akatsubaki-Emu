@@ -25,6 +25,19 @@ final class LinuxSyscallDispatcher {
     private var standardInputInterrupted = false
     private var standardInputPauseRequested = false
     private static let maximumStandardInputBytes = 65_536
+    private static let defaultLinuxTermios: Data = {
+        var data = Data()
+        for value: UInt32 in [0x500, 0x5, 0xBF, 0x8A3B] {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) { data.append(contentsOf: $0) }
+        }
+        data.append(0)
+        data.append(contentsOf: [3, 28, 127, 21, 4, 0, 1, 0, 17, 19, 26, 0, 18, 15, 23, 22, 0, 0, 0])
+        return data
+    }()
+
+    private var terminalWindowSize = Data([24, 0, 80, 0, 0, 0, 0, 0])
+    private var terminalAttributes = Self.defaultLinuxTermios
 
     init(memory: GuestMemory, log: EmulationLog = .shared) {
         self.memory = memory
@@ -91,8 +104,63 @@ final class LinuxSyscallDispatcher {
         standardInputClosed = false
         standardInputInterrupted = false
         standardInputPauseRequested = false
+        terminalWindowSize = Data([24, 0, 80, 0, 0, 0, 0, 0])
+        terminalAttributes = Self.defaultLinuxTermios
         standardInputCondition.broadcast()
         standardInputCondition.unlock()
+    }
+
+    private func writeIoctlData(_ data: Data, at address: UInt64) -> UInt64 {
+        guard memory.canWrite(offset: address, length: data.count),
+              memory.write(data, offset: address) else { return errno(14) }
+        return 0
+    }
+
+    /// Bounded Linux terminal/file ioctl support; host file descriptors never escape the sandbox.
+    private func ioctl(fd: UInt64, request: UInt64, argument: UInt64) -> UInt64 {
+        if fd > 2 {
+            guard request == 0x541B else {
+                let validation = fileSystem.availableBytes(fd: fd)
+                return validation < 0 ? UInt64(bitPattern: validation) : errno(25)
+            }
+            let available = fileSystem.availableBytes(fd: fd)
+            guard available >= 0 else { return UInt64(bitPattern: available) }
+            var value = UInt32(clamping: available).littleEndian
+            let data = withUnsafeBytes(of: &value) { Data($0) }
+            return writeIoctlData(data, at: argument)
+        }
+
+        guard !isStandardDescriptorClosed(fd) else { return errno(9) }
+        switch request {
+        case 0x5413: // TIOCGWINSZ
+            return writeIoctlData(terminalWindowSize, at: argument)
+        case 0x5414: // TIOCSWINSZ
+            guard let data = memory.read(offset: argument, length: 8) else { return errno(14) }
+            terminalWindowSize = data
+            return 0
+        case 0x541B: // FIONREAD
+            let available: Int
+            if fd == 0 {
+                standardInputCondition.lock()
+                available = standardInputBuffer.count
+                standardInputCondition.unlock()
+            } else {
+                available = 0
+            }
+            var value = UInt32(clamping: available).littleEndian
+            let data = withUnsafeBytes(of: &value) { Data($0) }
+            return writeIoctlData(data, at: argument)
+        case 0x5401: // TCGETS
+            return writeIoctlData(terminalAttributes, at: argument)
+        case 0x5402, 0x5403, 0x5404: // TCSETS, TCSETSW, TCSETSF
+            guard let data = memory.read(offset: argument, length: Self.defaultLinuxTermios.count) else {
+                return errno(14)
+            }
+            terminalAttributes = data
+            return 0
+        default:
+            return errno(25) // ENOTTY
+        }
     }
 
     /// Queue bytes for guest file descriptor 0 without allowing unbounded host memory growth.
@@ -276,6 +344,8 @@ final class LinuxSyscallDispatcher {
                     && self.memory.write(bytes, offset: arg1)
             }
             return .returned(UInt64(bitPattern: result))
+        case 16:
+            return .returned(ioctl(fd: arg0, request: arg1, argument: arg2))
         case 17:
             let result = fileSystem.readAtIntoGuest(fd: arg0, offset: Int64(bitPattern: arg3), count: arg2) { bytes in
                 self.memory.canWrite(offset: arg1, length: bytes.count)

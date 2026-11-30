@@ -187,6 +187,32 @@ struct LinuxFileIOTransactionTests {
         precondition(syscall(dispatcher, 72, 999, 999, 0) == -9,
                      "fcntl must validate the descriptor before rejecting a command.")
 
+        // ioctl exposes a bounded Linux terminal surface and regular-file FIONREAD.
+        precondition(syscall(dispatcher, 16, UInt64(inputFD), 0x541B, 0x900) == 0,
+                     "FIONREAD must report bytes remaining in a regular guest file.")
+        precondition(memory.read(offset: 0x900, length: 4) == Data([4, 0, 0, 0]),
+                     "FIONREAD must write a little-endian byte count.")
+        precondition(syscall(dispatcher, 16, 1, 0x5413, 0x900) == 0,
+                     "TIOCGWINSZ must return the default terminal dimensions.")
+        precondition(memory.read(offset: 0x900, length: 8) == Data([24, 0, 80, 0, 0, 0, 0, 0]),
+                     "The default terminal must be 24 rows by 80 columns.")
+        precondition(memory.write(Data([40, 0, 120, 0, 0, 0, 0, 0]), offset: 0xA00))
+        precondition(syscall(dispatcher, 16, 1, 0x5414, 0xA00) == 0,
+                     "TIOCSWINSZ must update the guest terminal dimensions.")
+        precondition(syscall(dispatcher, 16, 1, 0x5413, 0x900) == 0,
+                     "TIOCGWINSZ must return updated terminal dimensions.")
+        precondition(memory.read(offset: 0x900, length: 8) == Data([40, 0, 120, 0, 0, 0, 0, 0]))
+        precondition(syscall(dispatcher, 16, 1, 0x5401, 0x900) == 0,
+                     "TCGETS must expose the Linux termios ABI.")
+        precondition(memory.read(offset: 0x900, length: 36)?.count == 36,
+                     "TCGETS must write the 36-byte Linux x86-64 kernel termios structure.")
+        precondition(syscall(dispatcher, 16, 1, 0x5413, memory.size) == -14,
+                     "TIOCGWINSZ must report EFAULT for an invalid guest pointer.")
+        precondition(syscall(dispatcher, 16, 999, 0x5413, 0x900) == -9,
+                     "ioctl must validate a standard descriptor before the request.")
+        precondition(syscall(dispatcher, 16, 1, 0xDEADBEEF, 0x900) == -25,
+                     "Unknown terminal requests must report ENOTTY.")
+
         // readv scatters one file's bytes into multiple guest buffers.
         precondition(syscall(dispatcher, 8, UInt64(inputFD), 0, 0) == 0,
                      "The input descriptor must seek back to its start.")

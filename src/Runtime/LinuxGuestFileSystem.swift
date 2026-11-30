@@ -561,6 +561,19 @@ final class LinuxGuestFileSystem {
         }
     }
 
+    /// Returns bytes remaining in a regular guest file for Linux FIONREAD.
+    func availableBytes(fd: UInt64) -> Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let descriptor = descriptors[fd] else { return -9 }
+        guard !descriptor.isDirectory, let handle = descriptor.handle else { return -25 }
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: descriptor.url.path),
+              let size = (attributes[.size] as? NSNumber)?.uint64Value else { return -5 }
+        let offset = handle.offsetInFile
+        let remaining = size > offset ? size - offset : 0
+        return Int64(clamping: remaining)
+    }
+
     func close(fd: UInt64) -> Int64 {
         lock.lock()
         guard let descriptor = descriptors.removeValue(forKey: fd) else {
