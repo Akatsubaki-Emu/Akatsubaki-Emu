@@ -56,9 +56,9 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("sleep $((attempt * 10))", script)
         self.assertIn("sleep $((attempt * 15))", script)
 
+    def test_no_escaped_expressions_or_shell_variables(self):
+        self.assertNotIn("\\${", self.source)
+
 
 if __name__ == "__main__":
     unittest.main()
-
-    def test_no_escaped_expressions_or_shell_variables(self):
-        self.assertNotIn("\\${", self.source)
