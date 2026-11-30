@@ -171,15 +171,18 @@ def patch_script(source: str) -> str:
 
 def patch_build_utm_script(source: str) -> str:
     """Keep each Xcode archive's object/dependency files in a dedicated UTM-local tree."""
-    marker = 'xcodebuild archive -project'
-    replacement = 'xcodebuild archive -derivedDataPath "$OUTPUT-derived-data" -project'
-    if replacement in source:
-        if source.count(replacement) != 1:
+    marker = 'xcodebuild archive -archivePath "$OUTPUT"'
+    patched_command = 'xcodebuild archive -derivedDataPath "$OUTPUT-derived-data" -archivePath "$OUTPUT"'
+    if patched_command in source:
+        if source.count(patched_command) != 1:
             raise SystemExit("UTM build_utm.sh has duplicate dedicated DerivedData arguments")
         return source
     if source.count(marker) != 1:
         raise SystemExit("UTM build_utm.sh changed: cannot locate the Xcode archive command")
-    return source.replace(marker, replacement, 1)
+    archive_line = next(line for line in source.splitlines() if marker in line)
+    if "-derivedDataPath" in archive_line:
+        raise SystemExit("UTM build_utm.sh has an unrecognised DerivedData argument; review before patching")
+    return source.replace(marker, patched_command, 1)
 
 
 def main() -> None:
