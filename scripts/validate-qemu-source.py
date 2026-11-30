@@ -31,6 +31,10 @@ required = {
         "guard count <= 4096",
         "rectangleBytes <= Self.maxFramebufferBytes - updateBytes",
         "private var keyState = VNCKeyState()",
+        "func start(socketPath: String = QEMUCommandBuilder.vncSocketPath)",
+        "NWConnection(to: .unix(path: normalizedSocketPath), using: .tcp)",
+        "socketURL.path.utf8.count < 104",
+        "socketURL.deletingLastPathComponent().standardizedFileURL.path == temporaryDirectory.path",
         "keyState.setKey(keysym, source: source, isDown: down)",
         "sendKey(key, down: down, source: source + \":\" + name)",
         "keyState.setMovement(desiredMask, source: source)",
@@ -52,6 +56,12 @@ required = {
         "guard dx.isFinite, dy.isFinite",
         "let boundedX = max(-Float(framebufferWidth)",
         "let boundedY = max(-Float(framebufferHeight)",
+    ],
+    "scripts/tests/test_qemu_vnc_private_socket.py": [
+        "test_builder_uses_private_unix_socket",
+        "test_vnc_client_uses_network_unix_endpoint",
+        "test_runtime_cleans_and_checks_both_sockets",
+        "test_docs_describe_private_socket",
     ],
     "scripts/tests/test_vnc_pointer_coalescing.py": [
         "test_pointer_updates_coalesce_per_connection_on_ordered_send_queue",
@@ -668,7 +678,8 @@ required = {
     ],
     "src/QEMU/QEMUCommandBuilder.swift": [
         "firmwareVariables: URL? = nil",
-        "\"-vnc\", \"127.0.0.1:0\"",
+        "static let vncSocketPath = FileManager.default.temporaryDirectory.appendingPathComponent(\"v.sock\").path",
+        "\"-vnc\", \"unix:\\(Self.vncSocketPath)\"",
         "let gpu = configuration.bootWindows ? \"VGA\" : configuration.gpu.rawValue",
         "let networkDevice = configuration.bootWindows ? \"e1000e\" : \"virtio-net-pci\"",
         "\"-device\", \"ich9-ahci,id=sata0\"",
@@ -2017,7 +2028,7 @@ if "-no-shutdown" in qmp_builder:
     print("QEMU must exit on guest shutdown so qemu_cleanup can release file scopes", file=sys.stderr)
     failed = True
 for token in ("-qmp", "unix:\\(Self.qmpSocketPath),server=on,wait=off",
-              "static let qmpSocketPath"):
+              "static let qmpSocketPath", "static let vncSocketPath"):
     if token not in qmp_builder:
         print(f"QEMU command builder missing persistent-session option {token!r}", file=sys.stderr)
         failed = True
@@ -2050,6 +2061,7 @@ for token in ("guard candidate.stop() else", "if backend?.stop() ?? true", "QEMU
         failed = True
 qmp_command_tests = Path("scripts/tests/test_qemu_command_builder.swift").read_text(encoding="utf-8")
 if ("QEMUCommandBuilder.qmpSocketPath" not in qmp_command_tests
+        or "QEMUCommandBuilder.vncSocketPath" not in qmp_command_tests
         or "!requestedTCIArguments.contains(\"-no-shutdown\")" not in qmp_command_tests):
     print("QEMU command-line shutdown/cleanup regression is missing", file=sys.stderr)
     failed = True
@@ -2072,12 +2084,13 @@ for token in ("QMPServer", "qmp_test_server", "tooLongSocketPath",
 if 'FileManager.default.temporaryDirectory.appendingPathComponent("q.sock").path' not in qmp_builder:
     print("QEMU QMP socket must remain inside the app-container temporary directory", file=sys.stderr)
     failed = True
-if "guard QEMUCommandBuilder.qmpSocketPath.utf8.count < 104 else" not in qmp_runtime:
-    print("QEMU runtime is missing the Darwin AF_UNIX socket-path length guard", file=sys.stderr)
+if ("guard QEMUCommandBuilder.qmpSocketPath.utf8.count < 104," not in qmp_runtime
+        or "QEMUCommandBuilder.vncSocketPath.utf8.count < 104 else" not in qmp_runtime):
+    print("QEMU runtime is missing the Darwin AF_UNIX socket-path length guards", file=sys.stderr)
     failed = True
 qmp_docs = Path("docs/HYBRID_RUNTIME_ARCHITECTURE.md").read_text(encoding="utf-8")
-if "q.sock" not in qmp_docs or "/tmp/akatsubaki-qmp.sock" in qmp_docs:
-    print("Hybrid runtime documentation contains a stale or missing QMP socket path", file=sys.stderr)
+if "q.sock" not in qmp_docs or "v.sock" not in qmp_docs or "/tmp/akatsubaki-qmp.sock" in qmp_docs:
+    print("Hybrid runtime documentation contains stale or missing private QEMU socket paths", file=sys.stderr)
     failed = True
 xcode_guard_tests = Path("scripts/tests/test_source_validator.py").read_text(encoding="utf-8")
 for token in ("test_xcode_version_guard_uses_numeric_major_and_minor_semantics",

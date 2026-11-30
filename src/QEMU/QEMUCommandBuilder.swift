@@ -32,8 +32,9 @@ enum QEMUDiskImageFormat: String {
 }
 
 struct QEMUCommandBuilder {
-    // Keep the local QMP endpoint inside this app’s sandboxed temporary directory.
+    // Keep both local QEMU endpoints inside this app’s sandboxed temporary directory.
     static let qmpSocketPath = FileManager.default.temporaryDirectory.appendingPathComponent("q.sock").path
+    static let vncSocketPath = FileManager.default.temporaryDirectory.appendingPathComponent("v.sock").path
     let configuration: VMConfiguration
 
     func arguments(diskImage: URL? = nil, writableDiskImage: URL? = nil,
@@ -62,9 +63,9 @@ struct QEMUCommandBuilder {
                   "-device", "virtio-rng-pci"]
         args += ["-device", "qemu-xhci", "-device", "usb-kbd", "-device", "usb-tablet"]
 
-        // Expose the built-in QEMU VNC server on loopback only. QEMUVNCClient
-        // consumes raw framebuffer rectangles and routes keyboard/pointer events.
-        args += ["-vnc", "127.0.0.1:0"]
+        // Keep unauthenticated RFB inside the app's private container. The
+        // AF_UNIX listener avoids exposing a loopback TCP service to other apps.
+        args += ["-vnc", "unix:\(Self.vncSocketPath)"]
         if let firmware {
             args += ["-drive", "if=pflash,format=raw,readonly=on,file=\(Self.escapeDriveValue(firmware.path))"]
         }

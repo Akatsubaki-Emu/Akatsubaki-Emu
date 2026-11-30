@@ -54,6 +54,7 @@ final class QEMUNativeRuntime {
         scopedURLs.removeAll(keepingCapacity: false)
         retainedURLs.forEach { $0.stopAccessingSecurityScopedResource() }
         try? FileManager.default.removeItem(atPath: QEMUCommandBuilder.qmpSocketPath)
+        try? FileManager.default.removeItem(atPath: QEMUCommandBuilder.vncSocketPath)
         EmulationLog.shared.write(
             "QEMU native cleanup completed; released \(retainedURLs.count) security-scoped file access lease(s). "
             + "Relaunch Akatsubaki Emu before starting another guest."
@@ -206,15 +207,17 @@ final class QEMUNativeRuntime {
         }
 
         EmulationLog.shared.write("QEMU effective accelerator: \(requiresJIT ? "JIT" : "TCI")")
-        guard QEMUCommandBuilder.qmpSocketPath.utf8.count < 104 else {
+        guard QEMUCommandBuilder.qmpSocketPath.utf8.count < 104,
+              QEMUCommandBuilder.vncSocketPath.utf8.count < 104 else {
             // Release every security-scoped URL acquired above before this
             // early startup failure. They are not yet owned by scopedURLs.
             newlyScoped.forEach { $0.stopAccessingSecurityScopedResource() }
             throw RuntimeError.runtimeUnavailable(
-                "The app temporary directory produces a QMP socket path that exceeds the AF_UNIX sun_path limit."
+                "The app temporary directory produces a QMP or VNC socket path that exceeds the AF_UNIX sun_path limit."
             )
         }
         try? FileManager.default.removeItem(atPath: QEMUCommandBuilder.qmpSocketPath)
+        try? FileManager.default.removeItem(atPath: QEMUCommandBuilder.vncSocketPath)
         let args = QEMUCommandBuilder(configuration: effectiveConfiguration)
             .arguments(diskImage: diskImage, writableDiskImage: writableDiskImage,
                        firmware: selectedFirmware, firmwareVariables: selectedFirmwareVariables)

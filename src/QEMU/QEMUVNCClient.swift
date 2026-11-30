@@ -28,7 +28,7 @@ private final class QEMUOneShotCompletion: @unchecked Sendable {
     }
 }
 
-/// Minimal RFB 3.8 client for the loopback-only QEMU VNC server.
+/// Minimal RFB 3.8 client for QEMU's app-private Unix-domain VNC socket.
 /// This provides real guest pixels without requiring UTM's full SPICE renderer.
 /// It deliberately supports raw framebuffer rectangles only.
 final class QEMUVNCClient {
@@ -75,23 +75,27 @@ final class QEMUVNCClient {
     var onSessionGenerationChanged: ((UInt64) -> Void)?
     var onStatus: ((String) -> Void)?
 
-    func start(port: UInt16 = 5900) {
+    func start(socketPath: String = QEMUCommandBuilder.vncSocketPath) {
         stop()
         let generation = withStateLock {
             sessionGeneration &+= 1
             return sessionGeneration
         }
         onSessionGenerationChanged?(generation)
-        guard let endpointPort = NWEndpoint.Port(rawValue: port) else {
-            onStatus?("Invalid local VNC port.")
+        let socketURL = URL(fileURLWithPath: socketPath).standardizedFileURL
+        let temporaryDirectory = FileManager.default.temporaryDirectory.standardizedFileURL
+        guard socketURL.path.utf8.count < 104,
+              socketURL.deletingLastPathComponent().standardizedFileURL.path == temporaryDirectory.path else {
+            onStatus?("Invalid app-private VNC socket path.")
             return
         }
+        let normalizedSocketPath = socketURL.path
         readerTask = Task { [weak self] in
             guard let self else { return }
             var lastError: Error = ClientError.connection("QEMU VNC server did not start.")
             for attempt in 0..<120 {
                 if Task.isCancelled { return }
-                let candidate = NWConnection(host: "127.0.0.1", port: endpointPort, using: .tcp)
+                let candidate = NWConnection(to: .unix(path: normalizedSocketPath), using: .tcp)
                 let installed = self.withStateLock {
                     guard !Task.isCancelled, self.sessionGeneration == generation else { return false }
                     self.connection = candidate
@@ -122,7 +126,7 @@ final class QEMUVNCClient {
                         self.sessionGeneration == generation && self.connection === candidate && self.connected
                     }
                     guard publishConnectedStatus else { candidate.cancel(); return }
-                    self.onStatus?("Guest display connected • local VNC")
+                    self.onStatus?("Guest display connected • private VNC")
                     try await self.readServerMessages(candidate, generation: generation)
                     break
                 } catch {
@@ -360,7 +364,7 @@ final class QEMUVNCClient {
         }
         let methods = try await receiveExactly(count, from: connection)
         guard methods.contains(1) else {
-            throw ClientError.protocolError("QEMU VNC must be configured for no-authentication on loopback only.")
+            throw ClientError.protocolError("QEMU VNC must use no-authentication only on the app-private Unix socket.")
         }
         try await send(Data([1]), to: connection)
         let securityResult = try await receiveExactly(4, from: connection)
