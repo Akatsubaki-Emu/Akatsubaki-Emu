@@ -260,7 +260,9 @@ final class X86_64Interpreter: GuestCPUBackend {
             // when the effective operand size is actually 16 bits.
             if operandSizeOverride && (rex & 0x08) == 0 {
                 let accumulatorNop = opcode == 0x90 && (rex & 0x01) == 0
-                guard opcode == 0x98 || opcode == 0x99 || accumulatorNop || opcode == 0x0F else {
+                let accumulatorMoffs = (0xA0...0xA3).contains(opcode)
+                guard opcode == 0x98 || opcode == 0x99 || accumulatorNop
+                        || accumulatorMoffs || opcode == 0x0F else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -769,6 +771,55 @@ final class X86_64Interpreter: GuestCPUBackend {
                 if group != 7 && !writeByteOperand(UInt8(truncatingIfNeeded: result.value),
                     to: decoded.operand, modrm: modrm, rex: rex) {
                     return .memoryFault(address: operandAddress(decoded.operand))
+                }
+            case 0xA0...0xA3: // MOV accumulator <-> absolute moffs address
+                guard let offset = fetchUInt64() else {
+                    return instructionFetchFailure(at: instructionAddress)
+                }
+                let (address, addressOverflow) = activeSegmentBase.addingReportingOverflow(offset)
+                guard !addressOverflow else { return .memoryFault(address: offset) }
+                let width: Int = (opcode == 0xA0 || opcode == 0xA2)
+                    ? 8 : ((rex & 0x08) != 0 ? 64 : (operandSizeOverride ? 16 : 32))
+                if opcode == 0xA0 || opcode == 0xA1 {
+                    let value: UInt64?
+                    switch width {
+                    case 8:
+                        value = memory.readByte(offset: address).map(UInt64.init)
+                    case 16:
+                        value = memory.readUInt16(offset: address).map(UInt64.init)
+                    case 32:
+                        value = memory.readUInt32(offset: address).map(UInt64.init)
+                    default:
+                        value = memory.readUInt64(offset: address)
+                    }
+                    guard let value else { return .memoryFault(address: address) }
+                    switch width {
+                    case 8:
+                        registers[0] = (registers[0] & ~UInt64(0xFF)) | value
+                    case 16:
+                        registers[0] = (registers[0] & ~UInt64(0xFFFF)) | value
+                    case 32:
+                        registers[0] = UInt64(UInt32(truncatingIfNeeded: value))
+                    default:
+                        registers[0] = value
+                    }
+                } else {
+                    let value = registers[0]
+                    let didWrite: Bool
+                    switch width {
+                    case 8:
+                        didWrite = memory.writeByte(UInt8(truncatingIfNeeded: value), offset: address)
+                    case 16:
+                        didWrite = memory.write(Data([
+                            UInt8(truncatingIfNeeded: value),
+                            UInt8(truncatingIfNeeded: value >> 8)
+                        ]), offset: address)
+                    case 32:
+                        didWrite = memory.writeUInt32(UInt32(truncatingIfNeeded: value), offset: address)
+                    default:
+                        didWrite = memory.writeUInt64(value, offset: address)
+                    }
+                    guard didWrite else { return .memoryFault(address: address) }
                 }
             case 0xA8: // TEST AL, imm8
                 guard let immediate = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }

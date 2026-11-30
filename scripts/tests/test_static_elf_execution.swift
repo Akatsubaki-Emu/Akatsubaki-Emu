@@ -1054,6 +1054,38 @@ struct StaticELFExecutionTests {
         print("CBW/CWD/CWDE/CDQE/CDQ/CQO and REX.W override interpreter tests passed")
     }
 
+    static func testMoffsMemoryInstructions() throws {
+        let memory = GuestMemory(size: 16 * 1024)
+        let code: [UInt8] = [
+            0xB0, 0x5A,
+            0xA2, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xA0, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xB8, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x66, 0xA3, 0x08, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x66, 0xA1, 0x08, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xB8, 0x78, 0x56, 0x34, 0x12,
+            0xA3, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xA1, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xB8, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+            0x48, 0xA3, 0x18, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xA1, 0x18, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF4
+        ]
+        precondition(memory.write(Data(code), offset: 0))
+        let interpreter = X86_64Interpreter(memory: memory)
+        try interpreter.reset(entryPoint: 0)
+        let exit = try interpreter.run(maxInstructions: 16)
+        precondition(exit == .halted, "Accumulator moffs forms did not complete")
+        precondition(memory.readByte(offset: 0x2000) == 0x5A, "MOV moffs8 store failed")
+        precondition(memory.readUInt16(offset: 0x2008) == 0x1234, "MOV moffs16 store failed")
+        precondition(memory.readUInt32(offset: 0x2010) == 0x12345678, "MOV moffs32 store failed")
+        precondition(memory.readUInt64(offset: 0x2018) == 0x8877665544332211,
+                     "MOV moffs64 store failed")
+        precondition(interpreter.registerValue(0) == 0x8877665544332211,
+                     "MOV moffs64 load returned the wrong accumulator value")
+        print("x86-64 accumulator moffs 8/16/32/64-bit load/store tests passed")
+    }
+
     static func makeTLSGuestELF() -> Data {
         var bytes = [UInt8](repeating: 0, count: 4096)
         bytes[0...3] = [0x7F, 0x45, 0x4C, 0x46]
@@ -1157,6 +1189,7 @@ struct StaticELFExecutionTests {
         precondition(transferMemory.read(offset: 0x100, length: 0, into: &transferDestination, destinationOffset: 6))
 
         testExecutePrefixPermissionBoundary()
+        try testMoffsMemoryInstructions()
         try testStaticELFGuestTLS()
         try testSignExtensionInstructions()
         try testByteImmediateInstructions()
