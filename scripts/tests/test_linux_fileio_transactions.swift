@@ -114,7 +114,8 @@ struct LinuxFileIOTransactionTests {
         precondition(outputFD >= 3, "Guest openat could not create the output file.")
         precondition(syscall(dispatcher, 1, UInt64(outputFD), memory.size, 4) == -14,
                      "A valid write descriptor with an invalid guest source must return EFAULT.")
-        precondition(try Data(contentsOf: outputURL).isEmpty,
+        let emptyOutput = try Data(contentsOf: outputURL)
+        precondition(emptyOutput.isEmpty,
                      "A failed guest-source read must not write host file bytes.")
         precondition(syscall(dispatcher, 1, UInt64(outputFD), sourceAddress, 4) == 4,
                      "A valid read-only guest source must be writable to the file.")
@@ -122,7 +123,8 @@ struct LinuxFileIOTransactionTests {
                      "A zero-length write to a valid descriptor must succeed.")
         precondition(syscall(dispatcher, 3, UInt64(inputFD)) == 0)
         precondition(syscall(dispatcher, 3, UInt64(outputFD)) == 0)
-        precondition(try Data(contentsOf: outputURL) == source,
+        let finalOutput = try Data(contentsOf: outputURL)
+        precondition(finalOutput == source,
                      "The output file must contain exactly the guest source bytes.")
 
         print("Linux guest file-I/O descriptor ordering, invalid-buffer rollback and allocation-failure offset preservation passed.")
