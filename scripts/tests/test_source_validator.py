@@ -1114,5 +1114,16 @@ class SourceValidatorTests(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, workflow)
 
+
+    def test_guest_machine_stack_builder_contract_matches_separated_call(self):
+        root = Path(__file__).resolve().parents[2]
+        validator = (root / "scripts" / "validate-qemu-source.py").read_text(encoding="utf-8")
+        machine = (root / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
+        self.assertIn('"let stackBuilder = LinuxProcessStackBuilder()"', validator)
+        self.assertIn('"let stack = try stackBuilder.build("', validator)
+        self.assertNotIn('"LinuxProcessStackBuilder().build("', validator)
+        self.assertIn("let stackBuilder = LinuxProcessStackBuilder()", machine)
+        self.assertIn("let stack = try stackBuilder.build(", machine)
+
 if __name__ == "__main__":
     unittest.main()
