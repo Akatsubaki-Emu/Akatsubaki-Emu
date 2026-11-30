@@ -1,4 +1,5 @@
 import json
+import plistlib
 import unittest
 import zipfile
 from pathlib import Path
@@ -34,8 +35,16 @@ class AppIconIntegrationTests(unittest.TestCase):
         self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME: AkatsubakiDefault", project)
         self.assertIn("ASSETCATALOG_COMPILER_APPICON_NAME: AkatsubakiSimple", project)
         self.assertIn("ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES:", project)
-        self.assertIn("INFOPLIST_KEY_AkatsubakiPrimaryIconName: AkatsubakiDefault", project)
-        self.assertIn("INFOPLIST_KEY_AkatsubakiPrimaryIconName: AkatsubakiSimple", project)
+        self.assertIn("AKATSUBAKI_PRIMARY_ICON_NAME: AkatsubakiDefault", project)
+        self.assertIn("AKATSUBAKI_PRIMARY_ICON_NAME: AkatsubakiSimple", project)
+        self.assertNotIn("INFOPLIST_KEY_AkatsubakiPrimaryIconName:", project)
+
+        with (ROOT / "iSteam" / "Info.plist").open("rb") as stream:
+            info = plistlib.load(stream)
+        self.assertEqual(
+            info.get("AkatsubakiPrimaryIconName"),
+            "$(AKATSUBAKI_PRIMARY_ICON_NAME)",
+        )
 
     def test_settings_expose_all_four_icons_and_apply_system_icon(self):
         settings = (ROOT / "iSteam/SettingsViewController.swift").read_text(encoding="utf-8")
