@@ -35,10 +35,14 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         package = self.workflow.split(
             "- name: Package and verify in-process QEMU runtime", 1
         )[1].split("- name: Generate QEMU runtime license review report", 1)[0]
-        self.assertIn("UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map", package)
-        self.assertIn("UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-link.map", package)
+        self.assertIn('JIT_QEMU_BUILD_DIR="UTM/build-iOS-arm64/qemu-10.0.12-utm/build"', package)
+        self.assertIn('TCI_QEMU_BUILD_DIR="UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build"', package)
+        self.assertIn('JIT_QEMU_LINK_MAP="$JIT_QEMU_BUILD_DIR/qemu-link.map"', package)
+        self.assertIn('TCI_QEMU_LINK_MAP="$TCI_QEMU_BUILD_DIR/qemu-link.map"', package)
         self.assertIn('test -s "$JIT_QEMU_LINK_MAP"', package)
         self.assertIn('test -s "$TCI_QEMU_LINK_MAP"', package)
+        merge = (ROOT / "scripts" / "merge-qemu-runtime-variants.sh").read_text(encoding="utf-8")
+        self.assertIn('cp -a "$TCI_DIR/QEMU/." "$TEMP_OUT/QEMU/TCI/"', merge)
         self.assertIn("qemu-link-map.sha256", package)
         self.assertIn("qemu-link-map-path.txt", package)
         self.assertIn('manifest.get("qemu_link_map_inventory_complete") is True', self.workflow)
