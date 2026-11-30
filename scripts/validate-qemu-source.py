@@ -855,7 +855,7 @@ required = {
         "validateLoadableLibrary(libraryURL, dataDirectory: dataDirectory,",
         "requiresJIT: requiresJIT",
         "QEMU-TCI.framework/QEMU",
-        "The no-JIT QEMU TCI runtime is not packaged.",
+        "The standard TCI no-JIT QEMU runtime is not packaged.",
         "The bundled QEMU library failed its load/export validation.",
     ],
     "src/Runtime/RuntimeCapabilityRegistry.swift": [

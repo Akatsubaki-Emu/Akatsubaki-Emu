@@ -16,6 +16,8 @@ class QEMUJITPolicyTests(unittest.TestCase):
         self.assertIn("runtimeStatus = QEMURuntimeStatus.inspect(requiresJIT: false)", runtime)
         self.assertIn("QEMU JIT is unavailable; falling back to the TCI no-JIT runtime.", runtime)
         self.assertNotIn("The no-JIT TCI runtime is not packaged yet", runtime)
+        status = (root / "src" / "QEMU" / "QEMURuntimeStatus.swift").read_text(encoding="utf-8")
+        self.assertIn("The standard TCI no-JIT QEMU runtime is not packaged.", status)
         coordinator = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
         self.assertIn("return isStikDebugAvailable && hasGetTaskAllow && isQEMUProtocolAvailable && isJITReady", coordinator)
 

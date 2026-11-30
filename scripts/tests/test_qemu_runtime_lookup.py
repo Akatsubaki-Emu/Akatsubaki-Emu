@@ -80,6 +80,7 @@ class QEMURuntimeLookupTests(unittest.TestCase):
         self.assertIn('appendingPathComponent("backend.txt")', locate)
         self.assertIn('backendManifest.path.hasPrefix(backendPrefix)', locate)
         self.assertIn('"standard-tci"', locate)
+        self.assertIn("The standard TCI no-JIT QEMU runtime is not packaged.", locate)
         self.assertIn("The bundled no-JIT QEMU runtime is not the selected standard TCI backend.", locate)
 
     def test_fallback_runtime_scan_filters_jit_and_tci_artifacts(self):
