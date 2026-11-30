@@ -173,17 +173,21 @@ build $QEMU_DIR --cross-prefix="" $QEMU_PLATFORM_BUILD_FLAGS $QEMU_DEBUG_FLAGS
     def test_utm_xcode_build_uses_dedicated_derived_data(self):
         source = '''#!/bin/sh
 OUTPUT="UTMBuild"
-xcodebuild archive -project "$PROJECT_PATH" -scheme "$SCHEME" -archivePath "$OUTPUT.xcarchive"
+xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generic/platform=$PLATFORM" ARCHS="$ARCH" -configuration Release -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO $TEAM_IDENTIFIER_PREFIX
 '''
         once = patch_utm_qemu_ios.patch_build_utm_script(source)
         twice = patch_utm_qemu_ios.patch_build_utm_script(once)
         self.assertEqual(once, twice)
         self.assertIn(
-            'xcodebuild archive -derivedDataPath "$OUTPUT-derived-data" -project',
+            'xcodebuild archive -derivedDataPath "$OUTPUT-derived-data" -archivePath "$OUTPUT"',
             twice,
         )
         with self.assertRaises(SystemExit):
             patch_utm_qemu_ios.patch_build_utm_script('xcodebuild build -project "$PROJECT_PATH"')
+        with self.assertRaisesRegex(SystemExit, "unrecognised DerivedData argument"):
+            patch_utm_qemu_ios.patch_build_utm_script(
+                'xcodebuild archive -derivedDataPath "$OTHER" -archivePath "$OUTPUT"'
+            )
 
     def test_tci_guest_target_input_defaults_to_x86_64(self):
         root = Path(__file__).resolve().parents[2]
