@@ -352,6 +352,12 @@ final class GuestMemory {
         return write(data.subdata(in: sourceRange), offset: offset)
     }
 
+    func canWrite(offset: UInt64, length: Int) -> Bool {
+        guard length >= 0, offset <= size,
+              UInt64(length) <= size - offset else { return false }
+        return hasPermission(offset: offset, length: UInt64(length), required: 0x2)
+    }
+
     func write(_ data: Data, offset: UInt64) -> Bool {
         guard offset <= size, UInt64(data.count) <= size - offset,
               hasPermission(offset: offset, length: UInt64(data.count), required: 2) else { return false }
