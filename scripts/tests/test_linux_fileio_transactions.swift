@@ -154,6 +154,21 @@ struct LinuxFileIOTransactionTests {
         precondition(syscall(dispatcher, 18, 999, patchAddress, 2, UInt64.max) == -9,
                      "pwrite64 must report an invalid descriptor before a negative offset.")
 
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 3, 0) == 1,
+                     "F_GETFL must report the descriptor's access mode.")
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 4, 0xC00) == 0,
+                     "F_SETFL must update O_APPEND and O_NONBLOCK.")
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 3, 0) == 0xC01,
+                     "F_GETFL must return the updated status flags.")
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 1, 0) == 0,
+                     "New guest descriptors must start without FD_CLOEXEC.")
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 2, 1) == 0,
+                     "F_SETFD must set FD_CLOEXEC.")
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 1, 0) == 1,
+                     "F_GETFD must return FD_CLOEXEC.")
+        precondition(syscall(dispatcher, 72, 999, 999, 0) == -9,
+                     "fcntl must validate the descriptor before rejecting a command.")
+
         // readv scatters one file's bytes into multiple guest buffers.
         precondition(syscall(dispatcher, 8, UInt64(inputFD), 0, 0) == 0,
                      "The input descriptor must seek back to its start.")
@@ -169,6 +184,8 @@ struct LinuxFileIOTransactionTests {
         precondition(memory.write(Data("YZ".utf8), offset: 0x600))
         let writeVectors = Self.iovec(0x500, 2) + Self.iovec(0x600, 2)
         precondition(memory.write(writeVectors, offset: 0x300))
+        precondition(syscall(dispatcher, 8, UInt64(outputFD), 0, 0) == 0,
+                     "The output descriptor must seek to zero before testing O_APPEND.")
         precondition(syscall(dispatcher, 20, UInt64(outputFD), 0x300, 2) == 4,
                      "writev must write file-backed descriptors, not only stdout/stderr.")
         precondition(syscall(dispatcher, 19, 999, memory.size, 1) == -9,
