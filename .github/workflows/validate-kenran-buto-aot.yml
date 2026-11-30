@@ -200,10 +200,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          clang++ -std=c++17 -Wall -Wextra -Werror -pthread -I iSteam \
+          clang++ -DKENRAN_BUTO_AOT_TESTS=1 -std=c++17 -Wall -Wextra -Werror -pthread -I iSteam \
             -c iSteam/NativeGuestMemory.cpp \
             -o "$RUNNER_TEMP/native-guest-memory-cabi.o"
           swiftc -parse-as-library -swift-version 5 \
+            -Xcc -DKENRAN_BUTO_AOT_TESTS=1 \
             -import-objc-header iSteam/NativeGuestMemory.h \
             src/Core/EmulationLog.swift \
             src/Runtime/GuestMemory.swift \
