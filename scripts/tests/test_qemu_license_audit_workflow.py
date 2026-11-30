@@ -31,6 +31,18 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn('"qemu_meson_inventory_complete") is True', self.workflow)
         self.assertIn("Refusing QEMU runtime approval", self.workflow)
 
+    def test_workflow_packages_and_requires_both_qemu_link_maps(self):
+        package = self.workflow.split(
+            "- name: Package and verify in-process QEMU runtime", 1
+        )[1].split("- name: Generate QEMU runtime license review report", 1)[0]
+        self.assertIn("UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map", package)
+        self.assertIn("UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-link.map", package)
+        self.assertIn('test -s "$JIT_QEMU_LINK_MAP"', package)
+        self.assertIn('test -s "$TCI_QEMU_LINK_MAP"', package)
+        self.assertIn("qemu-link-map.sha256", package)
+        self.assertIn("qemu-link-map-path.txt", package)
+        self.assertIn('manifest.get("qemu_link_map_inventory_complete") is True', self.workflow)
+
     def test_workflow_tracks_audit_script(self):
         self.assertIn("scripts/audit_qemu_runtime_licenses.py", self.workflow)
 
