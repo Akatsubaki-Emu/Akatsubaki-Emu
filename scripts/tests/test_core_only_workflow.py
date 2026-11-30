@@ -11,7 +11,11 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
     def test_main_build_publishes_diagnostic_prerelease_without_serializing_builds(self):
         workflow = WORKFLOW.read_text()
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("runs-on: macos-26", workflow)
+        self.assertIn("runs-on: macos-15", workflow)
+        self.assertIn("Select installed Xcode 26 toolchain", workflow)
+        self.assertIn("/Applications/Xcode_26.3.app", workflow)
+        self.assertIn('sudo xcode-select --switch "$XCODE_APP"', workflow)
+        self.assertIn('echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"', workflow)
         self.assertNotIn("if: github.ref == 'refs/heads/main'", workflow)
         self.assertIn("Require main branch", workflow)
         self.assertIn('if [ "$GITHUB_REF" != "refs/heads/main" ]; then', workflow)
