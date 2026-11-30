@@ -506,11 +506,11 @@ class QEMULicenseAuditTests(unittest.TestCase):
             for mode, source in sources.items():
                 mode_dir = package / "QEMU" / mode
                 mode_dir.mkdir(parents=True)
-                link_map = f"link map for {mode}\\n".encode()
+                link_map = f"link map for {mode}".encode()
                 (mode_dir / "qemu-link.map").write_bytes(link_map)
                 digest = hashlib.sha256(link_map).hexdigest()
-                (mode_dir / "qemu-link-map.sha256").write_text(digest + "\\n", encoding="utf-8")
-                (mode_dir / "qemu-link-map-path.txt").write_text(source + "\\n", encoding="utf-8")
+                (mode_dir / "qemu-link-map.sha256").write_text(digest + chr(10), encoding="utf-8")
+                (mode_dir / "qemu-link-map-path.txt").write_text(source + chr(10), encoding="utf-8")
 
             manifest = build_report(utm, package, output)
             self.assertTrue(manifest["qemu_link_map_inventory_complete"])
@@ -523,7 +523,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 self.assertIn(relative, manifest["copied_package_reports"])
                 self.assertEqual((output / relative).read_bytes(), (package / relative).read_bytes())
 
-            (package / "QEMU" / "TCI" / "qemu-link.map").write_text("tampered\\n", encoding="utf-8")
+            (package / "QEMU" / "TCI" / "qemu-link.map").write_text("tampered", encoding="utf-8")
             tampered = build_report(utm, package, root / "tampered-audit")
             self.assertFalse(tampered["qemu_link_map_inventory_complete"])
             self.assertFalse(tampered["qemu_link_map_inventory"]["TCI"]["sha256_matches"])
