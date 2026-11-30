@@ -300,8 +300,8 @@ jobs:
           cp "$TCI_QEMU_LINK_MAP" build/qemu-runtime-tci/QEMU/qemu-link.map
           shasum -a 256 build/qemu-runtime-jit/QEMU/JIT/qemu-link.map | awk '{print $1}' > build/qemu-runtime-jit/QEMU/JIT/qemu-link-map.sha256
           shasum -a 256 build/qemu-runtime-tci/QEMU/qemu-link.map | awk '{print $1}' > build/qemu-runtime-tci/QEMU/qemu-link-map.sha256
-          printf '%s\\n' "$JIT_QEMU_LINK_MAP" > build/qemu-runtime-jit/QEMU/JIT/qemu-link-map-path.txt
-          printf '%s\\n' "$TCI_QEMU_LINK_MAP" > build/qemu-runtime-tci/QEMU/qemu-link-map-path.txt
+          printf '%s\n' "$JIT_QEMU_LINK_MAP" > build/qemu-runtime-jit/QEMU/JIT/qemu-link-map-path.txt
+          printf '%s\n' "$TCI_QEMU_LINK_MAP" > build/qemu-runtime-tci/QEMU/qemu-link-map-path.txt
           QEMU_SOURCE_URL="$(sed -n 's/^QEMU_SRC="\([^"]*\)"/\1/p' UTM/patches/sources)"
           EXPECTED_QEMU_SOURCE_URL="https://github.com/utmapp/qemu/releases/download/v10.0.12-utm/qemu-10.0.12-utm.tar.xz"
           test "$QEMU_SOURCE_URL" = "$EXPECTED_QEMU_SOURCE_URL" || { echo "Unexpected QEMU source URL in the pinned UTM tree: $QEMU_SOURCE_URL" >&2; exit 1; }
