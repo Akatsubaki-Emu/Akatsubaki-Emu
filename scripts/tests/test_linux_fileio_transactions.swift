@@ -177,6 +177,11 @@ struct LinuxFileIOTransactionTests {
         precondition(cloexecDuplicateFD >= 11, "F_DUPFD_CLOEXEC must allocate a distinct descriptor.")
         precondition(syscall(dispatcher, 72, UInt64(cloexecDuplicateFD), 1, 0) == 1,
                      "F_DUPFD_CLOEXEC must set FD_CLOEXEC on the new descriptor.")
+        let maximumDuplicateFD = syscall(dispatcher, 72, UInt64(outputFD), 0, 1023)
+        precondition(maximumDuplicateFD == 1023,
+                     "F_DUPFD must allow the last descriptor below RLIMIT_NOFILE.")
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 0, 1024) == -24,
+                     "RLIMIT_NOFILE is an exclusive descriptor-number bound.")
         precondition(syscall(dispatcher, 8, UInt64(duplicateFD), 1, 0) == 1,
                      "A duplicated descriptor must update the shared open-file offset.")
         precondition(syscall(dispatcher, 8, UInt64(outputFD), 0, 1) == 1,
@@ -186,6 +191,8 @@ struct LinuxFileIOTransactionTests {
                      "F_DUPFD must reject a negative minimum descriptor.")
         precondition(syscall(dispatcher, 72, 999, 999, 0) == -9,
                      "fcntl must validate the descriptor before rejecting a command.")
+        precondition(syscall(dispatcher, 3, UInt64(maximumDuplicateFD)) == 0,
+                     "The maximum valid duplicate descriptor must close normally.")
 
         // ioctl exposes a bounded Linux terminal surface and regular-file FIONREAD.
         precondition(syscall(dispatcher, 16, UInt64(inputFD), 0x541B, 0x900) == 0,
