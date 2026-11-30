@@ -289,6 +289,46 @@ final class LinuxGuestFileSystem {
         }
     }
 
+    func readLinkAt(directoryDescriptor: UInt64, path: String, maxBytes: UInt64) -> (Int64, Data?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let root = rootURL, let working = workingDirectoryURL else { return (-5, nil) }
+        guard !path.isEmpty else { return (-2, nil) }
+
+        let base: URL
+        if path.hasPrefix("/") {
+            base = root
+        } else if Int32(truncatingIfNeeded: directoryDescriptor) == -100 {
+            base = working
+        } else if let directory = descriptors[directoryDescriptor] {
+            guard directory.isDirectory else { return (-20, nil) }
+            base = directory.url
+        } else {
+            return (-9, nil)
+        }
+
+        let (resolved, resolveError) = resolvePath(
+            path,
+            base: base,
+            root: root,
+            followFinalSymlink: false
+        )
+        guard let url = resolved else { return (resolveError, nil) }
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else {
+            return (-2, nil)
+        }
+        guard (attributes[.type] as? FileAttributeType) == .typeSymbolicLink else {
+            return (-22, nil)
+        }
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: url.path) else {
+            return (-5, nil)
+        }
+
+        let capacity = Int(min(maxBytes, UInt64(Int.max)))
+        let bytes = Data(target.utf8.prefix(capacity))
+        return (Int64(bytes.count), bytes)
+    }
+
     static func standardDescriptorStatData() -> Data {
         linuxStatData([
             .type: FileAttributeType.typeCharacterSpecial,

@@ -186,6 +186,15 @@ final class LinuxSyscallDispatcher {
     func dispatch(number: UInt64, arg0: UInt64, arg1: UInt64, arg2: UInt64,
                   arg3: UInt64, arg4: UInt64, arg5: UInt64) -> Outcome? {
         switch number {
+        case 4, 6:
+            guard let path = readCString(at: arg0) else { return .returned(errno(14)) }
+            let atFDCWD = UInt64(bitPattern: Int64(-100))
+            let flags: UInt64 = number == 6 ? 0x100 : 0
+            let (result, data) = fileSystem.statAt(directoryDescriptor: atFDCWD, path: path, flags: flags)
+            guard result == 0, let data else { return .returned(UInt64(bitPattern: result)) }
+            guard memory.canWrite(offset: arg1, length: data.count),
+                  memory.write(data, offset: arg1) else { return .returned(errno(14)) }
+            return .returned(0)
         case 5:
             let statData: Data
             if arg0 <= 2 {
@@ -212,6 +221,44 @@ final class LinuxSyscallDispatcher {
             }
             guard memory.canWrite(offset: arg2, length: statData.count),
                   memory.write(statData, offset: arg2) else { return .returned(errno(14)) }
+            return .returned(0)
+        case 21:
+            guard let path = readCString(at: arg0) else { return .returned(errno(14)) }
+            guard arg1 & ~UInt64(0x7) == 0 else { return .returned(errno(22)) }
+            let atFDCWD = UInt64(bitPattern: Int64(-100))
+            let (result, data) = fileSystem.statAt(directoryDescriptor: atFDCWD, path: path, flags: 0)
+            guard result == 0, let data else { return .returned(UInt64(bitPattern: result)) }
+            let mode = linuxStatMode(data)
+            if arg1 & 0x1 != 0 && mode & 0o170000 == 0o100000 && mode & 0o111 == 0 {
+                return .returned(errno(13))
+            }
+            return .returned(0)
+        case 267:
+            guard let path = readCString(at: arg1) else { return .returned(errno(14)) }
+            let (result, data) = fileSystem.readLinkAt(directoryDescriptor: arg0, path: path, maxBytes: arg3)
+            guard result >= 0, let data else { return .returned(UInt64(bitPattern: result)) }
+            guard memory.canWrite(offset: arg2, length: data.count),
+                  memory.write(data, offset: arg2) else { return .returned(errno(14)) }
+            return .returned(UInt64(result))
+        case 269:
+            guard let path = readCString(at: arg1) else { return .returned(errno(14)) }
+            guard arg2 & ~UInt64(0x7) == 0 else { return .returned(errno(22)) }
+            let allowedFlags: UInt64 = 0x100 | 0x200 | 0x800 | 0x1000
+            guard arg3 & ~allowedFlags == 0 else { return .returned(errno(22)) }
+            let statFlags = arg3 & (0x100 | 0x800 | 0x1000)
+            let statData: Data
+            if path.isEmpty && arg0 <= 2 && statFlags & 0x1000 != 0 {
+                guard !isStandardDescriptorClosed(arg0) else { return .returned(errno(9)) }
+                statData = LinuxGuestFileSystem.standardDescriptorStatData()
+            } else {
+                let (result, data) = fileSystem.statAt(directoryDescriptor: arg0, path: path, flags: statFlags)
+                guard result == 0, let data else { return .returned(UInt64(bitPattern: result)) }
+                statData = data
+            }
+            let mode = linuxStatMode(statData)
+            if arg2 & 0x1 != 0 && mode & 0o170000 == 0o100000 && mode & 0o111 == 0 {
+                return .returned(errno(13))
+            }
             return .returned(0)
         case 0:
             if arg0 == 0 {
@@ -305,6 +352,14 @@ final class LinuxSyscallDispatcher {
         }
     }
 
+
+    private func linuxStatMode(_ data: Data) -> UInt32 {
+        guard data.count >= 28 else { return 0 }
+        return UInt32(data[24])
+            | (UInt32(data[25]) << 8)
+            | (UInt32(data[26]) << 16)
+            | (UInt32(data[27]) << 24)
+    }
 
     private func readCString(at address: UInt64, maximumLength: Int = 4096) -> String? {
         guard address < memory.size else { return nil }

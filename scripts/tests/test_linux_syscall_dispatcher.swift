@@ -933,6 +933,114 @@ struct LinuxSyscallDispatcherTests {
         guard case .returned(let invalidFstatOutputValue) = invalidFstatOutput else { preconditionFailure() }
         precondition(invalidFstatOutputValue == UInt64(bitPattern: Int64(-14)))
 
+
+        // stat/lstat, readlinkat and root-credential access checks.
+        let sampleURL = statRoot.appendingPathComponent("sample.txt")
+        try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: 0o644)], ofItemAtPath: sampleURL.path)
+        let executableURL = statRoot.appendingPathComponent("run.sh")
+        try Data("#!/bin/sh\n".utf8).write(to: executableURL)
+        try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: 0o755)], ofItemAtPath: executableURL.path)
+
+        writeStatPath("/alias.txt")
+        let statAlias = dispatcher.dispatch(number: 4, arguments: [statPathAddress, 0x1C00, 0, 0, 0, 0])!
+        guard case .returned(let statAliasValue) = statAlias else { preconditionFailure() }
+        precondition(statAliasValue == 0)
+        precondition(statMode(0x1C00) & 0o170000 == 0o100000)
+        precondition(statSize(0x1C00) == UInt64(sampleData.count))
+        let lstatAlias = dispatcher.dispatch(number: 6, arguments: [statPathAddress, 0x1D00, 0, 0, 0, 0])!
+        guard case .returned(let lstatAliasValue) = lstatAlias else { preconditionFailure() }
+        precondition(lstatAliasValue == 0)
+        precondition(statMode(0x1D00) & 0o170000 == 0o120000)
+
+        let readlinkAlias = dispatcher.dispatch(
+            number: 267, arguments: [atFDCWD, statPathAddress, 0x1A00, 64, 0, 0]
+        )!
+        guard case .returned(let readlinkAliasValue) = readlinkAlias else { preconditionFailure() }
+        precondition(readlinkAliasValue == UInt64("/sample.txt".utf8.count))
+        precondition(memory.read(offset: 0x1A00, length: Int(readlinkAliasValue)) == Data("/sample.txt".utf8))
+        writeStatPath("/relative.txt")
+        let readlinkRelative = dispatcher.dispatch(
+            number: 267, arguments: [atFDCWD, statPathAddress, 0x1B00, 64, 0, 0]
+        )!
+        guard case .returned(let readlinkRelativeValue) = readlinkRelative else { preconditionFailure() }
+        precondition(readlinkRelativeValue == UInt64("sample.txt".utf8.count))
+        precondition(memory.read(offset: 0x1B00, length: Int(readlinkRelativeValue)) == Data("sample.txt".utf8))
+        writeStatPath("/sample.txt")
+        let readlinkRegular = dispatcher.dispatch(
+            number: 267, arguments: [atFDCWD, statPathAddress, 0x1A00, 64, 0, 0]
+        )!
+        guard case .returned(let readlinkRegularValue) = readlinkRegular else { preconditionFailure() }
+        precondition(readlinkRegularValue == UInt64(bitPattern: Int64(-22)))
+        writeStatPath("/alias.txt")
+        let readlinkShort = dispatcher.dispatch(
+            number: 267, arguments: [atFDCWD, statPathAddress, 0x1A00, 4, 0, 0]
+        )!
+        guard case .returned(let readlinkShortValue) = readlinkShort else { preconditionFailure() }
+        precondition(readlinkShortValue == 4)
+        precondition(memory.read(offset: 0x1A00, length: 4) == Data("/sam".utf8))
+        let readlinkInvalidBuffer = dispatcher.dispatch(
+            number: 267, arguments: [atFDCWD, statPathAddress, UInt64.max, 64, 0, 0]
+        )!
+        guard case .returned(let readlinkInvalidBufferValue) = readlinkInvalidBuffer else { preconditionFailure() }
+        precondition(readlinkInvalidBufferValue == UInt64(bitPattern: Int64(-14)))
+
+        writeStatPath("/sample.txt")
+        let accessExists = dispatcher.dispatch(number: 21, arguments: [statPathAddress, 0, 0, 0, 0, 0])!
+        guard case .returned(let accessExistsValue) = accessExists else { preconditionFailure() }
+        precondition(accessExistsValue == 0)
+        let accessRead = dispatcher.dispatch(number: 21, arguments: [statPathAddress, 4, 0, 0, 0, 0])!
+        guard case .returned(let accessReadValue) = accessRead else { preconditionFailure() }
+        precondition(accessReadValue == 0)
+        let accessWrite = dispatcher.dispatch(number: 21, arguments: [statPathAddress, 2, 0, 0, 0, 0])!
+        guard case .returned(let accessWriteValue) = accessWrite else { preconditionFailure() }
+        precondition(accessWriteValue == 0)
+        let accessExecuteDenied = dispatcher.dispatch(number: 21, arguments: [statPathAddress, 1, 0, 0, 0, 0])!
+        guard case .returned(let accessExecuteDeniedValue) = accessExecuteDenied else { preconditionFailure() }
+        precondition(accessExecuteDeniedValue == UInt64(bitPattern: Int64(-13)))
+        writeStatPath("/run.sh")
+        let accessExecuteAllowed = dispatcher.dispatch(number: 21, arguments: [statPathAddress, 1, 0, 0, 0, 0])!
+        guard case .returned(let accessExecuteAllowedValue) = accessExecuteAllowed else { preconditionFailure() }
+        precondition(accessExecuteAllowedValue == 0)
+        let accessInvalidMode = dispatcher.dispatch(number: 21, arguments: [statPathAddress, 8, 0, 0, 0, 0])!
+        guard case .returned(let accessInvalidModeValue) = accessInvalidMode else { preconditionFailure() }
+        precondition(accessInvalidModeValue == UInt64(bitPattern: Int64(-22)))
+        writeStatPath("/missing")
+        let accessMissing = dispatcher.dispatch(number: 21, arguments: [statPathAddress, 0, 0, 0, 0, 0])!
+        guard case .returned(let accessMissingValue) = accessMissing else { preconditionFailure() }
+        precondition(accessMissingValue == UInt64(bitPattern: Int64(-2)))
+
+        writeStatPath("/alias.txt")
+        let faccessNoFollow = dispatcher.dispatch(
+            number: 269, arguments: [atFDCWD, statPathAddress, 1, 0x100, 0, 0]
+        )!
+        guard case .returned(let faccessNoFollowValue) = faccessNoFollow else { preconditionFailure() }
+        precondition(faccessNoFollowValue == 0)
+        let faccessEffective = dispatcher.dispatch(
+            number: 269, arguments: [atFDCWD, statPathAddress, 4, 0x200, 0, 0]
+        )!
+        guard case .returned(let faccessEffectiveValue) = faccessEffective else { preconditionFailure() }
+        precondition(faccessEffectiveValue == 0)
+        let faccessEmptyPath = dispatcher.dispatch(
+            number: 269, arguments: [aliasFD, statPathAddress, 0, 0x1000, 0, 0]
+        )!
+        guard case .returned(let faccessEmptyPathValue) = faccessEmptyPath else { preconditionFailure() }
+        precondition(faccessEmptyPathValue == 0)
+        let faccessRelative = dispatcher.dispatch(
+            number: 269, arguments: [directoryFD, statPathAddress, 0, 0, 0, 0]
+        )!
+        guard case .returned(let faccessRelativeValue) = faccessRelative else { preconditionFailure() }
+        precondition(faccessRelativeValue == 0)
+        let faccessInvalidFlags = dispatcher.dispatch(
+            number: 269, arguments: [atFDCWD, statPathAddress, 0, 0x40000000, 0, 0]
+        )!
+        guard case .returned(let faccessInvalidFlagsValue) = faccessInvalidFlags else { preconditionFailure() }
+        precondition(faccessInvalidFlagsValue == UInt64(bitPattern: Int64(-22)))
+        let faccessInvalidMode = dispatcher.dispatch(
+            number: 269, arguments: [atFDCWD, statPathAddress, 8, 0, 0, 0]
+        )!
+        guard case .returned(let faccessInvalidModeValue) = faccessInvalidMode else { preconditionFailure() }
+        precondition(faccessInvalidModeValue == UInt64(bitPattern: Int64(-22)))
+
         let closeAliasFD = dispatcher.dispatch(number: 3, arguments: [aliasFD, 0, 0, 0, 0, 0])!
         guard case .returned(let closeAliasValue) = closeAliasFD else { preconditionFailure() }
         precondition(closeAliasValue == 0)
