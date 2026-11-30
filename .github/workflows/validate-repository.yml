@@ -260,6 +260,8 @@ jobs:
           for required in (
               "def xcode_derived_data_qemu_source_object_inventory(" ,
               "xcode_dependency_file_count",
+              "xcode_build_mode_source_counts",
+              "xcode_inventory_complete",
               "qemu_xcode_compiled_gpl2_only_candidate_count",
               "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE",
           ):
