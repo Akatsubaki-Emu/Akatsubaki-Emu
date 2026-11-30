@@ -601,6 +601,33 @@ def runtime_library_inventory(package_root: Path) -> list[dict[str, Any]]:
     return results
 
 
+def parse_apple_link_map_object_table(map_path: Path) -> tuple[bool, list[str]]:
+    """Read the Object files table emitted by Apple's Mach-O linker and lld/Mach-O."""
+    try:
+        lines = map_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return False, []
+
+    in_object_table = False
+    object_table_found = False
+    object_paths: list[str] = []
+    for line in lines:
+        if line.strip().casefold() == "# object files:":
+            in_object_table = True
+            object_table_found = True
+            continue
+        if in_object_table and line.strip().casefold().startswith("# sections:"):
+            break
+        if not in_object_table:
+            continue
+        match = re.match(r"^\[\s*\d+\]\s+(.+?)\s*$", line)
+        if match:
+            object_path = match.group(1).strip()
+            if object_path and object_path.casefold() != "linker synthesized":
+                object_paths.append(object_path)
+    return object_table_found, object_paths
+
+
 def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
     """Verify the preserved JIT/TCI Meson link maps and their provenance manifests."""
     expected = {
@@ -633,6 +660,10 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
             source_path_file.read_text(encoding="utf-8").strip()
             if source_path_file is not None and source_path_file.is_file() else None
         )
+        object_table_found, object_paths = (
+            parse_apple_link_map_object_table(map_path)
+            if present and map_path is not None else (False, [])
+        )
         results[mode] = {
             "path": map_relative,
             "present": present,
@@ -646,6 +677,9 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
             ),
             "source_path": source_path,
             "source_path_matches": source_path == expected_source,
+            "object_table_found": object_table_found,
+            "object_count": len(object_paths),
+            "object_paths": object_paths,
         }
     return results
 
@@ -779,8 +813,21 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     qemu_link_maps = qemu_link_map_inventory(package_root)
     qemu_link_map_inventory_complete = all(
         item["present"] and item["sha256_matches"] and item["source_path_matches"]
+        and item["object_table_found"] and item["object_count"] > 0
         for item in qemu_link_maps.values()
     )
+    qemu_link_map_object_counts = {
+        mode: item["object_count"] for mode, item in qemu_link_maps.items()
+    }
+    qemu_link_map_objects = {
+        mode: {
+            "map_path": item["path"],
+            "object_table_found": item["object_table_found"],
+            "object_count": item["object_count"],
+            "object_paths": item["object_paths"],
+        }
+        for mode, item in qemu_link_maps.items()
+    }
 
     copied_reports: list[str] = []
     for name in PACKAGE_REPORTS:
@@ -820,6 +867,8 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "qemu_meson_inventory_complete": qemu_meson_inventory_complete,
         "qemu_link_map_inventory": qemu_link_maps,
         "qemu_link_map_inventory_complete": qemu_link_map_inventory_complete,
+        "qemu_link_map_object_counts": qemu_link_map_object_counts,
+        "qemu_link_map_objects": qemu_link_map_objects,
         "qemu_meson_compiled_source_count": len(qemu_meson_compiled_objects),
         "qemu_meson_compiled_source_unverified_count": qemu_meson_compiled_source_unverified_count,
         "qemu_meson_compiled_gpl2_only_candidate_count": qemu_meson_compiled_gpl2_only_candidate_count,
@@ -865,6 +914,9 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     (output_dir / "compiled-source-object-inventory.json").write_text(
         json.dumps(compiled_sources, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
+    (output_dir / "qemu-link-map-object-inventory.json").write_text(
+        json.dumps(qemu_link_map_objects, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     (output_dir / "xcode-derived-data-paths.txt").write_text(
         "\n".join(xcode_derived_data_paths) + ("\n" if xcode_derived_data_paths else ""),
         encoding="utf-8",
@@ -894,6 +946,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         f"- UTM source revision: {utm_revision}",
         f"- QEMU source URL: {qemu_url}",
         f"- JIT/TCI QEMU Meson link maps present with verified SHA-256 and source paths: {qemu_link_map_inventory_complete}",
+        f"- JIT/TCI linked object-table entry counts: {qemu_link_map_object_counts}",
         f"- License/copyright files found: {len(license_files)}",
         f"- Distinct SPDX expressions found in scanned source headers: {len(spdx_counts)}",
         f"- QEMU source roots discovered: {len(qemu_source_roots)}",
@@ -1022,7 +1075,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "- dependency-report.txt records Mach-O linked libraries and LC_RPATH entries for the packaged runtime and framework tree.",
         "- qemu-source-root-inventory.json records QEMU LICENSE defaults and contribution-policy paths as written in each discovered source tree; it is not a legal conclusion.",
         "- compiled-source-object-inventory.json maps Meson compile database source entries to object paths and hashes. It is not the final linked-object closure and does not cover all Autotools/CMake builds.",
-        "- QEMU/JIT/qemu-link.map and QEMU/TCI/qemu-link.map preserve the actual Meson linker maps with verified SHA-256 and source-path manifests. They are review evidence, not yet parsed into a complete source/license-to-linked-object closure.",
+        "- QEMU/JIT/qemu-link.map and QEMU/TCI/qemu-link.map preserve the actual Meson linker maps with verified SHA-256 and source-path manifests. Their Apple ld Object files tables are parsed into qemu-link-map-object-inventory.json, but raw linked paths are not yet reconciled to the source/license inventory; qualified review remains required.",
         "- runtime-file-inventory.txt, BUILD-INFO.txt, QEMU-SOURCE-URL.txt and UTM-SOURCE-REVISION.txt preserve build provenance.",
         "- license-files.txt inventories license/copyright files under the pinned UTM checkout and downloaded dependency source trees.",
         "- spdx-summary.txt counts SPDX identifiers found in the first 80 lines of scanned source files. Missing SPDX headers are not evidence of public-domain or permissive licensing.",
