@@ -157,5 +157,27 @@ class JITCoordinatorSourceTests(unittest.TestCase):
         self.assertIn("iSteamJITGetProtocolMode() == ISTEAM_JIT_PROTOCOL_STIKDEBUG", readiness)
         self.assertIn("isJITReady", readiness)
 
+    def test_wait_for_debugger_polls_immediately_and_closes_alerts(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
+        wait_case = source.split("case .waitForDebugger:", 1)[1].split("case .stikDebug:", 1)[0]
+        complete = source.split("private func completeJITRequest()", 1)[1].split("private func failRequest", 1)[0]
+        dismiss = source.split("private func dismissActiveAlert", 1)[1].split("private func show(", 1)[0]
+        show = source.split("private func show(", 1)[1]
+        self.assertLess(wait_case.index("show("), wait_case.index("checkReadiness()"))
+        self.assertIn("private weak var activeAlert: UIAlertController?", source)
+        self.assertIn("dismissActiveAlert", complete)
+        self.assertIn("alert.dismiss(animated: false", dismiss)
+        self.assertIn("dismissActiveAlert", show)
+
+    def test_jit_failure_callback_uses_fallback_without_a_duplicate_alert(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
+        failure = source.split("private func failRequest", 1)[1].split("private func dismissActiveAlert", 1)[0]
+        self.assertIn("if let failure", failure)
+        self.assertIn("failure(message)", failure)
+        self.assertIn("show(message, title: title)", failure)
+        self.assertLess(failure.index("failure(message)"), failure.index("show(message, title: title)"))
+
 if __name__ == "__main__":
     unittest.main()
