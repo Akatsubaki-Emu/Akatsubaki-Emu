@@ -59,6 +59,14 @@ struct QEMUCommandBuilderBehaviorTests {
 
         // Pause/resume retains QEMU while the app is open, but guest ACPI
         // shutdown must let the native worker exit and run qemu_cleanup.
+        // Both control sockets must remain inside this app's private temporary directory.
+        precondition(QEMUCommandBuilder.qmpSocketPath ==
+                     FileManager.default.temporaryDirectory.appendingPathComponent("q.sock").path)
+        precondition(QEMUCommandBuilder.vncSocketPath ==
+                     FileManager.default.temporaryDirectory.appendingPathComponent("v.sock").path)
+
+        // Pause/resume retains QEMU while the app is open, but guest ACPI
+        // shutdown must let the native worker exit and run qemu_cleanup.
         precondition(!requestedTCIArguments.contains("-no-shutdown"))
         precondition(!jitArguments.contains("-no-shutdown"))
         precondition(requestedTCIArguments.contains("-qmp"))

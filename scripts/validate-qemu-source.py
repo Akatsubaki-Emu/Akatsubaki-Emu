@@ -333,7 +333,7 @@ required = {
         "isteam_guest_memory_allocated_pages(partial) == 0",
     ],
     "scripts/tests/test_linux_syscall_dispatcher.swift": [
-        "Linux x86-64 brk/mmap/munmap/mprotect/writev/time/random/uname/identity and reset tests passed",
+        "Linux x86-64 brk/mmap/munmap/mprotect/writev/time/random/uname/identity, fstat/newfstatat, symlink confinement and reset tests passed",
         "dispatcher.dispatch(number: 9999",
         "let mappingAboveExpandedHeap = dispatcher.dispatch(number: 9",
         "precondition(mappingAboveExpandedHeapAddress == 0x90000)",
