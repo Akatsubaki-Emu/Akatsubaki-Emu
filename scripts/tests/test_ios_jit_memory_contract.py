@@ -108,5 +108,35 @@ class IOSJITMemoryContractTests(unittest.TestCase):
         self.assertIn("mode == ISTEAM_JIT_PROTOCOL_STANDARD", activation)
         self.assertNotIn("iSteamAOTExecutableMemoryPrepare()", activation)
 
+
+    def test_prepared_txm_arena_remains_allocatable_after_debugger_detach(self):
+        allocation = self.aot_memory.split(
+            "bool iSteamAOTExecutableMemoryAllocateDualMap", 1
+        )[1].split("bool iSteamAOTExecutableMemoryFreeDualMap", 1)[0]
+        write_offset = self.aot_memory.split(
+            "bool iSteamAOTExecutableMemoryGetDualMapWriteOffset", 1
+        )[1].split("#else", 1)[0]
+        for operation in (allocation, write_offset):
+            self.assertIn("iSteamJITGetProtocolMode() != ISTEAM_JIT_PROTOCOL_STIKDEBUG", operation)
+            self.assertIn("!iSteamJITHasGetTaskAllow()", operation)
+            self.assertIn(
+                "if (!iSteamAOTExecutableMemoryIsPrepared() && !iSteamJITIsReady()) return false;",
+                operation,
+            )
+            self.assertIn("ensure_txm_arena(error, sizeof(error))", operation)
+
+        prepared = self.aot_memory.split(
+            "bool iSteamAOTExecutableMemoryIsPrepared(void)", 1
+        )[1].split("bool iSteamAOTExecutableMemoryPrepare(void)", 1)[0]
+        ensure = self.aot_memory.split(
+            "static bool ensure_txm_arena", 1
+        )[1].split("#endif", 1)[0]
+        self.assertIn("sTXMArena!=NULL&&sTXMArenaReady&&!sTXMArenaFailed", prepared)
+        self.assertLess(
+            ensure.index("iSteamJITDetachPreparedArena();"),
+            ensure.index("sTXMArenaReady=true"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
