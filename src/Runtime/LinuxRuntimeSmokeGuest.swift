@@ -6,7 +6,10 @@ enum LinuxRuntimeSmokeGuest {
 
     static func makeELF() -> Data {
         let output = Array(outputText.utf8)
-        let fileSize = 0x1000
+        let fileSize = 0x1001
+        let dataAddress: UInt32 = 0x401000
+        let machineAddress = dataAddress + 260
+        let markerAddress: UInt32 = 0x400300
         var bytes = [UInt8](repeating: 0, count: fileSize)
 
         bytes.replaceSubrange(0..<16, with: [
@@ -21,42 +24,55 @@ enum LinuxRuntimeSmokeGuest {
         store64(64, at: 32, in: &bytes) // program-header table
         store16(64, at: 52, in: &bytes) // ELF header size
         store16(56, at: 54, in: &bytes) // program-header entry size
-        store16(1, at: 56, in: &bytes) // one PT_LOAD
+        store16(2, at: 56, in: &bytes) // two PT_LOAD segments
         store16(64, at: 58, in: &bytes) // ELF64 section-header entry size
 
+        // RX code/ELF page. Keep executable guest pages non-writable for iOS W^X.
         store32(1, at: 64, in: &bytes) // PT_LOAD
-        store32(7, at: 68, in: &bytes) // PF_R | PF_W | PF_X (uname writes its result)
-        store64(0, at: 72, in: &bytes) // file offset
-        store64(0x400000, at: 80, in: &bytes) // virtual address
-        store64(0, at: 88, in: &bytes) // physical address
-        store64(UInt64(fileSize), at: 96, in: &bytes) // file size
-        store64(UInt64(fileSize), at: 104, in: &bytes) // memory size
-        store64(0x1000, at: 112, in: &bytes) // alignment
+        store32(5, at: 68, in: &bytes) // PF_R | PF_X
+        store64(0, at: 72, in: &bytes)
+        store64(0x400000, at: 80, in: &bytes)
+        store64(0, at: 88, in: &bytes)
+        store64(0x1000, at: 96, in: &bytes)
+        store64(0x1000, at: 104, in: &bytes)
+        store64(0x1000, at: 112, in: &bytes)
 
-        // uname(0x400400), then write sysname, machine and marker, then exit(0).
-        let code: [UInt8] = [
-            0xB8, 0x3F, 0x00, 0x00, 0x00,             // mov eax, 63 (uname)
-            0xBF, 0x00, 0x04, 0x40, 0x00,             // mov edi, 0x400400
-            0x0F, 0x05,                               // syscall
-            0xB8, 0x01, 0x00, 0x00, 0x00,             // mov eax, 1 (write)
-            0xBF, 0x01, 0x00, 0x00, 0x00,             // mov edi, 1 (stdout)
-            0xBE, 0x00, 0x04, 0x40, 0x00,             // mov esi, 0x400400 (sysname)
-            0xBA, 0x05, 0x00, 0x00, 0x00,             // mov edx, 5
-            0x0F, 0x05,                               // syscall
-            0xB8, 0x01, 0x00, 0x00, 0x00,             // mov eax, 1 (write)
-            0xBF, 0x01, 0x00, 0x00, 0x00,             // mov edi, 1 (stdout)
-            0xBE, 0x04, 0x05, 0x40, 0x00,             // mov esi, 0x400504 (machine)
-            0xBA, 0x06, 0x00, 0x00, 0x00,             // mov edx, 6
-            0x0F, 0x05,                               // syscall
-            0xB8, 0x01, 0x00, 0x00, 0x00,             // mov eax, 1 (write)
-            0xBF, 0x01, 0x00, 0x00, 0x00,             // mov edi, 1 (stdout)
-            0xBE, 0x00, 0x03, 0x40, 0x00,             // mov esi, 0x400300 (marker)
-            0xBA, UInt8(truncatingIfNeeded: output.count), 0x00, 0x00, 0x00, // mov edx, marker length
-            0x0F, 0x05,                               // syscall
-            0xB8, 0x3C, 0x00, 0x00, 0x00,             // mov eax, 60 (exit)
-            0x31, 0xFF,                               // xor edi, edi (status 0)
-            0x0F, 0x05                                // syscall
-        ]
+        // RW data page. The final file byte is zero; the loader zero-fills the rest.
+        store32(1, at: 120, in: &bytes) // PT_LOAD
+        store32(6, at: 124, in: &bytes) // PF_R | PF_W
+        store64(0x1000, at: 128, in: &bytes)
+        store64(UInt64(dataAddress), at: 136, in: &bytes)
+        store64(0, at: 144, in: &bytes)
+        store64(1, at: 152, in: &bytes)
+        store64(0x1000, at: 160, in: &bytes)
+        store64(0x1000, at: 168, in: &bytes)
+
+        func movImmediate(_ opcode: UInt8, _ value: UInt32) -> [UInt8] {
+            [opcode] + (0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
+        }
+
+        // uname(dataAddress), write sysname, machine and marker, then exit(0).
+        var code: [UInt8] = []
+        code += movImmediate(0xB8, 63) // mov eax, 63 (uname)
+        code += movImmediate(0xBF, dataAddress)
+        code += [0x0F, 0x05]
+        code += movImmediate(0xB8, 1) // write sysname
+        code += movImmediate(0xBF, 1)
+        code += movImmediate(0xBE, dataAddress)
+        code += movImmediate(0xBA, 5)
+        code += [0x0F, 0x05]
+        code += movImmediate(0xB8, 1) // write machine
+        code += movImmediate(0xBF, 1)
+        code += movImmediate(0xBE, machineAddress)
+        code += movImmediate(0xBA, 6)
+        code += [0x0F, 0x05]
+        code += movImmediate(0xB8, 1) // write marker
+        code += movImmediate(0xBF, 1)
+        code += movImmediate(0xBE, markerAddress)
+        code += movImmediate(0xBA, UInt32(output.count))
+        code += [0x0F, 0x05]
+        code += movImmediate(0xB8, 60) // exit(0)
+        code += [0x31, 0xFF, 0x0F, 0x05]
         bytes.replaceSubrange(0x200..<(0x200 + code.count), with: code)
         bytes.replaceSubrange(0x300..<(0x300 + output.count), with: output)
         return Data(bytes)

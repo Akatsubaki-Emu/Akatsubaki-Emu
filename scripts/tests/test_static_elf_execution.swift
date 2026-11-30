@@ -1259,24 +1259,27 @@ struct StaticELFExecutionTests {
     static func testBuiltInLinuxRuntimeSmokeGuest() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + "-linux-runtime-smoke.elf")
-        try LinuxRuntimeSmokeGuest.makeELF().write(to: url, options: .atomic)
+        let guestData = LinuxRuntimeSmokeGuest.makeELF()
+        precondition(guestData.count == 0x1001, "Built-in Linux smoke ELF size changed")
+        precondition((guestData[68] & 0x3) == 0x1, "Built-in smoke code segment must be RX, not RWX")
+        precondition((guestData[124] & 0x3) == 0x2, "Built-in smoke data segment must be RW, not executable")
+        try guestData.write(to: url, options: .atomic)
         defer { try? FileManager.default.removeItem(at: url) }
 
         try ELFValidator.validate(url: url)
         let memory = GuestMemory(size: 16 * 1024 * 1024)
         let image = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
         precondition(image.entryPoint == 0x400200)
+        precondition(image.programHeaderCount == 2)
 
-        let logStart = EmulationLog.shared.messages.count
         let interpreter = X86_64Interpreter(memory: memory)
         try interpreter.reset(entryPoint: image.entryPoint)
         let exit = try interpreter.run(maxInstructions: 32)
-        precondition(exit == .halted, "Built-in Linux smoke guest did not halt")
-        let newMessages = EmulationLog.shared.messages.dropFirst(logStart)
-        precondition(newMessages.contains {
-            $0.hasPrefix("[guest stdout] ") && $0.contains(LinuxRuntimeSmokeGuest.outputText)
-        }, "Built-in Linux smoke guest did not emit its expected stdout marker")
-        print("Built-in Linux smoke ELF validated, loaded, executed write(1), and halted")
+        precondition(exit == .exited(0), "Built-in Linux smoke guest did not exit successfully")
+        precondition(memory.readByte(offset: 0x401000) == 0x4C, "uname sysname was not written to the RW data segment")
+        precondition(memory.readByte(offset: 0x401104) == 0x78, "uname machine was not written to the RW data segment")
+        precondition(memory.readByte(offset: 0x400300) == 0x4B, "Runtime marker is missing from the RX segment")
+        print("Built-in Linux smoke ELF validated, executed uname/write/exit, and respected guest W^X")
     }
 #endif
 

@@ -140,11 +140,22 @@ struct NativeGuestMachineSmoke {
         precondition(image.entryPoint == 0x400200, "Built-in Linux smoke guest entry point changed")
         let exit = try runToExit(machine)
         precondition(exit == .exited(0), "Built-in Linux runtime self-test guest did not exit successfully")
+        try capture.waitForMarker("KENRAN_BUTO_RUNTIME_OK", occurrences: 1)
         precondition(capture.guestStdout() == "Linuxx86_64" + LinuxRuntimeSmokeGuest.outputText,
                      "Built-in Linux runtime self-test output did not match its expected syscall results")
+        precondition(machine.memory.readByte(offset: 0x401000) == 0x4C,
+                     "Built-in smoke uname sysname was not written to the RW data segment")
+        precondition(machine.memory.readByte(offset: 0x401104) == 0x78,
+                     "Built-in smoke uname machine was not written to the RW data segment")
+        precondition(machine.memory.readByte(offset: 0x400300) == 0x4B,
+                     "Built-in smoke marker was not present in the RX segment")
         machine.stop()
         precondition(machine.memory.allocatedPageCount == 0,
                      "Built-in Linux runtime self-test did not release guest memory after exit")
+        precondition(machine.memory.readByte(offset: 0x401000) == 0,
+                     "Built-in smoke data page was not cleared after stop")
+        precondition(machine.memory.readByte(offset: 0x400200) == 0,
+                     "Built-in smoke code page was not cleared after stop")
         print("Built-in iOS Linux runtime self-test ELF executed through GuestMachine: uname, write, exit and cleanup passed")
     }
 
