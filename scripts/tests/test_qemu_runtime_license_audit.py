@@ -447,7 +447,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 self.assertTrue(all(item["object_exists"] for item in (tcg_record, vfio_record)))
             report = (output / "license-review.md").read_text(encoding="utf-8")
             self.assertIn("QEMU source/object pairs captured from Xcode DerivedData trees: 4", report)
-            self.assertIn("Complete JIT and TCI Xcode inventory: True", report)
+            self.assertIn("Complete supplemental JIT and TCI Xcode inventory: True", report)
 
     def test_xcode_inventory_fails_closed_when_one_mode_is_missing(self):
         with tempfile.TemporaryDirectory() as temp:
