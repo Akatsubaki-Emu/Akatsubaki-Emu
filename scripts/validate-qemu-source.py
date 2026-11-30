@@ -1004,7 +1004,8 @@ required = {
     "src/Runtime/GuestMachine.swift": [
         "func loadELFImage(at url: URL, arguments: [String] = [], environment: [String: String] = [:],",
         "workingDirectory: URL? = nil)",
-        "LinuxProcessStackBuilder().build(",
+        "let stackBuilder = LinuxProcessStackBuilder()",
+        "let stack = try stackBuilder.build(",
         "cpu.setInitialStackPointer(stack.stackPointer)",
         "cpu.configureLinuxProcess(programBreak: programBreak, stackBase: stack.stackBase)",
         "initialStackPointer",
