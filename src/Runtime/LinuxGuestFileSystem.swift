@@ -18,6 +18,8 @@ final class LinuxGuestFileSystem {
     private var initialWorkingDirectoryURL: URL?
     private var workingDirectoryURL: URL?
     private var descriptors: [UInt64: Descriptor] = [:]
+    private var directoryOffsets: [UInt64: Int] = [:]
+    private var directorySnapshots: [UInt64: [String]] = [:]
 
     func configure(rootDirectory: URL, workingDirectory: URL) throws {
         let root = rootDirectory.standardizedFileURL.resolvingSymlinksInPath()
@@ -40,6 +42,8 @@ final class LinuxGuestFileSystem {
         lock.lock()
         let oldDescriptors = Array(descriptors.values)
         descriptors.removeAll(keepingCapacity: true)
+        directoryOffsets.removeAll(keepingCapacity: true)
+        directorySnapshots.removeAll(keepingCapacity: true)
         workingDirectoryURL = initialWorkingDirectoryURL
         lock.unlock()
         for descriptor in oldDescriptors {
@@ -141,6 +145,10 @@ final class LinuxGuestFileSystem {
             append: append,
             isDirectory: isDirectory.boolValue
         )
+        if isDirectory.boolValue {
+            directoryOffsets[UInt64(guestDescriptor)] = 0
+            directorySnapshots.removeValue(forKey: UInt64(guestDescriptor))
+        }
         return Int64(guestDescriptor)
     }
 
@@ -395,12 +403,96 @@ final class LinuxGuestFileSystem {
         ])
     }
 
+    /// Implements Linux x86-64 getdents64. Directory offsets advance only after
+    /// the complete record buffer has been copied into guest memory.
+    func readDirectoryEntriesIntoGuest(fd: UInt64, count: UInt64,
+                                       writeGuest: (Data) -> Bool) -> Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let descriptor = descriptors[fd] else { return -9 }
+        guard descriptor.isDirectory else { return -20 }
+        guard count <= 1_048_576, count <= UInt64(Int.max) else { return -22 }
+        if count == 0 { return 0 }
+        guard let root = rootURL, Self.isWithinRoot(descriptor.url, root) else { return -13 }
+
+        let names: [String]
+        if let snapshot = directorySnapshots[fd] {
+            names = snapshot
+        } else {
+            guard let children = try? FileManager.default.contentsOfDirectory(atPath: descriptor.url.path) else {
+                return -13
+            }
+            let snapshot = [".", ".."] + children.sorted()
+            directorySnapshots[fd] = snapshot
+            names = snapshot
+        }
+
+        var nextIndex = directoryOffsets[fd] ?? 0
+        guard nextIndex <= names.count else { return -5 }
+        var output = Data()
+
+        func littleEndianBytes<T: FixedWidthInteger>(_ value: T) -> [UInt8] {
+            var littleEndian = value.littleEndian
+            return withUnsafeBytes(of: &littleEndian) { Array($0) }
+        }
+
+        while nextIndex < names.count {
+            let name = names[nextIndex]
+            let nameBytes = Array(name.utf8)
+            let recordLength = (19 + nameBytes.count + 1 + 7) & ~7
+            guard recordLength <= Int(UInt16.max) else { return -22 }
+            if output.count + recordLength > Int(count) {
+                if output.isEmpty { return -22 }
+                break
+            }
+
+            let entryURL: URL
+            if name == "." {
+                entryURL = descriptor.url
+            } else if name == ".." {
+                let parent = descriptor.url.deletingLastPathComponent().standardizedFileURL
+                entryURL = Self.isWithinRoot(parent, root) ? parent : root
+            } else {
+                entryURL = descriptor.url.appendingPathComponent(name, isDirectory: false)
+            }
+            let attributes = try? FileManager.default.attributesOfItem(atPath: entryURL.path)
+            let inode = (attributes?[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0
+            let fileType = attributes?[.type] as? FileAttributeType ?? .typeUnknown
+            let directoryType: UInt8
+            switch fileType {
+            case .typeDirectory: directoryType = 4 // DT_DIR
+            case .typeRegular: directoryType = 8 // DT_REG
+            case .typeSymbolicLink: directoryType = 10 // DT_LNK
+            case .typeCharacterSpecial: directoryType = 2 // DT_CHR
+            case .typeBlockSpecial: directoryType = 6 // DT_BLK
+            case .typeSocket: directoryType = 12 // DT_SOCK
+            default: directoryType = 0 // DT_UNKNOWN
+            }
+
+            var record = Data(repeating: 0, count: recordLength)
+            record.replaceSubrange(0..<8, with: littleEndianBytes(inode))
+            record.replaceSubrange(8..<16, with: littleEndianBytes(UInt64(nextIndex + 1)))
+            record.replaceSubrange(16..<18, with: littleEndianBytes(UInt16(recordLength)))
+            record[18] = directoryType
+            record.replaceSubrange(19..<(19 + nameBytes.count), with: nameBytes)
+            output.append(record)
+            nextIndex += 1
+        }
+
+        guard !output.isEmpty else { return 0 }
+        guard writeGuest(output) else { return -14 }
+        directoryOffsets[fd] = nextIndex
+        return Int64(output.count)
+    }
+
     func close(fd: UInt64) -> Int64 {
         lock.lock()
         guard let descriptor = descriptors.removeValue(forKey: fd) else {
             lock.unlock()
             return -9
         }
+        directoryOffsets.removeValue(forKey: fd)
+        directorySnapshots.removeValue(forKey: fd)
         lock.unlock()
         do {
             try descriptor.handle?.close()
@@ -414,7 +506,13 @@ final class LinuxGuestFileSystem {
         lock.lock()
         defer { lock.unlock() }
         guard let descriptor = descriptors[fd] else { return -9 }
-        guard !descriptor.isDirectory, let handle = descriptor.handle else { return -21 }
+        if descriptor.isDirectory {
+            guard offset == 0, whence == 0 else { return -22 }
+            directoryOffsets[fd] = 0
+            directorySnapshots.removeValue(forKey: fd)
+            return 0
+        }
+        guard let handle = descriptor.handle else { return -21 }
 
         let base: Int64
         switch whence {
