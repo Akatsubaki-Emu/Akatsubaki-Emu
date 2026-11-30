@@ -166,7 +166,7 @@ enum LinuxRuntimeSmokeGuest {
     static func makeELF() -> Data {
         let entryPoint: UInt64 = 0x401000
         let dataAddress: UInt32 = 0x402000
-        let marker = Array("KENRAN_BUTO_RUNTIME_OK\\n".utf8)
+        let marker = Array("KENRAN_BUTO_RUNTIME_OK\n".utf8)
         var image = [UInt8](repeating: 0, count: 0x2001)
 
         func put16(_ value: UInt16, _ offset: Int) {
