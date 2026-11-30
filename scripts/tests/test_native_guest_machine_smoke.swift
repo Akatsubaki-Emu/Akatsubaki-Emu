@@ -381,6 +381,8 @@ struct NativeGuestMachineSmoke {
             mode: 0
         )
         precondition(appendDescriptor >= 3, "Guest filesystem could not open a file with O_APPEND")
+        precondition(fileSystemProbe.seek(fd: UInt64(appendDescriptor), offset: 0, whence: 0) == 0,
+                     "Guest lseek could not reset the O_APPEND descriptor offset")
         precondition(fileSystemProbe.write(fd: UInt64(appendDescriptor), data: Data("after".utf8)) == 5,
                      "Guest filesystem O_APPEND write failed")
         precondition(fileSystemProbe.close(fd: UInt64(appendDescriptor)) == 0,
