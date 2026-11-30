@@ -236,6 +236,30 @@ struct LinuxSyscallDispatcherTests {
         precondition(!memory.canWrite(offset: 0x1000, length: 1))
         precondition(memory.protect(offset: 0x1000, length: 4096, permissions: 0x3))
 
+        // The single-thread bring-up ABI can compare/wake futex words, but
+        // explicitly rejects blocking waits until a guest thread scheduler exists.
+        let futexAddress: UInt64 = 0x1100
+        precondition(memory.write(Data([0x78, 0x56, 0x34, 0x12]), offset: futexAddress))
+        func futexResult(_ operation: UInt64, address: UInt64 = futexAddress,
+                         expected: UInt64 = 0x12345678, bitset: UInt64 = 0) -> UInt64 {
+            guard case .returned(let value) = dispatcher.dispatch(
+                number: 202, arguments: [address, operation, expected, 0, 0, bitset]
+            )! else { preconditionFailure("futex syscall unexpectedly changed guest process state") }
+            return value
+        }
+        precondition(futexResult(0x80, expected: 0x12345679) == UInt64(bitPattern: Int64(-11)))
+        precondition(futexResult(0x80) == UInt64(bitPattern: Int64(-38)))
+        precondition(futexResult(0x81) == 0)
+        precondition(futexResult(0x89, bitset: 0) == UInt64(bitPattern: Int64(-22)))
+        precondition(futexResult(0x89, expected: 0x12345679, bitset: 1) == UInt64(bitPattern: Int64(-11)))
+        precondition(futexResult(0x89, bitset: 1) == UInt64(bitPattern: Int64(-38)))
+        precondition(futexResult(0x8A, bitset: 0) == UInt64(bitPattern: Int64(-22)))
+        precondition(futexResult(0x8A, bitset: 1) == 0)
+        precondition(futexResult(0x180) == UInt64(bitPattern: Int64(-22)))
+        precondition(futexResult(0x81, address: futexAddress + 1) == UInt64(bitPattern: Int64(-22)))
+        precondition(futexResult(0x81, address: 0x900000) == UInt64(bitPattern: Int64(-14)))
+        precondition(futexResult(0x82) == UInt64(bitPattern: Int64(-38)))
+
         // Output buffers are guest allocations; process setup clears stale page mappings.
         precondition(memory.mapTransaction(offset: 0x3F1000, length: 0x4000,
                                             permissions: 0x3, replaceExisting: false) == .success)
