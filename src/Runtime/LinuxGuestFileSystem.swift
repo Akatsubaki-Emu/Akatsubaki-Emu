@@ -9,6 +9,7 @@ final class LinuxGuestFileSystem {
         let url: URL
         let readable: Bool
         let writable: Bool
+        let append: Bool
         let isDirectory: Bool
     }
 
@@ -115,8 +116,6 @@ final class LinuxGuestFileSystem {
                 if truncate {
                     try handle?.truncate(atOffset: 0)
                     try handle?.seek(toOffset: 0)
-                } else if append {
-                    _ = try handle?.seekToEnd()
                 }
             } catch {
                 try? handle?.close()
@@ -133,6 +132,7 @@ final class LinuxGuestFileSystem {
             url: url,
             readable: accessMode == 0 || accessMode == 2,
             writable: accessMode == 1 || accessMode == 2,
+            append: append,
             isDirectory: isDirectory
         )
         return Int64(guestDescriptor)
@@ -161,6 +161,7 @@ final class LinuxGuestFileSystem {
         guard !descriptor.isDirectory, let handle = descriptor.handle else { return -21 }
         guard data.count <= 1_048_576 else { return -22 }
         do {
+            if descriptor.append { _ = try handle.seekToEnd() }
             try handle.write(contentsOf: data)
             return Int64(data.count)
         } catch {

@@ -203,7 +203,7 @@ struct NativeGuestMachineSmoke {
         precondition(readResult == UInt64(input.count),
                      "Native read(0) returned \(String(describing: readResult)); expected \(input.count)")
         precondition(bufferWord == 0x0000_0A6F_6C6C_6568,
-                     "Native read(0) did not place hello\\n in the guest stack buffer")
+                     "Native read(0) did not place hello\n in the guest stack buffer")
         precondition(writeResult == UInt64(input.count),
                      "Native write(1) returned \(String(describing: writeResult)); expected \(input.count)")
         // EmulationLog posts asynchronously; wait for the guest's final write
@@ -349,7 +349,7 @@ struct NativeGuestMachineSmoke {
         try FileManager.default.createDirectory(at: fileSystemRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: fileSystemRoot) }
         let fixtureURL = fileSystemRoot.appendingPathComponent("sample.txt")
-        try Data("KENRAN_BUTO_FILE_IO_OK\\n".utf8).write(to: fixtureURL)
+        try Data("KENRAN_BUTO_FILE_IO_OK\n".utf8).write(to: fixtureURL)
 
         let fileSystemProbe = LinuxGuestFileSystem()
         try fileSystemProbe.configure(rootDirectory: fileSystemRoot, workingDirectory: fileSystemRoot)
@@ -363,13 +363,40 @@ struct NativeGuestMachineSmoke {
         precondition(openedFixture >= 3, "Guest filesystem could not open a file inside its root")
         precondition(fileSystemProbe.close(fd: UInt64(openedFixture)) == 0,
                      "Guest filesystem could not close an opened file")
+        let nestedDirectory = fileSystemRoot.appendingPathComponent("nested", isDirectory: true)
+        try FileManager.default.createDirectory(at: nestedDirectory, withIntermediateDirectories: true)
+        precondition(fileSystemProbe.changeDirectory("nested") == 0,
+                     "Guest filesystem could not change its virtual working directory")
+        precondition(fileSystemProbe.currentWorkingDirectoryData() == Data("/nested\\0".utf8),
+                     "Guest getcwd path did not remain inside the sandbox root")
+        precondition(fileSystemProbe.changeDirectory("/") == 0,
+                     "Guest filesystem could not return to its sandbox root")
+
+        let appendURL = fileSystemRoot.appendingPathComponent("append.txt")
+        try Data("before".utf8).write(to: appendURL)
+        let appendDescriptor = fileSystemProbe.openAt(
+            directoryDescriptor: atCurrentWorkingDirectory,
+            path: "/append.txt",
+            flags: 1 | 0x400,
+            mode: 0
+        )
+        precondition(appendDescriptor >= 3, "Guest filesystem could not open a file with O_APPEND")
+        precondition(fileSystemProbe.write(fd: UInt64(appendDescriptor), data: Data("after".utf8)) == 5,
+                     "Guest filesystem O_APPEND write failed")
+        precondition(fileSystemProbe.close(fd: UInt64(appendDescriptor)) == 0,
+                     "Guest filesystem could not close its appended file")
+        let appendedContents = try Data(contentsOf: appendURL)
+        precondition(appendedContents == Data("beforeafter".utf8),
+                     "Guest O_APPEND did not preserve existing file contents")
         precondition(fileSystemProbe.openAt(
             directoryDescriptor: atCurrentWorkingDirectory,
             path: "../outside.txt",
             flags: 0,
             mode: 0
         ) == -13, "Guest filesystem allowed parent-directory traversal")
-        let outsideURL = fileSystemRoot.deletingLastPathComponent().appendingPathComponent("outside.txt")
+        let outsideURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kenran-outside-\\(UUID().uuidString).txt")
+        defer { try? FileManager.default.removeItem(at: outsideURL) }
         try Data("outside".utf8).write(to: outsideURL)
         try FileManager.default.createSymbolicLink(atPath: fileSystemRoot.appendingPathComponent("escape").path,
                                                    withDestinationPath: outsideURL.path)
@@ -394,7 +421,7 @@ struct NativeGuestMachineSmoke {
         let fileSystemExit = try runToExit(fileSystemMachine)
         precondition(fileSystemExit == .exited(0), "Guest file-I/O smoke did not exit with status 0")
         try capture.waitForMarker("KENRAN_BUTO_FILE_IO_OK", timeout: 5)
-        precondition(capture.guestStdout().contains("KENRAN_BUTO_FILE_IO_OK\\n"),
+        precondition(capture.guestStdout().contains("KENRAN_BUTO_FILE_IO_OK\n"),
                      "Guest openat/read/write path did not return the sandboxed file contents")
         fileSystemMachine.stop()
         precondition(fileSystemMachine.memory.allocatedPageCount == 0,

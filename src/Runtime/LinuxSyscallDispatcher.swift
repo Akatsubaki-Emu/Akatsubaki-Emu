@@ -212,9 +212,13 @@ final class LinuxSyscallDispatcher {
                 logGuestOutput(bytes, descriptor: descriptor)
                 return .returned(requested)
             }
-            guard descriptor > 2, requested <= 1_048_576, requested <= UInt64(Int.max),
-                  let bytes = memory.read(offset: address, length: Int(requested)) else {
-                return .returned(errno(descriptor <= 2 ? 9 : 14))
+            guard descriptor > 2 else { return .returned(errno(9)) }
+            if requested == 0 { return .returned(0) }
+            guard requested <= 1_048_576, requested <= UInt64(Int.max) else {
+                return .returned(errno(22))
+            }
+            guard let bytes = memory.read(offset: address, length: Int(requested)) else {
+                return .returned(errno(14))
             }
             let result = fileSystem.write(fd: descriptor, data: bytes)
             return .returned(UInt64(bitPattern: result))
