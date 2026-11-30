@@ -33,6 +33,7 @@ class SmokeArtifactPackagingTests(unittest.TestCase):
         self.assertIn("Linux static ELF bring-up is supported", console)
         self.assertIn("testBuiltInLinuxRuntimeSelfTest()", native)
         self.assertIn('capture.guestStdout() == "Linuxx86_64" + LinuxRuntimeSmokeGuest.outputText', native)
+        self.assertIn('try capture.waitForMarker("KENRAN_BUTO_RUNTIME_OK", occurrences: 1)', native)
 
     def test_core_only_documentation_matches_guest_artifact(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
