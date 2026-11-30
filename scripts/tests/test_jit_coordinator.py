@@ -224,5 +224,19 @@ class JITCoordinatorSourceTests(unittest.TestCase):
         self.assertIn("show(message, title: title)", failure)
         self.assertLess(failure.index("failure(message)"), failure.index("show(message, title: title)"))
 
+    def test_pending_alert_presentations_are_invalidated_after_jit_completion(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
+        self.assertIn("private var alertPresentationGeneration: UInt64 = 0", source)
+        show = source.split("private func show(", 1)[1]
+        self.assertIn("let generation = alertPresentationGeneration", show)
+        self.assertIn("self.alertPresentationGeneration == generation", show)
+        complete = source.split("private func completeJITRequest()", 1)[1].split("private func failRequest", 1)[0]
+        failure = source.split("private func failRequest", 1)[1].split("private func dismissActiveAlert", 1)[0]
+        self.assertIn("alertPresentationGeneration &+= 1", complete)
+        self.assertIn("alertPresentationGeneration &+= 1", failure)
+        self.assertLess(complete.index("alertPresentationGeneration &+= 1"), complete.index("dismissActiveAlert"))
+        self.assertLess(show.index("let generation = alertPresentationGeneration"), show.index("dismissActiveAlert"))
+
 if __name__ == "__main__":
     unittest.main()
