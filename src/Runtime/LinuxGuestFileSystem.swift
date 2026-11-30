@@ -9,6 +9,8 @@ import Glibc
 /// Guest absolute paths and absolute symlink targets are rooted at the imported
 /// game's directory. Parent traversal is clamped at that guest root.
 final class LinuxGuestFileSystem {
+    // RLIMIT_NOFILE=1024 means valid descriptor numbers are 0...1023.
+    private static let maximumGuestFileDescriptor = 1023
     private final class OpenFileStatus {
         var append: Bool
         var nonBlocking: Bool
@@ -159,7 +161,7 @@ final class LinuxGuestFileSystem {
             }
         }
 
-        guard let guestDescriptor = (3...1024).first(where: { descriptors[UInt64($0)] == nil }) else {
+        guard let guestDescriptor = (3...Self.maximumGuestFileDescriptor).first(where: { descriptors[UInt64($0)] == nil }) else {
             try? handle?.close()
             return -24
         }
@@ -526,9 +528,9 @@ final class LinuxGuestFileSystem {
         case 0, 1030:
             guard argument <= UInt64(Int32.max) else { return -22 }
             let minimum = max(3, Int(argument))
-            guard minimum <= 1024 else { return -24 }
+            guard minimum <= Self.maximumGuestFileDescriptor else { return -24 }
             guard !descriptor.isDirectory, let sourceHandle = descriptor.handle else { return -22 }
-            guard let newDescriptor = (minimum...1024).first(where: {
+            guard let newDescriptor = (minimum...Self.maximumGuestFileDescriptor).first(where: {
                 descriptors[UInt64($0)] == nil
             }) else { return -24 }
             let duplicatedFD = dup(sourceHandle.fileDescriptor)
