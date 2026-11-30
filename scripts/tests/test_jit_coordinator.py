@@ -97,7 +97,9 @@ class JITCoordinatorSourceTests(unittest.TestCase):
         source = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
         self.assertIn("onFailure: ((String) -> Void)? = nil", source)
         self.assertIn("onJITFailure = onFailure", source)
-        self.assertIn("failure?(message)", source)
+        self.assertIn("let failure = onJITFailure", source)
+        self.assertIn("if let failure {", source)
+        self.assertIn("failure(message)", source)
 
     def test_app_registers_localdevvpn_and_its_callback_scheme(self):
         root = Path(__file__).resolve().parents[2]
