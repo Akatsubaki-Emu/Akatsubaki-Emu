@@ -1074,7 +1074,7 @@ struct StaticELFExecutionTests {
         put64(0, 72, &bytes)
         put64(0x400000, 80, &bytes)
         put64(0, 88, &bytes)
-        put64(4096, 96, &bytes)
+        put64(0x808, 96, &bytes)
         put64(4096, 104, &bytes)
         put64(4096, 112, &bytes)
 
@@ -1090,9 +1090,15 @@ struct StaticELFExecutionTests {
 
         let code: [UInt8] = [
             0xB8, 0x9E, 0x00, 0x00, 0x00,
+            0xBF, 0x03, 0x10, 0x00, 0x00,
+            0xBE, 0x00, 0x09, 0x40, 0x00,
+            0x0F, 0x05,
+            0x49, 0x89, 0xC4,
+            0xB8, 0x9E, 0x00, 0x00, 0x00,
             0xBF, 0x02, 0x10, 0x00, 0x00,
             0xBE, 0x10, 0x08, 0x40, 0x00,
             0x0F, 0x05,
+            0x49, 0x89, 0xC5,
             0x64, 0x48, 0x8B, 0x04, 0x25,
             0xF0, 0xFF, 0xFF, 0xFF,
             0xF4
@@ -1109,15 +1115,33 @@ struct StaticELFExecutionTests {
         let memory = GuestMemory(size: 16 * 1024 * 1024)
         let image = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
         precondition(image.entryPoint == 0x400200)
-        precondition(memory.read(offset: 0x400800, length: 8)
-                     == Data([1, 2, 3, 4, 5, 6, 7, 8]))
+        precondition(memory.read(offset: 0x400800, length: 16)
+                     == Data([1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0, 0]),
+                     "PT_LOAD must zero-fill the PT_TLS BSS tail")
         let interpreter = X86_64Interpreter(memory: memory)
         try interpreter.reset(entryPoint: image.entryPoint)
         let exit = try interpreter.run(maxInstructions: 16)
         precondition(exit == .halted, "Guest-owned ARCH_SET_FS TLS smoke did not halt")
+        precondition(memory.readUInt64(offset: 0x400900) == 0,
+                     "ARCH_GET_FS must observe the kernel-style zero initial FS base")
+        precondition(interpreter.registerValue(12) == 0,
+                     "ARCH_GET_FS must return success for the mapped guest output pointer")
+        precondition(interpreter.registerValue(13) == 0,
+                     "ARCH_SET_FS must return success for the guest TLS base")
         precondition(interpreter.registerValue(0) == 0x0807060504030201,
                      "Guest FS-relative load did not read the PT_TLS template")
-        print("Static ELF PT_TLS mapping and guest-owned ARCH_SET_FS smoke passed")
+        precondition(interpreter.registerValue(3) == 0,
+                     "Guest FS-relative load did not read zero-filled PT_TLS BSS")
+        try interpreter.reset(entryPoint: image.entryPoint)
+        let secondExit = try interpreter.run(maxInstructions: 16)
+        precondition(secondExit == .halted, "Repeated guest-owned TLS startup did not halt")
+        precondition(memory.readUInt64(offset: 0x400900) == 0,
+                     "A repeat launch must reset FS base before guest libc startup")
+        precondition(interpreter.registerValue(12) == 0)
+        precondition(interpreter.registerValue(13) == 0)
+        precondition(interpreter.registerValue(0) == 0x0807060504030201)
+        precondition(interpreter.registerValue(3) == 0)
+        print("Static ELF PT_TLS template/BSS mapping and repeat guest-owned ARCH_SET_FS smoke passed")
     }
 
     static func main() throws {
