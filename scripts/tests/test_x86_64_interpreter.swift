@@ -571,6 +571,102 @@ struct InterpreterTests {
         precondition(signed.conditionFlags & X86_64ALU.carry != 0)
         precondition(signed.conditionFlags & X86_64ALU.sign != 0)
 
+        // CMOVB consumes its source when taken; SETNE writes the condition byte.
+        let conditionalMemory = GuestMemory(size: 256)
+        let conditionalProgram: [UInt8] = [
+            0xB8, 0x05, 0x00, 0x00, 0x00,
+            0xBB, 0x09, 0x00, 0x00, 0x00,
+            0x39, 0xD8,
+            0x0F, 0x42, 0xC3,
+            0x0F, 0x95, 0xC1,
+            0x0F, 0x0B
+        ]
+        precondition(conditionalMemory.write(Data(conditionalProgram), offset: 0))
+        let conditional = X86_64Interpreter(memory: conditionalMemory)
+        try conditional.reset(entryPoint: 0)
+        let conditionalExit = try conditional.run(maxInstructions: 16)
+        precondition(conditionalExit == .unsupportedInstruction(address: 18))
+        precondition(conditional.registerValue(0) == 9)
+        precondition(conditional.registerValue(1) == 1)
+
+        // A false CMOV leaves its destination untouched; SETE AH tests high-byte selection.
+        let falseConditionMemory = GuestMemory(size: 256)
+        let falseConditionProgram: [UInt8] = [
+            0xB8, 0x05, 0x00, 0x00, 0x00,
+            0xBB, 0x09, 0x00, 0x00, 0x00,
+            0x39, 0xC0,
+            0x0F, 0x45, 0xC3,
+            0x0F, 0x94, 0xC4,
+            0x0F, 0x0B
+        ]
+        precondition(falseConditionMemory.write(Data(falseConditionProgram), offset: 0))
+        let falseCondition = X86_64Interpreter(memory: falseConditionMemory)
+        try falseCondition.reset(entryPoint: 0)
+        let falseConditionExit = try falseCondition.run(maxInstructions: 16)
+        precondition(falseConditionExit == .unsupportedInstruction(address: 18))
+        precondition(falseCondition.registerValue(0) == 0x105)
+
+        // A 16-bit CMOV updates AX while preserving the upper 48 bits of RAX.
+        let wordConditionalMemory = GuestMemory(size: 256)
+        let wordConditionalProgram: [UInt8] = [
+            0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0x48, 0xBB, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x39, 0xC0,
+            0x66, 0x0F, 0x44, 0xC3,
+            0x0F, 0x0B
+        ]
+        precondition(wordConditionalMemory.write(Data(wordConditionalProgram), offset: 0))
+        let wordConditional = X86_64Interpreter(memory: wordConditionalMemory)
+        try wordConditional.reset(entryPoint: 0)
+        let wordConditionalExit = try wordConditional.run(maxInstructions: 16)
+        precondition(wordConditionalExit == .unsupportedInstruction(address: 26))
+        precondition(wordConditional.registerValue(0) == 0x1122334455661234)
+
+        // A false 16-bit CMOV still reads exactly a word from its memory source.
+        let wordReadMemory = GuestMemory(size: 66)
+        let wordReadProgram: [UInt8] = [
+            0x48, 0xB8, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x39, 0xC0,
+            0x66, 0x0F, 0x45, 0x00,
+            0x0F, 0x0B
+        ]
+        precondition(wordReadMemory.write(Data(wordReadProgram), offset: 0))
+        precondition(wordReadMemory.write(Data([0x34, 0x12]), offset: 64))
+        let wordRead = X86_64Interpreter(memory: wordReadMemory)
+        try wordRead.reset(entryPoint: 0)
+        let wordReadExit = try wordRead.run(maxInstructions: 8)
+        precondition(wordReadExit == .unsupportedInstruction(address: 18))
+        precondition(wordRead.registerValue(0) == 64)
+
+        // CMOVcc must read a memory source even when its predicate is false.
+        let conditionalFaultMemory = GuestMemory(size: 128)
+        let conditionalFaultProgram: [UInt8] = [
+            0x48, 0xB8, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x39, 0xC0,
+            0x0F, 0x45, 0x00,
+            0x0F, 0x0B
+        ]
+        precondition(conditionalFaultMemory.write(Data(conditionalFaultProgram), offset: 0))
+        let conditionalFault = X86_64Interpreter(memory: conditionalFaultMemory)
+        try conditionalFault.reset(entryPoint: 0)
+        let conditionalFaultExit = try conditionalFault.run(maxInstructions: 8)
+        precondition(conditionalFaultExit == .memoryFault(address: 0x1000))
+
+        // SETE to a memory destination writes exactly one byte.
+        let setMemory = GuestMemory(size: 256)
+        let setProgram: [UInt8] = [
+            0x48, 0xB8, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x39, 0xC0,
+            0x0F, 0x94, 0x00,
+            0x0F, 0x0B
+        ]
+        precondition(setMemory.write(Data(setProgram), offset: 0))
+        let setInterpreter = X86_64Interpreter(memory: setMemory)
+        try setInterpreter.reset(entryPoint: 0)
+        let setExit = try setInterpreter.run(maxInstructions: 8)
+        precondition(setExit == .unsupportedInstruction(address: 15))
+        precondition(setMemory.readByte(offset: 0x40) == 1)
+
         let xorMemory = GuestMemory(size: 32)
         precondition(xorMemory.write(Data([0x31, 0xC0, 0x0F, 0x0B]), offset: 0))
         let xor = X86_64Interpreter(memory: xorMemory)
