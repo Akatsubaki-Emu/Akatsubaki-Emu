@@ -101,6 +101,34 @@ class JITCoordinatorSourceTests(unittest.TestCase):
         self.assertIn("if let failure {", source)
         self.assertIn("failure(message)", source)
 
+    def test_pending_alert_presentations_are_invalidated_on_completion_and_failure(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "iSteam" / "JITCoordinator.swift").read_text(encoding="utf-8")
+        self.assertIn("private var alertPresentationGeneration: UInt64 = 0", source)
+
+        completion = source.split("private func completeJITRequest()", 1)[1].split(
+            "private func failRequest", 1
+        )[0]
+        failure = source.split("private func failRequest", 1)[1].split(
+            "private func dismissActiveAlert", 1
+        )[0]
+        presentation = source.split("private func show(_ message: String, title: String)", 1)[1].split(
+            "private func dismissActiveAlert", 1
+        )[0]
+
+        for section in (completion, failure, presentation):
+            self.assertIn("alertPresentationGeneration &+= 1", section)
+        self.assertIn("let generation = alertPresentationGeneration", presentation)
+        self.assertIn("self.alertPresentationGeneration == generation", presentation)
+        self.assertLess(
+            completion.index("alertPresentationGeneration &+= 1"),
+            completion.index("dismissActiveAlert"),
+        )
+        self.assertLess(
+            failure.index("alertPresentationGeneration &+= 1"),
+            failure.index("if let failure"),
+        )
+
     def test_app_registers_localdevvpn_and_its_callback_scheme(self):
         root = Path(__file__).resolve().parents[2]
         info = (root / "iSteam" / "Info.plist").read_text(encoding="utf-8")
