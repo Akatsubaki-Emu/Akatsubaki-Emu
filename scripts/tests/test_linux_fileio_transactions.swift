@@ -26,6 +26,13 @@ struct LinuxFileIOTransactionTests {
         return Int64(bitPattern: value)
     }
 
+    private static func iovec(_ base: UInt64, _ length: UInt64) -> Data {
+        var bytes = Data()
+        for shift in 0..<8 { bytes.append(UInt8(truncatingIfNeeded: base >> (shift * 8))) }
+        for shift in 0..<8 { bytes.append(UInt8(truncatingIfNeeded: length >> (shift * 8))) }
+        return bytes
+    }
+
     static func main() throws {
         let page = GuestMemory.pageSize
         let memory = GuestMemory(size: page * 8)
@@ -146,13 +153,35 @@ struct LinuxFileIOTransactionTests {
                      "pwrite64 must reject a negative signed file offset.")
         precondition(syscall(dispatcher, 18, 999, patchAddress, 2, UInt64.max) == -9,
                      "pwrite64 must report an invalid descriptor before a negative offset.")
+
+        // readv scatters one file's bytes into multiple guest buffers.
+        precondition(syscall(dispatcher, 8, UInt64(inputFD), 0, 0) == 0,
+                     "The input descriptor must seek back to its start.")
+        let readVectors = Self.iovec(0x700, 2) + Self.iovec(0x800, 2)
+        precondition(memory.write(readVectors, offset: 0x340))
+        precondition(syscall(dispatcher, 19, UInt64(inputFD), 0x340, 2) == 4,
+                     "readv must fill each guest iovec from the same file descriptor.")
+        precondition(memory.read(offset: 0x700, length: 2) == Data("AB".utf8))
+        precondition(memory.read(offset: 0x800, length: 2) == Data("CD".utf8))
+
+        // writev gathers multiple guest buffers into one sandboxed file write.
+        precondition(memory.write(Data("WX".utf8), offset: 0x500))
+        precondition(memory.write(Data("YZ".utf8), offset: 0x600))
+        let writeVectors = Self.iovec(0x500, 2) + Self.iovec(0x600, 2)
+        precondition(memory.write(writeVectors, offset: 0x300))
+        precondition(syscall(dispatcher, 20, UInt64(outputFD), 0x300, 2) == 4,
+                     "writev must write file-backed descriptors, not only stdout/stderr.")
+        precondition(syscall(dispatcher, 19, 999, memory.size, 1) == -9,
+                     "readv must validate its descriptor before reading an invalid iovec table.")
+        precondition(syscall(dispatcher, 20, 999, memory.size, 1) == -9,
+                     "writev must validate its descriptor before reading an invalid iovec table.")
         precondition(syscall(dispatcher, 1, UInt64(outputFD), memory.size, 0) == 0,
                      "A zero-length write to a valid descriptor must succeed.")
         precondition(syscall(dispatcher, 3, UInt64(inputFD)) == 0)
         precondition(syscall(dispatcher, 3, UInt64(outputFD)) == 0)
         let finalOutput = try Data(contentsOf: outputURL)
-        precondition(finalOutput == Data("DXYA".utf8),
-                     "pwrite64 must patch the explicit offset without changing the next write position.")
+        precondition(finalOutput == Data("DXYAWXYZ".utf8),
+                     "pwrite64 preserves the shared offset and writev appends at that offset.")
 
         print("Linux guest file-I/O descriptor ordering, invalid-buffer rollback and allocation-failure offset preservation passed.")
     }
