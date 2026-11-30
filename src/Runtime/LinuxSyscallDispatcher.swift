@@ -943,6 +943,9 @@ final class LinuxSyscallDispatcher {
             return errno(12)
         }
 
+        // Prepare the Swift range-index update before committing native pages.
+        // This keeps the mapping transaction and its ownership index in sync.
+        let nextMappedRanges = mappedRangesAfterMapping(address..<end, replacing: false)
         let mapping = memory.mapTransaction(
             offset: address, length: size, permissions: 0x3, replaceExisting: false
         )
@@ -990,7 +993,7 @@ final class LinuxSyscallDispatcher {
             _ = memory.unmap(offset: address, length: size)
             return errno(12)
         }
-        mappedRanges = mappedRangesAfterMapping(address..<end, replacing: false)
+        mappedRanges = nextMappedRanges
         if !fixedNoReplace { mmapCursor = max(mmapCursor, end) }
         return address
     }
