@@ -166,6 +166,19 @@ struct LinuxFileIOTransactionTests {
                      "F_SETFD must set FD_CLOEXEC.")
         precondition(syscall(dispatcher, 72, UInt64(outputFD), 1, 0) == 1,
                      "F_GETFD must return FD_CLOEXEC.")
+        let duplicateFD = syscall(dispatcher, 72, UInt64(outputFD), 0, 10)
+        precondition(duplicateFD >= 10, "F_DUPFD must allocate at or above the requested descriptor.")
+        precondition(syscall(dispatcher, 72, UInt64(duplicateFD), 3, 0) == 0xC01,
+                     "A duplicate must share the original open-file status flags.")
+        precondition(syscall(dispatcher, 72, UInt64(duplicateFD), 4, 0x400) == 0)
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 3, 0) == 0x401,
+                     "F_SETFL on a duplicate must update shared O_APPEND/O_NONBLOCK state.")
+        let cloexecDuplicateFD = syscall(dispatcher, 72, UInt64(outputFD), 1030, 11)
+        precondition(cloexecDuplicateFD >= 11, "F_DUPFD_CLOEXEC must allocate a distinct descriptor.")
+        precondition(syscall(dispatcher, 72, UInt64(cloexecDuplicateFD), 1, 0) == 1,
+                     "F_DUPFD_CLOEXEC must set FD_CLOEXEC on the new descriptor.")
+        precondition(syscall(dispatcher, 72, UInt64(outputFD), 0, UInt64.max) == -22,
+                     "F_DUPFD must reject a negative minimum descriptor.")
         precondition(syscall(dispatcher, 72, 999, 999, 0) == -9,
                      "fcntl must validate the descriptor before rejecting a command.")
 
@@ -195,6 +208,8 @@ struct LinuxFileIOTransactionTests {
         precondition(syscall(dispatcher, 1, UInt64(outputFD), memory.size, 0) == 0,
                      "A zero-length write to a valid descriptor must succeed.")
         precondition(syscall(dispatcher, 3, UInt64(inputFD)) == 0)
+        precondition(syscall(dispatcher, 3, UInt64(duplicateFD)) == 0)
+        precondition(syscall(dispatcher, 3, UInt64(cloexecDuplicateFD)) == 0)
         precondition(syscall(dispatcher, 3, UInt64(outputFD)) == 0)
         let finalOutput = try Data(contentsOf: outputURL)
         precondition(finalOutput == Data("DXYAWXYZ".utf8),
