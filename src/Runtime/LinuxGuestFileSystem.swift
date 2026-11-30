@@ -1,18 +1,42 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 
 /// Sandboxed Linux file descriptors for the diagnostic x86-64 guest runtime.
 /// Guest absolute paths and absolute symlink targets are rooted at the imported
 /// game's directory. Parent traversal is clamped at that guest root.
 final class LinuxGuestFileSystem {
+    private final class OpenFileStatus {
+        var append: Bool
+        var nonBlocking: Bool
+
+        init(append: Bool, nonBlocking: Bool) {
+            self.append = append
+            self.nonBlocking = nonBlocking
+        }
+    }
+
     private struct Descriptor {
-        let handle: FileHandle?
+        var handle: FileHandle?
         let url: URL
         let readable: Bool
         let writable: Bool
-        var append: Bool
-        var nonBlocking: Bool
+        let status: OpenFileStatus
         var closeOnExec: Bool
         let isDirectory: Bool
+
+        var append: Bool {
+            get { status.append }
+            set { status.append = newValue }
+        }
+
+        var nonBlocking: Bool {
+            get { status.nonBlocking }
+            set { status.nonBlocking = newValue }
+        }
     }
 
     private let lock = NSLock()
@@ -144,8 +168,10 @@ final class LinuxGuestFileSystem {
             url: url,
             readable: accessMode == 0 || accessMode == 2,
             writable: accessMode == 1 || accessMode == 2,
-            append: append,
-            nonBlocking: flags & 0x800 != 0,
+            status: OpenFileStatus(
+                append: append,
+                nonBlocking: flags & 0x800 != 0
+            ),
             closeOnExec: flags & 0x80000 != 0,
             isDirectory: isDirectory.boolValue
         )
@@ -497,6 +523,20 @@ final class LinuxGuestFileSystem {
         guard var descriptor = descriptors[fd] else { return -9 }
 
         switch command {
+        case 0, 1030:
+            guard argument <= UInt64(Int32.max) else { return -22 }
+            let minimum = max(3, Int(argument))
+            guard minimum <= 1024 else { return -24 }
+            guard !descriptor.isDirectory, let sourceHandle = descriptor.handle else { return -22 }
+            guard let newDescriptor = (minimum...1024).first(where: {
+                descriptors[UInt64($0)] == nil
+            }) else { return -24 }
+            let duplicatedFD = dup(sourceHandle.fileDescriptor)
+            guard duplicatedFD >= 0 else { return -5 }
+            descriptor.handle = FileHandle(fileDescriptor: duplicatedFD, closeOnDealloc: true)
+            descriptor.closeOnExec = command == 1030
+            descriptors[UInt64(newDescriptor)] = descriptor
+            return Int64(newDescriptor)
         case 1:
             return descriptor.closeOnExec ? 1 : 0
         case 2:
