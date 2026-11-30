@@ -287,6 +287,21 @@ jobs:
           set -euo pipefail
           bash scripts/package-utm-qemu-runtime.sh UTM/UTMBuild.xcarchive build/qemu-runtime-jit
           bash scripts/package-utm-qemu-tci-runtime.sh UTM/UTMBuildTCI.xcarchive build/qemu-runtime-tci
+          # Preserve the actual QEMU Meson linker maps from both build modes.
+          # These are distinct from the later UTM Xcode archive and are required
+          # as review evidence for the final linked-object closure.
+          JIT_QEMU_BUILD_DIR="UTM/build-iOS-arm64/qemu-10.0.12-utm/build"
+          TCI_QEMU_BUILD_DIR="UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build"
+          JIT_QEMU_LINK_MAP="$JIT_QEMU_BUILD_DIR/qemu-link.map"
+          TCI_QEMU_LINK_MAP="$TCI_QEMU_BUILD_DIR/qemu-link.map"
+          test -s "$JIT_QEMU_LINK_MAP" || { echo "Missing non-empty JIT QEMU Meson link map: $JIT_QEMU_LINK_MAP" >&2; exit 1; }
+          test -s "$TCI_QEMU_LINK_MAP" || { echo "Missing non-empty TCI QEMU Meson link map: $TCI_QEMU_LINK_MAP" >&2; exit 1; }
+          cp "$JIT_QEMU_LINK_MAP" build/qemu-runtime-jit/QEMU/JIT/qemu-link.map
+          cp "$TCI_QEMU_LINK_MAP" build/qemu-runtime-tci/QEMU/qemu-link.map
+          shasum -a 256 build/qemu-runtime-jit/QEMU/JIT/qemu-link.map | awk '{print $1}' > build/qemu-runtime-jit/QEMU/JIT/qemu-link-map.sha256
+          shasum -a 256 build/qemu-runtime-tci/QEMU/qemu-link.map | awk '{print $1}' > build/qemu-runtime-tci/QEMU/qemu-link-map.sha256
+          printf '%s\\n' "$JIT_QEMU_LINK_MAP" > build/qemu-runtime-jit/QEMU/JIT/qemu-link-map-path.txt
+          printf '%s\\n' "$TCI_QEMU_LINK_MAP" > build/qemu-runtime-tci/QEMU/qemu-link-map-path.txt
           QEMU_SOURCE_URL="$(sed -n 's/^QEMU_SRC="\([^"]*\)"/\1/p' UTM/patches/sources)"
           EXPECTED_QEMU_SOURCE_URL="https://github.com/utmapp/qemu/releases/download/v10.0.12-utm/qemu-10.0.12-utm.tar.xz"
           test "$QEMU_SOURCE_URL" = "$EXPECTED_QEMU_SOURCE_URL" || { echo "Unexpected QEMU source URL in the pinned UTM tree: $QEMU_SOURCE_URL" >&2; exit 1; }
@@ -357,6 +372,9 @@ jobs:
           counts = manifest.get("qemu_meson_build_mode_source_counts", {})
           complete = manifest.get("qemu_meson_inventory_complete") is True
           complete = complete and counts.get("JIT", 0) > 0 and counts.get("TCI", 0) > 0
+          link_maps_complete = manifest.get("qemu_link_map_inventory_complete") is True
+          print(f"QEMU JIT/TCI link maps present and SHA-256 verified: {link_maps_complete}")
+          complete = complete and link_maps_complete
           print(f"QEMU Meson JIT source/object pairs: {counts.get('JIT', 0)}")
           print(f"QEMU Meson TCI source/object pairs: {counts.get('TCI', 0)}")
           print(f"Complete QEMU Meson inventory: {complete}")
