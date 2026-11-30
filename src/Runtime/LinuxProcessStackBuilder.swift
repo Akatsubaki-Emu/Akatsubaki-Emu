@@ -16,6 +16,11 @@ struct LinuxProcessStackBuilder {
         let stackBase: UInt64
     }
 
+    struct TLSResult {
+        let threadPointer: UInt64
+        let reservedBase: UInt64
+    }
+
     enum BuildError: LocalizedError {
         case invalidArguments
         case invalidEnvironment
@@ -23,6 +28,7 @@ struct LinuxProcessStackBuilder {
         case imageOverlapsStack
         case insufficientSpace
         case invalidRandomData
+        case tlsUnavailable
 
         var errorDescription: String? {
             switch self {
@@ -32,6 +38,7 @@ struct LinuxProcessStackBuilder {
             case .imageOverlapsStack: return "The ELF image overlaps the reserved Linux process stack."
             case .insufficientSpace: return "The Linux process arguments do not fit in the guest stack."
             case .invalidRandomData: return "The Linux process random seed must contain exactly 16 bytes."
+            case .tlsUnavailable: return "The static ELF TLS block cannot be placed safely in guest memory."
             }
         }
     }
@@ -152,6 +159,50 @@ struct LinuxProcessStackBuilder {
                       randomAddress: randomAddress,
                       executableNameAddress: argumentPointers[0],
                       stackBase: stackBase)
+    }
+
+    /// Builds the initial x86-64 variant-II TLS block and a one-module DTV.
+    /// The returned reservedBase is the heap/mmap ceiling for this process.
+    func initializeTLS(_ tls: ELF64Loader.TLS, memory: GuestMemory,
+                       imageEnd: UInt64, stackBase: UInt64) throws -> TLSResult {
+        let alignment = max(UInt64(16), tls.alignment)
+        guard tls.memorySize > 0, tls.memorySize <= 16 * 1024 * 1024,
+              UInt64(tls.template.count) <= tls.memorySize,
+              alignment <= 16 * 1024 * 1024,
+              alignment & (alignment - 1) == 0,
+              stackBase <= memory.size, stackBase % Self.pageSize == 0 else {
+            throw BuildError.tlsUnavailable
+        }
+        let (roundedTLS, tlsOverflow) = tls.memorySize.addingReportingOverflow(alignment - 1)
+        guard !tlsOverflow else { throw BuildError.tlsUnavailable }
+        let tlsBlockSize = roundedTLS & ~(alignment - 1)
+        let metadataSize: UInt64 = 64 + 24
+        let (required, requiredOverflow) = tlsBlockSize.addingReportingOverflow(metadataSize)
+        let (roundedRequired, pageOverflow) = required.addingReportingOverflow(Self.pageSize - 1)
+        guard !requiredOverflow, !pageOverflow else { throw BuildError.tlsUnavailable }
+        let regionSize = roundedRequired & ~(Self.pageSize - 1)
+        guard regionSize > 0, regionSize < stackBase else { throw BuildError.tlsUnavailable }
+        let regionBase = stackBase - regionSize
+        let (minimumBase, minimumOverflow) = imageEnd.addingReportingOverflow(Self.pageSize)
+        guard !minimumOverflow, regionBase >= minimumBase,
+              memory.map(offset: regionBase, length: regionSize, permissions: 0x3),
+              memory.zero(offset: regionBase, length: regionSize) else {
+            throw BuildError.tlsUnavailable
+        }
+
+        let threadPointer = regionBase + tlsBlockSize
+        let tlsAddress = regionBase
+        let dtvAddress = threadPointer + 64
+        guard memory.write(tls.template, offset: tlsAddress),
+              memory.writeUInt64(threadPointer, offset: threadPointer),
+              memory.writeUInt64(dtvAddress, offset: threadPointer + 8),
+              memory.writeUInt64(threadPointer, offset: threadPointer + 16),
+              memory.writeUInt64(1, offset: dtvAddress),
+              memory.writeUInt64(tlsAddress, offset: dtvAddress + 8),
+              memory.writeUInt64(0, offset: dtvAddress + 16) else {
+            throw BuildError.tlsUnavailable
+        }
+        return TLSResult(threadPointer: threadPointer, reservedBase: regionBase)
     }
 
     private static func makeRandomBytes() -> Data {
