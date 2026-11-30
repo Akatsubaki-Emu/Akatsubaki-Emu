@@ -864,6 +864,17 @@ struct LinuxSyscallDispatcherTests {
         guard case .returned(let fixedAnonymousAddress) = fixedAnonymousMapping else { preconditionFailure() }
         precondition(fixedAnonymousAddress == 0x230000)
         precondition(memory.write(Data([0xAA]), offset: fixedAnonymousAddress))
+        let invalidFixedFileDescriptorMapping = dispatcher.dispatch(
+            number: 9, arguments: [fixedAnonymousAddress, 4096, 1, 0x12, 999, 0]
+        )!
+        guard case .returned(let invalidFixedFileDescriptorValue) = invalidFixedFileDescriptorMapping else {
+            preconditionFailure()
+        }
+        precondition(invalidFixedFileDescriptorValue == UInt64(bitPattern: Int64(-9)))
+        precondition(memory.read(offset: fixedAnonymousAddress, length: 1) == Data([0xAA]),
+                     "An invalid file descriptor must not discard the existing MAP_FIXED mapping.")
+        precondition(memory.hasMappedPages(offset: fixedAnonymousAddress, length: 8192))
+
         let fixedPrivateFileMapping = dispatcher.dispatch(
             number: 9, arguments: [fixedAnonymousAddress, 8192, 1, 0x1812, mappedFileDescriptor, 0]
         )!
