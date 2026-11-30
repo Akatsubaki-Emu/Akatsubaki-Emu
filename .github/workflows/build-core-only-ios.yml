@@ -32,7 +32,7 @@ permissions:
 jobs:
   build-core-only-ios:
     name: Build unsigned iOS IPA without QEMU
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
       - name: Require main branch
@@ -62,7 +62,7 @@ jobs:
             fi
           done
           if [[ -z "$XCODE_APP" ]]; then
-            echo "Xcode 26.x was not found on the macos-15 ARM64 runner." >&2
+            echo "Xcode 26.x was not found on the macos-15-intel runner." >&2
             find /Applications -maxdepth 1 -name 'Xcode*.app' -print >&2
             exit 1
           fi
