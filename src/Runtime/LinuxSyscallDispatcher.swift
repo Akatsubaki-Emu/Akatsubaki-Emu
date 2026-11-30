@@ -191,13 +191,11 @@ final class LinuxSyscallDispatcher {
                 guard !isStandardDescriptorClosed(arg0) else { return .returned(errno(9)) }
                 return readStandardInput(address: arg1, requested: arg2)
             }
-            guard arg0 > 2, arg2 <= 1_048_576, arg2 <= UInt64(Int.max) else {
-                return .returned(errno(arg0 <= 2 ? 9 : 22))
+            let result = fileSystem.readIntoGuest(fd: arg0, count: arg2) { bytes in
+                self.memory.canWrite(offset: arg1, length: bytes.count)
+                    && self.memory.write(bytes, offset: arg1)
             }
-            let (result, bytes) = fileSystem.read(fd: arg0, count: Int(arg2))
-            guard result >= 0 else { return .returned(UInt64(bitPattern: result)) }
-            if result > 0 && !memory.write(bytes, offset: arg1) { return .returned(errno(14)) }
-            return .returned(UInt64(result))
+            return .returned(UInt64(bitPattern: result))
         case 1:
             let descriptor = arg0
             let address = arg1
@@ -212,15 +210,9 @@ final class LinuxSyscallDispatcher {
                 logGuestOutput(bytes, descriptor: descriptor)
                 return .returned(requested)
             }
-            guard descriptor > 2 else { return .returned(errno(9)) }
-            if requested == 0 { return .returned(0) }
-            guard requested <= 1_048_576, requested <= UInt64(Int.max) else {
-                return .returned(errno(22))
+            let result = fileSystem.writeFromGuest(fd: descriptor, count: requested) { count in
+                self.memory.read(offset: address, length: count)
             }
-            guard let bytes = memory.read(offset: address, length: Int(requested)) else {
-                return .returned(errno(14))
-            }
-            let result = fileSystem.write(fd: descriptor, data: bytes)
             return .returned(UInt64(bitPattern: result))
         case 20:
             return .returned(writeVector(descriptor: arg0, vectors: arg1, count: arg2))
