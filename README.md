@@ -26,7 +26,7 @@ Akatsubaki Emu is an experimental iOS, tvOS, and visionOS game-library and guest
  ![Overview](docs/metrics-overview.svg)
 </div>
 
-> **DISCLAIMER !**
+> [**DISCLAIMER !**]
 >
 > **please read this before using this application**
 > 
