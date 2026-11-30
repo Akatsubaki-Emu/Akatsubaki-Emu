@@ -258,8 +258,8 @@ jobs:
           if "python3 scripts/audit_qemu_runtime_licenses.py" not in qemu:
               raise SystemExit("QEMU build must generate its file-level license inventory.")
           for required in (
-              "def xcode_archive_qemu_source_object_inventory(" ,
-              "xcode_archive_dependency_file_count",
+              "def xcode_derived_data_qemu_source_object_inventory(" ,
+              "xcode_dependency_file_count",
               "qemu_xcode_compiled_gpl2_only_candidate_count",
               "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE",
           ):
