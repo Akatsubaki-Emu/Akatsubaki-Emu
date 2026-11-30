@@ -676,6 +676,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     qemu_meson_build_mode_source_counts = Counter(
         item["qemu_build_mode"] for item in qemu_meson_compiled_objects if item["qemu_build_mode"]
     )
+    qemu_meson_compiled_source_unverified_count = len(qemu_meson_records) - len(qemu_meson_compiled_objects)
     qemu_meson_compiled_source_unmapped_count = sum(
         item["effective_license"] is None for item in qemu_meson_compiled_objects
     )
@@ -695,6 +696,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
             for mode in ("JIT", "TCI")
         )
         and qemu_meson_compiled_source_unmapped_count == 0
+        and qemu_meson_compiled_source_unverified_count == 0
     )
     compiled_sources.extend(xcode_records)
     compiled_sources.sort(key=lambda item: (item["compile_database"], item["source_path"], item["object_path"] or ""))
@@ -757,7 +759,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "qemu_meson_build_mode_source_counts": dict(sorted(qemu_meson_build_mode_source_counts.items())),
         "qemu_meson_inventory_complete": qemu_meson_inventory_complete,
         "qemu_meson_compiled_source_count": len(qemu_meson_compiled_objects),
-        "qemu_meson_compiled_source_unverified_count": len(qemu_meson_records) - len(qemu_meson_compiled_objects),
+        "qemu_meson_compiled_source_unverified_count": qemu_meson_compiled_source_unverified_count,
         "qemu_meson_compiled_gpl2_only_candidate_count": qemu_meson_compiled_gpl2_only_candidate_count,
         "qemu_meson_compiled_restricted_policy_path_count": qemu_meson_compiled_restricted_policy_path_count,
         "qemu_meson_compiled_source_unmapped_count": qemu_meson_compiled_source_unmapped_count,
@@ -835,6 +837,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         f"- Meson compile databases discovered: {len(compile_database_paths)}",
         f"- QEMU core Meson compile databases discovered: {len(qemu_meson_compile_database_paths)}",
         f"- QEMU core Meson source/object pairs verified: {len(qemu_meson_compiled_objects)}",
+        f"- QEMU core Meson source/object pairs without verified objects: {qemu_meson_compiled_source_unverified_count}",
         f"- QEMU core Meson source/object pairs by build mode: {dict(sorted(qemu_meson_build_mode_source_counts.items()))}",
         f"- Complete QEMU core JIT and TCI Meson inventory: {qemu_meson_inventory_complete}",
         f"- QEMU core Meson GPL-2.0-only candidates: {qemu_meson_compiled_gpl2_only_candidate_count}",

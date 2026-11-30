@@ -239,6 +239,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertEqual(manifest["compile_database_count"], 1)
             self.assertEqual(manifest["qemu_meson_compile_database_count"], 1)
             self.assertEqual(manifest["qemu_meson_build_mode_source_counts"], {"TCI": 3})
+            self.assertEqual(manifest["qemu_meson_compiled_source_unverified_count"], 1)
             self.assertFalse(manifest["qemu_meson_inventory_complete"])
             self.assertEqual(manifest["compile_database_entry_count"], 4)
             self.assertEqual(manifest["compiled_source_count"], 3)
@@ -319,11 +320,60 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertEqual(manifest["qemu_meson_build_mode_source_counts"], {"JIT": 1, "TCI": 1})
             self.assertTrue(manifest["qemu_meson_inventory_complete"])
             self.assertEqual(manifest["qemu_meson_compiled_source_count"], 2)
+            self.assertEqual(manifest["qemu_meson_compiled_source_unverified_count"], 0)
             self.assertEqual(manifest["qemu_meson_compiled_source_unmapped_count"], 0)
             self.assertFalse(manifest["xcode_inventory_complete"])
             report = (output / "license-review.md").read_text(encoding="utf-8")
             self.assertIn("Complete QEMU core JIT and TCI Meson inventory: True", report)
             self.assertIn("final linker closure remains unverified", report)
+
+    def test_qemu_meson_inventory_fails_when_any_build_object_is_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            utm = root / "UTM"
+            package = root / "package"
+            package.mkdir()
+            output = root / "audit"
+            license_text = (
+                "The QEMU emulator as a whole is released under the GNU General Public License, version 2.\n"
+                "Source files with no licensing\n"
+                "information are released under the GNU General Public License, version\n"
+                "2 or (at your option) any later version.\n"
+                "As of July 2013, contributions under version 2 of the GNU General Public\n"
+                "License (and no later version) are only accepted for the following files\n"
+                "or directories: bsd-user/, linux-user/, hw/vfio/, hw/xen/xen_pt*.\n"
+            )
+            for mode, build_name in (("JIT", "build-ios-arm64"), ("TCI", "build-ios-tci-arm64")):
+                qemu = utm / build_name / "qemu-10.0.12-utm"
+                (qemu / "hw" / "core").mkdir(parents=True)
+                (qemu / "LICENSE").write_text(license_text, encoding="utf-8")
+                build = qemu / "build"
+                (build / "objects").mkdir(parents=True)
+                entries = []
+                source_names = ["boot.c", "cpu.c"] if mode == "JIT" else ["boot.c"]
+                for index, name in enumerate(source_names):
+                    source = qemu / "hw" / "core" / f"{mode.lower()}-{name}"
+                    source.write_text(f"int {mode.lower()}_{index}(void) {{ return {index}; }}\n", encoding="utf-8")
+                    object_name = f"{mode.lower()}-{index}.o"
+                    object_path = build / "objects" / object_name
+                    if not (mode == "JIT" and index == 1):
+                        object_path.write_bytes(f"compiled {mode} object {index}".encode())
+                    entries.append({
+                        "directory": str(build),
+                        "file": f"../hw/core/{mode.lower()}-{name}",
+                        "output": f"objects/{object_name}",
+                        "command": f"clang -c ../hw/core/{mode.lower()}-{name} -o objects/{object_name}",
+                    })
+                (build / "compile_commands.json").write_text(json.dumps(entries), encoding="utf-8")
+
+            manifest = build_report(utm, package, output)
+            self.assertEqual(manifest["qemu_meson_build_mode_source_counts"], {"JIT": 1, "TCI": 1})
+            self.assertEqual(manifest["qemu_meson_compiled_source_count"], 2)
+            self.assertEqual(manifest["qemu_meson_compiled_source_unverified_count"], 1)
+            self.assertFalse(manifest["qemu_meson_inventory_complete"])
+            report = (output / "license-review.md").read_text(encoding="utf-8")
+            self.assertIn("QEMU core Meson source/object pairs without verified objects: 1", report)
+            self.assertIn("Complete QEMU core JIT and TCI Meson inventory: False", report)
 
     def test_xcode_derived_data_inventory_captures_jit_and_tci_sources(self):
         with tempfile.TemporaryDirectory() as temp:
