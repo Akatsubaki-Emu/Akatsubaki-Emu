@@ -138,5 +138,28 @@ class IOSJITMemoryContractTests(unittest.TestCase):
         )
 
 
+    def test_reused_txm_dual_maps_restore_execute_and_write_permissions_before_zeroing(self):
+        restore = self.aot_memory.split(
+            "static bool restore_txm_alias_protections", 1
+        )[1].split("#endif", 1)[0]
+        self.assertIn("vm_protect(", restore)
+        self.assertIn("VM_PROT_READ | VM_PROT_EXEC", restore)
+        self.assertIn("VM_PROT_READ | VM_PROT_WRITE", restore)
+
+        allocation = self.aot_memory.split(
+            "bool iSteamAOTExecutableMemoryAllocateDualMap", 1
+        )[1].split("bool iSteamAOTExecutableMemoryFreeDualMap", 1)[0]
+        self.assertLess(
+            allocation.index("restore_txm_alias_protections(rx, rw, rounded_size)"),
+            allocation.index("memset(rw, 0, rounded_size)"),
+        )
+        self.assertLess(
+            self.aot_memory.index(
+                "restore_txm_alias_protections(r->execute_address,r->write_address,mapped)"
+            ),
+            self.aot_memory.index("r->split_mapping=true"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
