@@ -1021,11 +1021,13 @@ struct LinuxSyscallDispatcherTests {
         guard case .returned(let faccessEffectiveValue) = faccessEffective else { preconditionFailure() }
         precondition(faccessEffectiveValue == 0)
         writeStatPath("")
+        writeStatPath("")
         let faccessEmptyPath = dispatcher.dispatch(
             number: 269, arguments: [aliasFD, statPathAddress, 0, 0x1000, 0, 0]
         )!
         guard case .returned(let faccessEmptyPathValue) = faccessEmptyPath else { preconditionFailure() }
         precondition(faccessEmptyPathValue == 0)
+        writeStatPath("nested.txt")
         writeStatPath("nested.txt")
         let faccessRelative = dispatcher.dispatch(
             number: 269, arguments: [directoryFD, statPathAddress, 0, 0, 0, 0]
