@@ -889,8 +889,10 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     lines.append(f"- Entries with verified object files present: {len(compiled_objects)}")
     lines.append(f"- Entries without a verified object file: {compiled_source_object_unverified_count}")
     lines.append(
-        "- This combines UTM dependency Meson compile databases, QEMU core Meson build/compile_commands.json records, and any supplemental QEMU source/object records from Xcode DerivedData; it is not the final linker closure and does not cover every Autotools/CMake target.",
-        f"- QEMU core Meson inventory complete for both JIT and TCI: {qemu_meson_inventory_complete}; verified QEMU core objects: {len(qemu_meson_compiled_objects)}.",
+        "- This combines UTM dependency Meson compile databases, QEMU core Meson build/compile_commands.json records, and any supplemental QEMU source/object records from Xcode DerivedData; it is not the final linker closure and does not cover every Autotools/CMake target."
+    )
+    lines.append(
+        f"- QEMU core Meson inventory complete for both JIT and TCI: {qemu_meson_inventory_complete}; verified QEMU core objects: {len(qemu_meson_compiled_objects)}."
     )
     gpl2_candidates = [item for item in compiled_objects if item["gpl2_only_candidate"]]
     if gpl2_candidates:
