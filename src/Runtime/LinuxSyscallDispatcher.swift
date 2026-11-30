@@ -17,6 +17,8 @@ final class LinuxSyscallDispatcher {
     private var stackBase: UInt64 = 0
     private var mappedRanges: [Range<UInt64>] = []
     private var closedStandardDescriptorMask: UInt8 = 0
+    private var standardDescriptorCloseOnExecMask: UInt8 = 0
+    private var standardDescriptorNonBlockingMask: UInt8 = 0
     private let standardInputCondition = NSCondition()
     private var standardInputBuffer = Data()
     private var standardInputClosed = false
@@ -46,6 +48,8 @@ final class LinuxSyscallDispatcher {
         mmapCursor = preferred < stackBase ? preferred : minimumCursor
         mappedRanges.removeAll(keepingCapacity: true)
         closedStandardDescriptorMask = 0
+        standardDescriptorCloseOnExecMask = 0
+        standardDescriptorNonBlockingMask = 0
         fileSystem.reset()
         resetStandardInputState()
     }
@@ -62,6 +66,8 @@ final class LinuxSyscallDispatcher {
         programBreak = initialProgramBreak
         mappedRanges.removeAll(keepingCapacity: true)
         closedStandardDescriptorMask = 0
+        standardDescriptorCloseOnExecMask = 0
+        standardDescriptorNonBlockingMask = 0
         fileSystem.reset()
         resetStandardInputState()
         let (rawCursor, overflow) = initialProgramBreak.addingReportingOverflow(0x10000)
@@ -330,8 +336,7 @@ final class LinuxSyscallDispatcher {
         case 63:
             return .returned(writeUname(at: arg0))
         case 72:
-            let result = fileSystem.fcntl(fd: arg0, command: arg1, argument: arg2)
-            return .returned(UInt64(bitPattern: result))
+            return .returned(UInt64(bitPattern: fcntl(fd: arg0, command: arg1, argument: arg2)))
         case 79:
             guard let path = fileSystem.currentWorkingDirectoryData() else { return .returned(errno(2)) }
             guard arg1 >= UInt64(path.count) else { return .returned(errno(34)) }
@@ -394,6 +399,38 @@ final class LinuxSyscallDispatcher {
             bytes.append(byte)
         }
         return nil
+    }
+
+    private func fcntl(fd: UInt64, command: UInt64, argument: UInt64) -> Int64 {
+        if fd <= 2 {
+            guard !isStandardDescriptorClosed(fd) else { return errno(9) }
+            let bit = UInt8(1) << UInt8(fd)
+            switch command {
+            case 1:
+                return standardDescriptorCloseOnExecMask & bit == 0 ? 0 : 1
+            case 2:
+                if argument & 0x1 != 0 {
+                    standardDescriptorCloseOnExecMask |= bit
+                } else {
+                    standardDescriptorCloseOnExecMask &= ~bit
+                }
+                return 0
+            case 3:
+                let accessMode: Int64 = fd == 0 ? 0 : 1
+                let nonBlocking: Int64 = standardDescriptorNonBlockingMask & bit == 0 ? 0 : 0x800
+                return accessMode | nonBlocking
+            case 4:
+                if argument & 0x800 != 0 {
+                    standardDescriptorNonBlockingMask |= bit
+                } else {
+                    standardDescriptorNonBlockingMask &= ~bit
+                }
+                return 0
+            default:
+                return errno(22)
+            }
+        }
+        return fileSystem.fcntl(fd: fd, command: command, argument: argument)
     }
 
     private func isStandardDescriptorClosed(_ descriptor: UInt64) -> Bool {
