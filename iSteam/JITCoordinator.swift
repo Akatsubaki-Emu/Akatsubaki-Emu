@@ -321,10 +321,12 @@ final class JITCoordinator {
         onJITFailure = nil
         onJITReady = nil
         alertPresentationGeneration &+= 1
-        if let failure {
-            failure(message)
-        } else {
-            show(message, title: title)
+        dismissActiveAlert { [weak self] in
+            if let failure {
+                failure(message)
+            } else {
+                self?.show(message, title: title)
+            }
         }
     }
 
