@@ -108,7 +108,9 @@ def patch_script(source: str) -> str:
     )
 
     qemu_flags = 'QEMU_PLATFORM_BUILD_FLAGS="--enable-shared-lib --disable-cocoa --disable-sdl --disable-coreaudio --disable-slirp-smbd --enable-ucontext --with-coroutine=libucontext $HVF_FLAGS $TCI_BUILD_FLAGS"'
-    qemu_flags_with_spice_audio = 'QEMU_PLATFORM_BUILD_FLAGS="--enable-shared-lib --disable-cocoa --disable-sdl --disable-coreaudio --disable-slirp-smbd --enable-spice --audio-drv-list=spice --enable-ucontext --with-coroutine=libucontext $HVF_FLAGS $TCI_BUILD_FLAGS"'
+    # QEMU 10.0.12 exposes SPICE as its own CONFIG_SPICE backend, not an audio_drv_list value.
+    # The runtime selects it with -audiodev spice after enabling the SPICE server.
+    qemu_flags_with_spice_audio = 'QEMU_PLATFORM_BUILD_FLAGS="--enable-shared-lib --disable-cocoa --disable-sdl --disable-coreaudio --disable-slirp-smbd --enable-spice --enable-ucontext --with-coroutine=libucontext $HVF_FLAGS $TCI_BUILD_FLAGS"'
     qemu_flags_with_mode = (
         qemu_flags_with_spice_audio + "\n"
         'case "$PLATFORM" in\n'
@@ -158,7 +160,6 @@ def patch_script(source: str) -> str:
         'python3 "$ISTEAM_QEMU_TCI_EXPORT_PATCHER" "$QEMU_DIR/system/qemu.symbols"',
         "--target-list=x86_64-softmmu",
         "--enable-spice",
-        "--audio-drv-list=spice",
         "ISTEAM_QEMU_TCI_TARGET_LIST",
         "TCI_GUEST_TARGETS",
         "--target-list=$TCI_GUEST_TARGETS",
