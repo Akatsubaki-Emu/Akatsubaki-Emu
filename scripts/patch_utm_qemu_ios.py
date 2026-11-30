@@ -177,11 +177,17 @@ def patch_build_utm_script(source: str) -> str:
         if source.count(patched_command) != 1:
             raise SystemExit("UTM build_utm.sh has duplicate dedicated DerivedData arguments")
         return source
-    if source.count(marker) != 1:
-        raise SystemExit("UTM build_utm.sh changed: cannot locate the Xcode archive command")
-    archive_line = next(line for line in source.splitlines() if marker in line)
+    archive_lines = [
+        line for line in source.splitlines()
+        if "xcodebuild archive" in line
+    ]
+    if len(archive_lines) != 1:
+        raise SystemExit("UTM build_utm.sh changed: expected exactly one Xcode archive command")
+    archive_line = archive_lines[0]
     if "-derivedDataPath" in archive_line:
         raise SystemExit("UTM build_utm.sh has an unrecognised DerivedData argument; review before patching")
+    if marker not in archive_line:
+        raise SystemExit("UTM build_utm.sh changed: cannot locate the expected archive output argument")
     return source.replace(marker, patched_command, 1)
 
 
