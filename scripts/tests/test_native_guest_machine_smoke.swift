@@ -409,6 +409,9 @@ struct NativeGuestMachineSmoke {
             mode: 0
         ) == -40, "Guest filesystem followed a symbolic link outside its root")
         fileSystemProbe.reset()
+        try FileManager.default.removeItem(at: fixtureURL)
+        precondition(!FileManager.default.fileExists(atPath: fixtureURL.path),
+                     "File-I/O smoke guest must start without a companion sample.txt file")
 
         let fileSystemMachine = GuestMachine(
             configuration: configuration,
@@ -425,6 +428,11 @@ struct NativeGuestMachineSmoke {
         try capture.waitForMarker("KENRAN_BUTO_FILE_IO_OK", timeout: 5)
         precondition(capture.guestStdout().contains("KENRAN_BUTO_FILE_IO_OK\n"),
                      "Guest openat/read/write path did not return the sandboxed file contents")
+        precondition(FileManager.default.fileExists(atPath: fixtureURL.path),
+                     "Guest openat(O_CREAT) did not create sample.txt in its per-game sandbox")
+        let guestCreatedContents = try Data(contentsOf: fixtureURL)
+        precondition(guestCreatedContents == Data("KENRAN_BUTO_FILE_IO_OK\n".utf8),
+                     "Guest file-I/O readback did not match the file it created")
         fileSystemMachine.stop()
         precondition(fileSystemMachine.memory.allocatedPageCount == 0,
                      "Guest file-I/O stop did not release native guest pages")
