@@ -1103,6 +1103,30 @@ struct StaticELFExecutionTests {
         precondition(executeOnlyExit == .halted)
         precondition(executeOnlyInterpreter.registerValue(0) == 42)
 
+        let tlsMemory = GuestMemory(size: 4 * 1024 * 1024)
+        precondition(tlsMemory.beginMapping())
+        let tlsImage = ELF64Loader.TLS(
+            template: Data([0x41, 0x42, 0x43]),
+            memorySize: 8,
+            alignment: 16
+        )
+        let tlsResult = try LinuxProcessStackBuilder().initializeTLS(
+            tlsImage, memory: tlsMemory, imageEnd: 0x10000, stackBase: 0x3F0000
+        )
+        let tlsStart = tlsResult.threadPointer - 16
+        precondition(tlsResult.threadPointer & 0xF == 0, "Initial FS base must satisfy TLS alignment")
+        precondition(tlsResult.reservedBase < tlsResult.threadPointer)
+        precondition(tlsMemory.read(offset: tlsStart, length: 8)
+                     == Data([0x41, 0x42, 0x43, 0, 0, 0, 0, 0]),
+                     "TLS template and zero-filled BSS must be initialized")
+        let dtvAddress = tlsResult.threadPointer + 64
+        precondition(tlsMemory.readUInt64(offset: tlsResult.threadPointer) == tlsResult.threadPointer)
+        precondition(tlsMemory.readUInt64(offset: tlsResult.threadPointer + 8) == dtvAddress)
+        precondition(tlsMemory.readUInt64(offset: dtvAddress) == 1)
+        precondition(tlsMemory.readUInt64(offset: dtvAddress + 8) == tlsStart)
+        precondition(tlsMemory.readUInt64(offset: dtvAddress + 16) == 0)
+        print("Static ELF initial-thread TLS template, TCB and DTV setup passed")
+
         let memory = GuestMemory(size: 16 * 1024 * 1024)
         precondition(memory.writeByte(0xA5, offset: memory.size - 1))
         precondition(memory.readByte(offset: memory.size - 1) == 0xA5)
