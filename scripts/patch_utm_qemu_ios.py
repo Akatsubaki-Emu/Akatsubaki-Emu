@@ -34,8 +34,10 @@ def patch_tci_target_list(source: str) -> str:
             'TCI_BUILD_FLAGS="--enable-tcg-interpreter --target-list=$TCI_GUEST_TARGETS',
             '--target-list=$TCI_GUEST_TARGETS',
         )
-        if any(token not in source for token in required) or "--enable-tcg-threaded-interpreter" in source:
+        if "--enable-tcg-threaded-interpreter" in source:
             raise SystemExit("Existing TCI override is not the selected standard TCI backend")
+        if any(token not in source for token in required):
+            raise SystemExit("Existing TCI override is incomplete")
         return source
 
     if source.count(TCI_UPSTREAM_FLAGS_PREFIX) != 1:

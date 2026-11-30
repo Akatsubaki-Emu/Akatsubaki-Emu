@@ -68,5 +68,13 @@ class TCIGuestTargetListTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "incomplete"):
             patch_utm_qemu_ios.patch_tci_target_list('TCI_GUEST_TARGETS="incomplete"')
 
+    def test_existing_tcti_override_fails_closed(self) -> None:
+        source = (
+            patch_utm_qemu_ios.tci_target_list_shell_block()
+            + '\nTCI_BUILD_FLAGS="--enable-tcg-threaded-interpreter --target-list=$TCI_GUEST_TARGETS --enable-debug"\n'
+        )
+        with self.assertRaisesRegex(SystemExit, "not the selected standard TCI backend"):
+            patch_utm_qemu_ios.patch_tci_target_list(source)
+
 if __name__ == "__main__":
     unittest.main()
