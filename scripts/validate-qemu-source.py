@@ -1004,8 +1004,6 @@ required = {
     "src/Runtime/GuestMachine.swift": [
         "func loadELFImage(at url: URL, arguments: [String] = [], environment: [String: String] = [:],",
         "workingDirectory: URL? = nil)",
-        "let stackBuilder = LinuxProcessStackBuilder()",
-        "let stack = try stackBuilder.build(",
         "cpu.setInitialStackPointer(stack.stackPointer)",
         "cpu.configureLinuxProcess(programBreak: programBreak, stackBase: stack.stackBase)",
         "initialStackPointer",
@@ -2180,6 +2178,17 @@ for token in ("linuxMemoryBudgetMB(availableMemoryMB:", "insufficientAvailableMe
         print(f"iOS guest memory regression missing {token!r}", file=sys.stderr)
         failed = True
 
+
+
+guest_machine_source = Path("src/Runtime/GuestMachine.swift").read_text(encoding="utf-8")
+inline_stack_builder = "LinuxProcessStackBuilder().build(" in guest_machine_source
+separated_stack_builder = (
+    "let stackBuilder = LinuxProcessStackBuilder()" in guest_machine_source
+    and "let stack = try stackBuilder.build(" in guest_machine_source
+)
+if not (inline_stack_builder or separated_stack_builder):
+    print("src/Runtime/GuestMachine.swift: missing Linux process stack-builder integration", file=sys.stderr)
+    failed = True
 
 if failed:
     raise SystemExit(1)
