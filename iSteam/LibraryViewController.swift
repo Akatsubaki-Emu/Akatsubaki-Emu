@@ -109,6 +109,14 @@ final class LibraryViewController: UIViewController, UIDocumentPickerDelegate {
         stack.addArrangedSubview(makeButton("My Games", detail: "Browse imported executables", symbol: "gamecontroller", primary: false) { [weak self] in
             self?.navigationController?.pushViewController(GameLibraryViewController(), animated: true)
         })
+        stack.addArrangedSubview(makeButton(
+            "Run Linux Runtime Self-Test",
+            detail: "Launch a built-in static ELF through Kenran Butō and verify Linux syscalls",
+            symbol: "terminal",
+            primary: false
+        ) { [weak self] in
+            self?.runLinuxRuntimeSelfTest()
+        })
         stack.addArrangedSubview(makeButton("Steam Store", detail: "Browse the official Steam Store", symbol: "cart", primary: false) { [weak self] in self?.openSteamStore() })
         stack.addArrangedSubview(makeButton("Import Custom OS", detail: "Choose an OS image or disk file", symbol: "externaldrive.badge.plus", primary: false) { [weak self] in self?.importOperatingSystem() })
         stack.addArrangedSubview(makeButton("Browse External Drive", detail: "Open USB, SD card, or Files-provider storage", symbol: "externaldrive", primary: false) { [weak self] in self?.browseExternalDrive() })
@@ -122,6 +130,32 @@ final class LibraryViewController: UIViewController, UIDocumentPickerDelegate {
         statusLabel.numberOfLines = 0
         stack.addArrangedSubview(statusLabel)
         updateOSStatus()
+    }
+
+    private func runLinuxRuntimeSelfTest() {
+        do {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("AkatsubakiEmuRuntimeSelfTest", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let executable = directory.appendingPathComponent("kenran-buto-runtime-smoke.elf")
+            try LinuxRuntimeSmokeGuest.makeELF().write(to: executable, options: .atomic)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: NSNumber(value: 0o755)],
+                ofItemAtPath: executable.path
+            )
+            let game = GameEntry(
+                name: "Kenran Butō Linux Runtime Self-Test",
+                executablePath: executable.path,
+                workingDirectory: directory.path
+            )
+            guard let navigationController else {
+                showMessage("Runtime self-test unavailable", "The launch screen is not attached to a navigation controller.")
+                return
+            }
+            navigationController.pushViewController(ConsoleViewController(game: game), animated: true)
+        } catch {
+            showMessage("Runtime self-test failed", error.localizedDescription)
+        }
     }
 
     private func updateOSStatus() {
