@@ -18,12 +18,6 @@ final class ELF64Loader {
         let flags: UInt32
     }
 
-    struct TLS {
-        let template: Data
-        let memorySize: UInt64
-        let alignment: UInt64
-    }
-
     struct Image {
         let entryPoint: UInt64
         let machine: UInt16
@@ -33,7 +27,6 @@ final class ELF64Loader {
         let programHeaderEntrySize: UInt16
         let programHeaderCount: UInt16
         let maximumGuestAddress: UInt64
-        let tls: TLS?
     }
 
     enum LoadError: LocalizedError {
@@ -179,7 +172,7 @@ final class ELF64Loader {
         var pending: [(Segment, Int)] = []
         var rawLoadSegments: [LoadSegmentMapping] = []
         var dynamicSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64)?
-        var tlsSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64, alignment: UInt64)?
+        var tlsSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64)?
         var total: UInt64 = 0
         var mappedProgramHeaderAddress: UInt64?
         var declaredProgramHeaderAddress: UInt64?
@@ -232,10 +225,11 @@ final class ELF64Loader {
                       ) else {
                     throw LoadError.unsupportedDynamicImage
                 }
-                // Preserve the validated template for initial-thread TLS setup.
+                // PT_TLS is metadata: its template must already be covered by a
+                // PT_LOAD mapping. The guest libc initializes the process/thread
+                // control block and sets FS through ARCH_SET_FS.
                 tlsSegment = (virtualAddress: virtualAddress, fileOffset: fileOffset,
-                              fileSize: fileSize, memorySize: memorySize,
-                              alignment: max(alignment, 1))
+                              fileSize: fileSize, memorySize: memorySize)
                 continue
             }
             if type == 3 {
@@ -400,22 +394,10 @@ final class ELF64Loader {
             }
         }
         let maximumGuestAddress = orderedSegments.reduce(UInt64(0)) { max($0, $1.guestAddress + $1.memorySize) }
-        let tlsImage: TLS?
-        if let tlsSegment, tlsSegment.memorySize > 0 {
-            let fileStart = Int(tlsSegment.fileOffset)
-            let fileEnd = fileStart + Int(tlsSegment.fileSize)
-            tlsImage = TLS(
-                template: data.subdata(in: fileStart..<fileEnd),
-                memorySize: tlsSegment.memorySize,
-                alignment: tlsSegment.alignment
-            )
-        } else {
-            tlsImage = nil
-        }
         didCommitGuestMemory = true
         return Image(entryPoint: loadedEntryPoint, machine: machine, segments: segments, loadedByteCount: total,
                      programHeaderAddress: phdrAddress, programHeaderEntrySize: phentsize,
-                     programHeaderCount: phnum, maximumGuestAddress: maximumGuestAddress, tls: tlsImage)
+                     programHeaderCount: phnum, maximumGuestAddress: maximumGuestAddress)
     }
 
     private func applyStaticPIERelocations(
