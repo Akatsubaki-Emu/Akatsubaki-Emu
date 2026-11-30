@@ -47,7 +47,8 @@ class LinuxWritevContractTests(unittest.TestCase):
 
     def test_writev_is_documented_as_a_limited_guest_syscall(self):
         docs = Path("docs/HYBRID_RUNTIME_ARCHITECTURE.md").read_text(encoding="utf-8")
-        self.assertIn("bounded writev", docs)
+        self.assertIn("bounded syscall shim", docs)
+        self.assertIn("`readv`/`writev`", docs)
 
 
 if __name__ == "__main__":
