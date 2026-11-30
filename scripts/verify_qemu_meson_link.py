@@ -5,6 +5,7 @@ import sys
 
 OBJC_COMPILE_FLAG = "-fno-objc-msgsend-class-selector-stubs"
 OBJC_TARGET_HINT = "spice-display-metal.m.o"
+LINK_MAP_FLAG = "-Wl,-map,qemu-link.map"
 
 
 def edge_block(lines: list[str], start: int) -> str:
@@ -58,6 +59,8 @@ def verify_link(ninja_text: str, runtime_path: str, require_objc_compile: bool =
             "The Meson emulator-specific link arguments did not reach "
             "libqemu-x86_64-softmmu.dylib; refusing to compile with a known-broken link."
         )
+    if LINK_MAP_FLAG not in link_edge:
+        raise SystemExit("QEMU link configuration is missing qemu-link.map output on the emulator link edge.")
 
 
 def main() -> None:
@@ -70,7 +73,7 @@ def main() -> None:
     if not runtime.is_file():
         raise SystemExit(f"Apple iOS compiler runtime not found: {runtime}")
     verify_link(ninja.read_text(encoding="utf-8"), str(runtime), require_objc_compile=True)
-    print("Verified: QEMU's Metal Objective-C compile edge and x86_64 emulator link edge include the required Objective-C and iOS compiler-runtime flags.")
+    print("Verified: QEMU's Metal Objective-C compile edge and x86_64 emulator link edge include Objective-C, iOS compiler-rt, and qemu-link.map output.")
 
 
 if __name__ == "__main__":

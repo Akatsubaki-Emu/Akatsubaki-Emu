@@ -110,7 +110,7 @@ def patch_source(source: str, runtime_path: str) -> str:
     if not runtime_path or "\n" in runtime_path or "\r" in runtime_path:
         raise SystemExit("A valid IOS_COMPILER_RT path is required")
     meson_path = runtime_path.replace("\\", "\\\\").replace("'", "\\'")
-    marker = "emulator_link_args += ['-Wl,-objc_stubs_fast', '-lobjc', '-Wl,-force_load," + meson_path + "']"
+    marker = "emulator_link_args += ['-Wl,-objc_stubs_fast', '-lobjc', '-Wl,-force_load," + meson_path + "', '-Wl,-map,qemu-link.map']"
     anchor = "emulator_link_args = []"
 
     lines = source.splitlines()
