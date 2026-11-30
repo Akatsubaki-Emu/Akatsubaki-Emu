@@ -2,7 +2,7 @@ import Foundation
 
 /// Sandboxed Linux file descriptors for the diagnostic x86-64 guest runtime.
 /// Guest absolute paths and absolute symlink targets are rooted at the imported
-/// game's directory. Relative traversal is permitted only while it stays inside that root.
+/// game's directory. Parent traversal is clamped at that guest root.
 final class LinuxGuestFileSystem {
     private struct Descriptor {
         let handle: FileHandle?
@@ -72,13 +72,19 @@ final class LinuxGuestFileSystem {
             return -9
         }
 
-        let (resolved, resolveError) = resolvePath(path, base: base, root: root)
+        let noFollow = flags & 0x20000 != 0
+        let (resolved, resolveError) = resolvePath(
+            path,
+            base: base,
+            root: root,
+            followFinalSymlink: !noFollow
+        )
         guard let url = resolved else { return resolveError }
 
         let fileManager = FileManager.default
+        if Self.isSymbolicLink(url) { return -40 }
         var isDirectory = false
         var exists = fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory)
-        if exists && Self.isSymbolicLink(url) { return -40 }
 
         let create = flags & 0x40 != 0
         let exclusive = flags & 0x80 != 0
@@ -377,8 +383,7 @@ final class LinuxGuestFileSystem {
             let component = pending.removeFirst()
             if component.isEmpty || component == "." { continue }
             if component == ".." {
-                guard !resolvedComponents.isEmpty else { return (nil, -13) }
-                resolvedComponents.removeLast()
+                if !resolvedComponents.isEmpty { resolvedComponents.removeLast() }
                 continue
             }
 
@@ -410,12 +415,18 @@ final class LinuxGuestFileSystem {
 
         let resolved = Self.guestURL(root: root, components: resolvedComponents)
         guard Self.isWithinRoot(resolved, root) else { return (nil, -13) }
+        if path.hasSuffix("/") || path.hasSuffix("/.") || path.hasSuffix("/..") {
+            guard Self.isDirectory(resolved) else { return (nil, -20) }
+        }
         return (resolved, 0)
     }
 
     private static func guestURL(root: URL, components: [String]) -> URL {
-        guard !components.isEmpty else { return root.standardizedFileURL }
-        return root.appendingPathComponent(components.joined(separator: "/")).standardizedFileURL
+        var result = root.standardizedFileURL
+        for component in components {
+            result = result.appendingPathComponent(component, isDirectory: false)
+        }
+        return result.standardizedFileURL
     }
 
     /// Encodes the Linux x86-64 144-byte struct stat layout, not Darwin's host layout.
@@ -458,8 +469,8 @@ final class LinuxGuestFileSystem {
 
         let permissions = (attributes[.posixPermissions] as? NSNumber)?.uint32Value ?? 0o644
         let size = max(Int64(0), (attributes[.size] as? NSNumber)?.int64Value ?? 0)
+        // Foundation does not expose Linux atime/ctime; use mtime for all three timestamps.
         let modificationDate = attributes[.modificationDate] as? Date
-        let creationDate = attributes[.creationDate] as? Date ?? modificationDate
         let blocks = UInt64(size / 512 + (size % 512 == 0 ? 0 : 1))
 
         storeUInt64((attributes[.systemNumber] as? NSNumber)?.uint64Value ?? 0, at: 0)
@@ -474,7 +485,7 @@ final class LinuxGuestFileSystem {
         storeUInt64(blocks, at: 64)
         storeTimespec(modificationDate, at: 72)
         storeTimespec(modificationDate, at: 88)
-        storeTimespec(creationDate, at: 104)
+        storeTimespec(modificationDate, at: 104)
         return Data(bytes)
     }
 

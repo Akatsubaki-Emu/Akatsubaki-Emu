@@ -719,7 +719,13 @@ struct LinuxSyscallDispatcherTests {
         let statRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("akatsubaki-stat-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: statRoot, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: statRoot) }
+        let hostOutside = statRoot.deletingLastPathComponent()
+            .appendingPathComponent("outside-\(UUID().uuidString)")
+        try Data("host-secret".utf8).write(to: hostOutside)
+        defer {
+            try? FileManager.default.removeItem(at: statRoot)
+            try? FileManager.default.removeItem(at: hostOutside)
+        }
         let sampleData = Data("guest-stat-fixture".utf8)
         try sampleData.write(to: statRoot.appendingPathComponent("sample.txt"))
         let subdirectory = statRoot.appendingPathComponent("subdir", isDirectory: true)
@@ -730,8 +736,12 @@ struct LinuxSyscallDispatcherTests {
             withDestinationPath: "/sample.txt"
         )
         try FileManager.default.createSymbolicLink(
+            atPath: statRoot.appendingPathComponent("relative.txt").path,
+            withDestinationPath: "sample.txt"
+        )
+        try FileManager.default.createSymbolicLink(
             atPath: statRoot.appendingPathComponent("escape").path,
-            withDestinationPath: "../../outside"
+            withDestinationPath: "../\(hostOutside.lastPathComponent)"
         )
         try FileManager.default.createSymbolicLink(
             atPath: statRoot.appendingPathComponent("loop-a").path,
@@ -762,6 +772,11 @@ struct LinuxSyscallDispatcherTests {
         let openAlias = dispatcher.dispatch(number: 257, arguments: [atFDCWD, statPathAddress, 0, 0, 0, 0])!
         guard case .returned(let aliasFD) = openAlias else { preconditionFailure() }
         precondition(aliasFD >= 3)
+        let openNoFollowAlias = dispatcher.dispatch(
+            number: 257, arguments: [atFDCWD, statPathAddress, 0x20000, 0, 0, 0]
+        )!
+        guard case .returned(let openNoFollowAliasValue) = openNoFollowAlias else { preconditionFailure() }
+        precondition(openNoFollowAliasValue == UInt64(bitPattern: Int64(-40)))
         let aliasFstat = dispatcher.dispatch(number: 5, arguments: [aliasFD, 0x1100, 0, 0, 0, 0])!
         guard case .returned(let aliasFstatValue) = aliasFstat else { preconditionFailure() }
         precondition(aliasFstatValue == 0)
@@ -783,6 +798,15 @@ struct LinuxSyscallDispatcherTests {
         precondition(noFollowAliasValue == 0)
         precondition(statMode(0x1300) & 0o170000 == 0o120000)
         precondition(statSize(0x1300) == UInt64("/sample.txt".utf8.count))
+
+        writeStatPath("/relative.txt")
+        let followedRelativeAlias = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1C00, 0, 0, 0]
+        )!
+        guard case .returned(let followedRelativeAliasValue) = followedRelativeAlias else { preconditionFailure() }
+        precondition(followedRelativeAliasValue == 0)
+        precondition(statMode(0x1C00) & 0o170000 == 0o100000)
+        precondition(statSize(0x1C00) == UInt64(sampleData.count))
 
         writeStatPath("/subdir")
         let openSubdirectory = dispatcher.dispatch(
@@ -832,12 +856,27 @@ struct LinuxSyscallDispatcherTests {
         precondition(parentTraversalValue == 0)
         precondition(statSize(0x1900) == UInt64(sampleData.count))
 
+        writeStatPath("/../../sample.txt")
+        let parentTraversalAtRoot = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1D00, 0, 0, 0]
+        )!
+        guard case .returned(let parentTraversalAtRootValue) = parentTraversalAtRoot else { preconditionFailure() }
+        precondition(parentTraversalAtRootValue == 0)
+        precondition(statSize(0x1D00) == UInt64(sampleData.count))
+
+        writeStatPath("/sample.txt/")
+        let trailingSlashOnFile = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1D00, 0, 0, 0]
+        )!
+        guard case .returned(let trailingSlashValue) = trailingSlashOnFile else { preconditionFailure() }
+        precondition(trailingSlashValue == UInt64(bitPattern: Int64(-20)))
+
         writeStatPath("/escape")
         let escapingSymlink = dispatcher.dispatch(
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1A00, 0, 0, 0]
         )!
         guard case .returned(let escapingSymlinkValue) = escapingSymlink else { preconditionFailure() }
-        precondition(escapingSymlinkValue == UInt64(bitPattern: Int64(-13)))
+        precondition(escapingSymlinkValue == UInt64(bitPattern: Int64(-2)))
         let noFollowEscape = dispatcher.dispatch(
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1A00, 0x100, 0, 0]
         )!
@@ -857,7 +896,7 @@ struct LinuxSyscallDispatcherTests {
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1B00, 0, 0, 0]
         )!
         guard case .returned(let rootEscapeValue) = rootEscape else { preconditionFailure() }
-        precondition(rootEscapeValue == UInt64(bitPattern: Int64(-13)))
+        precondition(rootEscapeValue == UInt64(bitPattern: Int64(-2)))
 
         writeStatPath("")
         let emptyPathWithoutFlag = dispatcher.dispatch(
