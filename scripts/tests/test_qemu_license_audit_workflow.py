@@ -16,7 +16,9 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("Upload QEMU runtime license review report (metadata only)", self.workflow)
         report_upload = self.workflow.split(
             "Upload QEMU runtime license review report (metadata only)", 1
-        )[1].split("Upload verified QEMU runtime artifact", 1)[0]
+        )[1].split(
+            "      - name: Enforce complete JIT and TCI Xcode source inventory", 1
+        )[0]
         self.assertIn("path: build/qemu-license-review/", report_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
@@ -31,7 +33,6 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
 
     def test_workflow_tracks_audit_script(self):
         self.assertIn("scripts/audit_qemu_runtime_licenses.py", self.workflow)
-
 
     def test_stale_queued_run_never_skips_required_runtime_build_steps(self):
         self.assertIn(
