@@ -759,6 +759,8 @@ struct LinuxSyscallDispatcherTests {
         }
         let sampleData = Data("guest-stat-fixture".utf8)
         try sampleData.write(to: statRoot.appendingPathComponent("sample.txt"))
+        let mmapData = Data((0..<5000).map { UInt8(($0 * 17) & 0xFF) })
+        try mmapData.write(to: statRoot.appendingPathComponent("mapped.bin"))
         let subdirectory = statRoot.appendingPathComponent("subdir", isDirectory: true)
         try FileManager.default.createDirectory(at: subdirectory, withIntermediateDirectories: true)
         try Data("nested-fixture".utf8).write(to: subdirectory.appendingPathComponent("nested.txt"))
@@ -785,6 +787,88 @@ struct LinuxSyscallDispatcherTests {
         try dispatcher.configureFileSystem(rootDirectory: statRoot, workingDirectory: statRoot)
 
         let atFDCWD = UInt64(bitPattern: Int64(-100))
+        let mmapPathAddress: UInt64 = 0x1C00
+        precondition(memory.write(Data("mapped.bin\0".utf8), offset: mmapPathAddress))
+        let openMappedFile = dispatcher.dispatch(
+            number: 257, arguments: [atFDCWD, mmapPathAddress, 0, 0, 0, 0]
+        )!
+        guard case .returned(let mappedFileDescriptor) = openMappedFile else { preconditionFailure() }
+        precondition(mappedFileDescriptor >= 3)
+
+        let privateFileMapping = dispatcher.dispatch(
+            number: 9, arguments: [0x200000, 8192, 1, 0x02, mappedFileDescriptor, 0]
+        )!
+        guard case .returned(let privateFileAddress) = privateFileMapping else { preconditionFailure() }
+        precondition(privateFileAddress == 0x200000)
+        precondition(memory.read(offset: privateFileAddress, length: mmapData.count) == mmapData)
+        precondition(memory.read(offset: privateFileAddress + 5000, length: 3192)
+                     == Data(repeating: 0, count: 3192))
+        precondition(!memory.write(Data([0xFF]), offset: privateFileAddress))
+
+        // File population uses pread semantics and must preserve the descriptor's shared offset.
+        let descriptorReadAfterMap = dispatcher.dispatch(
+            number: 0, arguments: [mappedFileDescriptor, 0x3F3000, 1, 0, 0, 0]
+        )!
+        guard case .returned(let descriptorReadCount) = descriptorReadAfterMap else { preconditionFailure() }
+        precondition(descriptorReadCount == 1)
+        precondition(memory.read(offset: 0x3F3000, length: 1) == Data([mmapData[0]]))
+
+        let duplicateNoReplace = dispatcher.dispatch(
+            number: 9, arguments: [privateFileAddress, 4096, 1, 0x100002, mappedFileDescriptor, 0]
+        )!
+        guard case .returned(let duplicateNoReplaceValue) = duplicateNoReplace else { preconditionFailure() }
+        precondition(duplicateNoReplaceValue == UInt64(bitPattern: Int64(-17)))
+
+        let writablePrivateFileMapping = dispatcher.dispatch(
+            number: 9, arguments: [0x220000, 4096, 3, 0x02, mappedFileDescriptor, 0]
+        )!
+        guard case .returned(let writablePrivateFileAddress) = writablePrivateFileMapping else { preconditionFailure() }
+        precondition(writablePrivateFileAddress == 0x220000)
+        precondition(memory.write(Data([0xEE]), offset: writablePrivateFileAddress))
+        precondition(memory.read(offset: writablePrivateFileAddress, length: 1) == Data([0xEE]))
+        precondition(memory.read(offset: privateFileAddress, length: 1) == Data([mmapData[0]]),
+                     "Writes to one private mapping must not alter a separate mapping.")
+        let fileAfterPrivateWrite = try Data(contentsOf: statRoot.appendingPathComponent("mapped.bin"))
+        precondition(fileAfterPrivateWrite == mmapData,
+                     "MAP_PRIVATE writes must never modify the host file.")
+
+        let sharedFileMapping = dispatcher.dispatch(
+            number: 9, arguments: [0x210000, 4096, 1, 0x01, mappedFileDescriptor, 0]
+        )!
+        guard case .returned(let sharedFileMappingValue) = sharedFileMapping else { preconditionFailure() }
+        precondition(sharedFileMappingValue == UInt64(bitPattern: Int64(-22)))
+
+        let unalignedFileOffset = dispatcher.dispatch(
+            number: 9, arguments: [0x210000, 4096, 1, 0x02, mappedFileDescriptor, 1]
+        )!
+        guard case .returned(let unalignedFileOffsetValue) = unalignedFileOffset else { preconditionFailure() }
+        precondition(unalignedFileOffsetValue == UInt64(bitPattern: Int64(-22)))
+
+        let invalidFileDescriptorMapping = dispatcher.dispatch(
+            number: 9, arguments: [0x210000, 4096, 1, 0x02, 999, 0]
+        )!
+        guard case .returned(let invalidFileDescriptorMappingValue) = invalidFileDescriptorMapping else { preconditionFailure() }
+        precondition(invalidFileDescriptorMappingValue == UInt64(bitPattern: Int64(-9)))
+        precondition(!memory.hasMappedPages(offset: 0x210000, length: 4096))
+
+        let unmapWritablePrivateFile = dispatcher.dispatch(
+            number: 11, arguments: [writablePrivateFileAddress, 4096, 0, 0, 0, 0]
+        )!
+        guard case .returned(let unmapWritablePrivateValue) = unmapWritablePrivateFile else { preconditionFailure() }
+        precondition(unmapWritablePrivateValue == 0)
+        precondition(!memory.hasMappedPages(offset: writablePrivateFileAddress, length: 4096))
+        let closeMappedFile = dispatcher.dispatch(
+            number: 3, arguments: [mappedFileDescriptor, 0, 0, 0, 0, 0]
+        )!
+        guard case .returned(let closeMappedFileValue) = closeMappedFile else { preconditionFailure() }
+        precondition(closeMappedFileValue == 0)
+        let unmapPrivateFile = dispatcher.dispatch(
+            number: 11, arguments: [privateFileAddress, 8192, 0, 0, 0, 0]
+        )!
+        guard case .returned(let unmapPrivateFileValue) = unmapPrivateFile else { preconditionFailure() }
+        precondition(unmapPrivateFileValue == 0)
+        precondition(!memory.hasMappedPages(offset: privateFileAddress, length: 8192))
+
         let statPathAddress: UInt64 = 0x1E00
         func writeStatPath(_ path: String) {
             precondition(memory.write(Data((path + "\0").utf8), offset: statPathAddress))
