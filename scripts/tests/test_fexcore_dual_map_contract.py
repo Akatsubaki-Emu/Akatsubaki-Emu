@@ -46,11 +46,13 @@ class FEXCoreDualMapContractTests(unittest.TestCase):
         self.assertNotIn("memset(", self.free)
         self.assertIn("mapped_size > AOT_TXM_ARENA_BYTES - offset", self.free)
 
-    def test_fexcore_build_defines_host_dual_map_and_links_consumer(self):
+    def test_fexcore_build_uses_archive_owned_dual_map_and_links_consumer(self):
         self.assertIn("-DENABLE_FEX_ALLOCATOR=OFF", self.build_script)
         self.assertIn("#include <FEXCore/Utils/AllocatorHooks.h>", self.build_script)
         self.assertIn("#include <FEXCore/Utils/DualMap.h>", self.build_script)
-        self.assertIn("namespace FEXCore::DualMap {\nint64_t WriteOffset = 0;", self.build_script)
+        self.assertNotIn("int64_t WriteOffset = 0;", self.build_script)
+        self.assertIn("Apple archive owns DualMap::WriteOffset", self.build_script)
+        self.assertIn("FEXCore::DualMap::WriteOffset = 0;", self.build_script)
         self.assertIn("FEXCore::Allocator::mmap = &ProbeMmap;", self.build_script)
         self.assertIn("FEXCore::Allocator::munmap = &ProbeMunmap;", self.build_script)
         self.assertIn("FEXCore::Context::Context::CreateNewContext", self.build_script)
