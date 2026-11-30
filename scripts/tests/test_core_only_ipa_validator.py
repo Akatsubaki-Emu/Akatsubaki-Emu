@@ -23,6 +23,7 @@ class CoreOnlyIPAValidatorTests(unittest.TestCase):
         supported_platform: str = "iPhoneOS",
         marketing_version: str | None = "0.1.001",
         build_version: str | None = "1",
+        primary_icon_name: str | None = "AkatsubakiDefault",
         expected_marketing_version: str | None = None,
         expected_build_version: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
@@ -37,6 +38,8 @@ class CoreOnlyIPAValidatorTests(unittest.TestCase):
                 "MinimumOSVersion": "16.0",
                 "CFBundleSupportedPlatforms": [supported_platform],
             }
+            if primary_icon_name is not None:
+                plist["AkatsubakiPrimaryIconName"] = primary_icon_name
             if marketing_version is not None:
                 plist["CFBundleShortVersionString"] = marketing_version
             if build_version is not None:
@@ -56,6 +59,7 @@ class CoreOnlyIPAValidatorTests(unittest.TestCase):
 case "$2" in
   *CFBundleExecutable*) echo iSteam ;;
   *CFBundleIdentifier*) echo com.xthrx.isteam ;;
+  *AkatsubakiPrimaryIconName*) [ -n "$PRIMARY_ICON_NAME" ] && echo "$PRIMARY_ICON_NAME" || exit 2 ;;
   *MinimumOSVersion*) echo 16.0 ;;
   *CFBundleShortVersionString*) [ -n "$MARKETING_VERSION" ] && echo "$MARKETING_VERSION" || exit 2 ;;
   *CFBundleVersion*) [ -n "$BUILD_VERSION" ] && echo "$BUILD_VERSION" || exit 2 ;;
@@ -83,6 +87,7 @@ fi
             env["PATH"] = f"{tools}:{env.get('PATH', '')}"
             env["PLIST_BUDDY"] = str(tools / "PlistBuddy")
             env["SUPPORTED_PLATFORM"] = supported_platform
+            env["PRIMARY_ICON_NAME"] = primary_icon_name or ""
             env["MARKETING_VERSION"] = marketing_version or ""
             env["BUILD_VERSION"] = build_version or ""
             command = ["bash", str(VALIDATOR), str(ipa)]

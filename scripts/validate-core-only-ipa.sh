@@ -27,6 +27,11 @@ PLIST_BUDDY="${PLIST_BUDDY:-/usr/libexec/PlistBuddy}"
 EXECUTABLE="$("$PLIST_BUDDY" -c 'Print :CFBundleExecutable' "$INFO")"
 BUNDLE_ID="$("$PLIST_BUDDY" -c 'Print :CFBundleIdentifier' "$INFO")"
 MINIMUM_OS="$("$PLIST_BUDDY" -c 'Print :MinimumOSVersion' "$INFO")"
+PRIMARY_ICON_NAME="$("$PLIST_BUDDY" -c 'Print :AkatsubakiPrimaryIconName' "$INFO" 2>/dev/null || true)"
+if [[ "$PRIMARY_ICON_NAME" != "AkatsubakiDefault" ]]; then
+  echo "Expected AkatsubakiDefault as the primary app icon; found '${PRIMARY_ICON_NAME:-missing}'." >&2
+  exit 1
+fi
 MARKETING_VERSION="$("$PLIST_BUDDY" -c 'Print :CFBundleShortVersionString' "$INFO" 2>/dev/null || true)"
 BUILD_VERSION="$("$PLIST_BUDDY" -c 'Print :CFBundleVersion' "$INFO" 2>/dev/null || true)"
 if [[ ! "$MARKETING_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
