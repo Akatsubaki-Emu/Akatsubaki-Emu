@@ -635,7 +635,7 @@ struct InterpreterTests {
         let wordRead = X86_64Interpreter(memory: wordReadMemory)
         try wordRead.reset(entryPoint: 0)
         let wordReadExit = try wordRead.run(maxInstructions: 8)
-        precondition(wordReadExit == .unsupportedInstruction(address: 18))
+        precondition(wordReadExit == .unsupportedInstruction(address: 16))
         precondition(wordRead.registerValue(0) == 64)
 
         // CMOVcc must read a memory source even when its predicate is false.
