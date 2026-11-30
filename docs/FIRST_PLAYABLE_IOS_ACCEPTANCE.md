@@ -1,3 +1,43 @@
+# Current snapshot — 2026-11-30 21:31 UTC
+
+**Canonical repository:** `Akatsubaki-Emu/Akatsubaki-Emu`  
+**GitHub main:** `836dc4d28d10439c71a9a3e1e5b3055c7d1fecda`  
+**GitLab mirror main:** `cdf9d9af17bd495bd7568932500b590be69c1a3d` (two commits behind GitHub at this read-back; GitHub's two-commit delta touches `scripts/tests/test_qemu_command_builder.swift` and `scripts/validate-qemu-source.py`). GitHub remains canonical. Do not force-push or manually overwrite the mirror.
+
+## Current acceptance status
+
+**PARTIALLY VERIFIED — the bounded static x86-64 Linux ELF diagnostic path and its host tests exist, but the current-main iOS build has not yet been revalidated and no physical-iPad guest execution is established.**
+
+### Fresh CI evidence and stale-run diagnosis
+
+- **Core-Only IPA run `46431318204`: FAILED on an older source snapshot.** The Python suite completed with 527 tests passing, then the standalone Swift interpreter harness failed to compile `LinuxGuestFileSystem.swift`: two calls passed `Bool` where the macOS SDK requires `ObjCBool` (the `openAt` directory check and the `isDirectory` helper). The run's source predates the current canonical main. Current GitHub main was read back and both sites now use `ObjCBool(false)`, with `.boolValue` at the helper boundary. This is a source-level correction, **not** evidence that a current-main IPA has built.
+- **QEMU runtime run `46432033872`: FAILED on stale commit `ee37cc4a`.** Meson rejected `-Daudio_drv_list=spice`; QEMU 10.0.12 does not list SPICE as an audio-driver-list value. Current canonical main's `scripts/patch_utm_qemu_ios.py` no longer passes that invalid option and documents SPICE as its own `CONFIG_SPICE` backend. The old run must not be treated as a current-main QEMU result.
+- **Repository validation run `46432266977`:** the workflow-validation/Python job succeeded; the standalone Swift guest-runtime job was still queued at the latest status read. Its result is not a complete current-main validation.
+- **Current-main CI:** the combined status query for `836dc4d` returned no status entries. No current-main Core-Only IPA, AOT validation, or QEMU runtime result is claimed in this snapshot.
+
+### Runtime and platform boundary
+
+- Kenran Butō has a bounded x86-64 interpreter, a bounded x86-64-to-ARM64 AOT subset, translation cache, fallback and static ELF launch path. Unsupported AOT instructions side-exit to the interpreter. This is not a production-complete x86-64 backend.
+- The Linux guest loader accepts ET_EXEC and self-contained static ET_DYN images with limited relative relocations. It does not implement `PT_INTERP`, `DT_NEEDED`, a general dynamic linker, shared libraries or `PT_TLS`.
+- The syscall/filesystem implementation is a diagnostic subset. General signal delivery, clone/thread scheduling, TLS, futexes, robust mutexes, sockets/networking and broad Linux ABI coverage remain absent.
+- FEXCore's seven iOS ARM64 static archives were built previously, but FEXCore is **not linked or operational** as an app backend. Its 16-KiB host-page/4-KiB guest-page adapter, allocator integration, syscall/signal/thread/TLS/futex bridge and dynamic loader are still required. Box64 remains an audited candidate, not an integrated fallback. Do not mark either backend available based on archive presence.
+- Windows PE inspection is not Windows execution. A usable Windows path still needs a PE/DLL loader, Win32/NT services, Wine/Proton and graphics translation. Wine/Proton and production 3D translation are not integrated.
+- The first full-system playable route remains QEMU's iOS ARM64 TCTI no-JIT build. The QEMU artifact/publication gate remains closed pending a qualified file-level and combined-work licensing review. A compiled archive is not approval to distribute it.
+- QEMU's VNC-to-Metal display and keyboard/controller routes are present in source; the custom static-ELF console is text-oriented. Neither path has current physical-iPad guest-boot/input evidence.
+- StikDebug/TXM JIT/AOT activation remains source-level only until a supported physical iPad session is recorded. A JIT-free interpreter/TCTI path remains necessary.
+
+### Required next acceptance steps
+
+1. Run the Core-Only iOS build and Kenran Butō AOT validation against the current GitHub `main` after this evidence refresh; inspect their own source SHAs, complete logs and IPA metadata.
+2. Resolve any current-main compile/link failures without weakening fail-closed validation or QEMU licensing checks.
+3. Complete the FEXCore guest-memory/ABI/loader/thread/signal adapter or retain the interpreter-only diagnostic scope honestly; do not substitute an unintegrated library.
+4. Complete the QEMU JIT/TCI source/object/link closure inventory and obtain qualified licensing approval before runtime publication.
+5. Sign/install the current IPA on a physical iPad, execute the known-good static guest and (for the full-system milestone) boot a known-good Linux image through TCTI; verify display/input, stop/restart, cleanup and persistent guest state.
+
+**No physical-device execution, current-main IPA, distributable QEMU runtime, general dynamic Linux runtime, or Windows/game compatibility is claimed.** The February–May 2027 first-playable estimate remains an unverified planning target, not a promise.
+
+---
+
 # Current snapshot — 2026-11-29 00:34 UTC
 
 **Canonical repository:** `Akatsubaki-Emu/Akatsubaki-Emu`  
