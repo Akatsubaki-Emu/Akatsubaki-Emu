@@ -41,6 +41,7 @@ class KenranButoWorkflowTriggerParityTests(unittest.TestCase):
             self.assertIn("scripts/tests/test_aot_workflow_trigger_parity.py", paths)
             self.assertIn("scripts/tests/test_linux_fileio_transactions.swift", paths)
             self.assertIn("docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md", paths)
+            self.assertIn("src/Runtime/LinuxRuntimeSmokeGuest.swift", paths)
 
 
 if __name__ == "__main__":

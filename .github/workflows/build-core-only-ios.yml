@@ -154,6 +154,7 @@ jobs:
           "$RUNNER_TEMP/akatsubaki-core-tests/linux-syscall-tests"
           swiftc -parse-as-library -swift-version 5 \
             src/Runtime/LinuxProcessStackBuilder.swift \
+            src/Runtime/LinuxRuntimeSmokeGuest.swift \
             scripts/tests/test_linux_process_stack.swift \
             -o "$RUNNER_TEMP/akatsubaki-core-tests/linux-process-stack-tests"
           "$RUNNER_TEMP/akatsubaki-core-tests/linux-process-stack-tests"
@@ -196,6 +197,7 @@ jobs:
             src/Runtime/ELF64Loader.swift \
             src/Runtime/X86_64ALU.swift \
             src/Runtime/LinuxProcessStackBuilder.swift \
+            src/Runtime/LinuxRuntimeSmokeGuest.swift \
             src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \
             src/Runtime/X86_64Interpreter.swift \
             scripts/tests/test_static_elf_execution.swift \
@@ -216,6 +218,7 @@ jobs:
             src/Runtime/GuestMachine.swift \
             src/Runtime/ELF64Loader.swift \
             src/Runtime/LinuxProcessStackBuilder.swift \
+            src/Runtime/LinuxRuntimeSmokeGuest.swift \
             src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \
             src/Runtime/X86_64ALU.swift \
             src/Runtime/X86_64Interpreter.swift \

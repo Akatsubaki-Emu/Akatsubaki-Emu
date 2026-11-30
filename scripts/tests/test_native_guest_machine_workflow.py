@@ -18,6 +18,7 @@ class NativeGuestMachineWorkflowTests(unittest.TestCase):
             "iSteam/KenranButoAOTExecutableMemory.c",
             "scripts/tests/NativeGuestMachine-Bridging-Header.h",
             "scripts/tests/test_native_guest_machine_smoke.swift",
+            "src/Runtime/LinuxRuntimeSmokeGuest.swift",
             "hybrid_runtime_smoke.elf",
             "hybrid_stdin_smoke.elf",
             "test-native-guest-machine-smoke",

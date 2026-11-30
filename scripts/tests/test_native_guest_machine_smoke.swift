@@ -137,10 +137,10 @@ struct NativeGuestMachineSmoke {
             environment: ["PATH": "/bin"],
             workingDirectory: directory
         )
-        precondition(image.entryPoint == 0x401000, "Built-in Linux smoke guest entry point changed")
+        precondition(image.entryPoint == 0x400200, "Built-in Linux smoke guest entry point changed")
         let exit = try runToExit(machine)
         precondition(exit == .exited(0), "Built-in Linux runtime self-test guest did not exit successfully")
-        precondition(capture.guestStdout() == "Linuxx86_64KENRAN_BUTO_RUNTIME_OK\n",
+        precondition(capture.guestStdout() == "Linuxx86_64" + LinuxRuntimeSmokeGuest.outputText,
                      "Built-in Linux runtime self-test output did not match its expected syscall results")
         machine.stop()
         precondition(machine.memory.allocatedPageCount == 0,

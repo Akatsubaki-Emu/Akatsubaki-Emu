@@ -16,7 +16,7 @@ class SmokeArtifactPackagingTests(unittest.TestCase):
 
     def test_ios_library_exposes_and_executes_the_built_in_linux_runtime_self_test(self):
         library = (ROOT / "iSteam" / "LibraryViewController.swift").read_text(encoding="utf-8")
-        guest = (ROOT / "src" / "Runtime" / "LinuxProcessStackBuilder.swift").read_text(encoding="utf-8")
+        guest = (ROOT / "src" / "Runtime" / "LinuxRuntimeSmokeGuest.swift").read_text(encoding="utf-8")
         console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
         native = (ROOT / "scripts" / "tests" / "test_native_guest_machine_smoke.swift").read_text(encoding="utf-8")
 
@@ -32,7 +32,7 @@ class SmokeArtifactPackagingTests(unittest.TestCase):
         self.assertIn("GameLauncher.shared.launch(", console)
         self.assertIn("Linux static ELF bring-up is supported", console)
         self.assertIn("testBuiltInLinuxRuntimeSelfTest()", native)
-        self.assertIn('capture.guestStdout() == "Linuxx86_64KENRAN_BUTO_RUNTIME_OK\\n"', native)
+        self.assertIn('capture.guestStdout() == "Linuxx86_64" + LinuxRuntimeSmokeGuest.outputText', native)
 
     def test_core_only_documentation_matches_guest_artifact(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
@@ -50,6 +50,7 @@ class SmokeArtifactPackagingTests(unittest.TestCase):
         self.assertIn("src/Runtime/GuestMachine.swift", workflow)
         self.assertIn("src/Core/EmulationLog.swift", workflow)
         self.assertIn("scripts/tests/test_native_guest_machine_smoke.swift", workflow)
+        self.assertIn("src/Runtime/LinuxRuntimeSmokeGuest.swift", workflow)
         self.assertIn('"$RUNNER_TEMP/akatsubaki-core-tests/native-guest-memory.o"', workflow)
         self.assertIn("-import-objc-header scripts/tests/NativeGuestMachine-Bridging-Header.h", workflow)
         self.assertIn('-Xcc -I -Xcc "$GITHUB_WORKSPACE"', workflow)
