@@ -411,6 +411,26 @@ int main() {
     isteam_guest_memory_destroy(huge);
 
 
+    // Native guest writes must not expose partial bytes if a later page allocation fails.
+    ISteamGuestMemory *atomicWrite = isteam_guest_memory_create(pageSize * 2);
+    assert(atomicWrite != nullptr);
+    const std::array<uint8_t, 4> atomicPayload{0xDE, 0xAD, 0xBE, 0xEF};
+    const std::array<uint8_t, 4> zeroPayload{};
+    std::array<uint8_t, 4> atomicObserved{};
+    isteam_guest_memory_set_allocation_failure_countdown(1);
+    assert(!isteam_guest_memory_write(atomicWrite, pageSize - 2,
+                                     atomicPayload.data(), atomicPayload.size()));
+    isteam_guest_memory_set_allocation_failure_countdown(-1);
+    assert(isteam_guest_memory_read(atomicWrite, pageSize - 2,
+                                   atomicObserved.data(), atomicObserved.size()));
+    assert(atomicObserved == zeroPayload);
+    assert(isteam_guest_memory_write(atomicWrite, pageSize - 2,
+                                     atomicPayload.data(), atomicPayload.size()));
+    assert(isteam_guest_memory_read(atomicWrite, pageSize - 2,
+                                   atomicObserved.data(), atomicObserved.size()));
+    assert(atomicObserved == atomicPayload);
+    isteam_guest_memory_destroy(atomicWrite);
+
     // Permission-aware mappings distinguish data reads/writes from instruction fetches.
     ISteamGuestMemory *permissionMemory = isteam_guest_memory_create(pageSize * 3);
     assert(permissionMemory != nullptr);
@@ -421,6 +441,9 @@ int main() {
     assert(isteam_guest_memory_begin_mapping(permissionMemory));
     assert(isteam_guest_memory_map(permissionMemory, 0, pageSize, 0x5, false)); // read + execute
     assert(isteam_guest_memory_map(permissionMemory, pageSize, pageSize, 0x3, false)); // read + write
+    assert(!isteam_guest_memory_can_write(permissionMemory, 0, 1));
+    assert(isteam_guest_memory_can_write(permissionMemory, pageSize, 1));
+    assert(!isteam_guest_memory_can_write(permissionMemory, pageSize * 3, 1));
 
     std::array<uint8_t, 4> executableBytes{};
     assert(isteam_guest_memory_read_execute(permissionMemory, 0, executableBytes.data(), executableBytes.size()));
@@ -436,6 +459,7 @@ int main() {
     assert(isteam_guest_memory_read_execute_prefix(permissionMemory, pageSize - 2,
                                                     crossingFetch.data(), crossingFetch.size()) == 4);
     assert(isteam_guest_memory_protect(permissionMemory, pageSize, pageSize, 0x1));
+    assert(!isteam_guest_memory_can_write(permissionMemory, pageSize, 1));
     assert(!isteam_guest_memory_write(permissionMemory, pageSize, dataBytes.data(), 1));
     assert(isteam_guest_memory_protect(permissionMemory, 0, pageSize, 0x1));
     assert(!isteam_guest_memory_read_execute(permissionMemory, 0, executableBytes.data(), 1));
