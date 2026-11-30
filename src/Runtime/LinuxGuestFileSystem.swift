@@ -515,8 +515,8 @@ final class LinuxGuestFileSystem {
         return Int64(output.count)
     }
 
-    /// Implements the descriptor/status flag subset of Linux fcntl.
-    /// Descriptor duplication and record locking remain explicitly unsupported.
+    /// Supports regular-file F_DUPFD/F_DUPFD_CLOEXEC, descriptor flags, and
+    /// append/nonblocking status flags. Record locks and directory duplication remain unsupported.
     func fcntl(fd: UInt64, command: UInt64, argument: UInt64) -> Int64 {
         lock.lock()
         defer { lock.unlock() }
