@@ -186,6 +186,33 @@ final class LinuxSyscallDispatcher {
     func dispatch(number: UInt64, arg0: UInt64, arg1: UInt64, arg2: UInt64,
                   arg3: UInt64, arg4: UInt64, arg5: UInt64) -> Outcome? {
         switch number {
+        case 5:
+            let statData: Data
+            if arg0 <= 2 {
+                guard !isStandardDescriptorClosed(arg0) else { return .returned(errno(9)) }
+                statData = LinuxGuestFileSystem.standardDescriptorStatData()
+            } else {
+                let (result, data) = fileSystem.stat(fd: arg0)
+                guard result == 0, let data else { return .returned(UInt64(bitPattern: result)) }
+                statData = data
+            }
+            guard memory.canWrite(offset: arg1, length: statData.count),
+                  memory.write(statData, offset: arg1) else { return .returned(errno(14)) }
+            return .returned(0)
+        case 262:
+            guard let path = readCString(at: arg1) else { return .returned(errno(14)) }
+            let statData: Data
+            if path.isEmpty && arg0 <= 2 && arg3 & 0x1000 != 0 {
+                guard !isStandardDescriptorClosed(arg0) else { return .returned(errno(9)) }
+                statData = LinuxGuestFileSystem.standardDescriptorStatData()
+            } else {
+                let (result, data) = fileSystem.statAt(directoryDescriptor: arg0, path: path, flags: arg3)
+                guard result == 0, let data else { return .returned(UInt64(bitPattern: result)) }
+                statData = data
+            }
+            guard memory.canWrite(offset: arg2, length: statData.count),
+                  memory.write(statData, offset: arg2) else { return .returned(errno(14)) }
+            return .returned(0)
         case 0:
             if arg0 == 0 {
                 guard !isStandardDescriptorClosed(arg0) else { return .returned(errno(9)) }

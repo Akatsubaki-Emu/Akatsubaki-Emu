@@ -1,8 +1,8 @@
 import Foundation
 
 /// Sandboxed Linux file descriptors for the diagnostic x86-64 guest runtime.
-/// Guest absolute paths are rooted at the imported game's directory; ".." and
-/// symbolic-link traversal are rejected so a guest cannot escape its app-owned files.
+/// Guest absolute paths and absolute symlink targets are rooted at the imported
+/// game's directory. Relative traversal is permitted only while it stays inside that root.
 final class LinuxGuestFileSystem {
     private struct Descriptor {
         let handle: FileHandle?
@@ -219,6 +219,78 @@ final class LinuxGuestFileSystem {
         }
     }
 
+    func stat(fd: UInt64) -> (Int64, Data?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let descriptor = descriptors[fd] else { return (-9, nil) }
+        do {
+            let attributes = try FileManager.default.attributesOfItem(atPath: descriptor.url.path)
+            return (0, Self.linuxStatData(attributes))
+        } catch {
+            return (FileManager.default.fileExists(atPath: descriptor.url.path) ? -13 : -2, nil)
+        }
+    }
+
+    func statAt(directoryDescriptor: UInt64, path: String, flags: UInt64) -> (Int64, Data?) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let root = rootURL, let working = workingDirectoryURL else { return (-5, nil) }
+
+        let atSymlinkNoFollow: UInt64 = 0x100
+        let atNoAutomount: UInt64 = 0x800
+        let atEmptyPath: UInt64 = 0x1000
+        let allowedFlags = atSymlinkNoFollow | atNoAutomount | atEmptyPath
+        guard flags & ~allowedFlags == 0 else { return (-22, nil) }
+
+        let url: URL
+        if path.isEmpty {
+            guard flags & atEmptyPath != 0 else { return (-2, nil) }
+            if Int32(truncatingIfNeeded: directoryDescriptor) == -100 {
+                url = working
+            } else if let descriptor = descriptors[directoryDescriptor] {
+                url = descriptor.url
+            } else {
+                return (-9, nil)
+            }
+        } else {
+            let base: URL
+            if path.hasPrefix("/") {
+                base = root
+            } else if Int32(truncatingIfNeeded: directoryDescriptor) == -100 {
+                base = working
+            } else if let directory = descriptors[directoryDescriptor] {
+                guard directory.isDirectory else { return (-20, nil) }
+                base = directory.url
+            } else {
+                return (-9, nil)
+            }
+
+            let (resolved, resolveError) = resolvePath(
+                path,
+                base: base,
+                root: root,
+                followFinalSymlink: flags & atSymlinkNoFollow == 0
+            )
+            guard let resolved else { return (resolveError, nil) }
+            url = resolved
+        }
+
+        do {
+            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            return (0, Self.linuxStatData(attributes))
+        } catch {
+            return (FileManager.default.fileExists(atPath: url.path) ? -13 : -2, nil)
+        }
+    }
+
+    static func standardDescriptorStatData() -> Data {
+        linuxStatData([
+            .type: FileAttributeType.typeCharacterSpecial,
+            .posixPermissions: NSNumber(value: 0o666),
+            .size: NSNumber(value: 0)
+        ])
+    }
+
     func close(fd: UInt64) -> Int64 {
         lock.lock()
         guard let descriptor = descriptors.removeValue(forKey: fd) else {
@@ -284,20 +356,126 @@ final class LinuxGuestFileSystem {
         return Data((guestPath + "\0").utf8)
     }
 
-    private func resolvePath(_ path: String, base: URL, root: URL) -> (URL?, Int64) {
+    private func resolvePath(_ path: String, base: URL, root: URL,
+                             followFinalSymlink: Bool = true) -> (URL?, Int64) {
         guard !path.isEmpty, !path.contains("\0") else { return (nil, -22) }
-        var current = path.hasPrefix("/") ? root : base
-        guard Self.isWithinRoot(current, root) else { return (nil, -13) }
-        let components = path.split(separator: "/", omittingEmptySubsequences: true)
-        for component in components {
-            let name = String(component)
-            if name == "." { continue }
-            if name == ".." { return (nil, -13) }
-            current = current.appendingPathComponent(name, isDirectory: false).standardizedFileURL
-            guard Self.isWithinRoot(current, root) else { return (nil, -13) }
-            if Self.isSymbolicLink(current) { return (nil, -40) }
+        let rootPath = root.standardizedFileURL.path
+        let basePath = base.standardizedFileURL.path
+        guard Self.isWithinRoot(base, root) else { return (nil, -13) }
+
+        var resolvedComponents: [String]
+        if path.hasPrefix("/") {
+            resolvedComponents = []
+        } else {
+            let relativeBase = basePath == rootPath ? "" : String(basePath.dropFirst(rootPath.count + 1))
+            resolvedComponents = relativeBase.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
         }
-        return (current, 0)
+        var pending = path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        var symlinkDepth = 0
+
+        while !pending.isEmpty {
+            let component = pending.removeFirst()
+            if component.isEmpty || component == "." { continue }
+            if component == ".." {
+                guard !resolvedComponents.isEmpty else { return (nil, -13) }
+                resolvedComponents.removeLast()
+                continue
+            }
+
+            resolvedComponents.append(component)
+            let candidate = Self.guestURL(root: root, components: resolvedComponents)
+            guard Self.isWithinRoot(candidate, root) else { return (nil, -13) }
+            let isFinalComponent = pending.isEmpty
+
+            if let attributes = try? FileManager.default.attributesOfItem(atPath: candidate.path) {
+                let type = attributes[.type] as? FileAttributeType ?? .typeUnknown
+                if type == .typeSymbolicLink && (followFinalSymlink || !isFinalComponent) {
+                    symlinkDepth += 1
+                    guard symlinkDepth <= 40,
+                          let target = try? FileManager.default.destinationOfSymbolicLink(atPath: candidate.path),
+                          !target.isEmpty else { return (nil, -40) }
+                    resolvedComponents.removeLast()
+                    if target.hasPrefix("/") { resolvedComponents = [] }
+                    let targetComponents = target.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+                    pending = targetComponents + pending
+                    continue
+                }
+                if !isFinalComponent && type != .typeDirectory && type != .typeSymbolicLink {
+                    return (nil, -20)
+                }
+            } else if !isFinalComponent {
+                return (nil, -2)
+            }
+        }
+
+        let resolved = Self.guestURL(root: root, components: resolvedComponents)
+        guard Self.isWithinRoot(resolved, root) else { return (nil, -13) }
+        return (resolved, 0)
+    }
+
+    private static func guestURL(root: URL, components: [String]) -> URL {
+        guard !components.isEmpty else { return root.standardizedFileURL }
+        return root.appendingPathComponent(components.joined(separator: "/")).standardizedFileURL
+    }
+
+    /// Encodes the Linux x86-64 144-byte struct stat layout, not Darwin's host layout.
+    private static func linuxStatData(_ attributes: [FileAttributeKey: Any]) -> Data {
+        var bytes = [UInt8](repeating: 0, count: 144)
+
+        func storeUInt64(_ value: UInt64, at offset: Int) {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) { raw in
+                bytes.replaceSubrange(offset..<(offset + 8), with: raw)
+            }
+        }
+
+        func storeUInt32(_ value: UInt32, at offset: Int) {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) { raw in
+                bytes.replaceSubrange(offset..<(offset + 4), with: raw)
+            }
+        }
+
+        func storeTimespec(_ date: Date?, at offset: Int) {
+            let interval = (date ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970
+            let seconds = Int64(floor(interval))
+            let nanoseconds = Int64((interval - Double(seconds)) * 1_000_000_000)
+            storeUInt64(UInt64(bitPattern: seconds), at: offset)
+            storeUInt64(UInt64(bitPattern: nanoseconds), at: offset + 8)
+        }
+
+        let fileType = attributes[.type] as? FileAttributeType ?? .typeUnknown
+        let typeBits: UInt32
+        switch fileType {
+        case .typeRegular: typeBits = 0o100000
+        case .typeDirectory: typeBits = 0o040000
+        case .typeSymbolicLink: typeBits = 0o120000
+        case .typeSocket: typeBits = 0o140000
+        case .typeCharacterSpecial: typeBits = 0o020000
+        case .typeBlockSpecial: typeBits = 0o060000
+        default: typeBits = 0
+        }
+
+        let permissions = (attributes[.posixPermissions] as? NSNumber)?.uint32Value ?? 0o644
+        let size = max(Int64(0), (attributes[.size] as? NSNumber)?.int64Value ?? 0)
+        let modificationDate = attributes[.modificationDate] as? Date
+        let creationDate = attributes[.creationDate] as? Date ?? modificationDate
+        let blocks = UInt64(size / 512 + (size % 512 == 0 ? 0 : 1))
+
+        storeUInt64((attributes[.systemNumber] as? NSNumber)?.uint64Value ?? 0, at: 0)
+        storeUInt64((attributes[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0, at: 8)
+        storeUInt64((attributes[.referenceCount] as? NSNumber)?.uint64Value ?? 1, at: 16)
+        storeUInt32(typeBits | (permissions & 0o7777), at: 24)
+        storeUInt32((attributes[.ownerAccountID] as? NSNumber)?.uint32Value ?? 0, at: 28)
+        storeUInt32((attributes[.groupOwnerAccountID] as? NSNumber)?.uint32Value ?? 0, at: 32)
+        storeUInt64(0, at: 40)
+        storeUInt64(UInt64(bitPattern: size), at: 48)
+        storeUInt64(4096, at: 56)
+        storeUInt64(blocks, at: 64)
+        storeTimespec(modificationDate, at: 72)
+        storeTimespec(modificationDate, at: 88)
+        storeTimespec(creationDate, at: 104)
+        return Data(bytes)
     }
 
     private static func isDirectory(_ url: URL) -> Bool {

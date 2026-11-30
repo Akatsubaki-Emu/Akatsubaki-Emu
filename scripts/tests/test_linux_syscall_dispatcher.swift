@@ -714,6 +714,193 @@ struct LinuxSyscallDispatcherTests {
         precondition(reopenedStdinValue == 2)
         precondition(memory.read(offset: 0x3F3000, length: 2) == reopenedInput)
 
-        print("Linux x86-64 brk/mmap/munmap/mprotect/writev/time/random/uname/identity and reset tests passed")
+
+        // Linux fstat/newfstatat metadata ABI and guest-rooted symlink resolution.
+        let statRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("akatsubaki-stat-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: statRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: statRoot) }
+        let sampleData = Data("guest-stat-fixture".utf8)
+        try sampleData.write(to: statRoot.appendingPathComponent("sample.txt"))
+        let subdirectory = statRoot.appendingPathComponent("subdir", isDirectory: true)
+        try FileManager.default.createDirectory(at: subdirectory, withIntermediateDirectories: true)
+        try Data("nested-fixture".utf8).write(to: subdirectory.appendingPathComponent("nested.txt"))
+        try FileManager.default.createSymbolicLink(
+            atPath: statRoot.appendingPathComponent("alias.txt").path,
+            withDestinationPath: "/sample.txt"
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: statRoot.appendingPathComponent("escape").path,
+            withDestinationPath: "../../outside"
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: statRoot.appendingPathComponent("loop-a").path,
+            withDestinationPath: "loop-b"
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: statRoot.appendingPathComponent("loop-b").path,
+            withDestinationPath: "loop-a"
+        )
+        try dispatcher.configureFileSystem(rootDirectory: statRoot, workingDirectory: statRoot)
+
+        let atFDCWD = UInt64(bitPattern: Int64(-100))
+        let statPathAddress: UInt64 = 0x1E00
+        func writeStatPath(_ path: String) {
+            precondition(memory.write(Data((path + "\0").utf8), offset: statPathAddress))
+        }
+        func statMode(_ address: UInt64) -> UInt32 {
+            let data = memory.read(offset: address + 24, length: 4)!
+            return data.enumerated().reduce(UInt32(0)) {
+                $0 | (UInt32($1.element) << ($1.offset * 8))
+            }
+        }
+        func statSize(_ address: UInt64) -> UInt64 {
+            memory.readUInt64(offset: address + 48)!
+        }
+
+        writeStatPath("/alias.txt")
+        let openAlias = dispatcher.dispatch(number: 257, arguments: [atFDCWD, statPathAddress, 0, 0, 0, 0])!
+        guard case .returned(let aliasFD) = openAlias else { preconditionFailure() }
+        precondition(aliasFD >= 3)
+        let aliasFstat = dispatcher.dispatch(number: 5, arguments: [aliasFD, 0x1100, 0, 0, 0, 0])!
+        guard case .returned(let aliasFstatValue) = aliasFstat else { preconditionFailure() }
+        precondition(aliasFstatValue == 0)
+        precondition(statMode(0x1100) & 0o170000 == 0o100000)
+        precondition(statSize(0x1100) == UInt64(sampleData.count))
+
+        let followedAlias = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1200, 0, 0, 0]
+        )!
+        guard case .returned(let followedAliasValue) = followedAlias else { preconditionFailure() }
+        precondition(followedAliasValue == 0)
+        precondition(statMode(0x1200) & 0o170000 == 0o100000)
+        precondition(statSize(0x1200) == UInt64(sampleData.count))
+
+        let noFollowAlias = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1300, 0x100, 0, 0]
+        )!
+        guard case .returned(let noFollowAliasValue) = noFollowAlias else { preconditionFailure() }
+        precondition(noFollowAliasValue == 0)
+        precondition(statMode(0x1300) & 0o170000 == 0o120000)
+        precondition(statSize(0x1300) == UInt64("/sample.txt".utf8.count))
+
+        writeStatPath("/subdir")
+        let openSubdirectory = dispatcher.dispatch(
+            number: 257, arguments: [atFDCWD, statPathAddress, 0x10000, 0, 0, 0]
+        )!
+        guard case .returned(let directoryFD) = openSubdirectory else { preconditionFailure() }
+        precondition(directoryFD >= 3 && directoryFD != aliasFD)
+        writeStatPath("nested.txt")
+        let relativeStat = dispatcher.dispatch(
+            number: 262, arguments: [directoryFD, statPathAddress, 0x1400, 0, 0, 0]
+        )!
+        guard case .returned(let relativeStatValue) = relativeStat else { preconditionFailure() }
+        precondition(relativeStatValue == 0)
+        precondition(statMode(0x1400) & 0o170000 == 0o100000)
+        precondition(statSize(0x1400) == UInt64("nested-fixture".utf8.count))
+
+        writeStatPath("")
+        let emptyPathFstatat = dispatcher.dispatch(
+            number: 262, arguments: [aliasFD, statPathAddress, 0x1500, 0x1000, 0, 0]
+        )!
+        guard case .returned(let emptyPathValue) = emptyPathFstatat else { preconditionFailure() }
+        precondition(emptyPathValue == 0)
+        precondition(statSize(0x1500) == UInt64(sampleData.count))
+        let emptyPathCWD = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1600, 0x1000, 0, 0]
+        )!
+        guard case .returned(let emptyPathCWDValue) = emptyPathCWD else { preconditionFailure() }
+        precondition(emptyPathCWDValue == 0)
+        precondition(statMode(0x1600) & 0o170000 == 0o040000)
+
+        let standardFstat = dispatcher.dispatch(number: 5, arguments: [1, 0x1700, 0, 0, 0, 0])!
+        guard case .returned(let standardFstatValue) = standardFstat else { preconditionFailure() }
+        precondition(standardFstatValue == 0)
+        precondition(statMode(0x1700) & 0o170000 == 0o020000)
+        let standardEmptyPath = dispatcher.dispatch(
+            number: 262, arguments: [1, statPathAddress, 0x1800, 0x1000, 0, 0]
+        )!
+        guard case .returned(let standardEmptyPathValue) = standardEmptyPath else { preconditionFailure() }
+        precondition(standardEmptyPathValue == 0)
+        precondition(statMode(0x1800) & 0o170000 == 0o020000)
+
+        writeStatPath("/subdir/../sample.txt")
+        let parentTraversalWithinRoot = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1900, 0, 0, 0]
+        )!
+        guard case .returned(let parentTraversalValue) = parentTraversalWithinRoot else { preconditionFailure() }
+        precondition(parentTraversalValue == 0)
+        precondition(statSize(0x1900) == UInt64(sampleData.count))
+
+        writeStatPath("/escape")
+        let escapingSymlink = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1A00, 0, 0, 0]
+        )!
+        guard case .returned(let escapingSymlinkValue) = escapingSymlink else { preconditionFailure() }
+        precondition(escapingSymlinkValue == UInt64(bitPattern: Int64(-13)))
+        let noFollowEscape = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1A00, 0x100, 0, 0]
+        )!
+        guard case .returned(let noFollowEscapeValue) = noFollowEscape else { preconditionFailure() }
+        precondition(noFollowEscapeValue == 0)
+        precondition(statMode(0x1A00) & 0o170000 == 0o120000)
+
+        writeStatPath("/loop-a")
+        let loopingSymlink = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1B00, 0, 0, 0]
+        )!
+        guard case .returned(let loopingSymlinkValue) = loopingSymlink else { preconditionFailure() }
+        precondition(loopingSymlinkValue == UInt64(bitPattern: Int64(-40)))
+
+        writeStatPath("/../../outside")
+        let rootEscape = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1B00, 0, 0, 0]
+        )!
+        guard case .returned(let rootEscapeValue) = rootEscape else { preconditionFailure() }
+        precondition(rootEscapeValue == UInt64(bitPattern: Int64(-13)))
+
+        writeStatPath("")
+        let emptyPathWithoutFlag = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1B00, 0, 0, 0]
+        )!
+        guard case .returned(let emptyPathWithoutFlagValue) = emptyPathWithoutFlag else { preconditionFailure() }
+        precondition(emptyPathWithoutFlagValue == UInt64(bitPattern: Int64(-2)))
+
+        writeStatPath("sample.txt")
+        let invalidDirectoryFD = dispatcher.dispatch(
+            number: 262, arguments: [99, statPathAddress, 0x1B00, 0, 0, 0]
+        )!
+        guard case .returned(let invalidDirectoryFDValue) = invalidDirectoryFD else { preconditionFailure() }
+        precondition(invalidDirectoryFDValue == UInt64(bitPattern: Int64(-9)))
+        let invalidFlags = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, 0x1B00, 0x40000000, 0, 0]
+        )!
+        guard case .returned(let invalidFlagsValue) = invalidFlags else { preconditionFailure() }
+        precondition(invalidFlagsValue == UInt64(bitPattern: Int64(-22)))
+        let invalidPathPointer = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, UInt64.max, 0x1B00, 0, 0, 0]
+        )!
+        guard case .returned(let invalidPathPointerValue) = invalidPathPointer else { preconditionFailure() }
+        precondition(invalidPathPointerValue == UInt64(bitPattern: Int64(-14)))
+        let invalidOutputPointer = dispatcher.dispatch(
+            number: 262, arguments: [atFDCWD, statPathAddress, UInt64.max, 0, 0, 0]
+        )!
+        guard case .returned(let invalidOutputPointerValue) = invalidOutputPointer else { preconditionFailure() }
+        precondition(invalidOutputPointerValue == UInt64(bitPattern: Int64(-14)))
+        let invalidFstatFD = dispatcher.dispatch(number: 5, arguments: [99, 0x1B00, 0, 0, 0, 0])!
+        guard case .returned(let invalidFstatFDValue) = invalidFstatFD else { preconditionFailure() }
+        precondition(invalidFstatFDValue == UInt64(bitPattern: Int64(-9)))
+        let invalidFstatOutput = dispatcher.dispatch(number: 5, arguments: [aliasFD, UInt64.max, 0, 0, 0, 0])!
+        guard case .returned(let invalidFstatOutputValue) = invalidFstatOutput else { preconditionFailure() }
+        precondition(invalidFstatOutputValue == UInt64(bitPattern: Int64(-14)))
+
+        let closeAliasFD = dispatcher.dispatch(number: 3, arguments: [aliasFD, 0, 0, 0, 0, 0])!
+        guard case .returned(let closeAliasValue) = closeAliasFD else { preconditionFailure() }
+        precondition(closeAliasValue == 0)
+        let closeDirectoryFD = dispatcher.dispatch(number: 3, arguments: [directoryFD, 0, 0, 0, 0, 0])!
+        guard case .returned(let closeDirectoryValue) = closeDirectoryFD else { preconditionFailure() }
+        precondition(closeDirectoryValue == 0)
+
+        print("Linux x86-64 brk/mmap/munmap/mprotect/writev/time/random/uname/identity, fstat/newfstatat, symlink confinement and reset tests passed")
     }
 }
