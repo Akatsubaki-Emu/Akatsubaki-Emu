@@ -85,12 +85,12 @@ struct GuestMemoryCABIIntegrationTests {
 
         // Exercise the production Linux syscall dispatcher against the same
         // Swift wrapper and native C++ page-permission implementation.
-        let syscallMemory = GuestMemory(size: 16 * 1024 * 1024)
+        let syscallMemory = GuestMemory(size: 256 * 1024 * 1024)
         precondition(syscallMemory.isAvailable)
         precondition(syscallMemory.beginMapping())
         let dispatcher = LinuxSyscallDispatcher(memory: syscallMemory)
-        try dispatcher.configure(programBreak: 1 * 1024 * 1024,
-                                 stackBase: 8 * 1024 * 1024)
+        try dispatcher.configure(programBreak: 4 * 1024 * 1024,
+                                 stackBase: 240 * 1024 * 1024)
 
         func syscall(_ number: UInt64,
                      _ arg0: UInt64 = 0, _ arg1: UInt64 = 0,
@@ -100,12 +100,18 @@ struct GuestMemoryCABIIntegrationTests {
                                               arguments: [arg0, arg1, arg2, arg3, arg4, arg5]))
         }
 
-        let initialBreak: UInt64 = 1 * 1024 * 1024
-        let expandedBreak: UInt64 = 7 * 1024 * 1024
-        let shrinkBreak: UInt64 = 3 * 1024 * 1024 / 2
-        let stackGuard: UInt64 = 8 * 1024 * 1024 - page
+        let initialBreak: UInt64 = 4 * 1024 * 1024
+        let expandedBreak: UInt64 = 192 * 1024 * 1024
+        let shrinkBreak: UInt64 = 64 * 1024 * 1024
+        let stackGuard: UInt64 = 240 * 1024 * 1024 - page
         precondition(syscall(12, expandedBreak) == expandedBreak,
                      "brk must grow to the stack guard when no mmap ranges exist.")
+        precondition(syscallMemory.allocatedPageCount == 0,
+                     "A large brk reservation must not eagerly allocate untouched backing pages.")
+        precondition(syscallMemory.writeByte(0x5A, offset: expandedBreak - page),
+                     "The last expanded heap page must be writable.")
+        precondition(syscallMemory.allocatedPageCount == 1,
+                     "Touching one heap page must allocate only one backing page.")
         precondition(syscallMemory.hasMappedPages(offset: initialBreak,
                                                   length: expandedBreak - initialBreak))
 
@@ -146,15 +152,25 @@ struct GuestMemoryCABIIntegrationTests {
         // brk may shrink below an existing mapping but must never grow into it.
         precondition(syscall(12, firstMapping + page) == expandedBreak)
         precondition(syscall(12, shrinkBreak) == shrinkBreak)
+        precondition(!syscallMemory.hasMappedPages(offset: shrinkBreak,
+                                                   length: expandedBreak - shrinkBreak),
+                     "Shrinking brk must release the old heap mapping range.")
+        precondition(syscallMemory.allocatedPageCount == 1,
+                     "Shrinking brk must reclaim the touched heap page but preserve the mmap page.")
         let secondMapping = syscall(9, 0, page, 0x3, 0x22, UInt64.max, 0)
         precondition(secondMapping == shrinkBreak,
                      "After brk shrink, mmap should reuse the released range before later mappings.")
         precondition(syscall(11, secondMapping, page) == 0)
         precondition(syscall(11, firstMapping, page) == 0)
+        precondition(syscallMemory.allocatedPageCount == 0,
+                     "Unmapping the remaining guest mapping must release its backing page.")
         precondition(!syscallMemory.hasMappedPages(offset: firstMapping, length: page))
         precondition(syscall(12, stackGuard) == stackGuard,
                      "brk must reach the stack guard again after all mmap ranges are removed.")
+        precondition(syscallMemory.allocatedPageCount == 0)
+        precondition(syscallMemory.read(offset: expandedBreak - page, length: 1) == Data([0]),
+                     "Re-growing the released heap range must not expose stale bytes.")
 
-        print("Production Swift GuestMemory + NativeGuestMemory C ABI permission, execute-fetch, mmap/mprotect/munmap and remap integration passed.")
+        print("Production GuestMemory C ABI, 256 MiB brk growth/reclaim, mmap/mprotect/munmap and remap integration passed.")
     }
 }
