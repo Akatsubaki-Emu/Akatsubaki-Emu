@@ -108,8 +108,9 @@ def patch_script(source: str) -> str:
     )
 
     qemu_flags = 'QEMU_PLATFORM_BUILD_FLAGS="--enable-shared-lib --disable-cocoa --disable-sdl --disable-coreaudio --disable-slirp-smbd --enable-ucontext --with-coroutine=libucontext $HVF_FLAGS $TCI_BUILD_FLAGS"'
+    qemu_flags_with_spice_audio = 'QEMU_PLATFORM_BUILD_FLAGS="--enable-shared-lib --disable-cocoa --disable-sdl --disable-coreaudio --disable-slirp-smbd --enable-spice --audio-drv-list=spice --enable-ucontext --with-coroutine=libucontext $HVF_FLAGS $TCI_BUILD_FLAGS"'
     qemu_flags_with_mode = (
-        qemu_flags + "\n"
+        qemu_flags_with_spice_audio + "\n"
         'case "$PLATFORM" in\n'
         '    *-tci) ;; # TCI_BUILD_FLAGS already selects the threaded interpreter and guest targets.\n'
         '    *) QEMU_PLATFORM_BUILD_FLAGS="$QEMU_PLATFORM_BUILD_FLAGS --target-list=x86_64-softmmu" ;;\n'
@@ -156,6 +157,8 @@ def patch_script(source: str) -> str:
         "ISTEAM_QEMU_TCI_EXPORT_PATCHER is required for TCI mode",
         'python3 "$ISTEAM_QEMU_TCI_EXPORT_PATCHER" "$QEMU_DIR/system/qemu.symbols"',
         "--target-list=x86_64-softmmu",
+        "--enable-spice",
+        "--audio-drv-list=spice",
         "ISTEAM_QEMU_TCI_TARGET_LIST",
         "TCI_GUEST_TARGETS",
         "--target-list=$TCI_GUEST_TARGETS",
