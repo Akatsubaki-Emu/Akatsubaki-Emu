@@ -130,7 +130,7 @@ final class LinuxSyscallDispatcher {
             return writeIoctlData(data, at: argument)
         }
 
-        guard !isStandardDescriptorClosed(fd) else { return -9 }
+        guard !isStandardDescriptorClosed(fd) else { return errno(9) }
         switch request {
         case 0x5413: // TIOCGWINSZ
             return writeIoctlData(terminalWindowSize, at: argument)
@@ -473,7 +473,7 @@ final class LinuxSyscallDispatcher {
 
     private func fcntl(fd: UInt64, command: UInt64, argument: UInt64) -> Int64 {
         if fd <= 2 {
-            guard !isStandardDescriptorClosed(fd) else { return errno(9) }
+            guard !isStandardDescriptorClosed(fd) else { return -9 }
             let bit = UInt8(1) << UInt8(fd)
             switch command {
             case 1:
