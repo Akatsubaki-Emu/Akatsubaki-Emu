@@ -45,12 +45,6 @@ PACKAGE_REPORTS = (
     "QEMU/TCI/qemu-link.map",
     "QEMU/TCI/qemu-link-map.sha256",
     "QEMU/TCI/qemu-link-map-path.txt",
-    "QEMU/JIT/qemu-link.map",
-    "QEMU/JIT/qemu-link-map.sha256",
-    "QEMU/JIT/qemu-link-map-path.txt",
-    "QEMU/TCI/qemu-link.map",
-    "QEMU/TCI/qemu-link-map.sha256",
-    "QEMU/TCI/qemu-link-map-path.txt",
 )
 
 
@@ -656,55 +650,6 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
     return results
 
 
-def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
-    """Verify the preserved JIT/TCI Meson link maps and their provenance manifests."""
-    expected = {
-        "JIT": (
-            "QEMU/JIT/qemu-link.map",
-            "QEMU/JIT/qemu-link-map.sha256",
-            "QEMU/JIT/qemu-link-map-path.txt",
-            "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map",
-        ),
-        "TCI": (
-            "QEMU/TCI/qemu-link.map",
-            "QEMU/TCI/qemu-link-map.sha256",
-            "QEMU/TCI/qemu-link-map-path.txt",
-            "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-link.map",
-        ),
-    }
-    package_root = package_root.resolve()
-    results: dict[str, dict[str, Any]] = {}
-    for mode, (map_relative, hash_relative, path_relative, expected_source) in expected.items():
-        map_path = resolve_inside_root(package_root / map_relative, package_root)
-        hash_path = resolve_inside_root(package_root / hash_relative, package_root)
-        source_path_file = resolve_inside_root(package_root / path_relative, package_root)
-        present = map_path is not None and map_path.is_file() and map_path.stat().st_size > 0
-        actual_hash = sha256_file(map_path) if present and map_path is not None else None
-        declared_hash = (
-            hash_path.read_text(encoding="utf-8").strip().lower()
-            if hash_path is not None and hash_path.is_file() else None
-        )
-        source_path = (
-            source_path_file.read_text(encoding="utf-8").strip()
-            if source_path_file is not None and source_path_file.is_file() else None
-        )
-        results[mode] = {
-            "path": map_relative,
-            "present": present,
-            "size": map_path.stat().st_size if present and map_path is not None else 0,
-            "sha256": actual_hash,
-            "declared_sha256": declared_hash,
-            "sha256_matches": bool(
-                actual_hash and declared_hash
-                and re.fullmatch(r"[0-9a-f]{64}", declared_hash)
-                and actual_hash == declared_hash
-            ),
-            "source_path": source_path,
-            "source_path_matches": source_path == expected_source,
-        }
-    return results
-
-
 def package_file_inventory(package_root: Path) -> list[dict[str, Any]]:
     """Hash every packaged file without following symlinks outside the package.
 
@@ -836,11 +781,6 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         item["present"] and item["sha256_matches"] and item["source_path_matches"]
         for item in qemu_link_maps.values()
     )
-    qemu_link_maps = qemu_link_map_inventory(package_root)
-    qemu_link_map_inventory_complete = all(
-        item["present"] and item["sha256_matches"] and item["source_path_matches"]
-        for item in qemu_link_maps.values()
-    )
 
     copied_reports: list[str] = []
     for name in PACKAGE_REPORTS:
@@ -878,8 +818,6 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "qemu_meson_build_mode_database_counts": dict(sorted(qemu_meson_build_mode_database_counts.items())),
         "qemu_meson_build_mode_source_counts": dict(sorted(qemu_meson_build_mode_source_counts.items())),
         "qemu_meson_inventory_complete": qemu_meson_inventory_complete,
-        "qemu_link_map_inventory": qemu_link_maps,
-        "qemu_link_map_inventory_complete": qemu_link_map_inventory_complete,
         "qemu_link_map_inventory": qemu_link_maps,
         "qemu_link_map_inventory_complete": qemu_link_map_inventory_complete,
         "qemu_meson_compiled_source_count": len(qemu_meson_compiled_objects),
@@ -955,7 +893,6 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "",
         f"- UTM source revision: {utm_revision}",
         f"- QEMU source URL: {qemu_url}",
-        f"- JIT/TCI QEMU Meson link maps present with verified SHA-256 and source paths: {qemu_link_map_inventory_complete}",
         f"- JIT/TCI QEMU Meson link maps present with verified SHA-256 and source paths: {qemu_link_map_inventory_complete}",
         f"- License/copyright files found: {len(license_files)}",
         f"- Distinct SPDX expressions found in scanned source headers: {len(spdx_counts)}",
@@ -1085,7 +1022,6 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "- dependency-report.txt records Mach-O linked libraries and LC_RPATH entries for the packaged runtime and framework tree.",
         "- qemu-source-root-inventory.json records QEMU LICENSE defaults and contribution-policy paths as written in each discovered source tree; it is not a legal conclusion.",
         "- compiled-source-object-inventory.json maps Meson compile database source entries to object paths and hashes. It is not the final linked-object closure and does not cover all Autotools/CMake builds.",
-        "- QEMU/JIT/qemu-link.map and QEMU/TCI/qemu-link.map preserve the actual Meson linker maps with verified SHA-256 and source-path manifests. They are review evidence, not yet parsed into a complete source/license-to-linked-object closure.",
         "- QEMU/JIT/qemu-link.map and QEMU/TCI/qemu-link.map preserve the actual Meson linker maps with verified SHA-256 and source-path manifests. They are review evidence, not yet parsed into a complete source/license-to-linked-object closure.",
         "- runtime-file-inventory.txt, BUILD-INFO.txt, QEMU-SOURCE-URL.txt and UTM-SOURCE-REVISION.txt preserve build provenance.",
         "- license-files.txt inventories license/copyright files under the pinned UTM checkout and downloaded dependency source trees.",
