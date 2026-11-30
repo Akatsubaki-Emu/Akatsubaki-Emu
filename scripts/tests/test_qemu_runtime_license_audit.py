@@ -275,82 +275,107 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertIn("not the final linker closure", review_text)
 
 
-    def test_xcode_archive_inventory_captures_qemu_source_objects(self):
+    def test_xcode_derived_data_inventory_captures_jit_and_tci_sources(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             utm = root / "UTM"
-            qemu = utm / "build-ios-arm64" / "qemu-10.0.12-utm"
-            (qemu / "accel" / "tcg").mkdir(parents=True)
-            (qemu / "hw" / "vfio").mkdir(parents=True)
-            (qemu / "LICENSE").write_text(
-                "The QEMU emulator as a whole is released under the GNU General Public License, version 2.\n"
-                "Source files with no licensing\n"
-                "information are released under the GNU General Public License, version\n"
-                "2 or (at your option) any later version.\n"
-                "As of July 2013, contributions under version 2 of the GNU General Public\n"
-                "License (and no later version) are only accepted for the following files\n"
-                "or directories: bsd-user/, linux-user/, hw/vfio/, hw/xen/xen_pt*.\n",
-                encoding="utf-8",
-            )
-            tcg_source = qemu / "accel" / "tcg" / "tcg.c"
-            tcg_source.write_text("int tcg(void) { return 0; }\n", encoding="utf-8")
-            vfio_source = qemu / "hw" / "vfio" / "vfio.c"
-            vfio_source.write_text(
-                "/* SPDX-License-Identifier: GPL-2.0-only */\nint vfio(void) { return 0; }\n",
-                encoding="utf-8",
-            )
-
-            object_dir = (
-                utm
-                / "UTMBuild.xcarchive"
-                / "Intermediates.noindex"
-                / "ArchiveIntermediates"
-                / "UTM"
-                / "IntermediateBuildFilesPath"
-                / "UTM.build"
-                / "Release-iphoneos"
-                / "QEMU.build"
-                / "Objects-normal"
-                / "arm64"
-            )
-            object_dir.mkdir(parents=True)
-            for name, source in (("tcg", tcg_source), ("vfio", vfio_source)):
-                object_file = object_dir / f"{name}.o"
-                object_file.write_bytes(f"compiled {name}".encode())
-                (object_dir / f"{name}.d").write_text(
-                    f"{object_file}: {source}\n",
-                    encoding="utf-8",
-                )
-
             package = root / "package"
             package.mkdir()
             output = root / "audit"
-            manifest = build_report(utm, package, output)
+            qemu_sources = {}
+            for mode, build_name in (("JIT", "build-ios-arm64"), ("TCI", "build-ios-tci-arm64")):
+                qemu = utm / build_name / "qemu-10.0.12-utm"
+                (qemu / "accel" / "tcg").mkdir(parents=True)
+                (qemu / "hw" / "vfio").mkdir(parents=True)
+                (qemu / "LICENSE").write_text(
+                    "The QEMU emulator as a whole is released under the GNU General Public License, version 2.\\n"
+                    "Source files with no licensing\\n"
+                    "information are released under the GNU General Public License, version\\n"
+                    "2 or (at your option) any later version.\\n"
+                    "As of July 2013, contributions under version 2 of the GNU General Public\\n"
+                    "License (and no later version) are only accepted for the following files\\n"
+                    "or directories: bsd-user/, linux-user/, hw/vfio/, hw/xen/xen_pt*.\\n",
+                    encoding="utf-8",
+                )
+                tcg_source = qemu / "accel" / "tcg" / f"{mode.lower()}-tcg.c"
+                tcg_source.write_text("int tcg(void) { return 0; }\\n", encoding="utf-8")
+                vfio_source = qemu / "hw" / "vfio" / f"{mode.lower()}-vfio.c"
+                vfio_source.write_text(
+                    "/* SPDX-License-Identifier: GPL-2.0-only */\\nint vfio(void) { return 0; }\\n",
+                    encoding="utf-8",
+                )
+                qemu_sources[mode] = (tcg_source, vfio_source)
+                derived_name = "UTMBuild-derived-data" if mode == "JIT" else "UTMBuildTCI-derived-data"
+                object_dir = (
+                    utm / derived_name / "Build" / "Intermediates.noindex"
+                    / "ArchiveIntermediates" / "UTM" / "IntermediateBuildFilesPath"
+                    / "UTM.build" / "Release-iphoneos" / "QEMU.build"
+                    / "Objects-normal" / "arm64"
+                )
+                object_dir.mkdir(parents=True)
+                for name, source in (("tcg", tcg_source), ("vfio", vfio_source)):
+                    object_file = object_dir / f"{name}.o"
+                    object_file.write_bytes(f"compiled {mode} {name}".encode())
+                    (object_dir / f"{name}.d").write_text(
+                        f"{object_file}: {source}\\n", encoding="utf-8"
+                    )
 
-            self.assertEqual(manifest["xcode_archive_count"], 1)
-            self.assertEqual(manifest["xcode_archive_dependency_file_count"], 2)
-            self.assertEqual(manifest["qemu_xcode_compiled_source_count"], 2)
-            self.assertEqual(manifest["qemu_xcode_compiled_gpl2_only_candidate_count"], 1)
-            self.assertEqual(manifest["qemu_xcode_compiled_restricted_policy_path_count"], 1)
+            manifest = build_report(utm, package, output)
+            self.assertEqual(manifest["xcode_derived_data_count"], 2)
+            self.assertEqual(manifest["xcode_dependency_file_count"], 4)
+            self.assertEqual(manifest["xcode_build_mode_source_counts"], {"JIT": 2, "TCI": 2})
+            self.assertTrue(manifest["xcode_inventory_complete"])
+            self.assertEqual(manifest["qemu_xcode_compiled_source_count"], 4)
+            self.assertEqual(manifest["qemu_xcode_compiled_gpl2_only_candidate_count"], 2)
+            self.assertEqual(manifest["qemu_xcode_compiled_restricted_policy_path_count"], 2)
             self.assertEqual(manifest["qemu_xcode_compiled_source_unmapped_count"], 0)
-            self.assertEqual(manifest["compiled_source_count"], 2)
-            self.assertEqual(manifest["compiled_gpl2_only_candidate_count"], 1)
-            self.assertEqual(manifest["compiled_restricted_policy_path_count"], 1)
+            self.assertEqual(manifest["compiled_source_count"], 4)
+            self.assertEqual(manifest["compiled_gpl2_only_candidate_count"], 2)
+            self.assertEqual(manifest["compiled_restricted_policy_path_count"], 2)
             records = {item["source_path"]: item for item in manifest["compiled_sources"]}
-            tcg_record = records[tcg_source.relative_to(utm).as_posix()]
-            vfio_record = records[vfio_source.relative_to(utm).as_posix()]
-            self.assertEqual(tcg_record["effective_license"], "GPL-2.0-or-later")
-            self.assertEqual(
-                tcg_record["license_basis"],
-                "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE",
-            )
-            self.assertFalse(tcg_record["gpl2_only_candidate"])
-            self.assertEqual(vfio_record["effective_license"], "GPL-2.0-only")
-            self.assertTrue(vfio_record["gpl2_only_candidate"])
-            self.assertTrue(vfio_record["qemu_restricted_gpl2_policy_path"])
-            self.assertTrue(all(item["object_exists"] for item in records.values()))
+            for mode, (tcg_source, vfio_source) in qemu_sources.items():
+                tcg_record = records[tcg_source.relative_to(utm).as_posix()]
+                vfio_record = records[vfio_source.relative_to(utm).as_posix()]
+                self.assertEqual(tcg_record["xcode_build_mode"], mode)
+                self.assertEqual(tcg_record["effective_license"], "GPL-2.0-or-later")
+                self.assertEqual(tcg_record["license_basis"], "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE")
+                self.assertFalse(tcg_record["gpl2_only_candidate"])
+                self.assertEqual(vfio_record["xcode_build_mode"], mode)
+                self.assertEqual(vfio_record["effective_license"], "GPL-2.0-only")
+                self.assertTrue(vfio_record["gpl2_only_candidate"])
+                self.assertTrue(vfio_record["qemu_restricted_gpl2_policy_path"])
+                self.assertTrue(all(item["object_exists"] for item in (tcg_record, vfio_record)))
             report = (output / "license-review.md").read_text(encoding="utf-8")
-            self.assertIn("QEMU source/object pairs captured from Xcode archives: 2", report)
+            self.assertIn("QEMU source/object pairs captured from Xcode DerivedData trees: 4", report)
+            self.assertIn("Complete JIT and TCI Xcode inventory: True", report)
+
+    def test_xcode_inventory_fails_closed_when_one_mode_is_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            utm = root / "UTM"
+            package = root / "package"
+            package.mkdir()
+            qemu = utm / "build-ios-arm64" / "qemu-10.0.12-utm"
+            (qemu / "accel" / "tcg").mkdir(parents=True)
+            (qemu / "LICENSE").write_text(
+                "Source files with no licensing information are released under the GNU General Public License, version 2 or (at your option) any later version.",
+                encoding="utf-8",
+            )
+            source = qemu / "accel" / "tcg" / "tcg.c"
+            source.write_text("int tcg(void) { return 0; }\\n", encoding="utf-8")
+            object_dir = (
+                utm / "UTMBuild-derived-data" / "Build" / "Intermediates.noindex"
+                / "ArchiveIntermediates" / "UTM" / "IntermediateBuildFilesPath"
+                / "UTM.build" / "Release-iphoneos" / "QEMU.build"
+                / "Objects-normal" / "arm64"
+            )
+            object_dir.mkdir(parents=True)
+            object_file = object_dir / "tcg.o"
+            object_file.write_bytes(b"compiled JIT")
+            (object_dir / "tcg.d").write_text(f"{object_file}: {source}\\n", encoding="utf-8")
+            manifest = build_report(utm, package, root / "audit")
+            self.assertEqual(manifest["xcode_build_mode_source_counts"], {"JIT": 1})
+            self.assertFalse(manifest["xcode_inventory_complete"])
 
     def test_rejects_output_inside_source_or_package(self):
         with tempfile.TemporaryDirectory() as temp:
