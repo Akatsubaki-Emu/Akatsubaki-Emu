@@ -300,6 +300,28 @@ final class LinuxSyscallDispatcher {
             guard memory.canWrite(offset: arg2, length: statData.count),
                   memory.write(statData, offset: arg2) else { return .returned(errno(14)) }
             return .returned(0)
+        case 332:
+            guard let path = readCString(at: arg1) else { return .returned(errno(14)) }
+            let allowedFlags: UInt64 = 0x100 | 0x800 | 0x1000 | 0x2000 | 0x4000
+            guard arg2 & ~allowedFlags == 0, arg2 & 0x6000 != 0x6000 else {
+                return .returned(errno(22))
+            }
+            let statData: Data
+            if path.isEmpty && arg0 <= 2 && arg2 & 0x1000 != 0 {
+                guard !isStandardDescriptorClosed(arg0) else { return .returned(errno(9)) }
+                statData = LinuxGuestFileSystem.standardDescriptorStatData()
+            } else {
+                let statFlags = arg2 & (0x100 | 0x800 | 0x1000)
+                let (result, data) = fileSystem.statAt(
+                    directoryDescriptor: arg0, path: path, flags: statFlags
+                )
+                guard result == 0, let data else { return .returned(UInt64(bitPattern: result)) }
+                statData = data
+            }
+            guard let output = linuxStatxData(from: statData) else { return .returned(errno(5)) }
+            guard memory.canWrite(offset: arg4, length: output.count),
+                  memory.write(output, offset: arg4) else { return .returned(errno(14)) }
+            return .returned(0)
         case 21:
             guard let path = readCString(at: arg0) else { return .returned(errno(14)) }
             guard arg1 & ~UInt64(0x7) == 0 else { return .returned(errno(22)) }
@@ -508,6 +530,59 @@ final class LinuxSyscallDispatcher {
             return errno(1)
         }
         return 0
+    }
+
+    private func linuxStatxData(from stat: Data) -> Data? {
+        guard stat.count >= 144 else { return nil }
+        func loadUInt32(_ offset: Int) -> UInt32 {
+            (0..<4).reduce(UInt32(0)) {
+                $0 | (UInt32(stat[offset + $1]) << ($1 * 8))
+            }
+        }
+        func loadUInt64(_ offset: Int) -> UInt64 {
+            (0..<8).reduce(UInt64(0)) {
+                $0 | (UInt64(stat[offset + $1]) << ($1 * 8))
+            }
+        }
+
+        var output = Data(repeating: 0, count: 256)
+        func storeUInt16(_ value: UInt16, at offset: Int) {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) {
+                output.replaceSubrange(offset..<(offset + 2), with: $0)
+            }
+        }
+        func storeUInt32(_ value: UInt32, at offset: Int) {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) {
+                output.replaceSubrange(offset..<(offset + 4), with: $0)
+            }
+        }
+        func storeUInt64(_ value: UInt64, at offset: Int) {
+            var littleEndian = value.littleEndian
+            withUnsafeBytes(of: &littleEndian) {
+                output.replaceSubrange(offset..<(offset + 8), with: $0)
+            }
+        }
+
+        // STATX_BASIC_STATS is complete; birth time and mount/device extensions
+        // remain unset because the guest filesystem does not expose them.
+        storeUInt32(0x7FF, at: 0)
+        storeUInt32(UInt32(clamping: loadUInt64(56)), at: 4)
+        storeUInt32(UInt32(clamping: loadUInt64(16)), at: 16)
+        storeUInt32(loadUInt32(28), at: 20)
+        storeUInt32(loadUInt32(32), at: 24)
+        storeUInt16(UInt16(truncatingIfNeeded: loadUInt32(24)), at: 28)
+        storeUInt64(loadUInt64(8), at: 32)
+        storeUInt64(loadUInt64(48), at: 40)
+        storeUInt64(loadUInt64(64), at: 48)
+        storeUInt64(loadUInt64(72), at: 64)
+        storeUInt32(UInt32(truncatingIfNeeded: loadUInt64(80)), at: 72)
+        storeUInt64(loadUInt64(104), at: 96)
+        storeUInt32(UInt32(truncatingIfNeeded: loadUInt64(112)), at: 104)
+        storeUInt64(loadUInt64(88), at: 112)
+        storeUInt32(UInt32(truncatingIfNeeded: loadUInt64(96)), at: 120)
+        return output
     }
 
     private func linuxStatMode(_ data: Data) -> UInt32 {
