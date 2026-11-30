@@ -191,8 +191,8 @@ cp "$xxhash_header" "$xxhash_include/"
 } > "$FEX_DIST_DIR/include_paths.txt"
 
 # Compile a consumer-side API probe against the packaged headers, then link it
-# against every shipped archive. The host owns DualMap::WriteOffset when
-# ENABLE_FEX_ALLOCATOR=OFF; mmap/munmap remain replaceable function pointers.
+# against every shipped archive. The Apple archive owns DualMap::WriteOffset
+# and the mmap/munmap pointer variables; the host assigns the TXM hooks/offset.
 probe="$FEX_BUILD_DIR/fexcore_ios_api_probe.cpp"
 cat > "$probe" <<'CPP'
 #include <sys/mman.h>
@@ -215,12 +215,8 @@ static int ProbeMunmap(void* Address, size_t Length) {
   return ::munmap(Address, Length);
 }
 
-// The iOS host provides this definition and sets it to the TXM RX→RW offset
-// before creating a FEXCore context.
-namespace FEXCore::DualMap {
-int64_t WriteOffset = 0;
-}
-
+// The pinned Apple archive defines DualMap::WriteOffset. The real iOS host
+// sets it to the TXM RX→RW offset before creating a FEXCore context.
 extern "C" __attribute__((visibility("default")))
 void AkatsubakiFEXCoreInstallProbeHooks() {
   FEXCore::Allocator::mmap = &ProbeMmap;
