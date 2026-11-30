@@ -421,6 +421,8 @@ final class LinuxSyscallDispatcher {
             return .returned(UInt64(bitPattern: fileSystem.changeDirectory(path)))
         case 96:
             return .returned(writeTimeval(at: arg0, timezone: arg1))
+        case 97:
+            return .returned(writeResourceLimit(resource: arg0, at: arg1))
         case 102, 104, 107, 108:
             return .returned(0)
         case 202:
@@ -440,6 +442,8 @@ final class LinuxSyscallDispatcher {
             return .exited(Int32(arg0 & 0xFF))
         case 273:
             return .returned(0)
+        case 302:
+            return .returned(dispatchPrlimit64(pid: arg0, resource: arg1, newLimit: arg2, oldLimit: arg3))
         case 318:
             return .returned(getRandom(at: arg0, length: arg1, flags: arg2))
         case 257:
@@ -453,6 +457,58 @@ final class LinuxSyscallDispatcher {
         }
     }
 
+
+    private func resourceLimit(resource: UInt64) -> (soft: UInt64, hard: UInt64)? {
+        let unlimited = UInt64.max
+        let addressSpace = memory.size
+        let stackSize = memory.size >= stackBase ? memory.size - stackBase : 0
+        switch resource {
+        case 0, 1, 15: return (unlimited, unlimited) // CPU, file size and realtime runtime
+        case 2, 5, 9: return (addressSpace, addressSpace) // data, resident set and address space
+        case 3: return (stackSize, stackSize)
+        case 4: return (0, 0) // core dumps are not implemented
+        case 6, 11: return (1, 1) // single process and single pending signal
+        case 7: return (1024, 1024) // bounded guest descriptor table
+        case 8, 10, 12, 13, 14: return (0, 0) // unsupported locking, queues and realtime priority
+        default: return nil
+        }
+    }
+
+    private func writeResourceLimit(resource: UInt64, at address: UInt64) -> UInt64 {
+        guard let limit = resourceLimit(resource: resource) else { return errno(22) }
+        guard memory.writeUInt64Pair(limit.soft, limit.hard, offset: address) else { return errno(14) }
+        return 0
+    }
+
+    private func dispatchPrlimit64(pid: UInt64, resource: UInt64,
+                                   newLimit: UInt64, oldLimit: UInt64) -> UInt64 {
+        guard pid == 0 || pid == 1 else { return errno(3) }
+        guard let current = resourceLimit(resource: resource) else { return errno(22) }
+
+        var requested: (soft: UInt64, hard: UInt64)?
+        if newLimit != 0 {
+            let (hardAddress, overflow) = newLimit.addingReportingOverflow(8)
+            guard !overflow,
+                  let soft = memory.readUInt64(offset: newLimit),
+                  let hard = memory.readUInt64(offset: hardAddress) else { return errno(14) }
+            guard soft <= hard else { return errno(22) }
+            requested = (soft, hard)
+        }
+
+        if oldLimit != 0 {
+            guard memory.canWrite(offset: oldLimit, length: 16),
+                  memory.writeUInt64Pair(current.soft, current.hard, offset: oldLimit) else {
+                return errno(14)
+            }
+        }
+
+        // This runtime exposes read-only resource limits until it can enforce
+        // every mutable limit in the guest allocator, stack and descriptor table.
+        if let requested, requested.soft != current.soft || requested.hard != current.hard {
+            return errno(1)
+        }
+        return 0
+    }
 
     private func linuxStatMode(_ data: Data) -> UInt32 {
         guard data.count >= 28 else { return 0 }
