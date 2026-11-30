@@ -61,7 +61,6 @@ final class GuestMachine {
     private var initialStackPointer: UInt64?
     private var initialProgramBreak: UInt64?
     private var initialStackBase: UInt64?
-    private var initialFSBase: UInt64?
     private let executionLock = NSLock()
     private let activeCPULock = NSLock()
     private var activeCPU: GuestCPUBackend?
@@ -217,9 +216,6 @@ final class GuestMachine {
                 if let initialProgramBreak, let initialStackBase {
                     try backend.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)
                 }
-                if let interpreter = backend as? X86_64Interpreter {
-                    try interpreter.setInitialFSBase(initialFSBase ?? 0)
-                }
             }
             cpu?.requestStop()
             backend.resume()
@@ -251,7 +247,6 @@ final class GuestMachine {
                 initialStackPointer = nil
                 initialProgramBreak = nil
                 initialStackBase = nil
-                initialFSBase = nil
                 guard configuration.architecture == .x86_64 else {
                     throw GuestEngineError.backendNotInstalled(configuration.architecture)
                 }
@@ -270,19 +265,10 @@ final class GuestMachine {
                                           count: image.programHeaderCount),
                     maximumImageAddress: image.maximumGuestAddress
                 )
-                let tls = try image.tls.map {
-                    try stackBuilder.initializeTLS(
-                        $0, memory: memory, imageEnd: image.maximumGuestAddress,
-                        stackBase: stack.stackBase
-                    )
-                }
                 try cpu.reset(entryPoint: image.entryPoint)
                 try cpu.setInitialStackPointer(stack.stackPointer)
                 let programBreak = try Self.alignGuestAddress(image.maximumGuestAddress)
-                let processMemoryLimit = tls?.reservedBase ?? stack.stackBase
-                try cpu.configureLinuxProcess(programBreak: programBreak, stackBase: processMemoryLimit)
-                if let interpreter = cpu as? X86_64Interpreter {
-                    try interpreter.setInitialFSBase(tls?.threadPointer ?? 0)
+                try cpu.configureLinuxProcess(programBreak: programBreak, stackBase: stack.stackBase)
                     let guestDirectory = workingDirectory ?? url.deletingLastPathComponent()
                     try interpreter.configureLinuxFileSystem(
                         rootDirectory: guestDirectory,
@@ -291,8 +277,7 @@ final class GuestMachine {
                 }
                 initialStackPointer = stack.stackPointer
                 initialProgramBreak = programBreak
-                initialStackBase = processMemoryLimit
-                initialFSBase = tls?.threadPointer
+                initialStackBase = stack.stackBase
                 loadedEntryPoint = image.entryPoint
                 hasLoadedImage = true
                 lastExit = nil
@@ -324,9 +309,6 @@ final class GuestMachine {
                 if let initialStackPointer { try cpu.setInitialStackPointer(initialStackPointer) }
                 if let initialProgramBreak, let initialStackBase {
                     try cpu.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)
-                }
-                if let interpreter = cpu as? X86_64Interpreter {
-                    try interpreter.setInitialFSBase(initialFSBase ?? 0)
                 }
                 loadedEntryPoint = entryPoint
                 lastExit = nil
