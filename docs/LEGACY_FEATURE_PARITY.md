@@ -1,42 +1,42 @@
 # Legacy feature parity and remaining Akatsubaki Emu requirements
 
-**Last audited:** 2026-11-30 13:50 UTC  
+**Last audited:** 2026-11-30 21:46 UTC  
 **Canonical repository:** `Akatsubaki-Emu/Akatsubaki-Emu`  
 **Canonical write target:** GitHub `main`; GitLab `main` is a downstream mirror.  
-**Last verified mirror sync:** commit `58b76cb19a46705cffb85ea8c7400d2a832ed360`, GitHub-to-GitLab sync run `46432380537` completed successfully.
+**Mirror status:** GitHub `main` was read at `981cb1f997af3e290aa68bc8108183e5aa24c7c8`; GitLab app mirror was last observed at `e555044afd83e08b0e321903121f0352d9e74e16` and is behind. Do not treat the mirror as synchronized until its ref is read back at the same SHA.
 
 This document consolidates long-running requests from older Akatsubaki Emu conversations. It separates code/UI presence, host/CI verification, IPA availability and physical-device execution. The older 2026-11-27 notes and feature table below are retained as historical context and are superseded by this current snapshot.
 
-## Current mainline snapshot — 2026-11-30 13:50 UTC
+## Current mainline snapshot — 2026-11-30 21:46 UTC
 
-**Overall status: PARTIALLY VERIFIED.** Kenran Butō has a bounded static x86-64 Linux ELF execution path using a validated ARM64 AOT subset with interpreter fallback. Its Linux syscall path now includes console stdin/stdout and sandboxed file I/O. A current installation-ready IPA and physical iPad guest execution are still pending.
+**Overall status: PARTIALLY VERIFIED.** Kenran Butō has a bounded static x86-64 Linux ELF execution path using a small validated ARM64 AOT subset with interpreter fallback. The Linux ABI now covers a substantially broader diagnostic subset, including positional/vectored file I/O, directory enumeration, descriptor flags and basic terminal ioctls. It is still not a general Linux userspace. A current installation-ready IPA and physical iPad guest execution remain unverified.
 
 ### Current implementation
 
 - **Hybrid execution:** static ELF loading, Linux initial stack, native guest memory, x86-64 interpreter, bounded ARM64 AOT translation/cache, backend routing and interpreter fallback are integrated. This is a bounded user-mode path, not a general-purpose Linux runtime.
-- **Linux syscall/file I/O:** the guest filesystem supports `openat`, `read`, `write`, `close`, `lseek`, `getcwd` and `chdir` within each game's sandbox. Descriptor validation precedes guest-memory reads; read-to-guest writes are transactional and restore file offsets if guest-memory writes fail. `O_APPEND` is preserved after `lseek(0)`.
+- **Linux syscall/file I/O:** the sandboxed guest filesystem now covers `openat`, `read`/`write`, `readv`/`writev`, `pread64`/`pwrite64`, `close`, `lseek`, `getdents64`, `stat`/`fstat`/`newfstatat`, `readlinkat`, `access`/`faccessat2`, `getcwd` and `chdir`. The bounded `fcntl` subset includes `F_GETFD`/`F_SETFD`, `F_GETFL`/`F_SETFL`, `F_DUPFD` and `F_DUPFD_CLOEXEC` (regular files; directory duplication and record locks remain unsupported). The bounded `ioctl` subset includes `TIOCGWINSZ`, `TIOCSWINSZ`, `FIONREAD` and `TCGETS`/`TCSETS`. Descriptor validation precedes guest pointer reads, and file reads restore offsets if guest-memory delivery fails. This remains a diagnostic subset, not a complete Linux ABI.
 - **Canonical smoke guest:** the Core-Only workflow builds and packages a self-creating file-I/O ELF that creates/truncates `sample.txt`, writes a marker, reopens/reads it and writes the contents to stdout. The workflow's standalone Swift test targets now include `LinuxGuestFileSystem.swift`.
 - **Supplemental O_APPEND guest:** a separate static ELF artifact exercises create/write, reopen with `O_APPEND`, seek to zero, append, read and stdout. It is host-verified only; see the message-board artifact record. No Akatsubaki or iPad execution is claimed.
 - **Guest memory:** native C-backed memory and Swift accessors include all-or-nothing write behavior and permission preflight; file reads restore offsets if guest-memory delivery fails.
 - **JIT/AOT lifecycle:** StikDebug/TXM readiness and the JIT coordinator are present. A generation token prevents stale alert presentations after asynchronous dismissal; failure handling dismisses the waiting alert before invoking callbacks. Source-contract tests are committed. Physical JIT/AOT activation remains unverified.
 - **App icons:** four Icon Composer icons are packaged. Release/nightly build channels select the default/full and simple primary icons respectively, and Settings exposes all four choices using iOS alternate-icon APIs.
-- **QEMU:** JIT and TCI build/audit workflows exist. The Meson inventory now fails closed if any compile-database source lacks a verified object; a regression covers missing objects across JIT/TCI modes. The separate QEMU license-approval gate remains closed, and no distributable QEMU runtime or full-system boot is verified.
-- **FEXCore:** seven iOS ARM64 static archives and headers have been built/audited, and a consumer-link probe is being validated. FEXCore is **not integrated** as a runtime backend; guest-address-space, syscall, signal, thread, TLS/futex and allocator integration remain.
-- **Repository validation:** run `46432266977` on commit `abf9567f` passed 529 Python tests plus native C++ guest-memory and QEMU-bridge lifecycle tests. Its standalone Swift guest-runtime job remains queued. AOT run `46431554770` and QEMU release build run `46432033872` remain queued.
-- **Core-Only IPA:** current run `46431318204` on `e1428920` is queued. It includes the file-I/O smoke guest and current app source. No installation-ready IPA artifact is yet available from this run.
-- **Physical device:** no guest execution on the target iPad has been independently verified. The unsigned Core-Only IPA must be built, signed/installed, and exercised on-device before the first-playable acceptance gate can pass.
+- **QEMU:** JIT and TCI build/audit workflows exist. The Meson source/object inventory and JIT/TCI `qemu-link.map` package copies/hashes are now checked by fail-closed audit gates. The map inventory is not yet a complete source/license-to-final-linked-object closure; qualified combined-work licensing approval remains mandatory. No distributable QEMU runtime or full-system boot is verified.
+- **FEXCore:** seven pinned iOS ARM64 static archives and headers have been built/audited, and the SDK consumer-link probe passes. FEXCore is **not integrated** as a runtime backend; the 16-KiB host-page/4-KiB guest-page adapter, allocator/W^X integration, syscall, signal, thread, TLS/futex, dynamic-loader and context-lifecycle bridge remain.
+- **Repository validation:** run `46519373694` on commit `6bb36b18` passed the Ubuntu workflow/native checks and **538 Python tests**. Its macOS Swift guest-runtime job was still queued at the last check. This is an earlier mainline snapshot; the current `981cb1f` head requires fresh validation. No current-main Swift pass is claimed.
+- **Core-Only IPA:** previous Core-Only run `46519474692` was queued on an earlier mainline snapshot. No current-main IPA artifact, signing/install result or physical-device guest run is verified.
+- **Physical device:** no guest execution on the target iPad has been independently verified. A current IPA must be built, inspected, signed/installed and exercised on-device before first-playable acceptance can pass.
 
 ### Outstanding requirements from older conversations
 
 | Requirement | Current status | Remaining work |
 |---|---|---|
 | First playable iOS build | Core-Only diagnostic workflow and static guest path exist; current IPA build is queued | Produce current IPA, install/sign on physical iPad, run static guests, verify stdout/stdin/file I/O, persistence, cleanup and repeat launches |
-| Full Linux OS / general Linux applications | Not complete | Dynamic ELF loader (`PT_INTERP`/`DT_NEEDED`), shared libraries, process/thread/signal/TLS/futex/socket ABI and broad syscall coverage |
+| Full Linux OS / general Linux applications | Not complete; bounded file/terminal syscall subset has expanded | Dynamic ELF loader (`PT_INTERP`/`DT_NEEDED`), shared libraries, process/thread/signal/TLS/futex/socket/epoll ABI and broad syscall coverage |
 | QEMU TCI full-system boot | Build and packaging workflows exist; runtime distribution remains gated | Complete qualified file-level/combined-work licence review, build and package TCI, boot a known-good Linux image on iPad |
 | Guest graphics/input | QEMU VNC-to-Metal display and keyboard/controller routing exist in source | Verify physical guest display/input and basic interaction; static ELF console remains text-only |
 | Guest audio | Not implemented in the active QEMU command/display path | Reuse the pinned UTM iOS CocoaSpice/UTMSpiceIO path, add SPICE audio socket/device wiring, package/sign frameworks and validate audio lifecycle |
 | Native gamepad, USB and 3D | Partial UI/input mapping only | Native guest joystick, USB passthrough and a supported virtio-gpu/Metal 3D path |
-| FEXCore primary / Box64 fallback | FEXCore archives built; neither is an operational app backend | Complete FEXCore Darwin allocator, 16 KiB host/4 KiB guest memory adapter, syscall/signal/thread/TLS/futex bridge; benchmark Box64 only as a measured fallback |
+| FEXCore primary / Box64 fallback | FEXCore archives and consumer-link probe verified; neither is an operational app backend | Complete FEXCore Darwin allocator, 16 KiB host/4 KiB guest memory adapter, syscall/signal/thread/TLS/futex/dynamic-loader bridge; benchmark Box64 only as a measured fallback |
 | Windows 10 / EXE / Steam | Profiles and PE inspection exist; no working Windows process path | PE loader, imports/DLLs, Win32/NT services, Wine/Proton, DirectX translation and verified Windows boot; Steam Store webview is not the desktop client |
 | ARM32 / `a32rt` | No verified integrated ARM32 runtime | Identify exact upstream source and licence; do not treat AnyPS5 as an ARM32 runtime (it is a PS5 relinker) |
 | App icon selection | Implemented | Keep release/nightly primary-icon generation and all four Settings choices covered by tests |
