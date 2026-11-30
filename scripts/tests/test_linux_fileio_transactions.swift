@@ -177,6 +177,11 @@ struct LinuxFileIOTransactionTests {
         precondition(cloexecDuplicateFD >= 11, "F_DUPFD_CLOEXEC must allocate a distinct descriptor.")
         precondition(syscall(dispatcher, 72, UInt64(cloexecDuplicateFD), 1, 0) == 1,
                      "F_DUPFD_CLOEXEC must set FD_CLOEXEC on the new descriptor.")
+        precondition(syscall(dispatcher, 8, UInt64(duplicateFD), 1, 0) == 1,
+                     "A duplicated descriptor must update the shared open-file offset.")
+        precondition(syscall(dispatcher, 8, UInt64(outputFD), 0, 1) == 1,
+                     "The original descriptor must observe the duplicate's file offset.")
+        precondition(syscall(dispatcher, 8, UInt64(outputFD), 0, 0) == 0)
         precondition(syscall(dispatcher, 72, UInt64(outputFD), 0, UInt64.max) == -22,
                      "F_DUPFD must reject a negative minimum descriptor.")
         precondition(syscall(dispatcher, 72, 999, 999, 0) == -9,
