@@ -454,8 +454,8 @@ final class LinuxSyscallDispatcher {
         case 102, 104, 107, 108:
             return .returned(0)
         case 202:
-            let operation = arg1 & 0x7F
-            return .returned(operation == 1 ? 0 : errno(11))
+            return .returned(dispatchFutex(address: arg0, operationAndFlags: arg1,
+                                           expectedValue: arg2, bitset: arg5))
         case 217:
             let result = fileSystem.readDirectoryEntriesIntoGuest(fd: arg0, count: arg2) { data in
                 self.memory.canWrite(offset: arg1, length: data.count)
@@ -485,6 +485,35 @@ final class LinuxSyscallDispatcher {
         }
     }
 
+
+    private func dispatchFutex(address: UInt64, operationAndFlags: UInt64,
+                               expectedValue: UInt64, bitset: UInt64) -> UInt64 {
+        let operation = operationAndFlags & 0x7F
+        let flags = operationAndFlags & ~UInt64(0x7F)
+        let supportedFlags: UInt64 = 0x80 | 0x100 // PRIVATE and CLOCK_REALTIME
+        guard flags & ~supportedFlags == 0 else { return errno(22) }
+        guard flags & 0x100 == 0 || operation == 9 else { return errno(22) }
+        guard address & 0x3 == 0 else { return errno(22) }
+        guard let word = memory.read(offset: address, length: 4) else { return errno(14) }
+        let observed = word.enumerated().reduce(UInt32(0)) {
+            $0 | (UInt32($1.element) << ($1.offset * 8))
+        }
+
+        switch operation {
+        case 1: // FUTEX_WAKE: this single-thread runtime has no queued waiters.
+            return 0
+        case 10: // FUTEX_WAKE_BITSET
+            return bitset == 0 ? errno(22) : 0
+        case 0, 9: // FUTEX_WAIT / FUTEX_WAIT_BITSET
+            if operation == 9 && bitset == 0 { return errno(22) }
+            if observed != UInt32(truncatingIfNeeded: expectedValue) { return errno(11) }
+            // There is no guest thread scheduler to block and later wake this
+            // caller. Report the unsupported blocking operation explicitly.
+            return errno(38)
+        default:
+            return errno(38)
+        }
+    }
 
     private func resourceLimit(resource: UInt64) -> (soft: UInt64, hard: UInt64)? {
         let unlimited = UInt64.max
