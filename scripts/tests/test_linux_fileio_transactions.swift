@@ -64,6 +64,17 @@ struct LinuxFileIOTransactionTests {
         let inputFD = syscall(dispatcher, 257, atFDCWD, 0x100, 0, 0)
         precondition(inputFD >= 3, "Guest openat could not open the input file.")
 
+        // pread64 reads from its explicit offset without advancing the shared descriptor offset.
+        let preadDestination: UInt64 = 0x300
+        precondition(syscall(dispatcher, 17, UInt64(inputFD), preadDestination, 4, 0) == 4,
+                     "pread64 must read the requested bytes.")
+        precondition(memory.read(offset: preadDestination, length: 4) == Data("ABCD".utf8),
+                     "pread64 must copy the expected bytes into guest memory.")
+        precondition(syscall(dispatcher, 8, UInt64(inputFD), 0, 1) == 0,
+                     "pread64 must not change the descriptor's shared file offset.")
+        precondition(syscall(dispatcher, 17, UInt64(inputFD), preadDestination, 4, UInt64.max) == -22,
+                     "pread64 must reject a negative signed file offset.")
+
         // Descriptor validation must win over an invalid guest buffer, including
         // zero-length operations.
         precondition(syscall(dispatcher, 0, 999, memory.size, 4) == -9,
@@ -119,13 +130,21 @@ struct LinuxFileIOTransactionTests {
                      "A failed guest-source read must not write host file bytes.")
         precondition(syscall(dispatcher, 1, UInt64(outputFD), sourceAddress, 4) == 4,
                      "A valid read-only guest source must be writable to the file.")
+        let patchAddress: UInt64 = 0x400
+        precondition(memory.write(Data("XY".utf8), offset: patchAddress))
+        precondition(syscall(dispatcher, 18, UInt64(outputFD), patchAddress, 2, 1) == 2,
+                     "pwrite64 must update the explicit file offset.")
+        precondition(syscall(dispatcher, 8, UInt64(outputFD), 0, 1) == 4,
+                     "pwrite64 must preserve the descriptor's shared file offset.")
+        precondition(syscall(dispatcher, 18, UInt64(outputFD), patchAddress, 2, UInt64.max) == -22,
+                     "pwrite64 must reject a negative signed file offset.")
         precondition(syscall(dispatcher, 1, UInt64(outputFD), memory.size, 0) == 0,
                      "A zero-length write to a valid descriptor must succeed.")
         precondition(syscall(dispatcher, 3, UInt64(inputFD)) == 0)
         precondition(syscall(dispatcher, 3, UInt64(outputFD)) == 0)
         let finalOutput = try Data(contentsOf: outputURL)
-        precondition(finalOutput == source,
-                     "The output file must contain exactly the guest source bytes.")
+        precondition(finalOutput == Data("DXYA".utf8),
+                     "pwrite64 must patch the explicit offset without changing the next write position.")
 
         print("Linux guest file-I/O descriptor ordering, invalid-buffer rollback and allocation-failure offset preservation passed.")
     }
