@@ -36,11 +36,11 @@ class QEMUJITPolicyTests(unittest.TestCase):
         ui = (root / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
         self.assertIn("case .automatic, .qemuJIT, .qemuInterpreter: return true", settings)
         self.assertIn("return stored.isAvailable ? stored : .automatic", settings)
-        self.assertIn("experimental TCTI", settings)
-        self.assertIn("threaded-dispatch TCG bytecode", settings)
+        self.assertIn("standard TCI", settings)
+        self.assertIn("standard TCI bytecode", settings)
         self.assertIn("if mode.isAvailable", ui)
         self.assertIn("guard mode.isAvailable else { return }", ui)
-        self.assertIn("experimental TCTI", ui)
+        self.assertIn("standard TCI", ui)
         self.assertNotIn("the no-JIT TCI runtime is not packaged yet", ui)
 
     def test_build_documentation_describes_both_runtime_variants_without_claiming_a_boot(self):
@@ -48,8 +48,8 @@ class QEMUJITPolicyTests(unittest.TestCase):
         docs = (root / "docs" / "QEMU_BUILD_WORKFLOW.md").read_text(encoding="utf-8")
         self.assertIn("ios-tci", docs)
         self.assertIn("QEMU/TCI", docs)
-        self.assertIn("experimental TCTI", docs)
-        self.assertIn("--enable-tcg-threaded-interpreter", docs)
+        self.assertIn("standard TCI", docs)
+        self.assertIn("--enable-tcg-interpreter", docs)
         self.assertIn("physical-device startup have not yet been recorded", docs)
         self.assertNotIn("Only the JIT-backed QEMU runtime is currently built and packaged.", docs)
 

@@ -8,7 +8,8 @@ TCI_BUILD_FAMILY_MARKER = 'PLATFORM_FAMILY_NAME="$PLATFORM_FAMILY_PREFIX-TCI"'
 TCI_TARGET_LIST_DEFAULT = "x86_64-softmmu"
 TCI_TARGET_LIST_UPSTREAM = "aarch64-softmmu,i386-softmmu,ppc-softmmu,ppc64-softmmu,riscv64-softmmu,x86_64-softmmu,m68k-softmmu"
 TCI_TARGET_LIST_PATTERN = r"^[a-z0-9_]+-softmmu(,[a-z0-9_]+-softmmu)*$"
-TCI_FLAGS_PREFIX = 'TCI_BUILD_FLAGS="--enable-tcg-threaded-interpreter --target-list='
+TCI_UPSTREAM_FLAGS_PREFIX = 'TCI_BUILD_FLAGS="--enable-tcg-threaded-interpreter --target-list='
+TCI_FLAGS_PREFIX = 'TCI_BUILD_FLAGS="--enable-tcg-interpreter --target-list='
 
 
 def tci_target_list_shell_block() -> str:
@@ -30,18 +31,19 @@ def patch_tci_target_list(source: str) -> str:
         required = (
             marker,
             '[[ ! "$TCI_GUEST_TARGETS" =~ ' + TCI_TARGET_LIST_PATTERN + ' ]]',
+            'TCI_BUILD_FLAGS="--enable-tcg-interpreter --target-list=$TCI_GUEST_TARGETS',
             '--target-list=$TCI_GUEST_TARGETS',
         )
-        if any(token not in source for token in required):
-            raise SystemExit("Existing TCI guest-target override is incomplete")
+        if any(token not in source for token in required) or "--enable-tcg-threaded-interpreter" in source:
+            raise SystemExit("Existing TCI override is not the selected standard TCI backend")
         return source
 
-    if source.count(TCI_FLAGS_PREFIX) != 1:
+    if source.count(TCI_UPSTREAM_FLAGS_PREFIX) != 1:
         raise SystemExit("UTM TCI_BUILD_FLAGS target-list anchor changed")
-    start = source.index(TCI_FLAGS_PREFIX)
+    start = source.index(TCI_UPSTREAM_FLAGS_PREFIX)
     line_start = source.rfind("\n", 0, start) + 1
     indent = source[line_start:start]
-    target_start = start + len(TCI_FLAGS_PREFIX)
+    target_start = start + len(TCI_UPSTREAM_FLAGS_PREFIX)
     quote_end = source.find('"', target_start)
     if quote_end < 0:
         raise SystemExit("UTM TCI_BUILD_FLAGS quote is missing")
@@ -56,7 +58,7 @@ def patch_tci_target_list(source: str) -> str:
     suffix = source[quote_end + 1:line_end]
     new_lines = [indent + line for line in tci_target_list_shell_block().splitlines()]
     new_lines.append(
-        indent + 'TCI_BUILD_FLAGS="--enable-tcg-threaded-interpreter --target-list=$TCI_GUEST_TARGETS'
+        indent + TCI_FLAGS_PREFIX + '$TCI_GUEST_TARGETS'
         + flags_tail + '"' + suffix
     )
     return source[:line_start] + "\n".join(new_lines) + source[line_end:]
@@ -114,7 +116,7 @@ def patch_script(source: str) -> str:
     qemu_flags_with_mode = (
         qemu_flags_with_spice_audio + "\n"
         'case "$PLATFORM" in\n'
-        '    *-tci) ;; # TCI_BUILD_FLAGS already selects the threaded interpreter and guest targets.\n'
+        '    *-tci) ;; # TCI_BUILD_FLAGS already selects the standard TCI bytecode interpreter and guest targets.\n'
         '    *) QEMU_PLATFORM_BUILD_FLAGS="$QEMU_PLATFORM_BUILD_FLAGS --target-list=x86_64-softmmu" ;;\n'
         'esac'
     )
@@ -155,7 +157,7 @@ def patch_script(source: str) -> str:
         'http://ftp.gnu.org/gnu/libiconv/*',
         'https://ftp.gnu.org/pub/gnu/libiconv/${URL##*/}',
         cross_override,
-        '*-tci) ;; # TCI_BUILD_FLAGS already selects the threaded interpreter and guest targets.',
+        '*-tci) ;; # TCI_BUILD_FLAGS already selects the standard TCI bytecode interpreter and guest targets.',
         "ISTEAM_QEMU_TCI_EXPORT_PATCHER is required for TCI mode",
         'python3 "$ISTEAM_QEMU_TCI_EXPORT_PATCHER" "$QEMU_DIR/system/qemu.symbols"',
         "--target-list=x86_64-softmmu",

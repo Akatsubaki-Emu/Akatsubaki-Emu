@@ -63,7 +63,7 @@ The source-level audit of `app/Madeira/FEXBridge.mm` also found issues that make
 4. Implement and test the FEX syscall, signal, thread, TLS, futex, memory and thunk contracts against the existing guest ABI. The current bounded `LinuxSyscallDispatcher` is not sufficient for general Linux userland.
 5. Route unsupported/unavailable FEX execution back to the existing interpreter only at a well-defined side-exit boundary. Select one dynamic translator per process; Box64 remains an alternative, never a concurrent second translator.
 6. Add Wine/ARM64EC and DXMT only as separate, later Windows/graphics integrations after their source provenance and complete dependency licences are reviewed.
-7. Keep QEMU TCTI as the separate no-JIT full-system route. FEXCore is a user-mode dynamic translator and does not replace a bootable PC/OS backend.
+7. Keep QEMU standard TCI as the separate no-JIT full-system route. FEXCore is a user-mode dynamic translator and does not replace a bootable PC/OS backend.
 
 **Status:** the pinned FEXCore iOS ARM64 static libraries are **built and artifact-verified**, but remain **not linked, selected or executed** in Akatsubaki. The iOS bridge, guest-memory adapter and syscall/signal/thread contracts remain open; no physical iPad FEXCore run is claimed.
 

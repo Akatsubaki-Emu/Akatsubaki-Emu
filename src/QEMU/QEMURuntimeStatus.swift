@@ -36,7 +36,21 @@ enum QEMURuntimeStatus {
               dataIsDirectory.boolValue else {
             return .unavailable(requiresJIT
                 ? "The QEMU JIT data directory is missing or unsafe in the app bundle."
-                : "The no-JIT QEMU TCI runtime is not packaged. Build and embed the ios-tci-arm64 runtime.")
+                : "The standard TCI no-JIT QEMU runtime is not packaged. Build and embed the ios-tci-arm64 runtime.")
+        }
+
+        if !requiresJIT {
+            let backendManifest = dataDirectory.appendingPathComponent("backend.txt")
+                .resolvingSymlinksInPath().standardizedFileURL
+            let backendPrefix = dataDirectory.path.hasSuffix("/") ? dataDirectory.path : dataDirectory.path + "/"
+            let backendValues = try? backendManifest.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard backendManifest.path.hasPrefix(backendPrefix),
+                  backendValues?.isRegularFile == true,
+                  let backendSize = backendValues?.fileSize, backendSize <= 64,
+                  let rawBackend = try? String(contentsOf: backendManifest, encoding: .utf8),
+                  rawBackend.trimmingCharacters(in: .whitespacesAndNewlines) == "standard-tci" else {
+                return .unavailable("The bundled no-JIT QEMU runtime is not the selected standard TCI backend.")
+            }
         }
 
         func matchesRuntimeMode(_ candidate: URL) -> Bool {

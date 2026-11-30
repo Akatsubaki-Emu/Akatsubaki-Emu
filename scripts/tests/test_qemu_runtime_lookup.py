@@ -71,6 +71,17 @@ class QEMURuntimeLookupTests(unittest.TestCase):
         self.assertIn("values?.isRegularFile == true", library_check)
         self.assertNotIn("isDirectory", library_check)
 
+    def test_tci_runtime_requires_standard_backend_manifest(self):
+        root = Path(__file__).resolve().parents[2]
+        status = (root / "src" / "QEMU" / "QEMURuntimeStatus.swift").read_text(encoding="utf-8")
+        locate = status.split("static func locate", 1)[1].split(
+            "private static func validateLoadableLibrary", 1
+        )[0]
+        self.assertIn('appendingPathComponent("backend.txt")', locate)
+        self.assertIn('backendManifest.path.hasPrefix(backendPrefix)', locate)
+        self.assertIn('"standard-tci"', locate)
+        self.assertIn("The bundled no-JIT QEMU runtime is not the selected standard TCI backend.", locate)
+
     def test_fallback_runtime_scan_filters_jit_and_tci_artifacts(self):
         root = Path(__file__).resolve().parents[2]
         status = (root / "src" / "QEMU" / "QEMURuntimeStatus.swift").read_text(encoding="utf-8")

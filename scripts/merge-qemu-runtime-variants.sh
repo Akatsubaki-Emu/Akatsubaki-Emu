@@ -44,6 +44,10 @@ for package in "$JIT_DIR" "$TCI_DIR"; do
     [[ -d "$package/QEMU/JIT" && ! -L "$package/QEMU/JIT" ]] || fail "missing JIT runtime data directory: $package/QEMU/JIT"
     [[ -s "$package/QEMU/JIT/runtime-library-path.txt" ]] || fail "missing JIT runtime manifest: $package/QEMU/JIT/runtime-library-path.txt"
     [[ -s "$package/QEMU/JIT/exports.txt" ]] || fail "missing JIT mode export report: $package/QEMU/JIT/exports.txt"
+  else
+    [[ -s "$package/QEMU/backend.txt" ]] || fail "missing TCI backend manifest: $package/QEMU/backend.txt"
+    tci_backend="$(tr -d '\r\n' < "$package/QEMU/backend.txt")"
+    [[ "$tci_backend" == "standard-tci" ]] || fail "TCI runtime is not the selected standard TCI backend: $tci_backend"
   fi
   [[ -s "$package/UTM-SOURCE-REVISION.txt" ]] || fail "missing UTM source revision: $package"
   [[ -s "$package/QEMU-SOURCE-URL.txt" ]] || fail "missing QEMU source URL: $package"
@@ -194,6 +198,8 @@ cp "$TCI_DIR/UTM-archive-Info.plist" "$TEMP_OUT/UTM-TCI-archive-Info.plist" 2>/d
 {
   echo "JIT=$jit_library"
   echo "TCI=$tci_library_merged"
+  echo "TCI_ENGINE=standard-tci"
+  echo "TCI_CONFIGURE_FLAG=--enable-tcg-interpreter"
   echo "UTM_REVISION=$jit_revision"
   echo "QEMU_SOURCE_URL=$jit_qemu_source_url"
 } > "$TEMP_OUT/QEMU/runtime-mode-manifest.txt"

@@ -22,9 +22,9 @@
 - The syscall/filesystem implementation is a diagnostic subset. General signal delivery, clone/thread scheduling, TLS, futexes, robust mutexes, sockets/networking and broad Linux ABI coverage remain absent.
 - FEXCore's seven iOS ARM64 static archives were built previously, but FEXCore is **not linked or operational** as an app backend. Its 16-KiB host-page/4-KiB guest-page adapter, allocator integration, syscall/signal/thread/TLS/futex bridge and dynamic loader are still required. Box64 remains an audited candidate, not an integrated fallback. Do not mark either backend available based on archive presence.
 - Windows PE inspection is not Windows execution. A usable Windows path still needs a PE/DLL loader, Win32/NT services, Wine/Proton and graphics translation. Wine/Proton and production 3D translation are not integrated.
-- The first full-system playable route remains QEMU's iOS ARM64 TCTI no-JIT build. The QEMU artifact/publication gate remains closed pending a qualified file-level and combined-work licensing review. A compiled archive is not approval to distribute it.
+- The first full-system playable route remains QEMU's iOS ARM64 standard TCI no-JIT build. The QEMU artifact/publication gate remains closed pending a qualified file-level and combined-work licensing review. A compiled archive is not approval to distribute it.
 - QEMU's VNC-to-Metal display and keyboard/controller routes are present in source; the custom static-ELF console is text-oriented. Neither path has current physical-iPad guest-boot/input evidence.
-- StikDebug/TXM JIT/AOT activation remains source-level only until a supported physical iPad session is recorded. A JIT-free interpreter/TCTI path remains necessary.
+- StikDebug/TXM JIT/AOT activation remains source-level only until a supported physical iPad session is recorded. A JIT-free interpreter/standard TCI path remains necessary.
 
 ### Required next acceptance steps
 
@@ -32,7 +32,7 @@
 2. Resolve any current-main compile/link failures without weakening fail-closed validation or QEMU licensing checks.
 3. Complete the FEXCore guest-memory/ABI/loader/thread/signal adapter or retain the interpreter-only diagnostic scope honestly; do not substitute an unintegrated library.
 4. Complete the QEMU JIT/TCI source/object/link closure inventory and obtain qualified licensing approval before runtime publication.
-5. Sign/install the current IPA on a physical iPad, execute the known-good static guest and (for the full-system milestone) boot a known-good Linux image through TCTI; verify display/input, stop/restart, cleanup and persistent guest state.
+5. Sign/install the current IPA on a physical iPad, execute the known-good static guest and (for the full-system milestone) boot a known-good Linux image through standard TCI; verify display/input, stop/restart, cleanup and persistent guest state.
 
 **No physical-device execution, current-main IPA, distributable QEMU runtime, general dynamic Linux runtime, or Windows/game compatibility is claimed.** The February–May 2027 first-playable estimate remains an unverified planning target, not a promise.
 
@@ -100,9 +100,9 @@ Changes to this acceptance checklist trigger both the QEMU-free core-only iOS bu
 
 These hosted checks validate source contracts, native/Swift execution harnesses, and the unsigned physical-device ARM64 build. They do **not** prove signing, installation, JIT activation, or guest execution on a physical iPad; those remain explicit device acceptance gates below.
 
-## Selected first-playable route: QEMU TCTI (no JIT; legacy profile name TCI)
+## Selected first-playable route: QEMU standard TCI (no JIT; legacy profile name TCI)
 
-The first playable physical-iOS guest is a known-good x86-64 Linux image booted through the full-system QEMU TCTI (threaded-dispatch TCG bytecode) interpreter. The project retains the historical TCI profile and directory identifiers for compatibility, but the pinned physical iOS arm64 build selects `--enable-tcg-threaded-interpreter`. This no-JIT route does not require StikDebug, TXM, executable-memory entitlements, or a JIT pairing. The app's automatic acceleration mode may use JIT when available and fall back to TCTI; the explicit QEMU interpreter mode selects the no-JIT variant directly.
+The first playable physical-iOS guest is a known-good x86-64 Linux image booted through the full-system QEMU standard TCI bytecode interpreter. The project retains the historical TCI profile and directory identifiers for compatibility, but the pinned physical iOS arm64 build selects `--enable-tcg-interpreter`. This no-JIT route does not require StikDebug, TXM, executable-memory entitlements, or a JIT pairing. The app's automatic acceleration mode may use JIT when available and fall back to standard TCI; the explicit QEMU interpreter mode selects the no-JIT variant directly.
 
 The custom `LinuxELFRuntime` and its two static ELF guests are diagnostic user-mode tests for Kenran Butō's interpreter/GuestMachine path. They are valuable regression tests, but they are **not** a bootable Linux OS and do not satisfy the first-playable emulator milestone. The separate core-only IPA workflow intentionally excludes QEMU and is diagnostic only.
 
@@ -168,7 +168,7 @@ Host-side ELF execution, Swift regression tests, and IPA packaging are not subst
 
 The AOT path is optional for the first QEMU TCI guest. TCI does not require StikDebug or JIT. StikDebug pairing and JIT are required only to validate the optional accelerated user-mode path.
 
-### Gate 4 — QEMU TCTI display and input validation
+### Gate 4 — QEMU standard TCI display and input validation
 
 - [ ] Connect the guest execution path to a guest framebuffer and a Metal-backed display.
 - [ ] Route touch, hardware keyboard, and controller input into guest input events.
@@ -176,7 +176,7 @@ The AOT path is optional for the first QEMU TCI guest. TCI does not require Stik
 - [ ] Verify the Power Off action sends an ACPI power-button event and that a supported guest OS completes shutdown cleanly.
 - [ ] Apply guest resolution and frame-rate settings to the actual renderer rather than only storing UI preferences.
 
-For QEMU TCTI, validate the existing VNC-to-Metal display and keyboard/controller event path on the physical device. The iOS display exposes a Power Off action that sends QMP `system_powerdown`. The QEMU command line omits `-no-shutdown` so a guest that completes ACPI shutdown exits QEMU and triggers native cleanup; if the guest ignores ACPI, a 120-second QMP `quit` fallback requests native cleanup; an unsaved guest state may be lost after the forced exit. Both paths still require physical validation. Hardware-keyboard key-down/up/cancel forwarding and F-key/HID mappings are implemented in main; physical focus, key-up and guest delivery still need verification. The separate static ELF console remains text-only and has no independent framebuffer; it now has a bounded, interruptible guest-stdin queue and a text input field for diagnostic programs.
+For QEMU standard TCI, validate the existing VNC-to-Metal display and keyboard/controller event path on the physical device. The iOS display exposes a Power Off action that sends QMP `system_powerdown`. The QEMU command line omits `-no-shutdown` so a guest that completes ACPI shutdown exits QEMU and triggers native cleanup; if the guest ignores ACPI, a 120-second QMP `quit` fallback requests native cleanup; an unsaved guest state may be lost after the forced exit. Both paths still require physical validation. Hardware-keyboard key-down/up/cancel forwarding and F-key/HID mappings are implemented in main; physical focus, key-up and guest delivery still need verification. The separate static ELF console remains text-only and has no independent framebuffer; it now has a bounded, interruptible guest-stdin queue and a text input field for diagnostic programs.
 
 ### Gate 5 — Persistent QEMU guest disk state
 
@@ -187,7 +187,7 @@ For QEMU TCTI, validate the existing VNC-to-Metal display and keyboard/controlle
 
 QEMU has a disk-image path, but write persistence across physical-device restarts, crash-safe snapshots, USB passthrough, and external-drive controller semantics still require device validation.
 
-### Gate 6 — First playable: QEMU TCTI full-system Linux boot (P0)
+### Gate 6 — First playable: QEMU standard TCI full-system Linux boot (P0)
 
 - [ ] Complete the qualified file-level and combined-work QEMU/UTM licensing review.
 - [ ] Run the manual QEMU runtime build workflow and verify the `ios-tci` / `iOS-SE` TCI variant and its runtime manifest.
@@ -281,7 +281,7 @@ The first playable physical iOS milestone is complete only when a reproducible c
 
 ## Historical source status (2026-11-26)
 
-QEMU TCTI is the selected first-playable no-JIT full-system route (legacy internal profile name TCI). It does not require StikDebug or TXM. The custom interpreter/static-ELF path is diagnostic coverage and remains useful as a correctness fallback. The 32 MiB TXM/SPTM arena and JIT path are optional acceleration work after TCI boot is proven; StikDebug 3.2.2+ is required for the iOS/iPadOS 27+ TXM/AOT pairing tests. No physical TCI boot or physical JIT/AOT execution is verified.
+QEMU standard TCI is the selected first-playable no-JIT full-system route (legacy internal profile name TCI). It does not require StikDebug or TXM. The custom interpreter/static-ELF path is diagnostic coverage and remains useful as a correctness fallback. The 32 MiB TXM/SPTM arena and JIT path are optional acceleration work after TCI boot is proven; StikDebug 3.2.2+ is required for the iOS/iPadOS 27+ TXM/AOT pairing tests. No physical TCI boot or physical JIT/AOT execution is verified.
 
 
 

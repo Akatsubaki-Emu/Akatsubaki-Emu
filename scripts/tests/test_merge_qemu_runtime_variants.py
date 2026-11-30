@@ -11,7 +11,8 @@ LIFECYCLE = ["qemu_init", "qemu_main_loop", "qemu_cleanup", "qemu_system_shutdow
 
 def make_package(root: Path, mode: str, *, revision: str = "utm-revision-1", callback: bool | None = None,
                  missing_symbol: str | None = None, qemu_bytes: str | None = None,
-                 shared_bytes: str = "shared dependency", extra_symbols: list[str] | None = None) -> Path:
+                 shared_bytes: str = "shared dependency", extra_symbols: list[str] | None = None,
+                 tci_backend: str = "standard-tci") -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "Frameworks" / "QEMU.framework").mkdir(parents=True)
     (root / "Frameworks" / "Shared.framework").mkdir(parents=True)
@@ -28,6 +29,8 @@ def make_package(root: Path, mode: str, *, revision: str = "utm-revision-1", cal
     (qemu_root / "runtime-library-path.txt").write_text(
         "Frameworks/QEMU.framework/QEMU\n", encoding="utf-8"
     )
+    if mode == "tci":
+        (qemu_root / "backend.txt").write_text(tci_backend + "\n", encoding="utf-8")
     symbols = [f"00000000 T _{symbol}" for symbol in LIFECYCLE if symbol != missing_symbol]
     include_callback = mode == "jit" if callback is None else callback
     if include_callback:
@@ -76,11 +79,21 @@ class MergeQEMURuntimeVariantsTests(unittest.TestCase):
                          "Frameworks/QEMU.framework/QEMU")
         self.assertEqual((output / "QEMU/TCI/runtime-library-path.txt").read_text().strip(),
                          "Frameworks/TCI/QEMU.framework/QEMU")
+        self.assertEqual((output / "QEMU/TCI/backend.txt").read_text().strip(), "standard-tci")
+        mode_manifest = (output / "QEMU/runtime-mode-manifest.txt").read_text(encoding="utf-8")
+        self.assertIn("TCI_ENGINE=standard-tci", mode_manifest)
+        self.assertIn("TCI_CONFIGURE_FLAG=--enable-tcg-interpreter", mode_manifest)
         self.assertTrue((output / "QEMU/JIT/bios.bin").is_file())
         self.assertTrue((output / "QEMU/TCI/bios.bin").is_file())
         self.assertFalse((output / "QEMU/JIT/JIT").exists())
         self.assertEqual((output / "QEMU/JIT/firmware/uefi/OVMF_CODE.fd").read_text(), "jit firmware\n")
         self.assertEqual((output / "QEMU/TCI/firmware/uefi/OVMF_CODE.fd").read_text(), "tci firmware\n")
+
+    def test_rejects_non_standard_tci_backend(self):
+        tci = make_package(self.build / "bad-tci-backend", "tci", tci_backend="experimental-tcti")
+        result = self.run_merge(tci=tci)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("selected standard TCI backend", result.stderr)
 
     def test_rejects_missing_jit_mode_data_directory(self):
         import shutil

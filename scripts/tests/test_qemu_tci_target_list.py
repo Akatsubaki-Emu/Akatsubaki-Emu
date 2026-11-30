@@ -58,6 +58,8 @@ class TCIGuestTargetListTests(unittest.TestCase):
         once = patch_utm_qemu_ios.patch_tci_target_list(source)
         twice = patch_utm_qemu_ios.patch_tci_target_list(once)
         self.assertEqual(once, twice)
+        self.assertIn('TCI_BUILD_FLAGS="--enable-tcg-interpreter --target-list=$TCI_GUEST_TARGETS', once)
+        self.assertNotIn("--enable-tcg-threaded-interpreter", once)
         self.assertIn('TCI_GUEST_TARGETS="${ISTEAM_QEMU_TCI_TARGET_LIST:-x86_64-softmmu}"', once)
         self.assertIn("--target-list=$TCI_GUEST_TARGETS --enable-debug", once)
         self.assertNotIn(patch_utm_qemu_ios.TCI_TARGET_LIST_UPSTREAM, once)

@@ -160,13 +160,15 @@ build $QEMU_DIR --cross-prefix="" $QEMU_PLATFORM_BUILD_FLAGS $QEMU_DEBUG_FLAGS
         self.assertIn("http://ftp.gnu.org/gnu/libiconv/*", twice)
         self.assertIn("https://ftp.gnu.org/pub/gnu/libiconv/${URL##*/}", twice)
         self.assertIn('case "$PLATFORM" in', twice)
-        self.assertIn('*-tci) ;; # TCI_BUILD_FLAGS already selects the threaded interpreter and guest targets.', twice)
+        self.assertIn('*-tci) ;; # TCI_BUILD_FLAGS already selects the standard TCI bytecode interpreter and guest targets.', twice)
         patcher_case = twice.split('case "$PLATFORM" in')[-1].split("esac", 1)[0]
         tci_branch = patcher_case.split("    *)", 1)[0]
         self.assertIn("ISTEAM_QEMU_TCI_EXPORT_PATCHER", tci_branch)
         self.assertIn('python3 "$ISTEAM_QEMU_TCI_EXPORT_PATCHER" "$QEMU_DIR/system/qemu.symbols"', tci_branch)
         self.assertNotIn("ISTEAM_QEMU_JIT_PATCHER", tci_branch)
         self.assertIn("$TCI_BUILD_FLAGS", twice)
+        self.assertIn("--enable-tcg-interpreter --target-list=$TCI_GUEST_TARGETS", twice)
+        self.assertNotIn("--enable-tcg-threaded-interpreter", twice)
         self.assertIn("--enable-spice", twice)
         self.assertNotIn("--audio-drv-list=spice", twice)
         self.assertNotIn("--disable-spice", twice)

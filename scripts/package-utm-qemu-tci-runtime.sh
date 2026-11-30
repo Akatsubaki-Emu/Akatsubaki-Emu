@@ -173,6 +173,7 @@ cp -R "$data_dir"/. "$OUT/QEMU/"
 # Preserve the generated path manifest if the source data directory happened
 # to contain a file with the same name.
 printf '%s\n' "$runtime_relative" > "$OUT/QEMU/runtime-library-path.txt"
+printf '%s\n' 'standard-tci' > "$OUT/QEMU/backend.txt"
 while IFS= read -r firmware_file; do
   [ -n "$firmware_file" ] || continue
   source_dir="$(dirname "$firmware_file")"
@@ -200,6 +201,8 @@ done < <(find "$APP" -type f \( \
 cat > "$OUT/BUILD-INFO.txt" <<EOF
 Source: utmapp/UTM at the revision checked out by the workflow
 Target: physical iOS arm64
+TCI engine: standard TCI bytecode interpreter (no JIT)
+TCI configure flag: --enable-tcg-interpreter
 Library source: $candidate
 Packaged library path: $runtime_relative
 Architectures: $ARCHS
