@@ -836,6 +836,29 @@ struct LinuxSyscallDispatcherTests {
         precondition(emptyPathCWDValue == 0)
         precondition(statMode(0x1600) & 0o170000 == 0o040000)
 
+        // fcntl must also work for the three standard guest descriptors.
+        let stdinGetFD = dispatcher.dispatch(number: 72, arguments: [0, 1, 0, 0, 0, 0])!
+        guard case .returned(let stdinGetFDValue) = stdinGetFD else { preconditionFailure() }
+        precondition(stdinGetFDValue == 0)
+        let stdoutGetFL = dispatcher.dispatch(number: 72, arguments: [1, 3, 0, 0, 0, 0])!
+        guard case .returned(let stdoutGetFLValue) = stdoutGetFL else { preconditionFailure() }
+        precondition(stdoutGetFLValue == 1)
+        let stdoutSetFD = dispatcher.dispatch(number: 72, arguments: [1, 2, 1, 0, 0, 0])!
+        guard case .returned(let stdoutSetFDValue) = stdoutSetFD else { preconditionFailure() }
+        precondition(stdoutSetFDValue == 0)
+        let stdoutGetFD = dispatcher.dispatch(number: 72, arguments: [1, 1, 0, 0, 0, 0])!
+        guard case .returned(let stdoutGetFDValue) = stdoutGetFD else { preconditionFailure() }
+        precondition(stdoutGetFDValue == 1)
+        let stdinSetFL = dispatcher.dispatch(number: 72, arguments: [0, 4, 0x800, 0, 0, 0])!
+        guard case .returned(let stdinSetFLValue) = stdinSetFL else { preconditionFailure() }
+        precondition(stdinSetFLValue == 0)
+        let stdinGetFL = dispatcher.dispatch(number: 72, arguments: [0, 3, 0, 0, 0, 0])!
+        guard case .returned(let stdinGetFLValue) = stdinGetFL else { preconditionFailure() }
+        precondition(stdinGetFLValue == 0x800)
+        let invalidStandardFcntl = dispatcher.dispatch(number: 72, arguments: [1, 999, 0, 0, 0, 0])!
+        guard case .returned(let invalidStandardFcntlValue) = invalidStandardFcntl else { preconditionFailure() }
+        precondition(invalidStandardFcntlValue == UInt64(bitPattern: Int64(-22)))
+
         let standardFstat = dispatcher.dispatch(number: 5, arguments: [1, 0x1700, 0, 0, 0, 0])!
         guard case .returned(let standardFstatValue) = standardFstat else { preconditionFailure() }
         precondition(standardFstatValue == 0)
