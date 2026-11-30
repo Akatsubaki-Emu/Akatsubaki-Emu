@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from audit_qemu_runtime_licenses import build_report
+from audit_qemu_runtime_licenses import build_report, parse_apple_link_map_object_table
 
 
 class QEMULicenseAuditTests(unittest.TestCase):
@@ -489,6 +489,39 @@ class QEMULicenseAuditTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_report(utm, package, package / "audit")
 
+    def test_parses_apple_link_map_object_table(self):
+        with tempfile.TemporaryDirectory() as temp:
+            map_path = Path(temp) / "qemu-link.map"
+            map_path.write_text(
+                "# Path: /tmp/qemu-link.map\n"
+                "# Object files:\n"
+                "[  0] linker synthesized\n"
+                "[  1] /tmp/UTM/build/qemu-system-x86_64.o\n"
+                "[  2] /tmp/libqemu-tcg.a(tcg.o)\n"
+                "# Sections:\n"
+                "[  1] __TEXT,__text 0x1000 0x100\n",
+                encoding="utf-8",
+            )
+            found, objects = parse_apple_link_map_object_table(map_path)
+            self.assertTrue(found)
+            self.assertEqual(
+                objects,
+                [
+                    "/tmp/UTM/build/qemu-system-x86_64.o",
+                    "/tmp/libqemu-tcg.a(tcg.o)",
+                ],
+            )
+
+            map_path.write_text("# Object files:\n# Sections:\n", encoding="utf-8")
+            found, objects = parse_apple_link_map_object_table(map_path)
+            self.assertTrue(found)
+            self.assertEqual(objects, [])
+
+            map_path.unlink()
+            found, objects = parse_apple_link_map_object_table(map_path)
+            self.assertFalse(found)
+            self.assertEqual(objects, [])
+
     def test_qemu_link_maps_are_hash_verified_and_copied_to_review_bundle(self):
         import hashlib
 
@@ -506,7 +539,14 @@ class QEMULicenseAuditTests(unittest.TestCase):
             for mode, source in sources.items():
                 mode_dir = package / "QEMU" / mode
                 mode_dir.mkdir(parents=True)
-                link_map = f"link map for {mode}".encode()
+                link_map = (
+                    "# Object files:\n"
+                    "[  0] linker synthesized\n"
+                    f"[  1] /tmp/UTM/{mode}/qemu-system-x86_64.o\n"
+                    f"[  2] /tmp/libqemu-{mode.lower()}.a(qemu.o)\n"
+                    "# Sections:\n"
+                    "[  1] __TEXT,__text 0x1000 0x100\n"
+                ).encode()
                 (mode_dir / "qemu-link.map").write_bytes(link_map)
                 digest = hashlib.sha256(link_map).hexdigest()
                 (mode_dir / "qemu-link-map.sha256").write_text(digest + chr(10), encoding="utf-8")
@@ -519,9 +559,36 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 self.assertTrue(record["present"])
                 self.assertTrue(record["sha256_matches"])
                 self.assertTrue(record["source_path_matches"])
+                self.assertTrue(record["object_table_found"])
+                self.assertEqual(record["object_count"], 2)
+                self.assertEqual(
+                    record["object_paths"],
+                    [
+                        f"/tmp/UTM/{mode}/qemu-system-x86_64.o",
+                        f"/tmp/libqemu-{mode.lower()}.a(qemu.o)",
+                    ],
+                )
                 relative = f"QEMU/{mode}/qemu-link.map"
                 self.assertIn(relative, manifest["copied_package_reports"])
                 self.assertEqual((output / relative).read_bytes(), (package / relative).read_bytes())
+
+            object_inventory = json.loads(
+                (output / "qemu-link-map-object-inventory.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(object_inventory["JIT"]["object_count"], 2)
+            self.assertEqual(object_inventory["TCI"]["object_count"], 2)
+
+            # A correctly hashed map without an Object files table must still fail closed.
+            jit_map = package / "QEMU" / "JIT" / "qemu-link.map"
+            jit_map.write_text("# Object files:\\n# Sections:\\n", encoding="utf-8")
+            jit_digest = hashlib.sha256(jit_map.read_bytes()).hexdigest()
+            (package / "QEMU" / "JIT" / "qemu-link-map.sha256").write_text(
+                jit_digest + chr(10), encoding="utf-8"
+            )
+            empty_table = build_report(utm, package, root / "empty-object-table-audit")
+            self.assertFalse(empty_table["qemu_link_map_inventory_complete"])
+            self.assertTrue(empty_table["qemu_link_map_inventory"]["JIT"]["sha256_matches"])
+            self.assertFalse(empty_table["qemu_link_map_inventory"]["JIT"]["object_table_found"])
 
             (package / "QEMU" / "TCI" / "qemu-link.map").write_text("tampered", encoding="utf-8")
             tampered = build_report(utm, package, root / "tampered-audit")
