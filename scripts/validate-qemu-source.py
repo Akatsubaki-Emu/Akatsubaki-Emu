@@ -1913,10 +1913,22 @@ for token in ("KenranButoAOTExecutableMemory.c", "KenranButoAOTExecution.swift",
         failed = True
 swift_clang_imports = aot_workflow.count("-import-objc-header")
 aot_test_flag_imports = aot_workflow.count("-Xcc -DKENRAN_BUTO_AOT_TESTS")
-if swift_clang_imports < 2 or aot_test_flag_imports != swift_clang_imports:
+aot_bridge_imports = (
+    aot_workflow.count("-import-objc-header iSteam/JIT26Protocol.h")
+    + aot_workflow.count("-import-objc-header scripts/tests/NativeGuestMachine-Bridging-Header.h")
+)
+guest_memory_only_imports = aot_workflow.count("-import-objc-header iSteam/NativeGuestMemory.h")
+if (
+    aot_bridge_imports < 2
+    or aot_test_flag_imports != aot_bridge_imports
+    or swift_clang_imports != aot_bridge_imports + guest_memory_only_imports
+    or guest_memory_only_imports != 1
+):
     print(
-        "AOT workflow must forward KENRAN_BUTO_AOT_TESTS to every Swift Clang import "
-        f"({aot_test_flag_imports}/{swift_clang_imports})",
+        "AOT workflow must forward KENRAN_BUTO_AOT_TESTS to each JIT/AOT Swift Clang import "
+        "while keeping the production guest-memory-only import independent "
+        f"(flags={aot_test_flag_imports}, bridge_imports={aot_bridge_imports}, "
+        f"guest_memory_imports={guest_memory_only_imports}, total={swift_clang_imports})",
         file=sys.stderr,
     )
     failed = True
