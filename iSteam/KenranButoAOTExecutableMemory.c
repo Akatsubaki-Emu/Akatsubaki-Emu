@@ -70,6 +70,20 @@ static bool ensure_txm_arena(char *error,size_t capacity){
  pthread_mutex_unlock(&sTXMArenaInitLock);
  return true;
 }
+static bool restore_txm_alias_protections(void *execute, void *write, size_t mapped) {
+ if (!execute || !write || !mapped) return false;
+ kern_return_t execute_status = vm_protect(
+  mach_task_self(), (vm_address_t)execute, (vm_size_t)mapped, FALSE,
+  VM_PROT_READ | VM_PROT_EXEC
+ );
+ if (execute_status != KERN_SUCCESS) return false;
+ kern_return_t write_status = vm_protect(
+  mach_task_self(), (vm_address_t)write, (vm_size_t)mapped, FALSE,
+  VM_PROT_READ | VM_PROT_WRITE
+ );
+ return write_status == KERN_SUCCESS;
+}
+
 #endif
 bool iSteamAOTExecutableMemoryIsPrepared(void){
 #if defined(KENRAN_BUTO_AOT_TESTS)
@@ -150,6 +164,10 @@ iSteamAOTExecutableRegion *iSteamAOTExecutableMemoryCreate(const void *code,size
   if(!iSteamAOTExecutableArenaAllocate(sTXMArena,mapped,hostPage,&offset)){free(r);set_error(error,capacity,"StikDebug AOT executable arena exhausted.");return NULL;}
   r->execute_address=(void *)((uintptr_t)sTXMExecuteBase+offset);
   r->write_address=(void *)((uintptr_t)sTXMWriteBase+offset);
+  if(!restore_txm_alias_protections(r->execute_address,r->write_address,mapped)){
+   (void)iSteamAOTExecutableArenaFree(sTXMArena,offset,mapped);
+   free(r);set_error(error,capacity,"StikDebug AOT alias protection restore failed.");return NULL;
+  }
   r->split_mapping=true;r->mach_mapping=true;r->arena_owned=true;r->arena_offset=offset;
  }else if(mode==ISTEAM_JIT_PROTOCOL_STANDARD){
   void *write=mmap(NULL,mapped,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);
@@ -241,6 +259,10 @@ bool iSteamAOTExecutableMemoryAllocateDualMap(size_t size,
     if (!iSteamAOTExecutableArenaAllocate(sTXMArena, rounded_size, alignment, &offset)) return false;
     void *rx = (void *)((uintptr_t)sTXMExecuteBase + offset);
     void *rw = (void *)((uintptr_t)sTXMWriteBase + offset);
+    if (!restore_txm_alias_protections(rx, rw, rounded_size)) {
+        (void)iSteamAOTExecutableArenaFree(sTXMArena, offset, rounded_size);
+        return false;
+    }
     memset(rw, 0, rounded_size);
     *execute_address = rx;
     *write_address = rw;
