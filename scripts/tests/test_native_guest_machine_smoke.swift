@@ -345,7 +345,7 @@ struct NativeGuestMachineSmoke {
                      "GuestMachine.stop did not release pages after pause/resume")
 
         let fileSystemRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("kenran-fileio-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("kenran-fileio-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: fileSystemRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: fileSystemRoot) }
         let fixtureURL = fileSystemRoot.appendingPathComponent("sample.txt")
