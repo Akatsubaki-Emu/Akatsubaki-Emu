@@ -130,7 +130,7 @@ final class LinuxSyscallDispatcher {
             return writeIoctlData(data, at: argument)
         }
 
-        guard !isStandardDescriptorClosed(fd) else { return errno(9) }
+        guard !isStandardDescriptorClosed(fd) else { return -9 }
         switch request {
         case 0x5413: // TIOCGWINSZ
             return writeIoctlData(terminalWindowSize, at: argument)
@@ -497,7 +497,7 @@ final class LinuxSyscallDispatcher {
                 }
                 return 0
             default:
-                return errno(22)
+                return -22
             }
         }
         return fileSystem.fcntl(fd: fd, command: command, argument: argument)
