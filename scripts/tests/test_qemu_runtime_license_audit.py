@@ -288,20 +288,20 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 (qemu / "accel" / "tcg").mkdir(parents=True)
                 (qemu / "hw" / "vfio").mkdir(parents=True)
                 (qemu / "LICENSE").write_text(
-                    "The QEMU emulator as a whole is released under the GNU General Public License, version 2.\\n"
-                    "Source files with no licensing\\n"
-                    "information are released under the GNU General Public License, version\\n"
-                    "2 or (at your option) any later version.\\n"
-                    "As of July 2013, contributions under version 2 of the GNU General Public\\n"
-                    "License (and no later version) are only accepted for the following files\\n"
-                    "or directories: bsd-user/, linux-user/, hw/vfio/, hw/xen/xen_pt*.\\n",
+                    "The QEMU emulator as a whole is released under the GNU General Public License, version 2.\n"
+                    "Source files with no licensing\n"
+                    "information are released under the GNU General Public License, version\n"
+                    "2 or (at your option) any later version.\n"
+                    "As of July 2013, contributions under version 2 of the GNU General Public\n"
+                    "License (and no later version) are only accepted for the following files\n"
+                    "or directories: bsd-user/, linux-user/, hw/vfio/, hw/xen/xen_pt*.\n",
                     encoding="utf-8",
                 )
                 tcg_source = qemu / "accel" / "tcg" / f"{mode.lower()}-tcg.c"
-                tcg_source.write_text("int tcg(void) { return 0; }\\n", encoding="utf-8")
+                tcg_source.write_text("int tcg(void) { return 0; }\n", encoding="utf-8")
                 vfio_source = qemu / "hw" / "vfio" / f"{mode.lower()}-vfio.c"
                 vfio_source.write_text(
-                    "/* SPDX-License-Identifier: GPL-2.0-only */\\nint vfio(void) { return 0; }\\n",
+                    "/* SPDX-License-Identifier: GPL-2.0-only */\nint vfio(void) { return 0; }\n",
                     encoding="utf-8",
                 )
                 qemu_sources[mode] = (tcg_source, vfio_source)
@@ -317,7 +317,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
                     object_file = object_dir / f"{name}.o"
                     object_file.write_bytes(f"compiled {mode} {name}".encode())
                     (object_dir / f"{name}.d").write_text(
-                        f"{object_file}: {source}\\n", encoding="utf-8"
+                        f"{object_file}: {source}\n", encoding="utf-8"
                     )
 
             manifest = build_report(utm, package, output)
@@ -362,7 +362,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 encoding="utf-8",
             )
             source = qemu / "accel" / "tcg" / "tcg.c"
-            source.write_text("int tcg(void) { return 0; }\\n", encoding="utf-8")
+            source.write_text("int tcg(void) { return 0; }\n", encoding="utf-8")
             object_dir = (
                 utm / "UTMBuild-derived-data" / "Build" / "Intermediates.noindex"
                 / "ArchiveIntermediates" / "UTM" / "IntermediateBuildFilesPath"
@@ -372,7 +372,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
             object_dir.mkdir(parents=True)
             object_file = object_dir / "tcg.o"
             object_file.write_bytes(b"compiled JIT")
-            (object_dir / "tcg.d").write_text(f"{object_file}: {source}\\n", encoding="utf-8")
+            (object_dir / "tcg.d").write_text(f"{object_file}: {source}\n", encoding="utf-8")
             manifest = build_report(utm, package, root / "audit")
             self.assertEqual(manifest["xcode_build_mode_source_counts"], {"JIT": 1})
             self.assertFalse(manifest["xcode_inventory_complete"])
