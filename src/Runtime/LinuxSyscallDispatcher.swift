@@ -342,6 +342,12 @@ final class LinuxSyscallDispatcher {
         case 202:
             let operation = arg1 & 0x7F
             return .returned(operation == 1 ? 0 : errno(11))
+        case 217:
+            let result = fileSystem.readDirectoryEntriesIntoGuest(fd: arg0, count: arg2) { data in
+                self.memory.canWrite(offset: arg1, length: data.count)
+                    && self.memory.write(data, offset: arg1)
+            }
+            return .returned(UInt64(bitPattern: result))
         case 218:
             return .returned(1)
         case 228:
