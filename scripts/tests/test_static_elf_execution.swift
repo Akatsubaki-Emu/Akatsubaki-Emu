@@ -1125,7 +1125,20 @@ struct StaticELFExecutionTests {
         precondition(tlsMemory.readUInt64(offset: dtvAddress) == 1)
         precondition(tlsMemory.readUInt64(offset: dtvAddress + 8) == tlsStart)
         precondition(tlsMemory.readUInt64(offset: dtvAddress + 16) == 0)
-        print("Static ELF initial-thread TLS template, TCB and DTV setup passed")
+
+        // Exercise a real FS-relative x86-64 load against the initialized TLS block.
+        let tlsCode = Data([0x64, 0x8B, 0x04, 0x25, 0xF0, 0xFF, 0xFF, 0xFF, 0xF4])
+        precondition(tlsMemory.map(offset: 0x1000, length: 4096, permissions: 0x7))
+        precondition(tlsMemory.write(tlsCode, offset: 0x1000))
+        precondition(tlsMemory.protect(offset: 0x1000, length: 4096, permissions: 0x5))
+        let tlsInterpreter = X86_64Interpreter(memory: tlsMemory)
+        try tlsInterpreter.reset(entryPoint: 0x1000)
+        try tlsInterpreter.setInitialFSBase(tlsResult.threadPointer)
+        let tlsExit = try tlsInterpreter.run(maxInstructions: 2)
+        precondition(tlsExit == .halted, "FS-relative TLS guest did not halt cleanly")
+        precondition(tlsInterpreter.registerValue(0) == 0x00434241,
+                     "FS-relative guest load did not read the initialized PT_TLS template")
+        print("Static ELF initial-thread TLS template, TCB, DTV and FS-relative execution passed")
 
         let memory = GuestMemory(size: 16 * 1024 * 1024)
         precondition(memory.writeByte(0xA5, offset: memory.size - 1))
