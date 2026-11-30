@@ -798,6 +798,19 @@ struct LinuxSyscallDispatcherTests {
         func statSize(_ address: UInt64) -> UInt64 {
             memory.readUInt64(offset: address + 48)!
         }
+        func statxMask(_ address: UInt64) -> UInt32 {
+            let data = memory.read(offset: address, length: 4)!
+            return data.enumerated().reduce(UInt32(0)) {
+                $0 | (UInt32($1.element) << ($1.offset * 8))
+            }
+        }
+        func statxMode(_ address: UInt64) -> UInt16 {
+            let data = memory.read(offset: address + 28, length: 2)!
+            return UInt16(data[0]) | (UInt16(data[1]) << 8)
+        }
+        func statxSize(_ address: UInt64) -> UInt64 {
+            memory.readUInt64(offset: address + 40)!
+        }
 
         writeStatPath("/alias.txt")
         let openAlias = dispatcher.dispatch(number: 257, arguments: [atFDCWD, statPathAddress, 0, 0, 0, 0])!
@@ -813,6 +826,51 @@ struct LinuxSyscallDispatcherTests {
         precondition(aliasFstatValue == 0)
         precondition(statMode(0x1100) & 0o170000 == 0o100000)
         precondition(statSize(0x1100) == UInt64(sampleData.count))
+
+        writeStatPath("/sample.txt")
+        let statxSample = dispatcher.dispatch(
+            number: 332, arguments: [atFDCWD, statPathAddress, 0, 0x7FF, 0x1400, 0]
+        )!
+        guard case .returned(let statxSampleValue) = statxSample else { preconditionFailure() }
+        precondition(statxSampleValue == 0)
+        precondition(statxMask(0x1400) == 0x7FF)
+        precondition(statxMode(0x1400) & 0o170000 == 0o100000)
+        precondition(statxSize(0x1400) == UInt64(sampleData.count))
+
+        writeStatPath("/alias.txt")
+        let statxNoFollow = dispatcher.dispatch(
+            number: 332, arguments: [atFDCWD, statPathAddress, 0x100, 0x7FF, 0x1500, 0]
+        )!
+        guard case .returned(let statxNoFollowValue) = statxNoFollow else { preconditionFailure() }
+        precondition(statxNoFollowValue == 0)
+        precondition(statxMode(0x1500) & 0o170000 == 0o120000)
+
+        writeStatPath("")
+        let statxEmptyPath = dispatcher.dispatch(
+            number: 332, arguments: [aliasFD, statPathAddress, 0x1000, 0x7FF, 0x1600, 0]
+        )!
+        guard case .returned(let statxEmptyPathValue) = statxEmptyPath else { preconditionFailure() }
+        precondition(statxEmptyPathValue == 0)
+        precondition(statxMode(0x1600) & 0o170000 == 0o100000)
+        precondition(statxSize(0x1600) == UInt64(sampleData.count))
+
+        let statxStandardOutput = dispatcher.dispatch(
+            number: 332, arguments: [1, statPathAddress, 0x1000, 0x7FF, 0x1700, 0]
+        )!
+        guard case .returned(let statxStandardOutputValue) = statxStandardOutput else { preconditionFailure() }
+        precondition(statxStandardOutputValue == 0)
+        precondition(statxMode(0x1700) & 0o170000 == 0o020000)
+
+        let statxInvalidSyncFlags = dispatcher.dispatch(
+            number: 332, arguments: [atFDCWD, statPathAddress, 0x6000, 0x7FF, 0x1400, 0]
+        )!
+        guard case .returned(let statxInvalidSyncFlagsValue) = statxInvalidSyncFlags else { preconditionFailure() }
+        precondition(statxInvalidSyncFlagsValue == UInt64(bitPattern: Int64(-22)))
+        let statxInvalidOutput = dispatcher.dispatch(
+            number: 332, arguments: [atFDCWD, statPathAddress, 0, 0x7FF, memory.size - 128, 0]
+        )!
+        guard case .returned(let statxInvalidOutputValue) = statxInvalidOutput else { preconditionFailure() }
+        precondition(statxInvalidOutputValue == UInt64(bitPattern: Int64(-14)))
 
         let followedAlias = dispatcher.dispatch(
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1200, 0, 0, 0]
