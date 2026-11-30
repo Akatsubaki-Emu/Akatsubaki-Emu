@@ -240,6 +240,38 @@ struct LinuxSyscallDispatcherTests {
         precondition(memory.mapTransaction(offset: 0x3F1000, length: 0x4000,
                                             permissions: 0x3, replaceExisting: false) == .success)
 
+        // Linux resource-limit queries expose the actual bounded guest address/stack space.
+        let getStackLimit = dispatcher.dispatch(number: 97, arguments: [3, 0x3F2000, 0, 0, 0, 0])!
+        guard case .returned(let getStackLimitValue) = getStackLimit else { preconditionFailure() }
+        precondition(getStackLimitValue == 0)
+        precondition(memory.readUInt64(offset: 0x3F2000) == 0x10000)
+        precondition(memory.readUInt64(offset: 0x3F2008) == 0x10000)
+        let getNoFileLimit = dispatcher.dispatch(number: 302, arguments: [0, 7, 0, 0x3F2010, 0, 0])!
+        guard case .returned(let getNoFileLimitValue) = getNoFileLimit else { preconditionFailure() }
+        precondition(getNoFileLimitValue == 0)
+        precondition(memory.readUInt64(offset: 0x3F2010) == 1024)
+        precondition(memory.readUInt64(offset: 0x3F2018) == 1024)
+        let invalidLimitPID = dispatcher.dispatch(number: 302, arguments: [2, 3, 0, 0x3F2010, 0, 0])!
+        guard case .returned(let invalidLimitPIDValue) = invalidLimitPID else { preconditionFailure() }
+        precondition(invalidLimitPIDValue == UInt64(bitPattern: Int64(-3)))
+        let invalidLimitResource = dispatcher.dispatch(number: 302, arguments: [0, 16, 0, 0x3F2010, 0, 0])!
+        guard case .returned(let invalidLimitResourceValue) = invalidLimitResource else { preconditionFailure() }
+        precondition(invalidLimitResourceValue == UInt64(bitPattern: Int64(-22)))
+        let invalidLimitPointer = dispatcher.dispatch(number: 302, arguments: [0, 3, 0, memory.size - 8, 0, 0])!
+        guard case .returned(let invalidLimitPointerValue) = invalidLimitPointer else { preconditionFailure() }
+        precondition(invalidLimitPointerValue == UInt64(bitPattern: Int64(-14)))
+        precondition(memory.writeUInt64Pair(0x10000, 0x10000, offset: 0x3F2030))
+        let sameLimitUpdate = dispatcher.dispatch(number: 302, arguments: [1, 3, 0x3F2030, 0x3F2040, 0, 0])!
+        guard case .returned(let sameLimitUpdateValue) = sameLimitUpdate else { preconditionFailure() }
+        precondition(sameLimitUpdateValue == 0)
+        precondition(memory.readUInt64(offset: 0x3F2040) == 0x10000)
+        precondition(memory.readUInt64(offset: 0x3F2048) == 0x10000)
+        precondition(memory.writeUInt64Pair(0x8000, 0x10000, offset: 0x3F2030))
+        let unsupportedLimitUpdate = dispatcher.dispatch(number: 302, arguments: [0, 3, 0x3F2030, 0x3F2040, 0, 0])!
+        guard case .returned(let unsupportedLimitUpdateValue) = unsupportedLimitUpdate else { preconditionFailure() }
+        precondition(unsupportedLimitUpdateValue == UInt64(bitPattern: Int64(-1)))
+
+
         // Fixed mappings and madvise must operate on mapped ELF/stack regions too.
         precondition(memory.mapTransaction(offset: 0x20000, length: 4096,
                                             permissions: 0x7, replaceExisting: false) == .success)
