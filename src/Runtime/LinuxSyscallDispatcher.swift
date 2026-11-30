@@ -417,8 +417,14 @@ final class LinuxSyscallDispatcher {
             let result = fileSystem.seek(fd: arg0, offset: Int64(bitPattern: arg1), whence: arg2)
             return .returned(UInt64(bitPattern: result))
         case 9:
-            guard arg4 == UInt64.max, arg5 == 0 else { return .returned(errno(22)) }
-            return .returned(mapAnonymous(address: arg0, length: arg1, protection: arg2, flags: arg3))
+            if arg3 & 0x20 != 0 {
+                guard arg4 == UInt64.max, arg5 == 0 else { return .returned(errno(22)) }
+                return .returned(mapAnonymous(address: arg0, length: arg1, protection: arg2, flags: arg3))
+            }
+            return .returned(mapFilePrivate(
+                address: arg0, length: arg1, protection: arg2, flags: arg3,
+                descriptor: arg4, fileOffset: arg5
+            ))
         case 10:
             return .returned(protect(address: arg0, length: arg1, protection: arg2))
         case 11:
@@ -871,6 +877,92 @@ final class LinuxSyscallDispatcher {
         }
         mappedRanges = nextMappedRanges
         if !fixedAddress { mmapCursor = max(mmapCursor, end) }
+        return address
+    }
+
+    /// Maps a readable guest file as a private, zero-filled Linux mapping.
+    /// Shared/file-writeback mappings and destructive MAP_FIXED replacement remain unsupported.
+    private func mapFilePrivate(address requested: UInt64, length: UInt64,
+                                protection: UInt64, flags: UInt64,
+                                descriptor: UInt64, fileOffset: UInt64) -> UInt64 {
+        let supportedFlags: UInt64 = 0x03 | 0x100000 // MAP_PRIVATE | MAP_FIXED_NOREPLACE
+        guard length > 0, length <= memory.size,
+              flags & ~supportedFlags == 0, flags & 0x03 == 0x02,
+              protection & ~UInt64(0x7) == 0,
+              fileOffset & 0xFFF == 0, fileOffset <= UInt64(Int64.max) else {
+            return errno(22)
+        }
+        let (rounded, roundOverflow) = length.addingReportingOverflow(4095)
+        guard !roundOverflow else { return errno(12) }
+        let size = rounded & ~UInt64(4095)
+        let limit = stackBase >= 4096 ? stackBase - 4096 : 0
+        let fixedNoReplace = flags & 0x100000 != 0
+        let address: UInt64
+        if fixedNoReplace {
+            guard requested & 0xFFF == 0 else { return errno(22) }
+            address = requested
+        } else {
+            let hint = requested == 0 ? mmapCursor : requested & ~UInt64(0xFFF)
+            guard let candidate = findFreeAddress(startingAt: hint, size: size, limit: limit)
+                    ?? findFreeAddress(startingAt: mmapCursor, size: size, limit: limit) else {
+                return errno(12)
+            }
+            address = candidate
+        }
+        let (end, endOverflow) = address.addingReportingOverflow(size)
+        guard !endOverflow, address >= programBreak, end <= limit, end <= memory.size else {
+            return errno(12)
+        }
+
+        let mapping = memory.mapTransaction(
+            offset: address, length: size, permissions: 0x3, replaceExisting: false
+        )
+        switch mapping {
+        case .success:
+            break
+        case .alreadyMapped:
+            return fixedNoReplace ? errno(17) : errno(12)
+        case .allocationFailed:
+            return errno(12)
+        case .invalid:
+            return errno(22)
+        }
+
+        guard memory.zero(offset: address, length: size) else {
+            _ = memory.unmap(offset: address, length: size)
+            return errno(12)
+        }
+
+        var copied: UInt64 = 0
+        while copied < size {
+            let chunk = min(UInt64(1_048_576), size - copied)
+            let (sourceOffset, sourceOverflow) = fileOffset.addingReportingOverflow(copied)
+            let (destination, destinationOverflow) = address.addingReportingOverflow(copied)
+            guard !sourceOverflow, sourceOffset <= UInt64(Int64.max), !destinationOverflow else {
+                _ = memory.unmap(offset: address, length: size)
+                return errno(75)
+            }
+            let result = fileSystem.readAtIntoGuest(
+                fd: descriptor, offset: Int64(sourceOffset), count: chunk
+            ) { bytes in
+                self.memory.canWrite(offset: destination, length: bytes.count)
+                    && self.memory.write(bytes, offset: destination)
+            }
+            guard result >= 0, UInt64(result) <= chunk else {
+                _ = memory.unmap(offset: address, length: size)
+                return result < 0 ? UInt64(bitPattern: result) : errno(5)
+            }
+            if result == 0 { break }
+            copied += UInt64(result)
+        }
+
+        guard memory.protect(offset: address, length: size,
+                             permissions: guestPermissions(protection)) else {
+            _ = memory.unmap(offset: address, length: size)
+            return errno(12)
+        }
+        mappedRanges = mappedRangesAfterMapping(address..<end, replacing: false)
+        if !fixedNoReplace { mmapCursor = max(mmapCursor, end) }
         return address
     }
 
