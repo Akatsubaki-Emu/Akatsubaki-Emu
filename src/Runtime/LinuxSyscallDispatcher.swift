@@ -329,6 +329,9 @@ final class LinuxSyscallDispatcher {
             return .returned(1)
         case 63:
             return .returned(writeUname(at: arg0))
+        case 72:
+            let result = fileSystem.fcntl(fd: arg0, command: arg1, argument: arg2)
+            return .returned(UInt64(bitPattern: result))
         case 79:
             guard let path = fileSystem.currentWorkingDirectoryData() else { return .returned(errno(2)) }
             guard arg1 >= UInt64(path.count) else { return .returned(errno(34)) }
