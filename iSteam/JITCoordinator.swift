@@ -12,6 +12,7 @@ final class JITCoordinator {
 
     private weak var presentationController: UIViewController?
     private weak var activeAlert: UIAlertController?
+    private var alertPresentationGeneration: UInt64 = 0
     private var onJITReady: (() -> Void)?
     private var onJITFailure: ((String) -> Void)?
     private var waitingForStikDebugReturn = false
@@ -299,6 +300,7 @@ final class JITCoordinator {
         let completion = onJITReady
         onJITReady = nil
         onJITFailure = nil
+        alertPresentationGeneration &+= 1
         dismissActiveAlert { [weak self] in
             if let completion {
                 completion()
@@ -318,6 +320,7 @@ final class JITCoordinator {
         let failure = onJITFailure
         onJITFailure = nil
         onJITReady = nil
+        alertPresentationGeneration &+= 1
         if let failure {
             failure(message)
         } else {
@@ -341,8 +344,11 @@ final class JITCoordinator {
     private func show(_ message: String, title: String) {
         guard let controller = presentationController,
               controller.viewIfLoaded?.window != nil else { return }
+        alertPresentationGeneration &+= 1
+        let generation = alertPresentationGeneration
         dismissActiveAlert { [weak self, weak controller] in
-            guard let self, let controller, controller.viewIfLoaded?.window != nil else { return }
+            guard let self, self.alertPresentationGeneration == generation,
+                  let controller, controller.viewIfLoaded?.window != nil else { return }
             let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .default))
             self.activeAlert = alert
