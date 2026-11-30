@@ -37,6 +37,7 @@ class KenranButoWorkflowTriggerParityTests(unittest.TestCase):
             paths = paths_for(source, event, next_event)
             self.assertIn("scripts/tests/test_aot_translator_allocation_hot_path.py", paths)
             self.assertIn("scripts/tests/test_aot_workflow_trigger_parity.py", paths)
+            self.assertIn("scripts/tests/test_linux_fileio_transactions.swift", paths)
             self.assertIn("docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md", paths)
 
 
