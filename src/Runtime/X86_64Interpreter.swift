@@ -1021,7 +1021,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                     registers[3] = UInt64(ebx)
                     registers[1] = UInt64(ecx)
                     registers[2] = UInt64(edx)
-                } else if (0x40...0x4F).contains(second) {
+                } else if second >= 0x40 && second <= 0x4F {
                     // CMOVcc reads its source even when the condition is false; a
                     // memory source may still fault. Honour 16/32/64-bit operand sizes.
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
@@ -1049,7 +1049,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                             registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: source))
                         }
                     }
-                } else if (0x90...0x9F).contains(second) {
+                } else if second >= 0x90 && second <= 0x9F {
                     // SETcc writes one byte and preserves legacy AH/BH/CH/DH selection.
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                         return instructionFetchFailure(at: instructionAddress)
