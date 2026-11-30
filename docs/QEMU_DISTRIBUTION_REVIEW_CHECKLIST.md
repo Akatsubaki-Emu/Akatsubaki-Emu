@@ -5,7 +5,7 @@
 ## Pinned source and project licensing
 - Akatsubaki Emu project license: GPL-3.0-or-later (`LICENSE`).
 - UTM source used by the current runtime build: UTM 5.0.9, commit `3d4b8d8cb1ce93a8b1a9610695c12487685f0c15`, project license Apache-2.0.
-- QEMU source used by the runtime workflow: UTM release archive `qemu-10.0.12-utm.tar.xz`, QEMU 10.0.12-utm. The project-level QEMU license is recorded as GPL-2.0-only; individual files can have separate SPDX exceptions and must be checked individually.
+- QEMU source used by the runtime workflow: UTM release archive `qemu-10.0.12-utm.tar.xz`, QEMU 10.0.12-utm. QEMU's README describes QEMU as a whole as released under GPL version 2. The pinned root `LICENSE` clarifies that source files with no licensing information default to GPL-2.0-or-later, while individual files can carry separate SPDX terms and GPL-2.0-only contributions are restricted to `bsd-user/`, `linux-user/`, `hw/vfio/` and `hw/xen/xen_pt*`. Do not infer the effective licence of the iOS runtime from the README alone; audit the exact compiled source/object/link closure.
 - The active QEMU native bridge currently records adaptation of UTM lifecycle/launcher material, including `Services/UTMQemuSystem.m`, `Configuration/UTMQemuConfiguration+Arguments.swift` and `QEMULauncher/Bootstrap.c`. The exact scope of that adaptation and whether it is a derivative work requires qualified review.
 - The build workflow uses UTM's iOS dependency/build scripts and extracts the QEMU runtime framework plus required dependency frameworks, firmware/data. The packaged app does not include UTM's Swift VM UI. Verify the exact contents of the final app bundle rather than relying on the workflow description.
 
