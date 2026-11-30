@@ -51,6 +51,10 @@ final class GuestMemory {
         return true
     }
 
+    func canWrite(offset: UInt64, length: Int) -> Bool {
+        hasPermission(offset: offset, length: length, required: 0x2)
+    }
+
     func beginMapping() -> Bool {
         pagePermissions.removeAll(keepingCapacity: true)
         permissionsEnabled = true
@@ -227,6 +231,10 @@ struct LinuxSyscallDispatcherTests {
         // Clock and timeval syscalls write into this low guest scratch page.
         precondition(memory.mapTransaction(offset: 0x1000, length: 4096,
                                             permissions: 0x3, replaceExisting: false) == .success)
+        precondition(memory.canWrite(offset: 0x1000, length: 1))
+        precondition(memory.protect(offset: 0x1000, length: 4096, permissions: 0x1))
+        precondition(!memory.canWrite(offset: 0x1000, length: 1))
+        precondition(memory.protect(offset: 0x1000, length: 4096, permissions: 0x3))
 
         // Output buffers are guest allocations; process setup clears stale page mappings.
         precondition(memory.mapTransaction(offset: 0x3F1000, length: 0x4000,
