@@ -130,6 +130,7 @@ jobs:
             src/Runtime/ELF64Loader.swift \
             src/Runtime/X86_64ALU.swift \
             src/Runtime/LinuxProcessStackBuilder.swift \
+            src/Runtime/LinuxGuestFileSystem.swift \
             src/Runtime/LinuxSyscallDispatcher.swift \
             src/Runtime/X86_64Interpreter.swift \
             scripts/tests/test_static_elf_execution.swift \
@@ -140,6 +141,7 @@ jobs:
         run: |
           set -euo pipefail
           swiftc -parse-as-library -swift-version 5 \
+            src/Runtime/LinuxGuestFileSystem.swift \
             src/Runtime/LinuxSyscallDispatcher.swift \
             scripts/tests/test_linux_syscall_dispatcher.swift \
             -o "$RUNNER_TEMP/test-linux-syscalls"
@@ -168,6 +170,7 @@ jobs:
           set -euo pipefail
           swiftc -parse-as-library -swift-version 5 \
             src/Runtime/X86_64ALU.swift \
+            src/Runtime/LinuxGuestFileSystem.swift \
             src/Runtime/LinuxSyscallDispatcher.swift \
             src/Runtime/X86_64Interpreter.swift \
             scripts/tests/test_x86_64_interpreter.swift \

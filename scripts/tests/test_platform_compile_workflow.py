@@ -42,6 +42,24 @@ class PlatformCompileWorkflowTests(unittest.TestCase):
         self.assertIn('if job.get("result") != "success"', enforcement)
         self.assertIn("Require every platform validation job to complete", workflow)
 
+
+    def test_linux_syscall_compile_commands_include_guest_filesystem_source(self):
+        lines = WORKFLOW.read_text(encoding="utf-8").splitlines()
+        matching_commands = 0
+        for index, line in enumerate(lines):
+            if "swiftc -parse-as-library" not in line:
+                continue
+            command = [line]
+            cursor = index + 1
+            while cursor < len(lines) and command[-1].rstrip().endswith("\\"):
+                command.append(lines[cursor])
+                cursor += 1
+            joined = "\n".join(command)
+            if "src/Runtime/LinuxSyscallDispatcher.swift" in joined:
+                matching_commands += 1
+                self.assertIn("src/Runtime/LinuxGuestFileSystem.swift", joined)
+        self.assertEqual(matching_commands, 3)
+
     def test_repository_validation_does_not_serialize_main_pushes(self):
         workflow = (ROOT / ".github" / "workflows" / "validate-repository.yml").read_text(
             encoding="utf-8"
