@@ -1254,6 +1254,32 @@ struct StaticELFExecutionTests {
     }
 #endif
 
+
+#if LINUX_RUNTIME_SMOKE_GUEST_TESTS
+    static func testBuiltInLinuxRuntimeSmokeGuest() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + "-linux-runtime-smoke.elf")
+        try LinuxRuntimeSmokeGuest.makeELF().write(to: url, options: .atomic)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        try ELFValidator.validate(url: url)
+        let memory = GuestMemory(size: 16 * 1024 * 1024)
+        let image = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
+        precondition(image.entryPoint == 0x400200)
+
+        let logStart = EmulationLog.shared.messages.count
+        let interpreter = X86_64Interpreter(memory: memory)
+        try interpreter.reset(entryPoint: image.entryPoint)
+        let exit = try interpreter.run(maxInstructions: 32)
+        precondition(exit == .halted, "Built-in Linux smoke guest did not halt")
+        let newMessages = EmulationLog.shared.messages.dropFirst(logStart)
+        precondition(newMessages.contains {
+            $0.hasPrefix("[guest stdout] ") && $0.contains(LinuxRuntimeSmokeGuest.outputText)
+        }, "Built-in Linux smoke guest did not emit its expected stdout marker")
+        print("Built-in Linux smoke ELF validated, loaded, executed write(1), and halted")
+    }
+#endif
+
     static func main() throws {
         let transferMemory = GuestMemory(size: 4096)
         let transferPayload = Data([0x10, 0x20, 0x30, 0x40])
@@ -1267,6 +1293,9 @@ struct StaticELFExecutionTests {
         testExecutePrefixPermissionBoundary()
         try testMoffsMemoryInstructions()
         try testStaticELFGuestTLS()
+#if LINUX_RUNTIME_SMOKE_GUEST_TESTS
+        try testBuiltInLinuxRuntimeSmokeGuest()
+#endif
 #if GUEST_MACHINE_TLS_TESTS
         try testStaticELFGuestTLSThroughGuestMachine()
 #endif
