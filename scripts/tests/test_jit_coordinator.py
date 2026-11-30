@@ -222,6 +222,9 @@ class JITCoordinatorSourceTests(unittest.TestCase):
         self.assertIn("if let failure", failure)
         self.assertIn("failure(message)", failure)
         self.assertIn("show(message, title: title)", failure)
+        self.assertIn("dismissActiveAlert", failure)
+        self.assertLess(failure.index("dismissActiveAlert"), failure.index("failure(message)"))
+        self.assertLess(failure.index("dismissActiveAlert"), failure.index("show(message, title: title)"))
         self.assertLess(failure.index("failure(message)"), failure.index("show(message, title: title)"))
 
 if __name__ == "__main__":
