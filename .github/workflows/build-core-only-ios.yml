@@ -32,7 +32,7 @@ permissions:
 jobs:
   build-core-only-ios:
     name: Build unsigned iOS IPA without QEMU
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 120
     steps:
       - name: Require main branch
@@ -46,16 +46,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Select Xcode and report toolchain
+      - name: Verify Xcode 26+ and report toolchain
         shell: bash
         run: |
           set -euo pipefail
           XCODE_VERSION="$(xcodebuild -version | awk '/^Xcode / {print $2}')"
           XCODE_MAJOR="${XCODE_VERSION%%.*}"
-          XCODE_REST="${XCODE_VERSION#*.}"
-          XCODE_MINOR="${XCODE_REST%%.*}"
-          if (( XCODE_MAJOR < 27 || (XCODE_MAJOR == 27 && XCODE_MINOR < 1) )); then
-            echo "Xcode 27.1 or newer is required; found $XCODE_VERSION." >&2
+          if (( XCODE_MAJOR < 26 )); then
+            echo "Xcode 26.0 or newer is required; found $XCODE_VERSION." >&2
             exit 1
           fi
           xcodebuild -version
