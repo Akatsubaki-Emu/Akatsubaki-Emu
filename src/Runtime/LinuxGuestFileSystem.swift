@@ -9,7 +9,9 @@ final class LinuxGuestFileSystem {
         let url: URL
         let readable: Bool
         let writable: Bool
-        let append: Bool
+        var append: Bool
+        var nonBlocking: Bool
+        var closeOnExec: Bool
         let isDirectory: Bool
     }
 
@@ -143,6 +145,8 @@ final class LinuxGuestFileSystem {
             readable: accessMode == 0 || accessMode == 2,
             writable: accessMode == 1 || accessMode == 2,
             append: append,
+            nonBlocking: flags & 0x800 != 0,
+            closeOnExec: flags & 0x80000 != 0,
             isDirectory: isDirectory.boolValue
         )
         if isDirectory.boolValue {
@@ -483,6 +487,38 @@ final class LinuxGuestFileSystem {
         guard writeGuest(output) else { return -14 }
         directoryOffsets[fd] = nextIndex
         return Int64(output.count)
+    }
+
+    /// Implements the descriptor/status flag subset of Linux fcntl.
+    /// Descriptor duplication and record locking remain explicitly unsupported.
+    func fcntl(fd: UInt64, command: UInt64, argument: UInt64) -> Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var descriptor = descriptors[fd] else { return -9 }
+
+        switch command {
+        case 1:
+            return descriptor.closeOnExec ? 1 : 0
+        case 2:
+            descriptor.closeOnExec = argument & 0x1 != 0
+            descriptors[fd] = descriptor
+            return 0
+        case 3:
+            let accessMode: UInt64 = descriptor.readable
+                ? (descriptor.writable ? 2 : 0)
+                : 1
+            let flags = accessMode
+                | (descriptor.append ? 0x400 : 0)
+                | (descriptor.nonBlocking ? 0x800 : 0)
+            return Int64(flags)
+        case 4:
+            descriptor.append = argument & 0x400 != 0
+            descriptor.nonBlocking = argument & 0x800 != 0
+            descriptors[fd] = descriptor
+            return 0
+        default:
+            return -22
+        }
     }
 
     func close(fd: UInt64) -> Int64 {
