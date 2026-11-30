@@ -299,6 +299,8 @@ final class LinuxSyscallDispatcher {
                 self.memory.read(offset: address, length: count)
             }
             return .returned(UInt64(bitPattern: result))
+        case 19:
+            return readVector(descriptor: arg0, vectors: arg1, count: arg2)
         case 20:
             return .returned(writeVector(descriptor: arg0, vectors: arg1, count: arg2))
         case 3:
@@ -402,47 +404,103 @@ final class LinuxSyscallDispatcher {
 
     /// Implements the bounded stdout/stderr form of Linux writev. Guest file
     /// descriptors are not exposed to the host filesystem by this runtime.
-    private func writeVector(descriptor: UInt64, vectors: UInt64, count: UInt64) -> UInt64 {
-        guard descriptor == 1 || descriptor == 2 else { return errno(9) }
-        guard !isStandardDescriptorClosed(descriptor) else { return errno(9) }
-        guard count <= Self.maximumVectorCount else { return errno(22) }
-        if count == 0 { return 0 }
-
-        let (tableByteCount, tableOverflow) = count.multipliedReportingOverflow(by: 16)
-        guard !tableOverflow, tableByteCount <= UInt64(Int.max) else { return errno(22) }
-        guard let vectorTable = memory.read(offset: vectors, length: Int(tableByteCount)) else {
-            return errno(14)
+    private func parseVectorSegments(vectors: UInt64, count: UInt64)
+        -> (error: UInt64?, segments: [(base: UInt64, length: Int)], total: UInt64) {
+        guard count <= Self.maximumVectorCount else { return (errno(22), [], 0) }
+        guard count > 0 else { return (nil, [], 0) }
+        let (tableByteCount, overflow) = count.multipliedReportingOverflow(by: 16)
+        guard !overflow, tableByteCount <= UInt64(Int.max) else { return (errno(22), [], 0) }
+        guard let table = memory.read(offset: vectors, length: Int(tableByteCount)) else {
+            return (errno(14), [], 0)
         }
-
         var segments: [(base: UInt64, length: Int)] = []
         segments.reserveCapacity(Int(count))
         var total: UInt64 = 0
-        let tableError = vectorTable.withUnsafeBytes { raw -> UInt64? in
+        let error = table.withUnsafeBytes { raw -> UInt64? in
             guard raw.count == Int(tableByteCount) else { return errno(14) }
             for index in 0..<count {
-                let entryOffset = Int(index) * 16
-                let base = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: entryOffset, as: UInt64.self))
-                let length = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: entryOffset + 8, as: UInt64.self))
-                let (nextTotal, lengthOverflow) = total.addingReportingOverflow(length)
-                guard !lengthOverflow, nextTotal <= Self.maximumVectorBytes,
-                      length <= UInt64(Int.max) else {
-                    return errno(22)
-                }
+                let offset = Int(index) * 16
+                let base = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt64.self))
+                let length = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset + 8, as: UInt64.self))
+                let (nextTotal, sumOverflow) = total.addingReportingOverflow(length)
+                guard !sumOverflow, nextTotal <= Self.maximumVectorBytes,
+                      length <= UInt64(Int.max) else { return errno(22) }
                 if length > 0 {
-                    guard base <= memory.size, length <= memory.size - base else {
-                        return errno(14)
-                    }
+                    guard base <= memory.size, length <= memory.size - base else { return errno(14) }
                     segments.append((base, Int(length)))
                 }
                 total = nextTotal
             }
             return nil
         }
-        if let tableError { return tableError }
+        return (error, segments, total)
+    }
 
-        var output = Data(count: Int(total))
+    /// Implements bounded Linux readv for regular guest files and diagnostic stdin.
+    /// Each file read is transactional with respect to its guest destination.
+    private func readVector(descriptor: UInt64, vectors: UInt64, count: UInt64) -> Outcome {
+        if descriptor == 0 {
+            guard !isStandardDescriptorClosed(descriptor) else { return .returned(errno(9)) }
+        } else if descriptor <= 2 {
+            return .returned(errno(9))
+        } else {
+            let validation = fileSystem.readIntoGuest(fd: descriptor, count: 0) { _ in true }
+            guard validation == 0 else { return .returned(UInt64(bitPattern: validation)) }
+        }
+
+        let parsed = parseVectorSegments(vectors: vectors, count: count)
+        if let error = parsed.error { return .returned(error) }
+        if parsed.total == 0 { return .returned(0) }
+
+        var totalRead: UInt64 = 0
+        for segment in parsed.segments {
+            let result: Int64
+            if descriptor == 0 {
+                switch readStandardInput(address: segment.base, requested: UInt64(segment.length)) {
+                case .returned(let value):
+                    result = Int64(bitPattern: value)
+                case .paused:
+                    return totalRead == 0 ? .paused : .returned(totalRead)
+                case .exited(let status):
+                    return totalRead == 0 ? .exited(status) : .returned(totalRead)
+                }
+            } else {
+                result = fileSystem.readIntoGuest(fd: descriptor, count: UInt64(segment.length)) { bytes in
+                    self.memory.canWrite(offset: segment.base, length: bytes.count)
+                        && self.memory.write(bytes, offset: segment.base)
+                }
+            }
+            if result < 0 {
+                return .returned(totalRead == 0 ? UInt64(bitPattern: result) : totalRead)
+            }
+            if result == 0 { break }
+            totalRead += UInt64(result)
+            if result < Int64(segment.length) { break }
+        }
+        return .returned(totalRead)
+    }
+
+    /// Linux writev supports stdout/stderr and sandboxed guest regular files.
+    /// Validate the descriptor before inspecting the guest iovec table.
+    private func writeVector(descriptor: UInt64, vectors: UInt64, count: UInt64) -> UInt64 {
+        let standardOutput: Bool
+        if descriptor <= 2 {
+            guard descriptor == 1 || descriptor == 2,
+                  !isStandardDescriptorClosed(descriptor) else { return errno(9) }
+            standardOutput = true
+        } else {
+            let validation = fileSystem.writeFromGuest(fd: descriptor, count: 0) { _ in Data() }
+            guard validation == 0 else { return UInt64(bitPattern: validation) }
+            standardOutput = false
+        }
+
+        let parsed = parseVectorSegments(vectors: vectors, count: count)
+        if let error = parsed.error { return error }
+        if parsed.total == 0 { return 0 }
+
+        var output = Data(count: Int(parsed.total))
         var destinationOffset = 0
-        for segment in segments {
+        for segment in parsed.segments {
             guard memory.read(offset: segment.base, length: segment.length,
                               into: &output, destinationOffset: destinationOffset) else {
                 return errno(14)
@@ -450,8 +508,11 @@ final class LinuxSyscallDispatcher {
             destinationOffset += segment.length
         }
         guard destinationOffset == output.count else { return errno(14) }
-        logGuestOutput(output, descriptor: descriptor)
-        return total
+        if standardOutput {
+            logGuestOutput(output, descriptor: descriptor)
+            return parsed.total
+        }
+        return UInt64(bitPattern: fileSystem.write(fd: descriptor, data: output))
     }
 
     private func logGuestOutput(_ bytes: Data, descriptor: UInt64) {
