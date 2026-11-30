@@ -297,7 +297,6 @@ struct LinuxSyscallDispatcherTests {
         let rewoundUnmap = dispatcher.dispatch(number: 11, arguments: [rewoundAddress, 4096, 0, 0, 0, 0])!
         guard case .returned(let rewoundUnmapValue) = rewoundUnmap else { preconditionFailure() }
         precondition(rewoundUnmapValue == 0)
-
         precondition(memory.write(Data([0xAA, 0xBB]), offset: 0x40000))
         let heapUnmap = dispatcher.dispatch(number: 11, arguments: [0x40000, 4096, 0, 0, 0, 0])!
         guard case .returned(let heapUnmapValue) = heapUnmap else { preconditionFailure() }
@@ -1042,6 +1041,80 @@ struct LinuxSyscallDispatcherTests {
         )!
         guard case .returned(let faccessInvalidModeValue) = faccessInvalidMode else { preconditionFailure() }
         precondition(faccessInvalidModeValue == UInt64(bitPattern: Int64(-22)))
+
+        // Linux getdents64: bounded directory records, correct d_type/d_off,
+        // rewind support, descriptor-error precedence and transactional EFAULT.
+        let invalidDirectoryFD = dispatcher.dispatch(
+            number: 217, arguments: [999, 0x3F3000, 4096, 0, 0, 0]
+        )!
+        guard case .returned(let invalidDirectoryFDValue) = invalidDirectoryFD else { preconditionFailure() }
+        precondition(invalidDirectoryFDValue == UInt64(bitPattern: Int64(-9)))
+
+        let regularFileGetdents = dispatcher.dispatch(
+            number: 217, arguments: [aliasFD, 0x3F3000, 4096, 0, 0, 0]
+        )!
+        guard case .returned(let regularFileGetdentsValue) = regularFileGetdents else { preconditionFailure() }
+        precondition(regularFileGetdentsValue == UInt64(bitPattern: Int64(-20)))
+
+        let tooSmallGetdents = dispatcher.dispatch(
+            number: 217, arguments: [directoryFD, 0x3F3000, 23, 0, 0, 0]
+        )!
+        guard case .returned(let tooSmallGetdentsValue) = tooSmallGetdents else { preconditionFailure() }
+        precondition(tooSmallGetdentsValue == UInt64(bitPattern: Int64(-22)))
+
+        let faultGetdents = dispatcher.dispatch(
+            number: 217, arguments: [directoryFD, UInt64.max, 4096, 0, 0, 0]
+        )!
+        guard case .returned(let faultGetdentsValue) = faultGetdents else { preconditionFailure() }
+        precondition(faultGetdentsValue == UInt64(bitPattern: Int64(-14)))
+
+        let directoryRead = dispatcher.dispatch(
+            number: 217, arguments: [directoryFD, 0x3F3000, 4096, 0, 0, 0]
+        )!
+        guard case .returned(let directoryReadValue) = directoryRead else { preconditionFailure() }
+        precondition(directoryReadValue > 0)
+        let directoryBytes = [UInt8](memory.read(offset: 0x3F3000, length: Int(directoryReadValue))!)
+        var directoryCursor = 0
+        var directoryNames: [String] = []
+        var directoryTypes: [UInt8] = []
+        while directoryCursor < directoryBytes.count {
+            precondition(directoryCursor + 19 <= directoryBytes.count)
+            let recordLength = Int(directoryBytes[directoryCursor + 16])
+                | (Int(directoryBytes[directoryCursor + 17]) << 8)
+            precondition(recordLength >= 24 && recordLength % 8 == 0)
+            precondition(directoryCursor + recordLength <= directoryBytes.count)
+            let nameStart = directoryCursor + 19
+            let recordEnd = directoryCursor + recordLength
+            let nameEnd = (nameStart..<recordEnd).first { directoryBytes[$0] == 0 } ?? recordEnd
+            directoryNames.append(String(decoding: directoryBytes[nameStart..<nameEnd], as: UTF8.self))
+            directoryTypes.append(directoryBytes[directoryCursor + 18])
+            let nextOffset = (0..<8).reduce(UInt64(0)) {
+                $0 | (UInt64(directoryBytes[directoryCursor + 8 + $1]) << ($1 * 8))
+            }
+            precondition(nextOffset == UInt64(directoryNames.count))
+            directoryCursor += recordLength
+        }
+        precondition(directoryNames == [".", "..", "nested.txt"])
+        precondition(directoryTypes == [4, 4, 8])
+
+        let exhaustedGetdents = dispatcher.dispatch(
+            number: 217, arguments: [directoryFD, 0x3F3000, 4096, 0, 0, 0]
+        )!
+        guard case .returned(let exhaustedGetdentsValue) = exhaustedGetdents else { preconditionFailure() }
+        precondition(exhaustedGetdentsValue == 0)
+
+        let rewindDirectory = dispatcher.dispatch(
+            number: 8, arguments: [directoryFD, 0, 0, 0, 0, 0]
+        )!
+        guard case .returned(let rewindDirectoryValue) = rewindDirectory else { preconditionFailure() }
+        precondition(rewindDirectoryValue == 0)
+        let rereadDirectory = dispatcher.dispatch(
+            number: 217, arguments: [directoryFD, 0x3F3000, 4096, 0, 0, 0]
+        )!
+        guard case .returned(let rereadDirectoryValue) = rereadDirectory else { preconditionFailure() }
+        precondition(rereadDirectoryValue == directoryReadValue)
+
+        print("Linux getdents64 directory enumeration, rewind and EFAULT rollback tests passed")
 
         let closeAliasFD = dispatcher.dispatch(number: 3, arguments: [aliasFD, 0, 0, 0, 0, 0])!
         guard case .returned(let closeAliasValue) = closeAliasFD else { preconditionFailure() }
