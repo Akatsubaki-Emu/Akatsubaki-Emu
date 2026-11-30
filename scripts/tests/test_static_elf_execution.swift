@@ -9,6 +9,20 @@ extension URL {
 
 struct VMConfiguration {
     enum Architecture: String { case x86_64, arm64, riscv64 }
+    enum Accelerator { case tcg }
+    enum GPU { case virtioGPU }
+    let id: UUID
+    let name: String
+    let architecture: Architecture
+    let memoryMB: Int
+    let cpuCount: Int
+    let accelerator: Accelerator
+    let gpu: GPU
+    let displayWidth: Int
+    let displayHeight: Int
+    let displayFPS: Int
+    let bootWindows: Bool
+    let bootUEFI: Bool
 }
 
 protocol GuestCPUBackend {
@@ -32,6 +46,7 @@ enum GuestCPUExit: Equatable {
 
 enum GuestEngineError: Error {
     case backendNotInstalled(VMConfiguration.Architecture)
+    case memoryUnavailable
     case invalidInstructionBudget
     case invalidState(String)
 }
@@ -364,6 +379,18 @@ final class GuestMemory {
         bytes.replaceSubrange(Int(offset)..<Int(offset) + data.count, with: data)
         return true
     }
+}
+
+extension GuestMemory {
+    static var pageSize: UInt64 { 4096 }
+    var isAvailable: Bool { true }
+}
+
+final class HostDeviceBridge {
+    struct DeviceInfo {}
+    func deviceInfo() -> DeviceInfo { DeviceInfo() }
+    func readSharedFile(relativePath: String) throws -> Data { Data() }
+    func writeSharedFile(_ data: Data, relativePath: String) throws {}
 }
 
 final class EmulationLog {
@@ -1086,7 +1113,7 @@ struct StaticELFExecutionTests {
         print("x86-64 accumulator moffs 8/16/32/64-bit load/store tests passed")
     }
 
-    static func makeTLSGuestELF() -> Data {
+    static func makeTLSGuestELF(includeResultStores: Bool = false) -> Data {
         var bytes = [UInt8](repeating: 0, count: 4096)
         bytes[0...3] = [0x7F, 0x45, 0x4C, 0x46]
         bytes[4] = 2
@@ -1134,10 +1161,22 @@ struct StaticELFExecutionTests {
             0x64, 0x48, 0x8B, 0x04, 0x25,
             0xF0, 0xFF, 0xFF, 0xFF,
             0x64, 0x48, 0x8B, 0x1C, 0x25,
-            0xF8, 0xFF, 0xFF, 0xFF,
-            0xF4
+            0xF8, 0xFF, 0xFF, 0xFF
         ]
-        bytes.replaceSubrange(0x200..<(0x200 + code.count), with: code)
+        var executableCode = code
+        if includeResultStores {
+            executableCode += [
+                0xBF, 0x10, 0x09, 0x40, 0x00,
+                0x48, 0x89, 0x07,
+                0xBF, 0x18, 0x09, 0x40, 0x00,
+                0x48, 0x89, 0xD8,
+                0x48, 0x89, 0x07,
+                0xBF, 0x10, 0x09, 0x40, 0x00,
+                0x48, 0x8B, 0x07
+            ]
+        }
+        executableCode.append(0xF4)
+        bytes.replaceSubrange(0x200..<(0x200 + executableCode.count), with: executableCode)
         return Data(bytes)
     }
 
@@ -1178,6 +1217,43 @@ struct StaticELFExecutionTests {
         print("Static ELF PT_TLS template/BSS mapping and repeat guest-owned ARCH_SET_FS smoke passed")
     }
 
+
+#if GUEST_MACHINE_TLS_TESTS
+    static func testStaticELFGuestTLSThroughGuestMachine() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + "-tls-machine.elf")
+        try makeTLSGuestELF(includeResultStores: true).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let configuration = VMConfiguration(
+            id: UUID(), name: "Static TLS guest", architecture: .x86_64,
+            memoryMB: 256, cpuCount: 1, accelerator: .tcg, gpu: .virtioGPU,
+            displayWidth: 320, displayHeight: 240, displayFPS: 30,
+            bootWindows: false, bootUEFI: false
+        )
+        let machine = GuestMachine(configuration: configuration, memorySize: 16 * 1024 * 1024)
+        precondition(machine.initializationError == nil,
+                     "GuestMachine failed to allocate its test address space")
+        let image = try machine.loadELFImage(
+            at: url,
+            arguments: [url.lastPathComponent],
+            environment: ["PATH": "/bin"],
+            workingDirectory: url.deletingLastPathComponent()
+        )
+        precondition(image.entryPoint == 0x400200)
+        let exit = try machine.runBatch(maxInstructions: 32)
+        precondition(exit == .halted, "GuestMachine did not execute the static TLS ELF to HLT")
+        precondition(machine.memory.readUInt64(offset: 0x400900) == 0,
+                     "GuestMachine did not preserve the initial ARCH_GET_FS result")
+        precondition(machine.memory.readUInt64(offset: 0x400910) == 0x0807060504030201,
+                     "GuestMachine did not execute the FS-relative PT_TLS template load")
+        precondition(machine.memory.readUInt64(offset: 0x400918) == 0,
+                     "GuestMachine did not execute the zero-filled PT_TLS BSS load")
+        machine.stop()
+        print("GuestMachine static ELF PT_TLS, Linux filesystem setup, ARCH_SET_FS and BSS execution passed")
+    }
+#endif
+
     static func main() throws {
         let transferMemory = GuestMemory(size: 4096)
         let transferPayload = Data([0x10, 0x20, 0x30, 0x40])
@@ -1191,6 +1267,9 @@ struct StaticELFExecutionTests {
         testExecutePrefixPermissionBoundary()
         try testMoffsMemoryInstructions()
         try testStaticELFGuestTLS()
+#if GUEST_MACHINE_TLS_TESTS
+        try testStaticELFGuestTLSThroughGuestMachine()
+#endif
         try testSignExtensionInstructions()
         try testByteImmediateInstructions()
         try testByteSwapInstructions()
