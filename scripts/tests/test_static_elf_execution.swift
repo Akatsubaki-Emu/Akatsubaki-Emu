@@ -1054,6 +1054,72 @@ struct StaticELFExecutionTests {
         print("CBW/CWD/CWDE/CDQE/CDQ/CQO and REX.W override interpreter tests passed")
     }
 
+    static func makeTLSGuestELF() -> Data {
+        var bytes = [UInt8](repeating: 0, count: 4096)
+        bytes[0...3] = [0x7F, 0x45, 0x4C, 0x46]
+        bytes[4] = 2
+        bytes[5] = 1
+        bytes[6] = 1
+        put16(2, 16, &bytes)
+        put16(62, 18, &bytes)
+        put32(1, 20, &bytes)
+        put64(0x400200, 24, &bytes)
+        put64(64, 32, &bytes)
+        put16(64, 52, &bytes)
+        put16(56, 54, &bytes)
+        put16(2, 56, &bytes)
+
+        put32(1, 64, &bytes)
+        put32(7, 68, &bytes)
+        put64(0, 72, &bytes)
+        put64(0x400000, 80, &bytes)
+        put64(0, 88, &bytes)
+        put64(4096, 96, &bytes)
+        put64(4096, 104, &bytes)
+        put64(4096, 112, &bytes)
+
+        put32(7, 120, &bytes)
+        put32(4, 124, &bytes)
+        put64(0x800, 128, &bytes)
+        put64(0x400800, 136, &bytes)
+        put64(0, 144, &bytes)
+        put64(8, 152, &bytes)
+        put64(16, 160, &bytes)
+        put64(16, 168, &bytes)
+        bytes.replaceSubrange(0x800..<0x808, with: [1, 2, 3, 4, 5, 6, 7, 8])
+
+        let code: [UInt8] = [
+            0xB8, 0x9E, 0x00, 0x00, 0x00,
+            0xBF, 0x02, 0x10, 0x00, 0x00,
+            0xBE, 0x10, 0x08, 0x40, 0x00,
+            0x0F, 0x05,
+            0x64, 0x48, 0x8B, 0x04, 0x25,
+            0xF0, 0xFF, 0xFF, 0xFF,
+            0xF4
+        ]
+        bytes.replaceSubrange(0x200..<(0x200 + code.count), with: code)
+        return Data(bytes)
+    }
+
+    static func testStaticELFGuestTLS() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + "-tls.elf")
+        try makeTLSGuestELF().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let memory = GuestMemory(size: 16 * 1024 * 1024)
+        let image = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
+        precondition(image.entryPoint == 0x400200)
+        precondition(memory.read(offset: 0x400800, length: 8)
+                     == Data([1, 2, 3, 4, 5, 6, 7, 8]))
+        let interpreter = X86_64Interpreter(memory: memory)
+        try interpreter.reset(entryPoint: image.entryPoint)
+        let exit = try interpreter.run(maxInstructions: 16)
+        precondition(exit == .halted, "Guest-owned ARCH_SET_FS TLS smoke did not halt")
+        precondition(interpreter.registerValue(0) == 0x0807060504030201,
+                     "Guest FS-relative load did not read the PT_TLS template")
+        print("Static ELF PT_TLS mapping and guest-owned ARCH_SET_FS smoke passed")
+    }
+
     static func main() throws {
         let transferMemory = GuestMemory(size: 4096)
         let transferPayload = Data([0x10, 0x20, 0x30, 0x40])
@@ -1065,6 +1131,7 @@ struct StaticELFExecutionTests {
         precondition(transferMemory.read(offset: 0x100, length: 0, into: &transferDestination, destinationOffset: 6))
 
         testExecutePrefixPermissionBoundary()
+        try testStaticELFGuestTLS()
         try testSignExtensionInstructions()
         try testByteImmediateInstructions()
         try testByteSwapInstructions()
@@ -1102,43 +1169,6 @@ struct StaticELFExecutionTests {
         let executeOnlyExit = try executeOnlyInterpreter.run(maxInstructions: 4)
         precondition(executeOnlyExit == .halted)
         precondition(executeOnlyInterpreter.registerValue(0) == 42)
-
-        let tlsMemory = GuestMemory(size: 4 * 1024 * 1024)
-        precondition(tlsMemory.beginMapping())
-        let tlsImage = ELF64Loader.TLS(
-            template: Data([0x41, 0x42, 0x43]),
-            memorySize: 8,
-            alignment: 16
-        )
-        let tlsResult = try LinuxProcessStackBuilder().initializeTLS(
-            tlsImage, memory: tlsMemory, imageEnd: 0x10000, stackBase: 0x3F0000
-        )
-        let tlsStart = tlsResult.threadPointer - 16
-        precondition(tlsResult.threadPointer & 0xF == 0, "Initial FS base must satisfy TLS alignment")
-        precondition(tlsResult.reservedBase < tlsResult.threadPointer)
-        precondition(tlsMemory.read(offset: tlsStart, length: 8)
-                     == Data([0x41, 0x42, 0x43, 0, 0, 0, 0, 0]),
-                     "TLS template and zero-filled BSS must be initialized")
-        let dtvAddress = tlsResult.threadPointer + 64
-        precondition(tlsMemory.readUInt64(offset: tlsResult.threadPointer) == tlsResult.threadPointer)
-        precondition(tlsMemory.readUInt64(offset: tlsResult.threadPointer + 8) == dtvAddress)
-        precondition(tlsMemory.readUInt64(offset: dtvAddress) == 1)
-        precondition(tlsMemory.readUInt64(offset: dtvAddress + 8) == tlsStart)
-        precondition(tlsMemory.readUInt64(offset: dtvAddress + 16) == 0)
-
-        // Exercise a real FS-relative x86-64 load against the initialized TLS block.
-        let tlsCode = Data([0x64, 0x8B, 0x04, 0x25, 0xF0, 0xFF, 0xFF, 0xFF, 0xF4])
-        precondition(tlsMemory.map(offset: 0x1000, length: 4096, permissions: 0x7))
-        precondition(tlsMemory.write(tlsCode, offset: 0x1000))
-        precondition(tlsMemory.protect(offset: 0x1000, length: 4096, permissions: 0x5))
-        let tlsInterpreter = X86_64Interpreter(memory: tlsMemory)
-        try tlsInterpreter.reset(entryPoint: 0x1000)
-        try tlsInterpreter.setInitialFSBase(tlsResult.threadPointer)
-        let tlsExit = try tlsInterpreter.run(maxInstructions: 2)
-        precondition(tlsExit == .halted, "FS-relative TLS guest did not halt cleanly")
-        precondition(tlsInterpreter.registerValue(0) == 0x00434241,
-                     "FS-relative guest load did not read the initialized PT_TLS template")
-        print("Static ELF initial-thread TLS template, TCB, DTV and FS-relative execution passed")
 
         let memory = GuestMemory(size: 16 * 1024 * 1024)
         precondition(memory.writeByte(0xA5, offset: memory.size - 1))
