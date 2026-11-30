@@ -384,7 +384,7 @@ jobs:
         run: |
           set -euo pipefail
           clang++ -std=c++17 -Wall -Wextra -Werror -pthread -I iSteam -c iSteam/NativeGuestMemory.cpp -o "$RUNNER_TEMP/native-guest-memory.o"
-          swiftc -parse-as-library -swift-version 5 -import-objc-header iSteam/NativeGuestMemory.h src/Runtime/GuestMemory.swift src/Runtime/LinuxSyscallDispatcher.swift scripts/tests/test_guest_memory_native_integration.swift "$RUNNER_TEMP/native-guest-memory.o" -Xlinker -lc++ -o "$RUNNER_TEMP/test-guest-memory-native-integration"
+          swiftc -parse-as-library -swift-version 5 -import-objc-header iSteam/NativeGuestMemory.h src/Runtime/GuestMemory.swift src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift scripts/tests/test_guest_memory_native_integration.swift "$RUNNER_TEMP/native-guest-memory.o" -Xlinker -lc++ -o "$RUNNER_TEMP/test-guest-memory-native-integration"
           "$RUNNER_TEMP/test-guest-memory-native-integration"
 
       - name: Compile and run Swift runtime tests
@@ -399,17 +399,17 @@ jobs:
           "$RUNNER_TEMP/test-qemu-command-builder"
           swiftc -parse-as-library -swift-version 5 src/Runtime/WindowsPEImage.swift src/Runtime/GuestProcess.swift scripts/tests/test_windows_pe_image.swift -o "$RUNNER_TEMP/test-windows-pe"
           "$RUNNER_TEMP/test-windows-pe"
-          swiftc -parse-as-library -swift-version 5 src/Runtime/ELF64Loader.swift src/Runtime/X86_64ALU.swift src/Runtime/LinuxProcessStackBuilder.swift src/Runtime/LinuxSyscallDispatcher.swift src/Runtime/X86_64Interpreter.swift scripts/tests/test_static_elf_execution.swift -o "$RUNNER_TEMP/test-static-elf"
+          swiftc -parse-as-library -swift-version 5 src/Runtime/ELF64Loader.swift src/Runtime/X86_64ALU.swift src/Runtime/LinuxProcessStackBuilder.swift src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift src/Runtime/X86_64Interpreter.swift scripts/tests/test_static_elf_execution.swift -o "$RUNNER_TEMP/test-static-elf"
           "$RUNNER_TEMP/test-static-elf"
           swiftc -parse-as-library -swift-version 5 src/Core/EmulationLog.swift scripts/tests/test_emulation_log_observer.swift -o "$RUNNER_TEMP/test-emulation-log-observer"
           "$RUNNER_TEMP/test-emulation-log-observer"
           swiftc -parse-as-library -swift-version 5 src/Runtime/X86_64AOTTranslator.swift scripts/tests/test_kenran_buto_aot_translator.swift -o "$RUNNER_TEMP/test-kenran-buto-aot"
           "$RUNNER_TEMP/test-kenran-buto-aot"
-          swiftc -parse-as-library -swift-version 5 src/Runtime/X86_64ALU.swift src/Runtime/LinuxSyscallDispatcher.swift src/Runtime/X86_64Interpreter.swift scripts/tests/test_x86_64_interpreter.swift -o "$RUNNER_TEMP/test-x86-interpreter"
+          swiftc -parse-as-library -swift-version 5 src/Runtime/X86_64ALU.swift src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift src/Runtime/X86_64Interpreter.swift scripts/tests/test_x86_64_interpreter.swift -o "$RUNNER_TEMP/test-x86-interpreter"
           "$RUNNER_TEMP/test-x86-interpreter"
           swiftc -parse-as-library -swift-version 5 src/Runtime/LinuxProcessStackBuilder.swift scripts/tests/test_linux_process_stack.swift -o "$RUNNER_TEMP/test-linux-stack"
           "$RUNNER_TEMP/test-linux-stack"
-          swiftc -parse-as-library -swift-version 5 src/Runtime/LinuxSyscallDispatcher.swift scripts/tests/test_linux_syscall_dispatcher.swift -o "$RUNNER_TEMP/test-linux-syscalls"
+          swiftc -parse-as-library -swift-version 5 src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift scripts/tests/test_linux_syscall_dispatcher.swift -o "$RUNNER_TEMP/test-linux-syscalls"
           "$RUNNER_TEMP/test-linux-syscalls"
           swiftc -parse-as-library -swift-version 5 src/Runtime/ExecutionBackendRouter.swift scripts/tests/test_execution_backend_router.swift -o "$RUNNER_TEMP/test-backend-router"
           "$RUNNER_TEMP/test-backend-router"
