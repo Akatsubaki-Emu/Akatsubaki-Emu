@@ -311,6 +311,12 @@ def xcode_derived_data_qemu_source_object_inventory(
             continue
 
         derived_relative = derived_resolved.relative_to(root).as_posix()
+        if derived_resolved.name == "UTMBuild-derived-data":
+            xcode_build_mode = "JIT"
+        elif derived_resolved.name == "UTMBuildTCI-derived-data":
+            xcode_build_mode = "TCI"
+        else:
+            continue
         derived_data_paths.append(derived_relative)
 
         for dependency_file in sorted(intermediates.rglob("*.d")):
@@ -428,6 +434,7 @@ def xcode_derived_data_qemu_source_object_inventory(
                 "object_size": object_resolved.stat().st_size,
                 "object_sha256": sha256_file(object_resolved),
                 "xcode_derived_data": derived_relative,
+                "xcode_build_mode": xcode_build_mode,
                 "dependency_file": dependency_relative,
             })
 
@@ -626,8 +633,14 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     spdx_counts = Counter({key: len(value) for key, value in spdx_files.items()})
     qemu_source_roots = qemu_source_root_inventory(utm_root)
     compile_database_paths, compiled_sources = compiled_source_object_inventory(utm_root, qemu_source_roots)
-    xcode_archive_paths, xcode_dependency_file_paths, xcode_records = xcode_archive_qemu_source_object_inventory(
+    xcode_derived_data_paths, xcode_dependency_file_paths, xcode_records = xcode_derived_data_qemu_source_object_inventory(
         utm_root, qemu_source_roots
+    )
+    xcode_build_mode_source_counts = Counter(
+        item["xcode_build_mode"] for item in xcode_records
+    )
+    xcode_inventory_complete = all(
+        xcode_build_mode_source_counts.get(mode, 0) > 0 for mode in ("JIT", "TCI")
     )
     compiled_sources.extend(xcode_records)
     compiled_sources.sort(key=lambda item: (item["compile_database"], item["source_path"], item["object_path"] or ""))
@@ -637,7 +650,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     qemu_xcode_license_counts = Counter(item["effective_license"] or "UNMAPPED" for item in xcode_records)
     # Meson databases can contain unbuilt targets and PHONY entries. Count a source
     # as compiled only when its object file is present in the completed build tree.
-    # Xcode archive records are emitted only when both the object and source exist.
+    # Xcode DerivedData records are emitted only when both the object and source exist.
     # as compiled only when its object file is present in the completed build tree.
     compiled_objects = [item for item in compiled_sources if item["object_exists"]]
     compiled_source_object_unverified_count = len(compiled_sources) - len(compiled_objects)
@@ -685,10 +698,12 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "compile_database_count": len(compile_database_paths),
         "compile_database_paths": compile_database_paths,
         "compile_database_entry_count": len(compiled_sources) - len(xcode_records),
-        "xcode_archive_count": len(xcode_archive_paths),
-        "xcode_archive_paths": xcode_archive_paths,
-        "xcode_archive_dependency_file_count": len(xcode_dependency_file_paths),
-        "xcode_archive_dependency_file_paths": xcode_dependency_file_paths,
+        "xcode_derived_data_count": len(xcode_derived_data_paths),
+        "xcode_derived_data_paths": xcode_derived_data_paths,
+        "xcode_dependency_file_count": len(xcode_dependency_file_paths),
+        "xcode_dependency_file_paths": xcode_dependency_file_paths,
+        "xcode_build_mode_source_counts": dict(sorted(xcode_build_mode_source_counts.items())),
+        "xcode_inventory_complete": xcode_inventory_complete,
         "qemu_xcode_compiled_source_count": len(xcode_records),
         "qemu_xcode_compiled_gpl2_only_candidate_count": qemu_xcode_gpl2_only_count,
         "qemu_xcode_compiled_restricted_policy_path_count": qemu_xcode_restricted_policy_count,
@@ -721,11 +736,11 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     (output_dir / "compiled-source-object-inventory.json").write_text(
         json.dumps(compiled_sources, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    (output_dir / "xcode-archive-paths.txt").write_text(
-        "\n".join(xcode_archive_paths) + ("\n" if xcode_archive_paths else ""),
+    (output_dir / "xcode-derived-data-paths.txt").write_text(
+        "\n".join(xcode_derived_data_paths) + ("\n" if xcode_derived_data_paths else ""),
         encoding="utf-8",
     )
-    (output_dir / "xcode-archive-dependency-files.txt").write_text(
+    (output_dir / "xcode-derived-data-dependency-files.txt").write_text(
         "\n".join(xcode_dependency_file_paths) + ("\n" if xcode_dependency_file_paths else ""),
         encoding="utf-8",
     )
@@ -754,9 +769,11 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         f"- QEMU source roots discovered: {len(qemu_source_roots)}",
         f"- Meson compile databases discovered: {len(compile_database_paths)}",
         f"- Meson compile-database entries: {len(compiled_sources) - len(xcode_records)}",
-        f"- Xcode archives discovered: {len(xcode_archive_paths)}",
-        f"- Xcode archive dependency files discovered: {len(xcode_dependency_file_paths)}",
-        f"- QEMU source/object pairs verified from Xcode archives: {len(xcode_records)}",
+        f"- Xcode DerivedData trees discovered: {len(xcode_derived_data_paths)}",
+        f"- Xcode DerivedData dependency files discovered: {len(xcode_dependency_file_paths)}",
+        f"- QEMU source/object pairs verified from Xcode DerivedData trees: {len(xcode_records)}",
+        f"- Xcode source/object pairs by build mode: {dict(sorted(xcode_build_mode_source_counts.items()))}",
+        f"- Complete JIT and TCI Xcode inventory: {xcode_inventory_complete}",
         f"- QEMU Xcode GPL-2.0-only candidates: {qemu_xcode_gpl2_only_count}",
         f"- QEMU Xcode sources without SPDX or a root default: {qemu_xcode_unmapped_count}",
         f"- Entries with verified object files present: {len(compiled_objects)}",
@@ -801,7 +818,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     lines.append(f"- Entries with verified object files present: {len(compiled_objects)}")
     lines.append(f"- Entries without a verified object file: {compiled_source_object_unverified_count}")
     lines.append(
-        "- This combines Meson dependency compile databases with QEMU source/object records from Xcode archive dependency files; it is not the final linker closure and does not cover every Autotools/CMake target."
+        "- This combines Meson dependency compile databases with QEMU source/object records from Xcode DerivedData dependency files; it is not the final linker closure and does not cover every Autotools/CMake target."
     )
     gpl2_candidates = [item for item in compiled_objects if item["gpl2_only_candidate"]]
     if gpl2_candidates:
@@ -813,9 +830,9 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     else:
         lines.append("- No GPL-2.0-only SPDX candidates were found among Meson and Xcode entries with verified object files.")
     if not xcode_records:
-        lines.append("- No QEMU source/object pairs were captured from Xcode archives; QEMU core source licensing remains incomplete.")
+        lines.append("- No QEMU source/object pairs were captured from Xcode DerivedData trees; QEMU core source licensing remains incomplete.")
     else:
-        lines.append("- QEMU source/object pairs captured from Xcode archives: " + str(len(xcode_records)))
+        lines.append("- QEMU source/object pairs captured from Xcode DerivedData trees: " + str(len(xcode_records)))
         lines.append("- QEMU source license counts from Xcode objects: " + ", ".join(f"{key}={value}" for key, value in sorted(qemu_xcode_license_counts.items())))
     restricted_candidates = [item for item in compiled_objects if item["qemu_restricted_gpl2_policy_path"]]
 
