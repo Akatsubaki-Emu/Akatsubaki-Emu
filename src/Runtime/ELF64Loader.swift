@@ -49,7 +49,7 @@ final class ELF64Loader {
             case .memoryMappingFailed: return "ELF load-segment page permissions could not be installed."
             case .unsupportedMachine(let machine): return "Unsupported ELF machine type: \(machine)."
             case .unsupportedFileType(let type): return "Unsupported ELF file type: \(type). Only ET_EXEC and self-contained static ET_DYN images are supported."
-            case .unsupportedDynamicImage: return "Dynamic interpreters, dependencies, TLS and non-relative relocations are not supported."
+            case .unsupportedDynamicImage: return "Dynamic interpreters, dependencies, dynamic TLS and non-relative relocations are not supported."
             case .programHeadersNotMapped: return "The ELF program-header table is not mapped inside a loadable segment."
             }
         }
@@ -172,6 +172,7 @@ final class ELF64Loader {
         var pending: [(Segment, Int)] = []
         var rawLoadSegments: [LoadSegmentMapping] = []
         var dynamicSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64)?
+        var tlsSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64)?
         var total: UInt64 = 0
         var mappedProgramHeaderAddress: UInt64?
         var declaredProgramHeaderAddress: UInt64?
@@ -208,7 +209,30 @@ final class ELF64Loader {
                                   fileSize: fileSize, memorySize: memorySize)
                 continue
             }
-            if type == 3 || type == 7 {
+            if type == 7 {
+                let alignment = u64(data, base + 48) ?? 0
+                guard tlsSegment == nil,
+                      fileSize <= memorySize,
+                      fileOffset <= UInt64(data.count),
+                      fileSize <= UInt64(data.count) - fileOffset,
+                      fileSize <= 16 * 1024 * 1024,
+                      memorySize <= 16 * 1024 * 1024,
+                      virtualAddress <= UInt64.max - memorySize,
+                      alignment <= 16 * 1024 * 1024,
+                      alignment <= 1 || (
+                        alignment & (alignment - 1) == 0
+                        && virtualAddress % alignment == fileOffset % alignment
+                      ) else {
+                    throw LoadError.unsupportedDynamicImage
+                }
+                // PT_TLS is metadata: its template must already be covered by a
+                // PT_LOAD mapping. The guest libc, not the host loader, initializes
+                // the process/thread control block and sets FS through arch_prctl.
+                tlsSegment = (virtualAddress: virtualAddress, fileOffset: fileOffset,
+                              fileSize: fileSize, memorySize: memorySize)
+                continue
+            }
+            if type == 3 {
                 throw LoadError.unsupportedDynamicImage
             }
             guard type == 1 else { continue }
@@ -246,6 +270,22 @@ final class ELF64Loader {
             segments.append(segment)
             pending.append((segment, Int(fileOffset)))
             total += memorySize
+        }
+
+        if let tlsSegment {
+            let tlsIsMapped = rawLoadSegments.contains { segment in
+                guard tlsSegment.fileOffset >= segment.fileOffset,
+                      tlsSegment.virtualAddress >= segment.virtualAddress else { return false }
+                let fileDelta = tlsSegment.fileOffset - segment.fileOffset
+                let virtualDelta = tlsSegment.virtualAddress - segment.virtualAddress
+                guard fileDelta == virtualDelta,
+                      fileDelta <= segment.fileSize,
+                      tlsSegment.fileSize <= segment.fileSize - fileDelta,
+                      virtualDelta <= segment.memorySize,
+                      tlsSegment.memorySize <= segment.memorySize - virtualDelta else { return false }
+                return true
+            }
+            guard tlsIsMapped else { throw LoadError.unsupportedDynamicImage }
         }
 
         guard !segments.isEmpty else { throw LoadError.noLoadableSegments }
