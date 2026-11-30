@@ -16,6 +16,9 @@ on:
       - 'scripts/build_hybrid_xchg_smoke_elf.py'
       - 'scripts/build_hybrid_runtime_smoke_elf.py'
       - 'scripts/build_hybrid_stdin_smoke_elf.py'
+      - 'scripts/build_hybrid_fileio_smoke_elf.py'
+      - 'scripts/tests/test_hybrid_fileio_smoke_elf.py'
+      - 'scripts/tests/test_native_guest_machine_smoke.swift'
       - 'scripts/tests/test_hybrid_xchg_smoke_elf.py'
       - 'scripts/tests/test_hybrid_runtime_smoke_elf.py'
       - 'scripts/tests/test_hybrid_stdin_smoke_elf.py'
@@ -77,6 +80,7 @@ jobs:
             exit 1
           fi
           test -f src/Runtime/X86_64AOTTranslator.swift
+          test -f src/Runtime/LinuxGuestFileSystem.swift
           test -f src/Runtime/LinuxSyscallDispatcher.swift
           test -f src/Runtime/ELF64Loader.swift
 
@@ -111,7 +115,7 @@ jobs:
           set -euo pipefail
           swiftc -parse-as-library -swift-version 5 \
             src/Runtime/X86_64ALU.swift \
-            src/Runtime/LinuxSyscallDispatcher.swift \
+            src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \
             src/Runtime/X86_64Interpreter.swift \
             scripts/tests/test_x86_64_interpreter.swift \
             -o "$RUNNER_TEMP/akatsubaki-core-tests/interpreter-tests"
@@ -146,7 +150,7 @@ jobs:
             -o "$RUNNER_TEMP/akatsubaki-core-tests/elf-phdr-tests"
           "$RUNNER_TEMP/akatsubaki-core-tests/elf-phdr-tests"
           swiftc -parse-as-library -swift-version 5 \
-            src/Runtime/LinuxSyscallDispatcher.swift \
+            src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \
             scripts/tests/test_linux_syscall_dispatcher.swift \
             -o "$RUNNER_TEMP/akatsubaki-core-tests/linux-syscall-tests"
           "$RUNNER_TEMP/akatsubaki-core-tests/linux-syscall-tests"
@@ -170,7 +174,7 @@ jobs:
           swiftc -parse-as-library -swift-version 5 \
             -import-objc-header iSteam/NativeGuestMemory.h \
             src/Runtime/GuestMemory.swift \
-            src/Runtime/LinuxSyscallDispatcher.swift \
+            src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \
             scripts/tests/test_guest_memory_native_integration.swift \
             "$RUNNER_TEMP/akatsubaki-core-tests/native-guest-memory.o" \
             -Xlinker -lc++ \
@@ -184,6 +188,7 @@ jobs:
           python3 scripts/build_hybrid_xchg_smoke_elf.py "$RUNNER_TEMP/hybrid_xchg_smoke.elf"
           python3 scripts/build_hybrid_runtime_smoke_elf.py "$RUNNER_TEMP/hybrid_runtime_smoke.elf"
           python3 scripts/build_hybrid_stdin_smoke_elf.py "$RUNNER_TEMP/hybrid_stdin_smoke.elf"
+          python3 scripts/build_hybrid_fileio_smoke_elf.py "$RUNNER_TEMP/hybrid_fileio_smoke.elf"
 
       - name: Run static ELF loader and syscall execution tests
         shell: bash
@@ -193,7 +198,7 @@ jobs:
             src/Runtime/ELF64Loader.swift \
             src/Runtime/X86_64ALU.swift \
             src/Runtime/LinuxProcessStackBuilder.swift \
-            src/Runtime/LinuxSyscallDispatcher.swift \
+            src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \
             src/Runtime/X86_64Interpreter.swift \
             scripts/tests/test_static_elf_execution.swift \
             -o "$RUNNER_TEMP/akatsubaki-core-tests/static-elf-tests"
@@ -213,7 +218,7 @@ jobs:
             src/Runtime/GuestMachine.swift \
             src/Runtime/ELF64Loader.swift \
             src/Runtime/LinuxProcessStackBuilder.swift \
-            src/Runtime/LinuxSyscallDispatcher.swift \
+            src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \
             src/Runtime/X86_64ALU.swift \
             src/Runtime/X86_64Interpreter.swift \
             scripts/tests/test_native_guest_machine_smoke.swift \
@@ -221,7 +226,7 @@ jobs:
             "$RUNNER_TEMP/akatsubaki-core-tests/native-emulation.o" \
             -Xlinker -lc++ \
             -o "$RUNNER_TEMP/akatsubaki-core-tests/native-guest-machine-smoke"
-          "$RUNNER_TEMP/akatsubaki-core-tests/native-guest-machine-smoke" "$RUNNER_TEMP/hybrid_runtime_smoke.elf" "$RUNNER_TEMP/hybrid_stdin_smoke.elf"
+          "$RUNNER_TEMP/akatsubaki-core-tests/native-guest-machine-smoke" "$RUNNER_TEMP/hybrid_runtime_smoke.elf" "$RUNNER_TEMP/hybrid_stdin_smoke.elf" "$RUNNER_TEMP/hybrid_fileio_smoke.elf"
 
       - name: Run hybrid backend routing tests
         shell: bash
@@ -314,12 +319,18 @@ jobs:
           cp scripts/build_hybrid_stdin_smoke_elf.py "$DIST/build_hybrid_stdin_smoke_elf.py"
           cp scripts/tests/test_hybrid_stdin_smoke_elf.py "$DIST/test_hybrid_stdin_smoke_elf.py"
           shasum -a 256 "$DIST/hybrid_stdin_smoke.elf" > "$DIST/hybrid_stdin_smoke.elf.sha256"
+          cp "$RUNNER_TEMP/hybrid_fileio_smoke.elf" "$DIST/hybrid_fileio_smoke.elf"
+          cp scripts/build_hybrid_fileio_smoke_elf.py "$DIST/build_hybrid_fileio_smoke_elf.py"
+          cp scripts/tests/test_hybrid_fileio_smoke_elf.py "$DIST/test_hybrid_fileio_smoke_elf.py"
+          shasum -a 256 "$DIST/hybrid_fileio_smoke.elf" > "$DIST/hybrid_fileio_smoke.elf.sha256"
           echo "Smoke guest: hybrid_xchg_smoke.elf (static x86-64 Linux)" >> "$DIST/build-info.txt"
           echo "Smoke guest expected output: KENRAN_BUTO_XCHG_OK" >> "$DIST/build-info.txt"
           echo "Runtime smoke guest: hybrid_runtime_smoke.elf (uname/write/exit, RX+RW PT_LOAD)" >> "$DIST/build-info.txt"
           echo "Runtime smoke guest expected output: Linuxx86_64KENRAN_BUTO_RUNTIME_OK" >> "$DIST/build-info.txt"
           echo "Interactive stdin smoke guest: hybrid_stdin_smoke.elf (read(0), echo and exit)" >> "$DIST/build-info.txt"
           echo "Interactive input: type hello and press Send; expected output KENRAN_BUTO_STDIN_ECHO:hello and KENRAN_BUTO_STDIN_OK" >> "$DIST/build-info.txt"
+          echo "Sandbox file-I/O guest: hybrid_fileio_smoke.elf (openat create/write/readback)" >> "$DIST/build-info.txt"
+          echo "File-I/O expected output: KENRAN_BUTO_FILE_IO_OK; creates sample.txt in the imported game's sandbox" >> "$DIST/build-info.txt"
 
       - name: Validate core-only IPA
         shell: bash
@@ -362,7 +373,7 @@ jobs:
             full-system PC emulator and cannot boot Ubuntu/Windows or run general dynamic Linux
             applications. Sign the IPA with SideStore or another compatible signer before install.
 
-            The release assets include the three static ELF smoke guests, builders, tests,
+            The release assets include the four static ELF smoke guests, builders, tests,
             checksums, build information and Xcode build log.
 
             This uniquely tagged diagnostic prerelease does not replace the main/nightly
