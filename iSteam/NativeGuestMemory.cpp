@@ -236,18 +236,25 @@ bool copyReadLocked(ISteamGuestMemory *memory, uint64_t offset,
     return true;
 }
 
-Page *getOrAllocatePageLocked(ISteamGuestMemory *memory, uint64_t pageIndex) {
+Page *findBackingPageLocked(ISteamGuestMemory *memory, uint64_t pageIndex) {
     if (memory->usesDensePages) {
-        Page *page = memory->densePages[static_cast<size_t>(pageIndex)].get();
-        return page ? page : allocateDensePage(memory, pageIndex);
+        if (pageIndex >= memory->densePages.size()) return nullptr;
+        return memory->densePages[static_cast<size_t>(pageIndex)].get();
     }
-    auto found = memory->pages.find(pageIndex);
-    if (found == memory->pages.end()) {
-        auto page = std::unique_ptr<Page>(new (std::nothrow) Page{});
-        if (!page) return nullptr;
-        found = memory->pages.emplace(pageIndex, std::move(page)).first;
+    const auto found = memory->pages.find(pageIndex);
+    return found == memory->pages.end() ? nullptr : found->second.get();
+}
+
+Page *getOrAllocatePageLocked(ISteamGuestMemory *memory, uint64_t pageIndex) {
+    if (Page *page = findBackingPageLocked(memory, pageIndex)) return page;
+    if (memory->usesDensePages) return allocateDensePage(memory, pageIndex);
+    auto page = std::unique_ptr<Page>(new (std::nothrow) Page{});
+    if (!page) return nullptr;
+    try {
+        return memory->pages.emplace(pageIndex, std::move(page)).first->second.get();
+    } catch (...) {
+        return nullptr;
     }
-    return found->second.get();
 }
 }
 
@@ -417,18 +424,44 @@ bool isteam_guest_memory_write(ISteamGuestMemory *memory, uint64_t offset,
     try {
         std::lock_guard<std::mutex> guard(memory->mutex);
         if (!hasPermissionLocked(memory, offset, length, permissionWrite)) return false;
+
+        // Allocate every backing page before exposing any bytes. An allocation
+        // failure must not leave a partially-written cross-page guest buffer.
+        size_t prepared = 0;
+        while (prepared < length) {
+            const uint64_t address = offset + static_cast<uint64_t>(prepared);
+            const uint64_t pageIndex = address / pageSize;
+            const size_t pageOffset = static_cast<size_t>(address % pageSize);
+            const size_t amount = std::min(length - prepared, static_cast<size_t>(pageSize) - pageOffset);
+            if (!findBackingPageLocked(memory, pageIndex)) {
+                if (allocationFailurePoint()) return false;
+                if (!getOrAllocatePageLocked(memory, pageIndex)) return false;
+            }
+            prepared += amount;
+        }
+
         size_t completed = 0;
         while (completed < length) {
             const uint64_t address = offset + static_cast<uint64_t>(completed);
             const uint64_t pageIndex = address / pageSize;
             const size_t pageOffset = static_cast<size_t>(address % pageSize);
             const size_t amount = std::min(length - completed, static_cast<size_t>(pageSize) - pageOffset);
-            Page *page = getOrAllocatePageLocked(memory, pageIndex);
+            Page *page = findBackingPageLocked(memory, pageIndex);
             if (!page) return false;
             std::memcpy(page->bytes.data() + pageOffset, source + completed, amount);
             completed += amount;
         }
         return true;
+    } catch (...) { return false; }
+}
+
+bool isteam_guest_memory_can_write(const ISteamGuestMemory *memory, uint64_t offset,
+                                   size_t length) {
+    if (!memory || !validRange(memory, offset, static_cast<uint64_t>(length))) return false;
+    if (length == 0) return true;
+    try {
+        std::lock_guard<std::mutex> guard(memory->mutex);
+        return hasPermissionLocked(memory, offset, length, permissionWrite);
     } catch (...) { return false; }
 }
 
