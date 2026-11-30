@@ -27,8 +27,10 @@ class KenranButoWorkflowTriggerParityTests(unittest.TestCase):
         source = WORKFLOW.read_text(encoding="utf-8")
         push = paths_for(source, "push", "pull_request")
         pull_request = paths_for(source, "pull_request", "workflow_dispatch")
-        self.assertEqual(push, pull_request)
+        # YAML list ordering is irrelevant; require the same unique trigger scope.
+        self.assertEqual(sorted(push), sorted(pull_request))
         self.assertEqual(len(push), len(set(push)))
+        self.assertEqual(len(pull_request), len(set(pull_request)))
 
     def test_allocation_hot_path_regression_triggers_validation(self):
         source = WORKFLOW.read_text(encoding="utf-8")
