@@ -158,3 +158,91 @@ struct LinuxProcessStackBuilder {
         return Data((0..<16).map { _ in UInt8.random(in: 0...255, using: &generator) })
     }
 }
+
+
+/// A small static Linux guest used by the iOS first-run runtime self-test.
+/// It exercises uname, stdout writes and process exit through the real ELF path.
+enum LinuxRuntimeSmokeGuest {
+    static func makeELF() -> Data {
+        let entryPoint: UInt64 = 0x401000
+        let dataAddress: UInt32 = 0x402000
+        let marker = Array("KENRAN_BUTO_RUNTIME_OK\\n".utf8)
+        var image = [UInt8](repeating: 0, count: 0x2001)
+
+        func put16(_ value: UInt16, _ offset: Int) {
+            image[offset] = UInt8(truncatingIfNeeded: value)
+            image[offset + 1] = UInt8(truncatingIfNeeded: value >> 8)
+        }
+        func put32(_ value: UInt32, _ offset: Int) {
+            for index in 0..<4 {
+                image[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8))
+            }
+        }
+        func put64(_ value: UInt64, _ offset: Int) {
+            for index in 0..<8 {
+                image[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8))
+            }
+        }
+        func movImmediate(_ opcode: UInt8, _ value: UInt32) -> [UInt8] {
+            [opcode] + (0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
+        }
+
+        image.replaceSubrange(0..<16, with: [
+            0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0,
+            0, 0, 0, 0, 0, 0, 0, 0
+        ])
+        put16(2, 16)
+        put16(62, 18)
+        put32(1, 20)
+        put64(entryPoint, 24)
+        put64(64, 32)
+        put16(64, 52)
+        put16(56, 54)
+        put16(2, 56)
+
+        put32(1, 64)
+        put32(5, 68)
+        put64(0, 72)
+        put64(0x400000, 80)
+        put64(0x400000, 88)
+        put64(0x2000, 96)
+        put64(0x2000, 104)
+        put64(0x1000, 112)
+
+        put32(1, 120)
+        put32(6, 124)
+        put64(0x2000, 128)
+        put64(UInt64(dataAddress), 136)
+        put64(UInt64(dataAddress), 144)
+        put64(1, 152)
+        put64(0x1000, 160)
+        put64(0x1000, 168)
+
+        var code: [UInt8] = []
+        code += movImmediate(0xBF, dataAddress)
+        code += movImmediate(0xB8, 63)
+        code += [0x0F, 0x05]
+        for (address, length) in [(dataAddress, UInt32(5)),
+                                  (dataAddress + 4 * 65, UInt32(6))] {
+            code += movImmediate(0xB8, 1)
+            code += movImmediate(0xBF, 1)
+            code += movImmediate(0xBE, address)
+            code += movImmediate(0xBA, length)
+            code += [0x0F, 0x05]
+        }
+        let markerAddress = UInt32(entryPoint + 0x100)
+        code += movImmediate(0xB8, 1)
+        code += movImmediate(0xBF, 1)
+        code += movImmediate(0xBE, markerAddress)
+        code += movImmediate(0xBA, UInt32(marker.count))
+        code += [0x0F, 0x05]
+        code += movImmediate(0xB8, 60)
+        code += movImmediate(0xBF, 0)
+        code += [0x0F, 0x05]
+
+        precondition(code.count < 0x100 && marker.count < 0x100)
+        image.replaceSubrange(0x1000..<(0x1000 + code.count), with: code)
+        image.replaceSubrange(0x1100..<(0x1100 + marker.count), with: marker)
+        return Data(image)
+    }
+}
