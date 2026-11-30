@@ -268,6 +268,18 @@ final class GuestMemory {
         return true
     }
 
+    func canWrite(offset: UInt64, length: Int) -> Bool {
+        guard length >= 0, offset <= size,
+              UInt64(length) <= size - offset else { return false }
+        guard permissionsEnabled, length > 0 else { return true }
+        let first = offset / pageSize
+        let last = (offset + UInt64(length) - 1) / pageSize
+        return (first...last).allSatisfy { page in
+            guard let permissions = pagePermissions[page] else { return false }
+            return permissions & 0x2 == 0x2
+        }
+    }
+
     func write(_ data: Data, offset: UInt64) -> Bool {
         guard offset <= size, UInt64(data.count) <= size - offset else { return false }
         bytes.replaceSubrange(Int(offset)..<Int(offset) + data.count, with: data)
