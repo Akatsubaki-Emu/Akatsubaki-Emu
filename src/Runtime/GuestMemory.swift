@@ -231,6 +231,12 @@ final class GuestMemory {
         }
     }
 
+    func canWrite(offset: UInt64, length: Int) -> Bool {
+        guard let native, length >= 0, offset <= size,
+              UInt64(length) <= size - offset else { return false }
+        return isteam_guest_memory_can_write(native, offset, length)
+    }
+
     @discardableResult
     func zero(offset: UInt64, length: UInt64) -> Bool {
         guard let native else { return false }
