@@ -207,19 +207,20 @@ final class LinuxGuestFileSystem {
     /// Implements Linux pread64 without changing the descriptor's shared file offset.
     /// The descriptor lock spans the seek/read/restore transaction so concurrent
     /// guest syscalls cannot observe the temporary host offset.
-    func readAtIntoGuest(fd: UInt64, offset: UInt64, count: UInt64,
+    func readAtIntoGuest(fd: UInt64, offset: Int64, count: UInt64,
                          writeGuest: (Data) -> Bool) -> Int64 {
         lock.lock()
         defer { lock.unlock() }
         guard let descriptor = descriptors[fd] else { return -9 }
         guard descriptor.readable else { return -9 }
         guard !descriptor.isDirectory, let handle = descriptor.handle else { return -21 }
+        guard offset >= 0 else { return -22 }
         guard count <= 1_048_576, count <= UInt64(Int.max) else { return -22 }
         if count == 0 { return 0 }
 
         let originalOffset = handle.offsetInFile
         do {
-            try handle.seek(toOffset: offset)
+            try handle.seek(toOffset: UInt64(offset))
             let data = try handle.read(upToCount: Int(count)) ?? Data()
             guard data.isEmpty || writeGuest(data) else {
                 do { try handle.seek(toOffset: originalOffset) }
@@ -236,13 +237,14 @@ final class LinuxGuestFileSystem {
 
     /// Implements Linux pwrite64 while preserving the descriptor's shared offset.
     /// O_APPEND retains Linux's append behavior even when an explicit offset is supplied.
-    func writeAtFromGuest(fd: UInt64, offset: UInt64, count: UInt64,
+    func writeAtFromGuest(fd: UInt64, offset: Int64, count: UInt64,
                           readGuest: (Int) -> Data?) -> Int64 {
         lock.lock()
         defer { lock.unlock() }
         guard let descriptor = descriptors[fd] else { return -9 }
         guard descriptor.writable else { return -9 }
         guard !descriptor.isDirectory, let handle = descriptor.handle else { return -21 }
+        guard offset >= 0 else { return -22 }
         guard count <= 1_048_576, count <= UInt64(Int.max) else { return -22 }
         if count == 0 { return 0 }
         guard let data = readGuest(Int(count)), data.count == Int(count) else { return -14 }
@@ -250,7 +252,7 @@ final class LinuxGuestFileSystem {
         let originalOffset = handle.offsetInFile
         do {
             if descriptor.append { _ = try handle.seekToEnd() }
-            else { try handle.seek(toOffset: offset) }
+            else { try handle.seek(toOffset: UInt64(offset)) }
             try handle.write(contentsOf: data)
             try handle.seek(toOffset: originalOffset)
             return Int64(data.count)

@@ -74,6 +74,12 @@ struct LinuxFileIOTransactionTests {
                      "pread64 must not change the descriptor's shared file offset.")
         precondition(syscall(dispatcher, 17, UInt64(inputFD), preadDestination, 4, UInt64.max) == -22,
                      "pread64 must reject a negative signed file offset.")
+        precondition(syscall(dispatcher, 17, 999, preadDestination, 4, UInt64.max) == -9,
+                     "pread64 must report an invalid descriptor before a negative offset.")
+        precondition(syscall(dispatcher, 17, UInt64(inputFD), memory.size, 4, 0) == -14,
+                     "pread64 must reject an invalid guest destination.")
+        precondition(syscall(dispatcher, 8, UInt64(inputFD), 0, 1) == 0,
+                     "A failed pread64 must preserve the descriptor offset.")
 
         // Descriptor validation must win over an invalid guest buffer, including
         // zero-length operations.
@@ -138,6 +144,8 @@ struct LinuxFileIOTransactionTests {
                      "pwrite64 must preserve the descriptor's shared file offset.")
         precondition(syscall(dispatcher, 18, UInt64(outputFD), patchAddress, 2, UInt64.max) == -22,
                      "pwrite64 must reject a negative signed file offset.")
+        precondition(syscall(dispatcher, 18, 999, patchAddress, 2, UInt64.max) == -9,
+                     "pwrite64 must report an invalid descriptor before a negative offset.")
         precondition(syscall(dispatcher, 1, UInt64(outputFD), memory.size, 0) == 0,
                      "A zero-length write to a valid descriptor must succeed.")
         precondition(syscall(dispatcher, 3, UInt64(inputFD)) == 0)

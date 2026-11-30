@@ -271,15 +271,13 @@ final class LinuxSyscallDispatcher {
             }
             return .returned(UInt64(bitPattern: result))
         case 17:
-            guard Int64(bitPattern: arg3) >= 0 else { return .returned(errno(22)) }
-            let result = fileSystem.readAtIntoGuest(fd: arg0, offset: arg3, count: arg2) { bytes in
+            let result = fileSystem.readAtIntoGuest(fd: arg0, offset: Int64(bitPattern: arg3), count: arg2) { bytes in
                 self.memory.canWrite(offset: arg1, length: bytes.count)
                     && self.memory.write(bytes, offset: arg1)
             }
             return .returned(UInt64(bitPattern: result))
         case 18:
-            guard Int64(bitPattern: arg3) >= 0 else { return .returned(errno(22)) }
-            let result = fileSystem.writeAtFromGuest(fd: arg0, offset: arg3, count: arg2) { count in
+            let result = fileSystem.writeAtFromGuest(fd: arg0, offset: Int64(bitPattern: arg3), count: arg2) { count in
                 self.memory.read(offset: arg1, length: count)
             }
             return .returned(UInt64(bitPattern: result))
