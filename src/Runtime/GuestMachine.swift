@@ -269,6 +269,7 @@ final class GuestMachine {
                 try cpu.setInitialStackPointer(stack.stackPointer)
                 let programBreak = try Self.alignGuestAddress(image.maximumGuestAddress)
                 try cpu.configureLinuxProcess(programBreak: programBreak, stackBase: stack.stackBase)
+                if let interpreter = cpu as? X86_64Interpreter {
                     let guestDirectory = workingDirectory ?? url.deletingLastPathComponent()
                     try interpreter.configureLinuxFileSystem(
                         rootDirectory: guestDirectory,
