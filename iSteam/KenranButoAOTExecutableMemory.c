@@ -222,7 +222,8 @@ bool iSteamAOTExecutableMemoryAllocateDualMap(size_t size,
     *mapped_size = 0;
 #if TARGET_OS_IOS && !TARGET_OS_SIMULATOR && !TARGET_OS_MACCATALYST
     if (iSteamJITGetProtocolMode() != ISTEAM_JIT_PROTOCOL_STIKDEBUG ||
-        !iSteamJITHasGetTaskAllow() || !iSteamJITIsReady()) return false;
+        !iSteamJITHasGetTaskAllow()) return false;
+    if (!iSteamAOTExecutableMemoryIsPrepared() && !iSteamJITIsReady()) return false;
     char error[256] = {0};
     if (!ensure_txm_arena(error, sizeof(error))) return false;
     size_t page_size = aot_host_page_size();
@@ -273,7 +274,8 @@ bool iSteamAOTExecutableMemoryGetDualMapWriteOffset(int64_t *write_offset) {
     *write_offset = 0;
 #if TARGET_OS_IOS && !TARGET_OS_SIMULATOR && !TARGET_OS_MACCATALYST
     if (iSteamJITGetProtocolMode() != ISTEAM_JIT_PROTOCOL_STIKDEBUG ||
-        !iSteamJITHasGetTaskAllow() || !iSteamJITIsReady()) return false;
+        !iSteamJITHasGetTaskAllow()) return false;
+    if (!iSteamAOTExecutableMemoryIsPrepared() && !iSteamJITIsReady()) return false;
     char error[256] = {0};
     if (!ensure_txm_arena(error, sizeof(error))) return false;
     intptr_t difference = (intptr_t)sTXMWriteBase - (intptr_t)sTXMExecuteBase;
