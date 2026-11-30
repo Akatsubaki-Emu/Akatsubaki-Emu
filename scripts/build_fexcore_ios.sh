@@ -190,21 +190,51 @@ cp "$xxhash_header" "$xxhash_include/"
   printf '%s\n' '-Iinclude/third_party/External/xxhash'
 } > "$FEX_DIST_DIR/include_paths.txt"
 
-# Compile a consumer-side API probe against the packaged headers. This catches
-# missing generated headers and transitive include dependencies before upload.
+# Compile a consumer-side API probe against the packaged headers, then link it
+# against every shipped archive. The host owns DualMap::WriteOffset when
+# ENABLE_FEX_ALLOCATOR=OFF; mmap/munmap remain replaceable function pointers.
 probe="$FEX_BUILD_DIR/fexcore_ios_api_probe.cpp"
 cat > "$probe" <<'CPP'
+#include <sys/mman.h>
+#include <sys/types.h>
+
 #include <FEXCore/Config/Config.h>
 #include <FEXCore/Core/Context.h>
 #include <FEXCore/Core/HostFeatures.h>
 #include <FEXCore/Core/SignalDelegator.h>
 #include <FEXCore/Debug/InternalThreadState.h>
 #include <FEXCore/HLE/SyscallHandler.h>
+#include <FEXCore/Utils/AllocatorHooks.h>
+#include <FEXCore/Utils/DualMap.h>
 
-int main() {
+static void* ProbeMmap(void* Address, size_t Length, int Protection, int Flags, int FD, off_t Offset) {
+  return ::mmap(Address, Length, Protection, Flags, FD, Offset);
+}
+
+static int ProbeMunmap(void* Address, size_t Length) {
+  return ::munmap(Address, Length);
+}
+
+// The iOS host provides this definition and sets it to the TXM RX→RW offset
+// before creating a FEXCore context.
+namespace FEXCore::DualMap {
+int64_t WriteOffset = 0;
+}
+
+extern "C" __attribute__((visibility("default")))
+void AkatsubakiFEXCoreInstallProbeHooks() {
+  FEXCore::Allocator::mmap = &ProbeMmap;
+  FEXCore::Allocator::munmap = &ProbeMunmap;
+  FEXCore::DualMap::WriteOffset = 0;
+}
+
+// Exported but never called: force the consumer link to resolve the context
+// factory and its transitive static-library dependencies.
+extern "C" __attribute__((visibility("default")))
+void AkatsubakiFEXCoreLinkContextFactory() {
   FEXCore::HostFeatures Features{};
-  (void)Features;
-  return 0;
+  auto Context = FEXCore::Context::Context::CreateNewContext(Features);
+  (void)Context;
 }
 CPP
 SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
@@ -214,7 +244,17 @@ for relative in "${include_sources[@]}"; do
 done
 include_args+=(-I"$FEX_DIST_DIR/include/third_party/External/xxhash")
 xcrun --sdk iphoneos clang++ -target arm64-apple-ios16.0 -isysroot "$SDK_PATH" \
-  -std=c++20 -fno-exceptions "${include_args[@]}" -fsyntax-only "$probe"
+  -std=c++20 -fno-exceptions -fno-rtti "${include_args[@]}" -fsyntax-only "$probe"
+
+link_probe="$FEX_BUILD_DIR/fexcore_ios_link_probe.dylib"
+xcrun --sdk iphoneos clang++ -target arm64-apple-ios16.0 -isysroot "$SDK_PATH" \
+  -std=c++20 -fno-exceptions -fno-rtti -dynamiclib "${include_args[@]}" \
+  "$probe" "${libraries[@]}" -Wl,-undefined,error \
+  -Wl,-install_name,@rpath/libfexcore-ios-link-probe.dylib -o "$link_probe"
+[[ -s "$link_probe" ]] || fail "FEXCore consumer link probe was not produced."
+xcrun lipo -info "$link_probe" | grep -q arm64 || fail "FEXCore consumer link probe is not arm64."
+xcrun vtool -show-build "$link_probe" 2>/dev/null | grep -q 'platform IOS' \
+  || fail "FEXCore consumer link probe does not target physical iOS.";
 
 cp "$FEX_SOURCE_DIR/LICENSE" "$FEX_DIST_DIR/licenses/FEX-MIT-LICENSE.txt"
 cp "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" "$FEX_DIST_DIR/licenses/LICENSE-MADEIRA.md"
@@ -239,7 +279,7 @@ done < <(find "$FEX_SOURCE_DIR" -name .git -prune -o -type f \
   printf 'Xcode: %s\n' "$XCODE_VERSION"
   printf 'CMake: %s\n' "$(cmake --version | head -n 1)"
   printf 'Ninja: %s\n' "$(ninja --version)"
-  printf 'Status: STATIC LIBRARY BUILD ONLY; NOT LINKED INTO AKATSUBAKI EMU\n'
+  printf 'Status: STATIC LIBRARY BUILD ONLY; CONSUMER LINK PROBE PASSED; NOT LINKED INTO AKATSUBAKI EMU\n'
   printf '\nSHA-256:\n'
   shasum -a 256 "${libraries[@]}"
 } > "$FEX_DIST_DIR/manifest.txt"
