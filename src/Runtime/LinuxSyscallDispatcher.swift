@@ -910,10 +910,8 @@ final class LinuxSyscallDispatcher {
     }
 
     /// Maps a readable guest file as a private, zero-filled Linux mapping.
-    /// Shared/file-writeback mappings and destructive MAP_FIXED replacement remain unsupported.
-    /// Maps a readable guest file as a private, zero-filled Linux mapping.
-    /// MAP_DENYWRITE and MAP_EXECUTABLE are legacy hints; MAP_FIXED replacement
-    /// is supported, while shared/file-writeback mappings remain unsupported.
+    /// MAP_DENYWRITE and MAP_EXECUTABLE are legacy hints; shared/file-writeback
+    /// mappings remain unsupported. MAP_FIXED replacement is supported.
     private func mapFilePrivate(address requested: UInt64, length: UInt64,
                                 protection: UInt64, flags: UInt64,
                                 descriptor: UInt64, fileOffset: UInt64) -> UInt64 {
@@ -947,6 +945,16 @@ final class LinuxSyscallDispatcher {
         let (end, endOverflow) = address.addingReportingOverflow(size)
         guard !endOverflow, address >= programBreak, end <= limit, end <= memory.size else {
             return errno(12)
+        }
+
+        // Validate the descriptor and file type before MAP_FIXED can discard
+        // an existing guest mapping. A zero-length positional read checks the
+        // descriptor without moving its shared offset or touching guest memory.
+        let descriptorPreflight = fileSystem.readAtIntoGuest(
+            fd: descriptor, offset: Int64(fileOffset), count: 0
+        ) { _ in false }
+        guard descriptorPreflight >= 0 else {
+            return UInt64(bitPattern: descriptorPreflight)
         }
 
         // Allocate the range-index update before changing native mappings.
