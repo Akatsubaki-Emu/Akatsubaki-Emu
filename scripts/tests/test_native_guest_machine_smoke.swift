@@ -101,12 +101,13 @@ struct NativeGuestMachineSmoke {
     }
 
     static func main() throws {
-        guard CommandLine.arguments.count == 3 else {
+        guard CommandLine.arguments.count == 4 else {
             throw NSError(domain: "NativeGuestMachineSmoke", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Expected runtime and stdin smoke ELF paths."])
+                          userInfo: [NSLocalizedDescriptionKey: "Expected runtime, stdin and file-I/O smoke ELF paths."])
         }
         let guestURL = URL(fileURLWithPath: CommandLine.arguments[1])
         let stdinGuestURL = URL(fileURLWithPath: CommandLine.arguments[2])
+        let fileIOGuestURL = URL(fileURLWithPath: CommandLine.arguments[3])
         let capture = LogCapture()
         let observer = NotificationCenter.default.addObserver(
             forName: .emulationLogDidWrite,
@@ -342,6 +343,63 @@ struct NativeGuestMachineSmoke {
         pauseMachine.stop()
         precondition(pauseMachine.memory.allocatedPageCount == 0,
                      "GuestMachine.stop did not release pages after pause/resume")
+
+        let fileSystemRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kenran-fileio-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: fileSystemRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: fileSystemRoot) }
+        let fixtureURL = fileSystemRoot.appendingPathComponent("sample.txt")
+        try Data("KENRAN_BUTO_FILE_IO_OK\\n".utf8).write(to: fixtureURL)
+
+        let fileSystemProbe = LinuxGuestFileSystem()
+        try fileSystemProbe.configure(rootDirectory: fileSystemRoot, workingDirectory: fileSystemRoot)
+        let atCurrentWorkingDirectory = UInt64(bitPattern: Int64(-100))
+        let openedFixture = fileSystemProbe.openAt(
+            directoryDescriptor: atCurrentWorkingDirectory,
+            path: "/sample.txt",
+            flags: 0,
+            mode: 0
+        )
+        precondition(openedFixture >= 3, "Guest filesystem could not open a file inside its root")
+        precondition(fileSystemProbe.close(fd: UInt64(openedFixture)) == 0,
+                     "Guest filesystem could not close an opened file")
+        precondition(fileSystemProbe.openAt(
+            directoryDescriptor: atCurrentWorkingDirectory,
+            path: "../outside.txt",
+            flags: 0,
+            mode: 0
+        ) == -13, "Guest filesystem allowed parent-directory traversal")
+        let outsideURL = fileSystemRoot.deletingLastPathComponent().appendingPathComponent("outside.txt")
+        try Data("outside".utf8).write(to: outsideURL)
+        try FileManager.default.createSymbolicLink(atPath: fileSystemRoot.appendingPathComponent("escape").path,
+                                                   withDestinationPath: outsideURL.path)
+        precondition(fileSystemProbe.openAt(
+            directoryDescriptor: atCurrentWorkingDirectory,
+            path: "/escape",
+            flags: 0,
+            mode: 0
+        ) == -40, "Guest filesystem followed a symbolic link outside its root")
+        fileSystemProbe.reset()
+
+        let fileSystemMachine = GuestMachine(
+            configuration: configuration,
+            memorySize: UInt64(64 * 1024 * 1024)
+        )
+        precondition(fileSystemMachine.memory.isAvailable, "Native file-I/O GuestMemory initialization failed")
+        let fileSystemImage = try fileSystemMachine.loadELFImage(
+            at: fileIOGuestURL,
+            workingDirectory: fileSystemRoot
+        )
+        precondition(fileSystemImage.entryPoint == 0x401000, "Unexpected file-I/O smoke entry point")
+        let fileSystemExit = try runToExit(fileSystemMachine)
+        precondition(fileSystemExit == .exited(0), "Guest file-I/O smoke did not exit with status 0")
+        try capture.waitForMarker("KENRAN_BUTO_FILE_IO_OK", timeout: 5)
+        precondition(capture.guestStdout().contains("KENRAN_BUTO_FILE_IO_OK\\n"),
+                     "Guest openat/read/write path did not return the sandboxed file contents")
+        fileSystemMachine.stop()
+        precondition(fileSystemMachine.memory.allocatedPageCount == 0,
+                     "Guest file-I/O stop did not release native guest pages")
+        print("C-backed GuestMachine opened, read and closed a sandboxed guest file; traversal and symlink escapes were rejected")
         print("C-backed GuestMachine paused and resumed blocked read(0) without delivering EINTR")
         print("C-backed GuestMachine loaded, ran twice, captured stdout and released guest pages")
     }

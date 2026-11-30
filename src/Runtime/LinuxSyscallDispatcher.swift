@@ -9,6 +9,7 @@ final class LinuxSyscallDispatcher {
 
     private let memory: GuestMemory
     private let log: EmulationLog
+    private let fileSystem: LinuxGuestFileSystem
     private var initialProgramBreak: UInt64 = 0
     private var programBreak: UInt64 = 0
     private var mmapCursor: UInt64 = 0
@@ -26,6 +27,7 @@ final class LinuxSyscallDispatcher {
     init(memory: GuestMemory, log: EmulationLog = .shared) {
         self.memory = memory
         self.log = log
+        self.fileSystem = LinuxGuestFileSystem()
     }
 
     func configure(programBreak: UInt64, stackBase: UInt64) throws {
@@ -44,6 +46,7 @@ final class LinuxSyscallDispatcher {
         mmapCursor = preferred < stackBase ? preferred : minimumCursor
         mappedRanges.removeAll(keepingCapacity: true)
         closedStandardDescriptorMask = 0
+        fileSystem.reset()
         resetStandardInputState()
     }
 
@@ -59,12 +62,21 @@ final class LinuxSyscallDispatcher {
         programBreak = initialProgramBreak
         mappedRanges.removeAll(keepingCapacity: true)
         closedStandardDescriptorMask = 0
+        fileSystem.reset()
         resetStandardInputState()
         let (rawCursor, overflow) = initialProgramBreak.addingReportingOverflow(0x10000)
         let minimumCursor = overflow ? UInt64.max : Self.alignUp(rawCursor)
         minimumMmapCursor = minimumCursor
         let preferred = max(minimumCursor, 0x10000000)
         mmapCursor = preferred < stackBase ? preferred : minimumCursor
+    }
+
+    func configureFileSystem(rootDirectory: URL, workingDirectory: URL) throws {
+        try fileSystem.configure(rootDirectory: rootDirectory, workingDirectory: workingDirectory)
+    }
+
+    func resetFileSystem() {
+        fileSystem.reset()
     }
 
     private func resetStandardInputState() {
@@ -175,29 +187,50 @@ final class LinuxSyscallDispatcher {
                   arg3: UInt64, arg4: UInt64, arg5: UInt64) -> Outcome? {
         switch number {
         case 0:
-            guard arg0 == 0, !isStandardDescriptorClosed(arg0) else { return .returned(errno(9)) }
-            return readStandardInput(address: arg1, requested: arg2)
+            if arg0 == 0 {
+                guard !isStandardDescriptorClosed(arg0) else { return .returned(errno(9)) }
+                return readStandardInput(address: arg1, requested: arg2)
+            }
+            guard arg0 > 2, arg2 <= 1_048_576, arg2 <= UInt64(Int.max) else {
+                return .returned(errno(arg0 <= 2 ? 9 : 22))
+            }
+            let (result, bytes) = fileSystem.read(fd: arg0, count: Int(arg2))
+            guard result >= 0 else { return .returned(UInt64(bitPattern: result)) }
+            if result > 0 && !memory.write(bytes, offset: arg1) { return .returned(errno(14)) }
+            return .returned(UInt64(result))
         case 1:
             let descriptor = arg0
             let address = arg1
             let requested = arg2
-            guard descriptor == 1 || descriptor == 2 else { return .returned(errno(9)) }
-            guard !isStandardDescriptorClosed(descriptor) else { return .returned(errno(9)) }
-            if requested == 0 { return .returned(0) }
-            guard requested <= 1_048_576, requested <= UInt64(Int.max),
-                  let bytes = memory.read(offset: address, length: Int(requested)) else {
-                return .returned(errno(14))
+            if descriptor == 1 || descriptor == 2 {
+                guard !isStandardDescriptorClosed(descriptor) else { return .returned(errno(9)) }
+                if requested == 0 { return .returned(0) }
+                guard requested <= 1_048_576, requested <= UInt64(Int.max),
+                      let bytes = memory.read(offset: address, length: Int(requested)) else {
+                    return .returned(errno(14))
+                }
+                logGuestOutput(bytes, descriptor: descriptor)
+                return .returned(requested)
             }
-            logGuestOutput(bytes, descriptor: descriptor)
-            return .returned(requested)
+            guard descriptor > 2, requested <= 1_048_576, requested <= UInt64(Int.max),
+                  let bytes = memory.read(offset: address, length: Int(requested)) else {
+                return .returned(errno(descriptor <= 2 ? 9 : 14))
+            }
+            let result = fileSystem.write(fd: descriptor, data: bytes)
+            return .returned(UInt64(bitPattern: result))
         case 20:
             return .returned(writeVector(descriptor: arg0, vectors: arg1, count: arg2))
         case 3:
-            guard arg0 <= 2 else { return .returned(errno(9)) }
+            if arg0 > 2 {
+                return .returned(UInt64(bitPattern: fileSystem.close(fd: arg0)))
+            }
             let bit = UInt8(1) << UInt8(arg0)
             guard closedStandardDescriptorMask & bit == 0 else { return .returned(errno(9)) }
             closedStandardDescriptorMask |= bit
             return .returned(0)
+        case 8:
+            let result = fileSystem.seek(fd: arg0, offset: Int64(bitPattern: arg1), whence: arg2)
+            return .returned(UInt64(bitPattern: result))
         case 9:
             guard arg4 == UInt64.max, arg5 == 0 else { return .returned(errno(22)) }
             return .returned(mapAnonymous(address: arg0, length: arg1, protection: arg2, flags: arg3))
@@ -213,6 +246,14 @@ final class LinuxSyscallDispatcher {
             return .returned(1)
         case 63:
             return .returned(writeUname(at: arg0))
+        case 79:
+            guard let path = fileSystem.currentWorkingDirectoryData() else { return .returned(errno(2)) }
+            guard arg1 >= UInt64(path.count) else { return .returned(errno(34)) }
+            guard memory.write(path, offset: arg0) else { return .returned(errno(14)) }
+            return .returned(arg0)
+        case 80:
+            guard let path = readCString(at: arg0) else { return .returned(errno(14)) }
+            return .returned(UInt64(bitPattern: fileSystem.changeDirectory(path)))
         case 96:
             return .returned(writeTimeval(at: arg0, timezone: arg1))
         case 102, 104, 107, 108:
@@ -230,6 +271,10 @@ final class LinuxSyscallDispatcher {
             return .returned(0)
         case 318:
             return .returned(getRandom(at: arg0, length: arg1, flags: arg2))
+        case 257:
+            guard let path = readCString(at: arg1) else { return .returned(errno(14)) }
+            let result = fileSystem.openAt(directoryDescriptor: arg0, path: path, flags: arg2, mode: arg3)
+            return .returned(UInt64(bitPattern: result))
         case 334:
             return .returned(errno(38))
         default:
@@ -237,6 +282,19 @@ final class LinuxSyscallDispatcher {
         }
     }
 
+
+    private func readCString(at address: UInt64, maximumLength: Int = 4096) -> String? {
+        guard address < memory.size else { return nil }
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(64)
+        for index in 0..<maximumLength {
+            let (cursor, overflow) = address.addingReportingOverflow(UInt64(index))
+            guard !overflow, let byte = memory.readByte(offset: cursor) else { return nil }
+            if byte == 0 { return String(bytes: bytes, encoding: .utf8) }
+            bytes.append(byte)
+        }
+        return nil
+    }
 
     private func isStandardDescriptorClosed(_ descriptor: UInt64) -> Bool {
         guard descriptor <= 2 else { return false }

@@ -232,7 +232,8 @@ final class GuestMachine {
     /// Loads an ELF64 image into guest memory and initializes the CPU at its
     /// entry point. Loading requires a compatible, real CPU backend to be installed.
     @discardableResult
-    func loadELFImage(at url: URL, arguments: [String] = [], environment: [String: String] = [:]) throws -> ELF64Loader.Image {
+    func loadELFImage(at url: URL, arguments: [String] = [], environment: [String: String] = [:],
+                      workingDirectory: URL? = nil) throws -> ELF64Loader.Image {
         guard memory.isAvailable else { throw GuestEngineError.memoryUnavailable }
         return try withExecutionLock {
             guard let cpu else {
@@ -267,6 +268,13 @@ final class GuestMachine {
                 try cpu.setInitialStackPointer(stack.stackPointer)
                 let programBreak = try Self.alignGuestAddress(image.maximumGuestAddress)
                 try cpu.configureLinuxProcess(programBreak: programBreak, stackBase: stack.stackBase)
+                if let interpreter = cpu as? X86_64Interpreter {
+                    let guestDirectory = workingDirectory ?? url.deletingLastPathComponent()
+                    try interpreter.configureLinuxFileSystem(
+                        rootDirectory: guestDirectory,
+                        workingDirectory: guestDirectory
+                    )
+                }
                 initialStackPointer = stack.stackPointer
                 initialProgramBreak = programBreak
                 initialStackBase = stack.stackBase
@@ -372,6 +380,7 @@ final class GuestMachine {
         requestStop()
         withExecutionLock {
             cpu?.requestStop()
+            (cpu as? X86_64Interpreter)?.resetLinuxFileSystem()
             memory.clear()
             hasLoadedImage = false
             loadedEntryPoint = nil

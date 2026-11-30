@@ -78,6 +78,14 @@ final class X86_64Interpreter: GuestCPUBackend {
         try syscallDispatcher.configure(programBreak: programBreak, stackBase: stackBase)
     }
 
+    func configureLinuxFileSystem(rootDirectory: URL, workingDirectory: URL) throws {
+        try syscallDispatcher.configureFileSystem(rootDirectory: rootDirectory, workingDirectory: workingDirectory)
+    }
+
+    func resetLinuxFileSystem() {
+        syscallDispatcher.resetFileSystem()
+    }
+
     func setInitialStackPointer(_ pointer: UInt64) throws {
         guard pointer & 0xF == 0, memory.size >= 8, pointer <= memory.size - 8 else {
             throw GuestEngineError.invalidState("The Linux initial stack pointer is outside guest memory or is not 16-byte aligned.")

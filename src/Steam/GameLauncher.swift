@@ -44,6 +44,7 @@ final class GameLauncher {
             }
             let accepted = LinuxELFRuntime.shared.launch(
                 executable: executable,
+                workingDirectory: workingDirectory,
                 arguments: arguments,
                 completion: completion
             )
@@ -112,6 +113,7 @@ final class LinuxELFRuntime {
     @discardableResult
     func launch(
         executable: URL,
+        workingDirectory: URL,
         arguments: [String],
         completion: ((Result<GuestCPUExit, Error>) -> Void)? = nil
     ) -> Bool {
@@ -162,7 +164,11 @@ final class LinuxELFRuntime {
             self.lock.unlock()
 
             do {
-                let image = try machine.loadELFImage(at: executable, arguments: arguments)
+                let image = try machine.loadELFImage(
+                    at: executable,
+                    arguments: arguments,
+                    workingDirectory: workingDirectory
+                )
                 EmulationLog.shared.write(
                     "Linux static ELF loaded at 0x" + String(image.entryPoint, radix: 16)
                 )
