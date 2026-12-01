@@ -297,9 +297,10 @@ final class X86_64Interpreter: GuestCPUBackend {
                     || opcode == 0xF7
                 let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x21, 0x23,
                     0x29, 0x2B, 0x31, 0x33, 0x39, 0x3B, 0x81, 0x83, 0x85].contains(opcode)
+                let wordUnaryOperation = [0xC1, 0xD1, 0xD3, 0xFF].contains(opcode)
                 let accumulatorMoffs = (0xA0...0xA3).contains(opcode)
                 guard opcode == 0x98 || opcode == 0x99 || opcode == 0x0F
-                        || byteOperation || wordOperation || wordALUOperation || accumulatorMoffs || stringOperation else {
+                        || byteOperation || wordOperation || wordALUOperation || wordUnaryOperation || accumulatorMoffs || stringOperation else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -741,19 +742,37 @@ final class X86_64Interpreter: GuestCPUBackend {
                 let group = (modrm >> 3) & 7
                 if group == 0 || group == 1 {
                     let width64 = rex & 0x08 != 0
-                    guard let source = readOperand(decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
-                    }
+                    let width16 = operandSizeOverride && !width64
                     let previousCarry = flags & X86_64ALU.carry
-                    let result = group == 0
-                        ? X86_64ALU.add(source, 1, width64: width64, flags: flags)
-                        : X86_64ALU.subtract(source, 1, width64: width64, flags: flags)
-                    flags = (result.flags & ~X86_64ALU.carry) | previousCarry
-                    guard writeOperand(result.value, to: decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
+                    if width16 {
+                        guard let source = readWordOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        let result = group == 0
+                            ? X86_64ALU.add16(source, 1, flags: flags)
+                            : X86_64ALU.subtract16(source, 1, flags: flags)
+                        flags = (result.flags & ~X86_64ALU.carry) | previousCarry
+                        guard writeWordOperand(UInt16(truncatingIfNeeded: result.value), to: decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                    } else {
+                        guard let source = readOperand(decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        let result = group == 0
+                            ? X86_64ALU.add(source, 1, width64: width64, flags: flags)
+                            : X86_64ALU.subtract(source, 1, width64: width64, flags: flags)
+                        flags = (result.flags & ~X86_64ALU.carry) | previousCarry
+                        guard writeOperand(result.value, to: decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
                     }
                 } else {
                     guard group == 2 || group == 4 || group == 6 else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    if operandSizeOverride && (rex & 0x08) == 0 {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
                     }
@@ -802,13 +821,25 @@ final class X86_64Interpreter: GuestCPUBackend {
                     count = UInt8(truncatingIfNeeded: registers[1])
                 }
                 let width64 = rex & 0x08 != 0
-                guard let source = readOperand(decoded.operand, width64: width64) else {
-                    return .memoryFault(address: operandAddress(decoded.operand))
-                }
-                let result = X86_64ALU.shift(source, count: count, kind: kind,
+                let width16 = operandSizeOverride && !width64
+                let result: X86_64ALU.Result
+                if width16 {
+                    guard let source = readWordOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    result = X86_64ALU.shift16(source, count: count, kind: kind, flags: flags)
+                } else {
+                    guard let source = readOperand(decoded.operand, width64: width64) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    result = X86_64ALU.shift(source, count: count, kind: kind,
                                              width64: width64, flags: flags)
+                }
                 flags = result.flags
-                guard writeOperand(result.value, to: decoded.operand, width64: width64) else {
+                let writeSucceeded = width16
+                    ? writeWordOperand(UInt16(truncatingIfNeeded: result.value), to: decoded.operand)
+                    : writeOperand(result.value, to: decoded.operand, width64: width64)
+                guard writeSucceeded else {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
             case 0xC6: // MOV r/m8, imm8
