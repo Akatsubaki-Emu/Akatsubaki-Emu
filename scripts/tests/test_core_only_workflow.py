@@ -118,6 +118,8 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
             "'scripts/build_hybrid_fileio_smoke_elf.py'",
             "'scripts/tests/test_hybrid_fileio_smoke_elf.py'",
             "'scripts/tests/test_native_guest_machine_smoke.swift'",
+            "'scripts/tests/test_linux_elf_runtime_initialization.py'",
+            "'scripts/tests/test_ios_jit_memory_contract.py'",
         ):
             self.assertIn(path, push_paths)
         self.assertNotIn("'scripts/tests/**'", push_paths)
