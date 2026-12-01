@@ -37,6 +37,7 @@ class LinuxELFRuntimeInitializationTests(unittest.TestCase):
         resume = runtime.split("func resume(completion:", 1)[1].split("func stop()", 1)[0]
         batches = runtime.split("private func executeNextBatch", 1)[1].split("private func completePause", 1)[0]
         pause_request = guest.split("func requestPause()", 1)[1].split("func pause()", 1)[0]
+        console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
 
         self.assertIn("machine.requestPause()", pause)
         self.assertIn("pendingPauseCompletion = completion", pause)
@@ -46,28 +47,36 @@ class LinuxELFRuntimeInitializationTests(unittest.TestCase):
         self.assertIn("self.executeNextBatch(machine: machine, token: token)", resume)
         self.assertIn("exit == .interrupted && machine.state == .paused", batches)
         self.assertIn("completePause(token: token, machine: machine)", batches)
-
-    def test_launch_setup_imports_static_elf_into_an_isolated_guest_root(self):
-        source = (ROOT / "iSteam" / "LaunchSetupViewController.swift").read_text(encoding="utf-8")
-
-        self.assertIn("Run Linux x86-64 ELF", source)
-        self.assertIn("selectingLinuxExecutable", source)
-        self.assertIn("ELFValidator.validate(url: sourceURL)", source)
-        self.assertIn('appendingPathComponent("LinuxGuests", isDirectory: true)', source)
-        self.assertIn("LinuxELFConsoleViewController(executableURL:", source)
-        self.assertIn("Dynamic linking, full Linux OS boot", source)
-
-    def test_static_elf_console_exposes_guest_io_pause_resume_and_stop(self):
-        source = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
-        console = source.split("final class LinuxELFConsoleViewController", 1)[1]
-
-        self.assertIn("LinuxELFRuntime.shared.sendStandardInput(bytes)", console)
         self.assertIn("LinuxELFRuntime.shared.pause", console)
         self.assertIn("LinuxELFRuntime.shared.resume", console)
-        self.assertIn("LinuxELFRuntime.shared.stop()", console)
-        self.assertIn("[guest stdout]", console)
-        self.assertIn("[guest stderr]", console)
-        self.assertIn("Static ELF64 x86-64 user-mode bring-up only", console)
+        self.assertIn("navigationItem.leftItemsSupplementBackButton = true", console)
+
+    def test_existing_game_library_is_the_single_linux_elf_import_path(self):
+        library = (ROOT / "iSteam" / "LibraryViewController.swift").read_text(encoding="utf-8")
+        launch_setup = (ROOT / "iSteam" / "LaunchSetupViewController.swift").read_text(encoding="utf-8")
+        console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
+        import_flow = library.split("func documentPicker(_ controller", 1)[1].split("private func showMessage", 1)[0]
+
+        self.assertIn("format == .linuxELF", import_flow)
+        self.assertIn("ELFValidator.validate(url: readableSource)", import_flow)
+        self.assertIn('appendingPathComponent("Games", isDirectory: true)', import_flow)
+        self.assertIn("GameStore.shared.add(entry)", import_flow)
+        self.assertIn("ConsoleViewController(game:", library)
+        self.assertNotIn("selectingLinuxExecutable", launch_setup)
+        self.assertNotIn("LinuxGuests", launch_setup)
+        self.assertNotIn("LinuxELFConsoleViewController", console)
+
+    def test_existing_game_console_scopes_pause_resume_to_linux_elf(self):
+        console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
+
+        self.assertIn("GuestProcessManager.shared.inspect(executable)", console)
+        self.assertIn("if case .success(.linuxELF)", console)
+        self.assertIn("supportsLinuxPause", console)
+        self.assertIn("LinuxELFRuntime.shared.pause", console)
+        self.assertIn("LinuxELFRuntime.shared.resume", console)
+        self.assertIn("game.launchArguments", console)
+        self.assertIn("GameStore.shared.recordLaunchAccepted(id: game.id)", console)
+        self.assertIn("navigationItem.leftItemsSupplementBackButton = true", console)
 
     def test_stop_requests_interruption_without_blocking_the_calling_thread(self):
         guest = (ROOT / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
