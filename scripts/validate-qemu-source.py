@@ -819,6 +819,14 @@ required = {
         "atomic_store(&cleanup_status, status);",
         "atomic_store(&shutdown_cause, cause);",
     ],
+    "scripts/tests/fake_qemu_runtime_tci.c": [
+        '__attribute__((visibility("default")))',
+        'const char isteam_qemu_tci_backend_marker[] = "standard-tci";',
+        "void qemu_init(int argc, char *argv[])",
+        "int qemu_main_loop(void)",
+        "void qemu_cleanup(int status)",
+        "void qemu_system_shutdown_request(int cause)",
+    ],
     "scripts/package-utm-qemu-runtime.sh": [
         " _?isteam_qemu_set_jit_callbacks$",
         "isteam_qemu_set_jit_callbacks",
@@ -1695,24 +1703,37 @@ else:
         failed = True
 
 
-# The no-JIT bridge test must use a fake library that truly lacks the JIT callback.
+# The bridge test uses separate fake libraries so the TCI fixture cannot
+# accidentally export any JIT callback, and the JIT fixture cannot advertise TCI.
 fake_qemu_runtime = Path("scripts/tests/fake_qemu_runtime.c").read_text(encoding="utf-8")
+fake_qemu_runtime_tci = Path("scripts/tests/fake_qemu_runtime_tci.c").read_text(encoding="utf-8")
 native_bridge_test = Path("scripts/tests/test_qemu_native_bridge.c").read_text(encoding="utf-8")
 validation_workflow = Path(".github/workflows/validate-repository.yml").read_text(encoding="utf-8")
 for token in (
-    "-DFAKE_QEMU_NO_JIT_CALLBACK",
+    'scripts/tests/fake_qemu_runtime.c -o "$RUNNER_TEMP/libfakeqemu-jit.so"',
+    'scripts/tests/fake_qemu_runtime_tci.c -o "$RUNNER_TEMP/libfakeqemu-tci.so"',
     'test-qemu-native-bridge" jit',
     'test-qemu-native-bridge" tci',
+    'test-qemu-native-bridge" tci-reject-jit',
     "libfakeqemu-jit.so",
     "libfakeqemu-tci.so",
 ):
     if token not in validation_workflow:
         print(f"repository validation workflow: missing JIT/TCI bridge test {token!r}", file=sys.stderr)
         failed = True
-if "#ifndef FAKE_QEMU_NO_JIT_CALLBACK" not in fake_qemu_runtime:
-    print("fake QEMU runtime: no-JIT fixture does not omit the callback export", file=sys.stderr)
+if "void isteam_qemu_set_jit_callbacks" not in fake_qemu_runtime:
+    print("fake QEMU JIT runtime: callback export is missing", file=sys.stderr)
     failed = True
-for token in ('assert(argc == 3);', 'strcmp(argv[1], "jit")', 'strcmp(argv[1], "tci")'):
+if "isteam_qemu_tci_backend_marker" in fake_qemu_runtime:
+    print("fake QEMU JIT runtime: must not export the TCI marker", file=sys.stderr)
+    failed = True
+if 'const char isteam_qemu_tci_backend_marker[] = "standard-tci";' not in fake_qemu_runtime_tci:
+    print("fake QEMU TCI runtime: standard-TCI marker export is missing", file=sys.stderr)
+    failed = True
+if "isteam_qemu_set_jit_callbacks" in fake_qemu_runtime_tci:
+    print("fake QEMU TCI runtime: must not export the JIT callback", file=sys.stderr)
+    failed = True
+for token in ('assert(argc == 3);', 'strcmp(argv[1], "jit")', 'strcmp(argv[1], "tci")', 'strcmp(argv[1], "tci-reject-jit")'):
     if token not in native_bridge_test:
         print(f"native QEMU bridge test: missing mode selection {token!r}", file=sys.stderr)
         failed = True
