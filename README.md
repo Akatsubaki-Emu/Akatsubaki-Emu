@@ -68,6 +68,7 @@ The long-term goal is to make guest software run locally on Apple devices. The t
 ## Help and documentation
 
 - [Official documentation](https://akatsubaki-emu.github.io/docs/)
+- [Ubuntu 24.04 x86-64 guest image](docs/UBUNTU_GUEST_IMAGE.md)
 - [Installation guide](https://akatsubaki-emu.github.io/docs/installation)
 - [Frequently used setup and troubleshooting information](https://akatsubaki-emu.github.io/docs/)
 - [Report a problem or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)

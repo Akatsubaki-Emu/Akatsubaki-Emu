@@ -1,61 +1,54 @@
 # Ubuntu 24.04 x86-64 guest image
 
-## What this package is
-
-This package is a reproducible Ubuntu 24.04 Server guest disk prepared for Akatsubaki Emu's x86-64 QEMU profile. The build script downloads the official Ubuntu amd64 cloud image, verifies its pinned SHA-256, expands it to an 8 GiB QCOW2 disk, creates a cloud-init seed disk, and boots the pair under host QEMU.
-
-The host smoke test uses the same Q35 machine, AHCI controller, two-disk arrangement, VirtIO GPU, USB keyboard/tablet, user-mode networking, QMP and private Unix-socket VNC arrangement intended for the application.
-
-**Important:** passing the host-QEMU image test does not prove that QEMU is packaged in Akatsubaki, that the QEMU runtime is distributable, or that Ubuntu has booted on a physical iPad. The QEMU runtime remains behind the explicit file-level and combined-work licence-review gate. Do not bypass that gate.
+This package is a **guest operating-system disk**, not an Akatsubaki Emu IPA and not a QEMU runtime. It provides a known-good Linux x86-64 boot target for the QEMU full-system path.
 
 ## Package contents
 
-| File | Purpose |
-|---|---|
-| `ubuntu-24.04-akatsubaki-x86_64.qcow2` | Primary boot disk; QCOW2 with 8 GiB virtual capacity |
-| `cloud-init-seed-cidata.img` | Small CIDATA VFAT disk containing first-boot cloud-init configuration |
-| `host-qemu-serial.log` | Serial output captured during the host-QEMU boot and shutdown test |
-| `disk-image-info.json` | QEMU image metadata |
-| `SHA256SUMS` | SHA-256 checksums for the package files |
-| `README.txt` | Short import notes included with the artifact |
+- `ubuntu-24.04-akatsubaki-x86_64.qcow2` — Ubuntu 24.04 Server amd64 system disk, resized to an 8 GiB virtual capacity.
+- `cloud-init-seed-cidata.img` — small VFAT `CIDATA` seed disk containing the first-boot cloud-init configuration.
+- `host-qemu-serial.log` — serial output captured during the host boot test.
+- `disk-image-info.json` and `SHA256SUMS` — image metadata and integrity checks.
 
-## Import into Akatsubaki Emu
+The base image is the official Ubuntu 24.04 Server amd64 cloud image, pinned by SHA-256 in `scripts/build_ubuntu_guest_image.sh`. The build does not install an emulator into Ubuntu; it prepares the guest disk and its first-boot configuration.
 
-1. Download and extract the guest-image artifact from the successful **Build Ubuntu x86-64 guest image** GitHub Actions run.
-2. Import `ubuntu-24.04-akatsubaki-x86_64.qcow2` as the primary guest disk.
-3. Import `cloud-init-seed-cidata.img` as a second disk and attach it as the secondary disk for the first boot. Keep the seed disk attached for first-boot cloud-init.
-4. Select the Ubuntu/Linux x86-64 profile and the Q35/AHCI disk topology.
-5. When the approved QEMU runtime is available in the app, use the standard TCG interpreter (TCI) no-JIT profile for the first physical-device boot. This profile does not require executable-memory JIT.
+## Import and launch in Akatsubaki Emu
 
-The image builder's host smoke test is not an iPad boot test. Until a QEMU-enabled IPA is produced, signed/installed and booted on the target iPad, treat the guest image as a prepared importable disk pair only.
+1. Open **Launch** and choose the **Linux x86-64** guest profile.
+2. Choose `ubuntu-24.04-akatsubaki-x86_64.qcow2` as the primary boot disk.
+3. Choose `cloud-init-seed-cidata.img` as the additional writable VM disk. Keep it attached for the first boot so cloud-init can find the `CIDATA` volume.
+4. Use the Q35 machine profile with the app's AHCI/IDE disk topology. Start with 1 GiB guest RAM and 2 vCPUs if the device's available-memory check permits it.
+5. Select **standard QEMU TCI (no-JIT)** when that runtime is available. The guest image itself does not require JIT.
 
-## Demo account and security
+The Launch Setup screen has separate controls for boot media and an additional writable VM disk. Do not select the seed image as the primary boot disk.
+
+## First-boot account
+
+The seed config creates the local account:
 
 - Username: `emu`
 - Initial password: `Akatsubaki-Emu-Guest`
-- The demo account has passwordless sudo for first-run bring-up.
-- Root SSH login and SSH password authentication are disabled.
-- Change the demo password and remove passwordless sudo before exposing the guest to an untrusted network.
-- The cloud-init seed disk is intended for the initial configuration. Preserve the guest disk and seed disk together when reproducing the first-boot setup.
+- Console: autologin on `tty1`
+- SSH password authentication: disabled
+- Root SSH login: disabled
 
-## Rebuild
+The demo account is configured with passwordless sudo to make first-boot bring-up easier. Change the password immediately and remove the `NOPASSWD:ALL` rule before exposing the guest to an untrusted network. The guest uses QEMU user-mode networking when that device is enabled; it is not bridged directly onto the host network.
 
-Run on a Linux host with QEMU, qemu-img, dosfstools, mtools, curl, Python 3 and standard core utilities installed:
+## What has been validated
 
-```sh
-bash scripts/build_ubuntu_guest_image.sh ./ubuntu-guest-image
-cd ./ubuntu-guest-image
-sha256sum --check SHA256SUMS
-qemu-img check ubuntu-24.04-akatsubaki-x86_64.qcow2
-```
+The **host QEMU** image-build workflow boots the exact primary/seed disk pair with the Q35/AHCI/IDE topology, waits for the cloud-init marker `KENRAN_BUTO_UBUNTU_BOOT_OK`, checks the QMP running state, completes a private Unix-socket VNC RFB handshake, requests ACPI power-down, waits for QEMU to exit, and runs `qemu-img check` on the disk.
 
-The script pins the official Ubuntu 24.04 Server amd64 cloud-image filename and SHA-256. It then verifies the cloud image, builds the seed disk, starts QEMU with the app's Q35/AHCI topology, waits for the cloud-init marker `KENRAN_BUTO_UBUNTU_BOOT_OK`, checks QMP and the private VNC RFB handshake, requests ACPI shutdown, and verifies the QCOW2 image again.
+A successful workflow run verifies the guest image and the host-QEMU boot topology. It does **not** prove that QEMU is packaged in Akatsubaki Emu, that the TCI backend boots this image, or that the guest has run on a **physical iPad**. The QEMU-free Core-Only IPA is a static-ELF diagnostic build and cannot boot this full operating system.
 
-The GitHub Actions workflow `build-ubuntu-guest-image.yml` performs this build on `ubuntu-24.04` and publishes the verified disk pair and logs as a 14-day artifact. The artifact is a guest disk package, not an IPA or an application release.
+## Runtime and licensing boundary
 
-## Verification boundary
+The QEMU standard TCI no-JIT route is the selected first full-system iOS target. The QEMU runtime is not included in the guest-image package. Its app-distribution path remains behind the **licence-review gate** pending a qualified file-level and combined-work licensing review. Do not treat a successful guest-image build, a host-QEMU boot, or a compiled QEMU archive as permission to distribute the combined app/runtime.
 
-- **Host image validation:** official source checksum, cloud-init seed construction, QEMU guest boot marker, QMP running-state response, private VNC handshake, ACPI shutdown and post-shutdown disk check.
-- **Not established by this workflow:** QEMU runtime licensing approval, iOS framework packaging, IPA signing/installation, physical iPad guest boot, VNC-to-Metal rendering, touch/keyboard/controller delivery, persistent-disk behavior across app relaunches, or physical-device shutdown/repeat-boot behavior.
+Until an approved QEMU runtime is bundled, this image can be used with a separately available compatible QEMU installation, but it cannot make the current QEMU-free iOS IPA boot a full Linux OS.
 
-Record those target-device results separately; do not promote the image or runtime to operational status based solely on the host-QEMU smoke test.
+## Integrity and source
+
+Run `sha256sum --check SHA256SUMS` in the artifact directory before importing the files. Keep the two disk images together and preserve the seed disk for first boot.
+
+Official source image and release checksums: [Ubuntu 24.04 cloud image releases](https://cloud-images.ubuntu.com/releases/releases/24.04/release/).
+
+The image is a bring-up target, not a hardened production server. Review the account, sudo, storage, and network settings before using it for anything beyond emulator testing.
