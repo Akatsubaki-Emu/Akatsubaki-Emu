@@ -1,5 +1,12 @@
 import Foundation
 
+struct LinuxAlternateSignalStackSnapshot {
+    let base: UInt64
+    let size: UInt64
+    let flags: UInt32
+    let activeDepth: Int
+}
+
 final class LinuxSyscallDispatcher {
     enum Outcome {
         case returned(UInt64)
@@ -40,6 +47,7 @@ final class LinuxSyscallDispatcher {
     private var pendingSleep: PendingSleep?
     private var signalActions: [UInt64: Data] = [:]
     private var blockedSignalMask: UInt64 = 0
+    private var alternateSignalStack = AlternateSignalStackState.disabled
     private var clearChildTIDAddress: UInt64 = 0
     private var robustListHeadAddress: UInt64 = 0
     private var robustListLength: UInt64 = 0
@@ -87,6 +95,7 @@ final class LinuxSyscallDispatcher {
         standardDescriptorNonBlockingMask = 0
         signalActions.removeAll(keepingCapacity: true)
         blockedSignalMask = 0
+        alternateSignalStack = .disabled
         clearChildTIDAddress = 0
         robustListHeadAddress = 0
         robustListLength = 0
@@ -487,6 +496,8 @@ final class LinuxSyscallDispatcher {
             return .returned(dispatchRTSigaction(signal: arg0, actionAddress: arg1, oldActionAddress: arg2, signalSetSize: arg3))
         case 14:
             return .returned(dispatchRTSigprocmask(how: arg0, setAddress: arg1, oldSetAddress: arg2, signalSetSize: arg3))
+        case 131:
+            return .returned(dispatchSigaltstack(stackAddress: arg0, oldStackAddress: arg1))
         case 127:
             return .returned(dispatchRTSigpending(setAddress: arg0, signalSetSize: arg1))
         case 24: // sched_yield: the diagnostic runtime currently schedules one guest thread.
@@ -1587,10 +1598,84 @@ final class LinuxSyscallDispatcher {
         return 0
     }
 
+    private func dispatchSigaltstack(stackAddress: UInt64, oldStackAddress: UInt64) -> UInt64 {
+        let newStack: (base: UInt64, size: UInt64, flags: UInt32)?
+        if stackAddress == 0 {
+            newStack = nil
+        } else {
+            guard let data = memory.read(offset: stackAddress, length: 24) else {
+                return errno(14)
+            }
+            let requestedFlags = readLittleEndianUInt32(data, at: 8)
+            if requestedFlags & 2 != 0 {
+                newStack = (0, 0, 2)
+            } else {
+                let normalizedFlags = requestedFlags & ~UInt32(1) // Linux accepts SS_ONSTACK as a no-op on input.
+                guard normalizedFlags & ~UInt32(0x8000_0000) == 0 else {
+                    return errno(22)
+                }
+                let size = readLittleEndianUInt64(data, at: 16)
+                guard size >= 2048 else { return errno(12) } // MINSIGSTKSZ
+                newStack = (readLittleEndianUInt64(data, at: 0), size, normalizedFlags)
+            }
+        }
+
+        if newStack != nil && alternateSignalStack.activeDepth > 0 &&
+            alternateSignalStack.autodisarmedPrevious == nil {
+            return errno(1)
+        }
+
+        if oldStackAddress != 0 {
+            let old = alternateSignalStack.reported
+            var data = Data(repeating: 0, count: 24)
+            writeLittleEndianUInt64(old.base, into: &data, at: 0)
+            writeLittleEndianUInt32(old.flags, into: &data, at: 8)
+            writeLittleEndianUInt64(old.size, into: &data, at: 16)
+            guard memory.canWrite(offset: oldStackAddress, length: data.count),
+                  memory.write(data, offset: oldStackAddress) else {
+                return errno(14)
+            }
+        }
+
+        if let newStack {
+            alternateSignalStack.replace(base: newStack.base, size: newStack.size, flags: newStack.flags)
+        }
+        return 0
+    }
+
     private func dispatchRTSigpending(setAddress: UInt64, signalSetSize: UInt64) -> UInt64 {
         guard signalSetSize == Self.kernelSignalSetSize else { return errno(22) }
         guard setAddress != 0, memory.writeUInt64(0, offset: setAddress) else { return errno(14) }
         return 0
+    }
+
+    private func readLittleEndianUInt32(_ data: Data, at offset: Int) -> UInt32 {
+        var value: UInt32 = 0
+        for index in 0..<4 {
+            value |= UInt32(data[offset + index]) << (index * 8)
+        }
+        return value
+    }
+
+    private func writeLittleEndianUInt32(_ value: UInt32, into data: inout Data, at offset: Int) {
+        for index in 0..<4 { data[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8)) }
+    }
+
+    func alternateSignalStackSnapshot() -> LinuxAlternateSignalStackSnapshot {
+        LinuxAlternateSignalStackSnapshot(
+            base: alternateSignalStack.base,
+            size: alternateSignalStack.size,
+            flags: alternateSignalStack.reported.flags,
+            activeDepth: alternateSignalStack.activeDepth
+        )
+    }
+
+    func beginAlternateSignalStackDelivery() {
+        alternateSignalStack.beginDelivery()
+    }
+
+    func endAlternateSignalStackDelivery() {
+        alternateSignalStack.endDelivery()
     }
 
     private func readLittleEndianUInt64(_ data: Data, at offset: Int) -> UInt64 {
