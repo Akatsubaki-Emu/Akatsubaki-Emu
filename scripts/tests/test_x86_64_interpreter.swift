@@ -3827,6 +3827,42 @@ struct InterpreterTests {
         let misalignedDqaExit = try misalignedDqaInterpreter.run(maxInstructions: 8)
         precondition(misalignedDqaExit == .unsupportedInstruction(address: 0x100A))
 
-        print("x86-64 interpreter register, SSE2 XMM moves/XOR, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        let (movd32Interpreter, movd32Exit) = try runProgram([
+            0x48, 0xB8, 0xFF, 0xFF, 0xFF, 0xFF, 0x78, 0x56, 0x34, 0x12,
+            0x66, 0x0F, 0x6E, 0xC0,
+            0x66, 0x48, 0x0F, 0x7E, 0xC0,
+            0xF4
+        ])
+        precondition(movd32Exit == .halted)
+        precondition(movd32Interpreter.registerValue(0) == 0x0000_0000_FFFF_FFFF)
+
+        let (movq64Interpreter, movq64Exit) = try runProgram([
+            0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0x66, 0x48, 0x0F, 0x6E, 0xC0,
+            0x66, 0x48, 0x0F, 0x7E, 0xC0,
+            0xF4
+        ])
+        precondition(movq64Exit == .halted)
+        precondition(movq64Interpreter.registerValue(0) == 0x1122_3344_5566_7788)
+
+        let (xmm8Interpreter, xmm8Exit) = try runProgram([
+            0xB8, 0x21, 0x43, 0x65, 0x87,
+            0x66, 0x44, 0x0F, 0x6E, 0xC0,
+            0x66, 0x44, 0x0F, 0x7E, 0xC0,
+            0xF4
+        ])
+        precondition(xmm8Exit == .halted)
+        precondition(xmm8Interpreter.registerValue(0) == 0x8765_4321)
+
+        let (unsupportedMovsdLoad, unsupportedMovsdLoadExit) = try runProgram([
+            0xF2, 0x0F, 0x10, 0xC0, 0xF4
+        ])
+        precondition(unsupportedMovsdLoadExit == .unsupportedInstruction(address: 0))
+        let (unsupportedMovsdStore, unsupportedMovsdStoreExit) = try runProgram([
+            0xF2, 0x0F, 0x11, 0xC0, 0xF4
+        ])
+        precondition(unsupportedMovsdStoreExit == .unsupportedInstruction(address: 0))
+
+        print("x86-64 interpreter register, SSE2 XMM moves/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }

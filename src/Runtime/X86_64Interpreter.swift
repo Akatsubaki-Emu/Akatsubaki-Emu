@@ -1353,7 +1353,8 @@ final class X86_64Interpreter: GuestCPUBackend {
                         (second >= 0x90 && second <= 0x9F) ||
                         second == 0x10 || second == 0x11 ||
                         second == 0x1F || second == 0x28 || second == 0x29 ||
-                        second == 0x57 || second == 0x6F || second == 0x7F ||
+                        second == 0x57 || second == 0x6E || second == 0x6F ||
+                        second == 0x7E || second == 0x7F ||
                         second == 0xA2 ||
                         second == 0xA4 || second == 0xA5 ||
                         second == 0xAC || second == 0xAD ||
@@ -1397,6 +1398,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
                     }
+                } else if repnePrefix && (second == 0x10 || second == 0x11) {
+                    // F2 selects scalar MOVSD, not the packed MOVUPS/MOVUPD forms.
+                    // Scalar MOVSD is not implemented yet, so stop at this instruction.
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
                 } else if !repeatPrefix &&
                     (second == 0x10 || second == 0x11 || second == 0x28 ||
                      second == 0x29 || second == 0x6F || second == 0x7F) {
@@ -1438,6 +1444,24 @@ final class X86_64Interpreter: GuestCPUBackend {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
                     xmmRegisters[decoded.reg] = xmmRegisters[decoded.reg].xor(source)
+                } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
+                    (second == 0x6E || second == 0x7E) {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    let width64 = rex & 0x08 != 0
+                    if second == 0x6E {
+                        guard let value = readOperand(decoded.operand, width64: width64) else {
+                            rip = instructionAddress
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        xmmRegisters[decoded.reg] = X86_64SIMD128(low: value, high: 0)
+                    } else {
+                        guard writeOperand(xmmRegisters[decoded.reg].low, to: decoded.operand, width64: width64) else {
+                            rip = instructionAddress
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                    }
                 } else if second == 0x05 {
                     // SYSCALL saves the post-instruction RIP and guest flags in RCX/R11.
                     registers[1] = rip
