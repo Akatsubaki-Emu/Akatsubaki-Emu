@@ -27,6 +27,32 @@ class LinuxELFRuntimeInitializationTests(unittest.TestCase):
         self.assertLess(prepared, stop_old_backend)
         self.assertLess(stop_old_backend, resume_new_backend)
 
+    def test_backend_replacement_is_blocked_after_guest_execution_starts(self):
+        source = (ROOT / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
+        install = source.split("func installCPUBackend", 1)[1].split(
+            "/// Loads an ELF64 image", 1
+        )[0]
+        load = source.split("func loadELFImage", 1)[1].split(
+            "/// Resets CPU registers", 1
+        )[0]
+        reset = source.split("func reset(entryPoint: UInt64) throws {", 1)[1].split(
+            "/// A caller can pause", 1
+        )[0]
+        run = source.split("func runBatch(maxInstructions:", 1)[1].split(
+            "func requestPause()", 1
+        )[0]
+        stop = source.split("func stop()", 1)[1].split(
+            "func resume()", 1
+        )[0]
+
+        self.assertIn("private var hasExecutedImage = false", source)
+        self.assertIn("guard !hasExecutedImage else", install)
+        self.assertIn("hasExecutedImage = false", load)
+        self.assertIn("hasExecutedImage = false", reset)
+        self.assertIn("hasExecutedImage = true", run)
+        self.assertLess(run.index("hasExecutedImage = true"), run.index("cpu.run("))
+        self.assertIn("hasExecutedImage = false", stop)
+
     def test_guest_machine_retains_typed_initialization_errors(self):
         source = (ROOT / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
 
