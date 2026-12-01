@@ -1,107 +1,186 @@
-# Akatsubaki Emu — 日本語ガイド
+# Akatsubaki Emu — 日本語 README
 
-> [English project README](README.md) · [香港繁體中文ガイド](README_HK.md) · [言語を自動選択する公式サイト](https://akatsubaki-emu.github.io/?region=auto)
+> [English](README.md) · [香港広東語](README_HK.md) · [公式サイト](https://akatsubaki-emu.github.io/?region=auto)
 
 [![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](https://spdx.org/licenses/GPL-2.0-only.html)
-[![Stars](https://img.shields.io/github/stars/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/stargazers)
-[![Forks](https://img.shields.io/github/forks/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/forks)
-[![Issues](https://img.shields.io/github/issues/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
-[![Contributors](https://img.shields.io/github/contributors/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/graphs/contributors)
-[![Last commit](https://img.shields.io/github/last-commit/Akatsubaki-Emu/Akatsubaki-Emu/main)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
-[![Monthly commits](https://img.shields.io/github/commit-activity/m/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
-[![Latest release](https://img.shields.io/github/v/release/Akatsubaki-Emu/Akatsubaki-Emu?display_name=tag)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
-[![Build & release](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://makeapullrequest.com)
+[![Build and release](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml)
+[![Core-only iOS build](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml/badge.svg)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml)
 
-[**GitHub**](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu) · [**Releases**](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases) · [**Nightly**](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly) · [**Main**](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main) · [**Documentation**](https://akatsubaki-emu.github.io/docs/)
+<div align="center">
+  <img src="screenshots/akatsubaki-emu_icon.png" width="140" alt="Akatsubaki Emu app icon">
+  <p><strong>Appleデバイス向けの実験的なゲストソフトウェア実行環境。</strong></p>
+</div>
 
-![Repository metrics overview](docs/metrics-overview.svg)
+このREADMEは、日本語でプロジェクトの目的、開発状況、入手方法、テスト方法を説明するものです。日本専用のアプリや機能を提供するという意味ではありません。Akatsubaki Emuは全地域で同じプロジェクトとして開発されています。
 
-<sub>動的バッジは GitHub リポジトリの統計を表示します。図は活動状況のスナップショットであり、互換性、性能、実機テスト範囲を示すものではありません。</sub>
+## プロジェクト概要
 
-このページでは、日本の利用者向けに Akatsubaki Emu のダウンロード、インストール、テスト、問題報告の手順を説明します。地域向けの案内であり、日本専用ビルドや日本での動作保証を意味するものではありません。
+**Akatsubaki Emu**は、iOS／iPadOSを主な対象として開発している実験的なエミュレーター・プロジェクトです。tvOSとvisionOSにも初期段階の開発ターゲットがあります。Appleデバイス上で別のプラットフォーム向けソフトウェアを実行することを長期目標とし、現在はx86-64ゲスト実行の基盤整備を優先しています。
 
-## 重要なお知らせ
-
-Akatsubaki Emu は開発中の実験的なソフトウェアです。不安定な動作、クラッシュ、データ消失が発生する可能性があります。重要なデータや唯一のコピーをテスト環境に置かないでください。利用・テストは自己責任で行ってください。
-
-**現時点で、Windows／Linux のゲームを完全に実行できる PC エミュレーターではありません。** IPA のダウンロード、署名、インストールが成功しても、ゲスト OS やゲームが起動するとは限りません。
+現時点では、一般的なPCエミュレーターとして利用できる段階ではありません。IPAのダウンロード、署名、インストールに成功しても、ゲストOS、アプリ、ゲームが実行できることを意味しません。
 
 ## 現在の開発状況
 
-- 主な対象は iOS／iPadOS です。tvOS と visionOS のターゲットも初期段階にあります。
-- ハイブリッド実行コア **Kenran Butō（絢爛舞踏）** を開発中です。限定的な x86-64 インタープリターと ARM64 AOT 変換の実装・検証が進められています。
-- 一部の静的 Linux x86-64 ELF テストプログラムはホスト側のテスト環境で実行できます。一般的な Linux アプリやデスクトップ環境が動作するという意味ではありません。
-- 完全な Windows 実行環境、Wine／Proton、動的リンク、3D GPU 変換、完全なゲスト入力・ネットワーク、ゲーム互換性は確認されていません。
-- QEMU／UTM によるフルシステム実行経路は、サードパーティのライセンス確認と配布承認の対象です。
-- 実機 iPhone／iPad でゲスト OS の起動が完了したことは、まだ確認されていません。
+<kbd>PARTIALLY VERIFIED</kbd> <sub>状況確認日：2026年12月1日</sub>
 
-機能の実装状況は、メイン README、リリース情報、テスト記録を確認してください。予定や試作段階の機能を完成済みとして扱わないでください。
+限定された静的x86-64 ELFプログラム向けに、ゲスト実行までつながる経路を開発しています。インタープリター、ゲストメモリ、ELFローダー、プロセス初期化、システムコール処理、テキストコンソールを連携させて検証しています。
 
+- **x86-64インタープリター：** 一部の整数命令、ビット操作命令、SSE2命令を実装・検証中です。未対応命令は引き続き追加が必要です。
+- **ARM64 AOT：** 条件を満たす一部のゲスト命令ブロックをネイティブARM64コードへ変換できます。対応範囲は限定的で、インタープリターが引き続きフォールバックを担当します。
+- **ゲストメモリとELFローダー：** アドレス空間、メモリ保護、プロセススタック、リソース解放を整備しています。
+- **Linux ABI：** 診断用のシステムコール、標準入出力、サンドボックス内のファイル操作を一部実装しています。完全なLinuxユーザー空間ではありません。
+- **テキストコンソール：** 基本的な出力、入力、一時停止、再開、停止の経路があります。デスクトップ環境を提供するものではありません。
 
+**実機iPadでゲストソフトウェアの起動に成功したことは、まだ確認されていません。** ホスト側テスト、シミュレーターでのテスト、ビルド成功、IPAのパッケージ作成は、実機での実行を証明するものではありません。
 
-## 機能と技術的な実装状況
+## Kenran Butō ハイブリッド実行アーキテクチャ
 
-- iOS アプリには実験的なゲームライブラリ、ファイル取り込み、VM／セッション設定、PE／ELF の読み取り専用メタデータ検査があります。
-- Kenran Butō は `GuestMachine`、`ELF64Loader`、Linux syscall subset、x86-64 interpreter、native C guest memory を使い、静的 x86-64 Linux ELF を限定的に実行します。
-- ARM64 AOT が変換する x86-64 命令は一部のみです。未対応命令は interpreter に戻ります。
-- 動的リンク、一般的な Linux ユーザーランド、Windows API／カーネル、Wine／Proton、Box64／FEXCore 実行環境、製品レベルの 3D GPU 変換、完全なゲスト入力・ネットワーク、任意ゲームの互換性は未確認です。
-- tvOS は Siri Remote 向け UI プレビューです。QEMU／UTM フルシステム経路は別途ライセンス審査・配布ゲートの対象で、実機 iOS のゲスト OS 起動はまだ確認されていません。
+**Kenran Butō（絢爛舞踏）**は、Akatsubaki Emu内部のゲスト実行アーキテクチャです。ゲストローダー、x86-64インタープリター、任意のARM64 AOT変換経路、Linux互換システムコール層を組み合わせています。
+
+```text
+ゲスト実行ファイルの読み込み
+          |
+          v
+ ELF形式の検証とロード
+          |
+          v
+ ゲストアドレス空間・スタック・プロセス状態
+          |
+          v
+ x86-64命令ディスパッチ
+       /          \
+      v            v
+ AOT変換       インタープリター
+      \            /
+       v          v
+ ゲストシステムコール／Runtime ABI
+              |
+              v
+ コンソール・入力・サンドボックスファイル
+```
+
+AOTは最適化手段であり、実行に必須ではありません。未対応命令や変換条件を満たさないブロックはインタープリターへフォールバックします。iOS向け診断経路は、利用できないJIT entitlementに依存しない設計を目指しています。
+
+## 対応範囲と制限
+
+| 項目 | 現在の状況 |
+| --- | --- |
+| 静的x86-64 Linux ELF | 限定的な実行経路を開発・検証中。実機iPadでの実行は未確認 |
+| 一般的なLinuxディストリビューション | 未対応。動的リンク、システムコール、プロセス動作が未完成 |
+| Windows PE実行ファイル | メタデータ検査などが中心。Windows実行環境は未実装 |
+| Wine／Proton | 動作するWindows Runtimeとしては未統合 |
+| QEMUフルシステム仮想マシン | 別系統の開発経路。配布には第三者ライセンスと依存関係の審査が必要 |
+| FEXCore | iOS ARM64 SDKをビルド済みだが、アプリ内の実行バックエンドとしては未統合 |
+| Box64 | ブリッジは存在するが、検証済みの有効なRuntimeは未提供 |
+| グラフィックス・音声・コントローラー | 完全なゲスト描画／音声変換や入力対応は未確認 |
+| iOS／iPadOS | 主な開発対象。実験段階 |
+| tvOS／visionOS | 実験的な開発ターゲット。ゲスト実行は未確立 |
+
+最初の実機対応マイルストーンは、既知の正常な静的ELFプログラムを物理iPad上で起動し、コンソール入出力、正常終了、サンドボックス内ファイルの保持、再起動後の状態を確認することです。これらの受け入れ条件を満たすまでは、一般的なPCゲームを実行できるとは説明しません。
 
 ## ダウンロード
 
-公式リンクのみを使用してください。
+公式プロジェクトの配布先を利用してください。
 
-- [GitHub リポジトリ](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu)
-- [すべてのリリース／テストビルド](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
-- [Nightly テストビルド](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly)
-- [Main リリース](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main)
-- [公式 AltStore／PAL ソース](https://akatsubaki-emu.github.io/AltSource.json)
+- [GitHubリポジトリ](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu)
+- [すべてのリリース](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
+- [Mainリリース](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main)
+- [Nightly開発ビルド](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly)
+- [Core-only iOS診断ビルド](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml)
+- [公式AltStoreソース](https://akatsubaki-emu.github.io/AltSource.json)
 
-<a href="https://altdirect.app/?url=https://akatsubaki-emu.github.io/AltSource.json" target="_blank" rel="noopener noreferrer"><img src="https://altdirect.app/assets/png/AltSource_Blue.png" alt="Add Akatsubaki Emu source to AltStore" width="200"></a>
+<a href="https://altdirect.app/?url=https://akatsubaki-emu.github.io/AltSource.json"><img src="https://altdirect.app/assets/png/AltSource_Blue.png" width="190" alt="Add Akatsubaki Emu source"></a>
 
-iPhone／iPad では iOS 用 IPA を選択してください。tvOS 用パッケージは iPhone／iPad には使用できません。Nightly は新しい開発変更を含むため、より不安定な場合があります。
+| 配布チャンネル | 用途 |
+| --- | --- |
+| Main | 指定されたメインのリリースチャンネル |
+| Nightly | 最新の開発スナップショット。不安定な場合があります |
+| Core-only | 限定的なELF実行経路を検証する診断用ビルド |
 
-## iPhone／iPad へのインストール
+特に明記されていない限り、IPAは未署名です。IPAを入手しただけではインストールやゲスト実行が保証されません。利用する端末と署名ツールの要件を確認してください。
 
-1. 公式 Releases、または成功した GitHub Actions リリースワークフローから iOS IPA をダウンロードします。
-2. SHA-256 チェックサムが公開されている場合は、同じ IPA に対応するファイルを使って整合性を確認します。
-3. [SideStore](https://sidestore.io/) など、その IPA に対応する署名・サイドロードツールを用意します。
-4. [SideStore 公式ドキュメント](https://docs.sidestore.io/)に従って、初期設定、IPA の読み込み、署名、インストールを行います。
-5. 署名や更新に失敗した場合は、使用しているツールのエラーと公式トラブルシューティングを先に確認してください。
+## iPhone／iPadへのインストール
 
-配布される IPA は**未署名のテスト用パッケージ**です。「ファイル」アプリに保存しただけではインストールされません。署名の可否、更新制限、デバイスのペアリングは Apple アカウント、端末、使用するツールによって異なります。日本の Apple アカウントであっても、iOS の署名制限や JIT 制限が自動的に解除されるわけではありません。
+1. 公式Releases、または正常に完了したGitHub ActionsのリリースワークフローからiOS用IPAを取得します。
+2. SHA-256チェックサムが公開されている場合は、対応するファイルでIPAの整合性を確認します。
+3. [SideStore](https://sidestore.io/)など、対象IPAに対応した署名・サイドロードツールを用意します。
+4. [SideStore公式ドキュメント](https://docs.sidestore.io/)に従って、ペアリング、署名、インストールを行います。
+5. インストールや更新に失敗した場合は、まずツールのエラーと公式トラブルシューティングを確認し、その後GitHub Issuesへ報告してください。
 
-## 日本の利用者向けの注意
+IPAは未署名のテスト用パッケージです。「ファイル」アプリに保存しただけではインストールされません。署名資格、有効期間、entitlements、メモリ制限、JITの可否は、Appleアカウント、端末、OSバージョン、インストール方法によって異なります。日本のAppleアカウントを使用しても、iOSの署名制限やJIT制限が自動的に解除されるわけではありません。
 
-- インストール手順は基本的に他地域と同じです。現在、日本専用 IPA はありません。
-- このガイドを理由に Apple アカウントの国／地域を変更する必要はありません。サイドロード目的で安易にアカウント地域を変更しないでください。
-- 通信事業者、DNS、学校・職場のネットワーク、配布サービスの状態によってダウンロードできない場合があります。日本専用ミラーの提供を意味するものではありません。
-- JIT、メモリ権限、バックグラウンド実行の可否は、iOS バージョン、端末、署名方法、entitlements、対応ツールに左右されます。地域設定だけで有効になるものではありません。
-- BIOS、ファームウェア、OS イメージ、ゲームなどを読み込む場合は、利用する権利があるファイルだけを使用してください。許可のないゲームや OS イメージを配布・共有しないでください。
-- この文書は日本の法律、著作権、Apple アカウントに関する法的助言ではありません。権利やコンプライアンスに関する判断は、該当する公式情報や専門家に確認してください。
+## 日本の利用者向けの注意事項
+
+- インストール方法は基本的に他地域と同じです。現在、日本専用IPAはありません。
+- このガイドを理由にAppleアカウントの国／地域を変更する必要はありません。
+- 通信事業者、DNS、学校・職場のネットワークなどによってダウンロードに影響が出る場合があります。日本専用ミラーの提供を意味するものではありません。
+- JIT、実行可能メモリの権限、バックグラウンド実行は、iOSバージョン、端末、署名方法、entitlements、対応ツールに左右されます。地域設定だけで有効になるものではありません。
+- BIOS、ファームウェア、OSイメージ、ゲームなどは、利用する権利を持つファイルだけを読み込んでください。許可のないゲームやシステムイメージを共有しないでください。
+- この文書は法律上の助言ではなく、Appleによるサイドロード方法のサポートを意味するものでもありません。
+
+## 診断ビルドのテスト
+
+[Core-only iOSテストガイド](docs/CORE_ONLY_IOS_TEST_BUILD.md)では、QEMUを含まない診断ビルドとテスト用ゲストプログラムの使い方を説明しています。現在のテスト項目には次のものがあります。
+
+- x86-64命令の実行とインタープリターフォールバック；
+- Linux `uname` とコンソール出力；
+- 標準入力、エコー、対話処理；
+- ゲストによるファイル作成と、2回目の起動後も内容が保持されること。
+
+ファイルの永続性を確認するときは、同じインポート済みファイルを削除・再インポートせずに2回起動してください。再インポートするとゲームごとのサンドボックスが新しく作成され、以前の保存状態を検証できなくなります。
+
+ホスト側テスト、ネイティブテストハーネス、シミュレーターのビルド、IPAのパッケージ作成は有用な証拠ですが、実機iPadでのテストの代わりにはなりません。
 
 ## 不具合の報告
 
-可能な範囲で、次の情報を添えてください。
+Issueを作成する際は、可能な範囲で次の情報を添えてください。
 
-- iPhone／iPad の機種と iOS／iPadOS のバージョン
-- Akatsubaki Emu のバージョン、commit、またはリリース URL
-- インストール／署名ツールとそのバージョン
-- 再現手順、期待した結果、実際の結果
-- エラーメッセージ、関連するビルドログ、クラッシュログ
+- iPhone／iPadの機種とiOS／iPadOSのバージョン；
+- Akatsubaki Emuのバージョン、commit、またはRelease URL；
+- インストール／署名ツールとそのバージョン；
+- 再現手順、期待した結果、実際の結果；
+- エラーメッセージ、関連するBuild Log、Crash Log。
 
-ログを共有する前に、Apple ID、確認コード、アクセストークン、非公開 URL、証明書、秘密鍵、その他の個人情報を必ず削除してください。
+ログを公開する前に、Apple ID、確認コード、Access Token、非公開URL、証明書、秘密鍵、その他の個人情報を必ず削除してください。
 
-## 関連リンク
+## 開発資料と関連リンク
 
-- [インストール手順（英語）](INSTALL.md)
-- [公式ドキュメント／アーキテクチャ](https://akatsubaki-emu.github.io/docs/)
-- [Kenran Butō ハイブリッド実行アーキテクチャ](docs/HYBRID_RUNTIME_ARCHITECTURE.md)
-- [最初の実機 iOS プレイ可能ビルドの受け入れ基準](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
+- [公式ドキュメントサイト](https://akatsubaki-emu.github.io/docs/)
+- [最初の実機iOS対応に関する受け入れ基準](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
+- [Core-only iOSビルド・テストガイド](docs/CORE_ONLY_IOS_TEST_BUILD.md)
+- [Kenran Butōアーキテクチャ](docs/HYBRID_RUNTIME_ARCHITECTURE.md)
+- [コントリビューションガイド](CONTRIBUTING.md)
+- [Issueトラッカー](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 - [サードパーティライセンス表示](THIRD_PARTY_NOTICES.md)
-- [問題報告とコントリビューションガイド](CONTRIBUTING.md)
 
-## ライセンス
+## サードパーティプロジェクトと謝辞
 
-Akatsubaki Emu のプロジェクト作成ソフトウェアは GPL-2.0-only です。混在由来ファイルとサードパーティコンポーネントには個別のライセンス条件が適用されます。Akatsubaki Emu の名称、ロゴ、アイコン、スクリーンショットおよび artwork は All Rights Reserved であり、GPL の対象外です。詳細は [LICENSE](LICENSE)、[REUSE/DEP5](.reuse/dep5)、[サードパーティ告知](THIRD_PARTY_NOTICES.md)を参照してください。
+Akatsubaki Emuは複数の独立したオープンソースプロジェクトを利用、ビルド、または調査しています。各プロジェクトの役割は異なり、すべてが動作するアプリ内バックエンドとして統合済みという意味ではありません。
+
+- **QEMU：** 別系統のフルシステムエミュレーター統合経路で使用。依存関係とリンク対象全体のライセンス審査は未完了です。
+- **UTM：** QEMUのビルド・統合関連ソース。リポジトリにはUTM由来のブリッジコードがあり、Apache-2.0の由来と混在ライセンスの境界を維持する必要があります。
+- **FEXCore：** MITライセンスの上流プロジェクト。独立したiOS ARM64 SDKをビルドしていますが、動作するバックエンドとしては統合されていません。
+- **Box64：** MITライセンスの上流プロジェクト。現在はアーキテクチャ上の参考であり、有効化されたBox64 Runtimeはありません。
+- **DroidDeck：** Apache-2.0のプロジェクト。機能・アーキテクチャの参考として調査しています。
+- **MeloNX：** 概念・アーキテクチャ上の参考のみ。ソースコードの複製・統合は行っていません。
+- **a32rt：** Apache-2.0のARM32 Runtime候補／参考プロジェクト。
+- **Wine／Proton：** Windows APIとゲームRuntimeの調査対象。完全なWindows実行環境としては統合されていません。
+- **StikDebug／LocalDevVPN：** 外部のJIT有効化関連ツール。記載があることは、すべての端末でJITが利用できることを意味しません。
+
+これらの謝辞は、上流プロジェクトによる承認、提携、商標利用許可を意味しません。正確なバージョン、由来、ライセンス範囲は[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)を確認してください。
+
+## ライセンスとプロジェクトの名称
+
+プロジェクトが作成したソフトウェアは**GNU GPL-2.0-only**でライセンスされています。ただし、個別の混在由来ファイルやサードパーティコンポーネントには、それぞれのライセンス条件が適用されます。UTM由来のネイティブブリッジにはApache-2.0／GPL-2.0-onlyの混在由来の問題が残っており、統合アプリとしての配布許可は得られていません。QEMU Runtimeの公開・配布審査も完了していません。
+
+GPL-2.0-onlyは商用配布や複製物への課金を禁止するライセンスではありません。配布者は、対象となる作品の対応ソースコード提供義務を含むライセンス条件を遵守する必要があります。詳細は[LICENSE](LICENSE)、[.reuse/dep5](.reuse/dep5)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)を参照してください。
+
+**「Akatsubaki Emu」の名称、ロゴ、アイコン、スクリーンショット、アートワークはAll Rights Reservedであり、GPLの対象外です。** ForkはGPLの条件に従ってソフトウェアを変更・再配布できますが、別の名称と独自のブランド素材を使用してください。Akatsubaki Emuの名称や作品を使用するには、別途書面による許可が必要です。
+
+Akatsubaki Emuは独立したプロジェクトであり、Valve Corporationに所属せず、同社の承認やスポンサーを受けていません。SteamはValve Corporationの商標です。特定のゲーム、サービス、アンチチートシステムとの互換性は保証されません。
+
+---
+
+<div align="center">
+  <sub>Akatsubaki Emuコミュニティによるオープンな開発。</sub>
+</div>
