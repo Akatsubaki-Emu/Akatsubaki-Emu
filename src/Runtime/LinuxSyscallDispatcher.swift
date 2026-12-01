@@ -120,7 +120,7 @@ final class LinuxSyscallDispatcher {
     }()
 
     private var terminalWindowSize = Data([24, 0, 80, 0, 0, 0, 0, 0])
-    private var terminalAttributes = Self.defaultLinuxTermios
+    private var terminalAttributes = LinuxSyscallDispatcher.defaultLinuxTermios
 
     init(memory: GuestMemory, log: EmulationLog = .shared) {
         self.memory = memory
