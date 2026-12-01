@@ -1391,6 +1391,10 @@ final class X86_64Interpreter: GuestCPUBackend {
             return instructionEnd <= 15
                 && instructionEnd <= instructionWindowLength
                 && instructionEnd <= pageRemaining
+        case 0x88, 0x8A:
+            guard cursor + 2 <= instructionWindowLength,
+                  cursor + 2 <= pageRemaining else { return false }
+            return instructionWindow[cursor + 1] >> 6 == 0b11
         case 0x89, 0x8B:
             guard cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
@@ -1457,7 +1461,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             && rex & 0x04 == 0
     }
 
-    /// C7 /0 is AOT-eligible only for a complete register-immediate form.
+    /// C7 /0 is AOT-eligible only for a complete 16/32/64-bit register-immediate form.
     /// Memory destinations, other group extensions and REX.R forms side-exit.
     private func canTranslateRegisterImmediateMOVAtCurrentWindow(
         opcodeOffset: Int, rex: UInt8, operandSizeOverride: Bool
