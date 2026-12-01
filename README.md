@@ -1,59 +1,47 @@
 <div align="center">
   <img src="screenshots/akatsubaki-emu_icon.png" width="160" alt="Akatsubaki Emu app icon">
   <h1>Akatsubaki Emu</h1>
-  <p><strong>Experimental PC emulation for Apple devices.</strong></p>
-  <p>A native game-library app and an evolving guest-execution architecture for iOS, iPadOS, tvOS and visionOS.</p>
+  <p><strong>Experimental guest-software emulation for Apple devices.</strong></p>
+  <p>A native Apple-platform app and a developing hybrid x86-64 execution runtime.</p>
   <p>
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases">Downloads</a> ·
     <a href="https://akatsubaki-emu.github.io/docs/">Documentation</a> ·
-    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues & feedback</a> ·
-    <a href="https://akatsubaki-emu.github.io/?region=auto">Regional website</a>
+    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues</a> ·
+    <a href="CONTRIBUTING.md">Contributing</a>
   </p>
   <p>
-    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml"><img src="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg" alt="Build and release workflow"></a>
+    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml"><img src="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg" alt="Build and release"></a>
+    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml"><img src="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml/badge.svg" alt="Core-only iOS build"></a>
     <a href="https://spdx.org/licenses/GPL-3.0-or-later.html"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg" alt="GPL-3.0-or-later"></a>
   </p>
 </div>
 
-[![Stars](https://img.shields.io/github/stars/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/stargazers)
-[![Forks](https://img.shields.io/github/forks/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/forks)
-[![Open issues](https://img.shields.io/github/issues/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
-[![Contributors](https://img.shields.io/github/contributors/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/graphs/contributors)
-[![Last commit](https://img.shields.io/github/last-commit/Akatsubaki-Emu/Akatsubaki-Emu/main)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
-[![Monthly commits](https://img.shields.io/github/commit-activity/m/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
-[![Latest release](https://img.shields.io/github/v/release/Akatsubaki-Emu/Akatsubaki-Emu?display_name=tag)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
-
-![Repository activity overview](docs/metrics-overview.svg)
-
-<sub>Repository metrics describe GitHub activity only. They are not emulator compatibility, performance, or physical-device test measurements.</sub>
-
 > [!WARNING]
-> **Akatsubaki Emu is experimental and is not yet a ready-to-use PC emulator.** Current builds are development previews. Installing the app does not mean that a Windows game, Linux application or complete guest operating system can run. Back up important data before testing and do not use experimental builds as the only copy of any data.
+> **Akatsubaki Emu is experimental and is not ready to run PC games.** The current iOS execution work is a bounded diagnostic bring-up path, not general Windows or Linux compatibility. A successful build, installation, file import or host-side test does not prove that guest software runs on an iPhone or iPad. Do not use development builds with important data.
 
-## Contents
+## Project status
 
-- [Downloads and installation](#downloads-and-installation)
-- [What the app provides](#what-the-app-provides)
-- [Kenran Butō hybrid execution](#kenran-butō--hybrid-execution)
-- [Platform and compatibility status](#platform-and-compatibility-status)
-- [Building from source](#building-from-source)
-- [Documentation and support](#documentation-and-support)
-- [Contributing](#contributing)
-- [Credits and acknowledgements](#credits-and-acknowledgements)
-- [Licence and project disclaimer](#licence-and-project-disclaimer)
+<kbd>PARTIALLY VERIFIED</kbd> <sub>Last status review: 1 December 2026</sub>
 
-## Downloads and installation
+The project has a connected guest-execution path for a restricted subset of static x86-64 ELF programs. The interpreter, guest-memory layer, ELF loader, process setup, syscall handling and text console are being developed and tested together. A bounded AOT translator can generate native ARM64 code for eligible blocks; the interpreter remains the required fallback.
+
+The latest engineering work includes additional scalar and bit-manipulation instructions, a limited SSE2 interpreter subset, AOT/interpreter side-exit coverage, guest-memory regression fixes and fail-closed handling for invalid post-invocation AOT results. Current-head validation is still required: recent AOT and iOS build jobs were pending at the latest coordination check.
+
+**No physical iPad guest execution is verified.** No current-main signed/installed IPA, physical-device launch, interactive device session or device-side performance measurement is being claimed. See the [first-playable iOS acceptance record](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md) for the acceptance checklist and the latest recorded evidence.
+
+## Get the app
 
 | Channel | Purpose | Download |
 | --- | --- | --- |
 | **Main** | Designated release channel | [Main releases](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main) |
-| **Nightly** | Latest development changes; potentially unstable | [Nightly builds](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly) |
+| **Nightly** | Latest development snapshot; may be unstable | [Nightly builds](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly) |
+| **Core-only diagnostic** | QEMU-free iOS build for testing the bounded ELF execution path | [Build workflow](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml) |
 
-Open the relevant release and select the package for your Apple device. Packages are currently **unsigned** and must be signed and installed with a compatible sideloading method. Device, iOS version, signing method and entitlement availability can affect installation and runtime behaviour. A published package is not a compatibility guarantee.
+Release and diagnostic IPA packages are unsigned unless a release explicitly says otherwise. Sign them with a compatible sideloading workflow before installation. Signing, entitlements, memory limits and compatibility depend on the device, OS version, Apple account and installation method. A package being available does not guarantee that it will launch or execute a guest successfully.
 
 ### Add the AltStore source
 
-Add the project source to a compatible AltStore-based installer:
+Use this source URL in a compatible AltStore-based installer:
 
 ```text
 https://akatsubaki-emu.github.io/AltSource.json
@@ -61,178 +49,128 @@ https://akatsubaki-emu.github.io/AltSource.json
 
 <a href="https://altdirect.app/?url=https://akatsubaki-emu.github.io/AltSource.json"><img src="https://altdirect.app/assets/png/AltSource_Blue.png" width="190" alt="Add Akatsubaki Emu source"></a>
 
-For installation and signing guidance, see the [SideStore documentation](https://docs.sidestore.io/). Requirements vary by device, Apple account and installer.
+For sideloading guidance, consult the [SideStore documentation](https://docs.sidestore.io/). The project does not provide signing credentials or bypass Apple's signing requirements.
 
-## What the app provides
+## Kenran Butō hybrid architecture
 
-Akatsubaki Emu combines a game-library interface with early guest-runtime work.
+**Kenran Butō** is the guest-execution architecture inside Akatsubaki Emu. It combines a guest loader and memory model, an x86-64 interpreter, an optional native ARM64 translation path and a Linux-compatible syscall layer.
 
-- **Game library:** organise imported titles and keep their local information together.
-- **File import and inspection:** import supported executable and system files for bounded metadata inspection and supported runtime experiments.
-- **Game profiles:** store per-title settings and local compatibility notes.
-- **Library backup:** export and restore supported library data.
-- **Customisation:** select the app icon and configure available settings.
-- **Guest console:** use the existing Linux ELF diagnostic launch path to view guest output and provide text input.
-- **Runtime experiments:** explore guest memory, instruction interpretation, ARM64 translation, display, input and full-system virtualisation.
-
-The feature set is evolving. Some screens and settings are prototypes. Importing or detecting a file does not imply that it can be executed, and a diagnostic guest path is not general operating-system or game compatibility.
-
-## Kenran Butō — hybrid execution
-
-**Kenran Butō (絢爛舞踏)** is Akatsubaki Emu's hybrid guest-execution architecture. It combines a bounded x86-64 interpreter with an x86-64-to-ARM64 ahead-of-time (AOT) translation path and explicit backend selection. The design allows supported code to use translated ARM64 blocks while unsupported instructions can return to the interpreter where the execution contract permits it.
-
-### Execution flow
-
-1. **Load and validate:** inspect a supported ELF executable, validate its loadable segments and establish its guest-memory image.
-2. **Prepare the process:** construct the guest entry state, stack and supported static process metadata.
-3. **Select an execution path:** the router checks whether a translated block is available and whether the required execution facility is usable.
-4. **Execute supported code:** the AOT backend runs its bounded translated subset; the x86-64 interpreter handles supported instructions outside that subset and the no-JIT fallback path.
-5. **Mediate guest services:** the runtime exposes the implemented guest-memory, Linux syscall, file and console interfaces.
-6. **Clean up:** guest state and executable-memory resources are released when the session ends.
-
-### Architecture components
-
-| Component | Responsibility |
-| --- | --- |
-| **Kenran Butō AOT** | Translate a deliberately bounded subset of x86-64 instructions into ARM64 code |
-| **Kenran Butō Cache** | Store and validate translated-code artifacts |
-| **Kenran Butō Router** | Select an available backend and enforce fallback boundaries |
-| **Kenran Butō Runtime** | Coordinate guest state, process execution and host services |
-| **Kenran Butō Graphics** | Long-term home for guest graphics translation; not a completed graphics stack |
-
-These names describe the architecture and its responsibilities. They do not imply that every planned subsystem or upstream backend is complete.
-
-### Current execution boundaries
-
-| Area | Current scope |
-| --- | --- |
-| **Custom ELF path** | Bounded static x86-64 ELF user-mode execution through the existing import/library/console path; not a general Linux distribution runtime |
-| **Interpreter** | A growing, regression-tested subset of x86-64 instructions, including selected integer and SSE2 operations; unsupported instructions remain unsupported |
-| **ARM64 AOT** | Real translation/execution for a conservative subset, with interpreter fallback at supported side-exit boundaries; not complete x86-64 translation |
-| **Linux process ABI** | Selected ELF loading, guest memory, stack/TLS setup, syscalls, files and console behaviour; dynamic linking, broad signals, threads, futexes and networking remain incomplete |
-| **Full-system emulation** | QEMU standard TCI is the selected no-JIT direction for a full Linux guest; iOS runtime integration and distribution remain gated |
-| **Windows** | PE inspection is not Windows execution; a complete Windows process environment, Win32/NT services, Wine and Proton are not integrated |
-| **Graphics and input** | Experimental host display/input components exist, but a complete guest graphics/audio/input path has not been accepted on a physical iPad |
-
-The custom static-ELF diagnostic path is text-console oriented. It does not boot a complete Linux operating system and does not establish compatibility with dynamically linked applications. The QEMU full-system route is separate from the custom interpreter/AOT route.
-
-For implementation details and upstream integration boundaries, see [Kenran Butō hybrid runtime architecture](docs/HYBRID_RUNTIME_ARCHITECTURE.md). For the exact first-playable requirements, see [First-playable iOS acceptance](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md). For JIT and no-JIT behaviour, see [JIT activation](docs/JIT_ACTIVATION.md).
-
-## Platform and compatibility status
-
-| Platform | Status |
-| --- | --- |
-| **iPhone and iPad** | Primary development target; experimental builds |
-| **Apple TV (tvOS)** | Early interface/build-target work; guest launching is not accepted |
-| **Apple Vision (visionOS)** | Experimental target; guest execution and interaction are not verified |
-
-### What “first playable” means
-
-The first playable milestone is not reached by compiling the app or running a guest on a development host. It requires:
-
-- A reproducible iOS build installed on a **physical iPad**.
-- A known-good x86-64 Linux guest booting through the selected no-JIT QEMU TCI route.
-- Working guest display and input.
-- Persistent guest storage, reliable shutdown and repeat launches.
-- Recorded build, device, guest and test evidence.
-
-**No physical iPad guest boot is currently claimed.** Host-side tests, simulator builds, guest-image creation and successful dependency compilation are useful development checks, but do not satisfy this acceptance milestone. No device-side performance figures are published until guest execution is independently verified on physical hardware.
-
-Windows game compatibility, arbitrary Linux application compatibility and anti-cheat compatibility are not promised.
-
-## Building from source
-
-### Requirements
-
-- A Mac with a compatible Xcode installation and Apple SDKs.
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen).
-- Git.
-- An Apple development signing setup for physical-device installation.
-
-### Generate the Xcode project
-
-```sh
-brew install xcodegen
-bash scripts/prepare-app-icons.sh
-xcodegen generate --spec project.yml
+```text
+Imported guest executable
+          |
+          v
+ ELF validation and loading
+          |
+          v
+ Guest address space, stack and process state
+          |
+          v
+  x86-64 instruction dispatch
+       /          \
+      v            v
+ Eligible AOT     Interpreter
+ translation      fallback
+      \            /
+       v          v
+    Guest syscall / runtime ABI
+              |
+              v
+   Console output, input and sandbox files
 ```
 
-Then open `iSteam.xcodeproj` in Xcode and select the target/scheme you want to build. The legacy `iSteam` project and scheme identifiers are retained for compatibility; the application is branded **Akatsubaki Emu**.
+The AOT path is an optimisation, not a prerequisite for execution. It may only run when the platform's executable-memory provider and the translated block's validation requirements permit it. Unsupported instructions and ineligible blocks must use the interpreter. The iOS diagnostic route is designed not to depend on an unavailable JIT entitlement.
 
-For reproducible hosted builds, use the repository's [GitHub Actions workflows](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions). A successful compile or package-validation job does not prove that the app installs, runs a guest or works on a physical device.
+### Current implementation boundaries
 
-## Documentation and support
+| Component | Current scope | Important limitation |
+| --- | --- | --- |
+| **Guest loader** | Restricted x86-64 ELF `ET_EXEC` and supported self-contained static PIE images | Not a general Linux dynamic loader; `PT_INTERP`, `DT_NEEDED` and broad shared-library loading are not supported |
+| **Interpreter** | Growing x86-64 instruction subset, including selected scalar, bit-operation and SSE2 fallback instructions | Not complete x86-64 or full SIMD coverage |
+| **AOT translator** | Bounded guest-block translation and ARM64 code generation, with interpreter side exits | Optional and still subject to current-head correctness and platform validation |
+| **Guest memory** | Bounded guest address-space mappings, permissions and memory lifecycle checks | Not a complete Linux process memory implementation |
+| **Linux runtime ABI** | Diagnostic syscall, process-stack, standard-stream and sandbox file operations | Many syscalls, signals, threads, sockets, blocking synchronisation and dynamic TLS behaviours remain incomplete |
+| **Console** | Text output, standard input, pause, resume and stop controls in the app execution path | No verified general terminal, desktop or graphical session |
+| **Persistent guest files** | Per-game sandbox file operations with host-side repeat-launch regression coverage | Physical-device persistence still needs acceptance testing |
+
+This table describes implemented scope, not a promise that every listed path has passed the latest iOS build or physical-device test. The acceptance record links to the test evidence and remaining gates.
+
+## Compatibility
+
+| Guest or platform | Status |
+| --- | --- |
+| **Static x86-64 ELF diagnostics** | Restricted execution path implemented; physical iPad execution not yet verified |
+| **General Linux distributions** | Not supported; dynamic linking, broad syscall coverage and full process semantics are incomplete |
+| **Windows PE executables** | Inspection/metadata work only; Windows execution is not implemented |
+| **Wine / Proton** | Not integrated as a working runtime |
+| **QEMU full-system virtual machines** | Separate development path; distribution is gated by file-level and combined-work licence review |
+| **FEXCore** | iOS ARM64 archives have been built, but FEXCore is not linked or operational as an app backend |
+| **Box64** | A bridge exists, but no verified packaged/enabled Box64 runtime is available |
+| **Graphics, audio and controllers** | No production guest graphics/audio translation or complete input support is verified |
+| **iOS / iPadOS** | Primary application target; experimental |
+| **tvOS / visionOS** | Experimental targets; guest execution is not established |
+
+The first playable milestone is deliberately smaller than the long-term goal: launch a known-good static ELF on a physical iPad without depending on JIT, verify console input/output and clean shutdown, then repeat the launch while checking persistent sandbox state. The full checklist is in [FIRST_PLAYABLE_IOS_ACCEPTANCE.md](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md).
+
+## Test the diagnostic iOS build
+
+The [Core-only iOS build guide](docs/CORE_ONLY_IOS_TEST_BUILD.md) explains how to run the QEMU-free diagnostic workflow and use its smoke-kit guests. The kit currently includes focused checks for:
+
+- x86-64 instruction execution and interpreter fallback;
+- Linux `uname` and console output;
+- interactive standard input and echo;
+- guest file creation and contents surviving a second launch.
+
+Run the same imported file-I/O guest twice without removing and re-importing it; re-importing creates a new per-game sandbox and invalidates the persistence check.
+
+Host-side ELF execution, native test harnesses, simulator builds and successful IPA packaging are useful evidence, but none substitutes for running the guest on a physical iPad.
+
+## Build and development
+
+The Apple application targets use Xcode and XcodeGen. A local Apple-platform build requires a compatible Mac, Xcode installation and SDKs. The repository also provides hosted GitHub Actions workflows for validation, platform builds, the Core-only diagnostic IPA and release packaging.
+
+Useful starting points:
+
+- [Repository validation](.github/workflows/validate-repository.yml)
+- [Kenran Butō AOT validation](.github/workflows/validate-kenran-buto-aot.yml)
+- [Core-only iOS IPA build](.github/workflows/build-core-only-ios.yml)
+- [Build and release](.github/workflows/release.yml)
+- [Contribution guide](CONTRIBUTING.md)
+- [Issue tracker](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
+
+Do not infer a successful build from a queued workflow or a successful unrelated job. Check the exact commit, job result and artifact before reporting a validation result.
+
+## Documentation
 
 - [Official documentation site](https://akatsubaki-emu.github.io/docs/)
-- [Kenran Butō hybrid runtime architecture](docs/HYBRID_RUNTIME_ARCHITECTURE.md)
-- [First-playable iOS acceptance and remaining work](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
-- [Ubuntu 24.04 x86-64 guest image](docs/UBUNTU_GUEST_IMAGE.md)
-- [JIT activation and no-JIT behaviour](docs/JIT_ACTIVATION.md)
-- [iOS memory entitlements](docs/IOS_ENTITLEMENTS.md)
 - [Installation guide](https://akatsubaki-emu.github.io/docs/installation)
-- [Troubleshooting and setup](https://akatsubaki-emu.github.io/docs/)
+- [First-playable iOS acceptance criteria](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
+- [Core-only iOS diagnostic build and test guide](docs/CORE_ONLY_IOS_TEST_BUILD.md)
+- [Ubuntu 24.04 x86-64 guest image](docs/UBUNTU_GUEST_IMAGE.md)
+- [Contributing](CONTRIBUTING.md)
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
-- [Contributing guide](CONTRIBUTING.md)
 
-Regional guides: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md). The [official website](https://akatsubaki-emu.github.io/?region=auto) selects a regional presentation using browser language preferences; GitHub displays this universal English README.
+Regional READMEs: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md)
 
-## Contributing
+## Credits and upstream projects
 
-Contributions are welcome. Before making changes:
+Akatsubaki Emu builds on the work of the wider open-source emulation community. Upstream code, build inputs and reference implementations retain their own licences and attribution; they are not relicensed by the project's root licence.
 
-1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the relevant architecture/acceptance documentation.
-2. Check existing implementations and open issues before adding a new subsystem.
-3. Keep changes focused and include regression tests for behavioural changes.
-4. Report exactly what was tested, on which platform, and what remains unverified.
-5. Preserve third-party licences, copyright notices and attribution when modifying or integrating dependencies.
+- **[QEMU](https://www.qemu.org/)** — virtualisation and emulation project used in the separate full-system integration/build work. QEMU has its own GPLv2 project licence and file-level licensing notices. Distribution of the combined QEMU runtime remains gated on a review of the exact linked files and dependencies.
+- **[UTM](https://github.com/utmapp/UTM)** — reference implementation for parts of the QEMU lifecycle and launcher integration. UTM-derived source retains its Apache-2.0 attribution and conditions.
+- **[FEX-Emu / FEX](https://github.com/FEX-Emu/FEX)** — ARM64/x86-64 compatibility research and previously built iOS archive inputs; not currently an operational Akatsubaki app backend.
+- **[Box64](https://github.com/ptitSeb/box64)** — compatibility-runtime research and bridge work; no verified enabled runtime is currently shipped.
+- **[a32rt](https://github.com/zw3rk/a32rt)** — ARM32 runtime reference; its upstream Apache-2.0 terms remain applicable to any reused material. It is not a complete integrated guest backend.
 
-Please do not describe a feature as working on iOS based only on host or simulator results. Physical-device claims need reproducible device evidence.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for provenance and licensing details. Please consult the relevant upstream projects for their full copyright and licence notices.
 
-## Credits and acknowledgements
+## Licensing and project identity
 
-Akatsubaki Emu is maintained by **Xthrx** with contributions from the project community. The following projects and their maintainers are acknowledged for upstream technology, technical research, platform tooling or design inspiration.
-
-The entries below distinguish research and reference projects from code that is actually integrated. **Being listed here does not mean a project is bundled, operational as an Akatsubaki backend, or endorsed by its maintainers.**
-
-### Emulation and runtime research
-
-- [QEMU](https://github.com/qemu/qemu) — full-system emulation technology and the upstream basis of the separate QEMU/TCI runtime work. The iOS distribution path remains subject to the licensing review described in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- [UTM](https://github.com/utmapp/UTM) and its contributors, including **osy** — iOS virtualisation implementation and QEMU lifecycle/launcher reference. The pinned UTM-derived material has Apache-2.0 provenance; this does not change QEMU's separate licence.
-- [FEX-Emu](https://github.com/FEX-Emu/FEX) — x86/x86-64-to-ARM64 Linux user-mode translation research. It is a porting candidate, not a currently operational iOS backend.
-- [Box64](https://github.com/ptitSeb/box64) — x86-64 user-mode emulation research and an alternative backend candidate. Its iOS host integration is not currently verified.
-- [a32rt](https://github.com/zw3rk/a32rt) — ARM32-to-AArch64 translation and portable interpreter research. Its upstream scope is ARM32 guests, not x86-64; no iOS host adapter is currently accepted.
-- [Wine](https://github.com/wine-mirror/wine) and [Proton](https://github.com/ValveSoftware/Proton) — Windows user-mode compatibility and game-runtime references. Neither is currently integrated as a working Akatsubaki Windows stack.
-
-### Apple-platform and installation ecosystem
-
-- [LiveContainer](https://github.com/LiveContainer/LiveContainer) and [LiveExec32](https://github.com/LiveContainer/LiveExec32) — iOS app-container and executable-loading research references.
-- [SideStore](https://github.com/SideStore/SideStore) — open-source iOS installation and signing ecosystem.
-- [AltStore](https://github.com/AltStore/AltStore) — app distribution/source ecosystem used by compatible installers.
-- [StikDebug](https://github.com/StikDebug/StikDebug) and the associated LocalDevVPN workflow — references for optional developer/JIT workflows on supported iOS configurations. JIT is not a requirement for the diagnostic interpreter path.
-
-### Interface and feature-port inspiration
-
-- [DroidDeck](https://github.com/Droid-Deck/DroidDeck) — inspiration and feature-port reference for library, per-game configuration and related user-facing workflows. Its Android runtime and graphics stack are not part of Akatsubaki Emu.
-- [MeloNX](https://github.com/emuPlace/MeloNX) — iOS emulator implementation reference for platform-specific interface and performance considerations.
-
-We thank the maintainers, contributors and communities behind these projects for publishing their work, documentation and technical discussions. Please consult each upstream repository for its current licence, contributor list and attribution requirements.
-
-### Third-party provenance and licences
-
-- Project-authored files listed in [`.reuse/dep5`](.reuse/dep5) are licensed under GPL-3.0-or-later.
-- Third-party-origin files retain their original licences and copyright notices.
-- UTM-derived material in `iSteam/QEMUNativeBridge.c` has recorded Apache-2.0 provenance alongside project-authored GPL-3.0-or-later changes.
-- QEMU has its own GPLv2 project-level licensing and file-level notices. The exact source/object/dependency closure must be reviewed before redistribution; do not assume that every QEMU file is GPL-2.0-or-later.
-- The authoritative project-specific notes are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Preserve upstream licence texts and notices when redistributing any third-party component.
-
-## Licence and project disclaimer
-
-Project-authored source files are licensed under **GNU GPL version 3 or (at your option) any later version (GPL-3.0-or-later)**, subject to file-level notices and exceptions in the repository. See [LICENSE](LICENSE), [`.reuse/dep5`](.reuse/dep5) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Third-party components retain their own licences.
+Project-authored files are licensed under **GNU GPL-3.0-or-later**, subject to file-level notices and exceptions. Third-party code and assets retain their original licences. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Akatsubaki Emu is an independent project and is not affiliated with, endorsed by or sponsored by Valve Corporation. Steam is a trademark of Valve Corporation. Compatibility with any particular game, service or anti-cheat system is not guaranteed.
 
 ---
 
 <div align="center">
-  <sub>Built in the open by the Akatsubaki Emu community.</sub>
+  <sub>Developed in the open by the Akatsubaki Emu community.</sub>
 </div>
