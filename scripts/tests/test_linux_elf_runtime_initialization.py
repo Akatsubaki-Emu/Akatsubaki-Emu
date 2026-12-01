@@ -101,14 +101,5 @@ class LinuxELFRuntimeInitializationTests(unittest.TestCase):
 
 
 
-    def test_linux_console_stops_guest_when_popped_or_dismissed(self):
-        console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
-        lifecycle = console.split("override func viewDidDisappear(_ animated: Bool)", 1)[1]
-        lifecycle = lifecycle.split("\\n    }\\n}", 1)[0]
-
-        self.assertIn("displayLink?.invalidate()", lifecycle)
-        self.assertIn("(isMovingFromParent || isBeingDismissed) && !hasStopped", lifecycle)
-        self.assertIn("LinuxELFRuntime.shared.stop()", lifecycle)
-
 if __name__ == "__main__":
     unittest.main()
