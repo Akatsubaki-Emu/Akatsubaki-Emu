@@ -81,7 +81,6 @@ final class LegalNoticesViewController: UITableViewController {
 
     private func loadDocuments() {
         let bundle = Bundle.main.bundleURL
-        let legalRoot = bundle.appendingPathComponent("Legal", isDirectory: true)
         appendDocument("Project licence and warranty", path: "Legal/LICENSE", root: bundle)
         appendDocument(
             "GNU GPL-3.0-or-later",
@@ -91,7 +90,8 @@ final class LegalNoticesViewController: UITableViewController {
         appendDocument("Apache-2.0", path: "Legal/Licenses/Apache-2.0.txt", root: bundle)
         appendDocument("Third-party notices", path: "Legal/THIRD_PARTY_NOTICES.md", root: bundle)
 
-        let qemuLegal = bundle.appendingPathComponent("QEMU/Legal", isDirectory: true)
+        let qemuLegal = bundle.appendingPathComponent("QEMU", isDirectory: true)
+            .appendingPathComponent("Legal", isDirectory: true)
         appendDocument(
             "QEMU runtime licence review",
             path: "QEMU/Legal/license-review.md",
@@ -119,7 +119,6 @@ final class LegalNoticesViewController: UITableViewController {
             includingPropertiesForKeys: [.isRegularFileKey],
             options: [.skipsHiddenFiles]
         ) else {
-            _ = legalRoot
             return
         }
 
@@ -139,7 +138,7 @@ final class LegalNoticesViewController: UITableViewController {
     }
 
     private func appendDocument(_ title: String, path: String, root: URL) {
-        let url = root.appendingPathComponent(path)
+        let url = URL(fileURLWithPath: path, relativeTo: root).standardizedFileURL
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         documents.append(Document(title: title, path: path, url: url))
     }
