@@ -3,6 +3,9 @@
 #include <stdatomic.h>
 #include <time.h>
 
+__attribute__((visibility("default")))
+const char isteam_qemu_tci_backend_marker[] = "standard-tci";
+
 static atomic_int init_count = 0;
 static atomic_int loop_count = 0;
 static atomic_int cleanup_count = 0;
