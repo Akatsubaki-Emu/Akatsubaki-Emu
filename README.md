@@ -20,8 +20,7 @@
 
 
 
-
-![Repository activity overview](docs/metrics-overview.svg)
+  ![Repository activity overview](docs/metrics-overview.svg)
 
 <sub>Repository activity is not a measure of emulator compatibility, performance or physical-device test coverage.</sub>
 
