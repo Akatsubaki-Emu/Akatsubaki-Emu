@@ -78,6 +78,14 @@ final class X86_64Interpreter: GuestCPUBackend {
         try syscallDispatcher.configure(programBreak: programBreak, stackBase: stackBase)
     }
 
+    /// Installs the kernel-provided initial FS base for a single-thread static ELF.
+    func setInitialFSBase(_ base: UInt64) throws {
+        guard base < memory.size else {
+            throw GuestEngineError.invalidState("The initial Linux TLS thread pointer is outside guest memory.")
+        }
+        fsBase = base
+    }
+
     func configureLinuxFileSystem(rootDirectory: URL, workingDirectory: URL) throws {
         try syscallDispatcher.configureFileSystem(rootDirectory: rootDirectory, workingDirectory: workingDirectory)
     }
