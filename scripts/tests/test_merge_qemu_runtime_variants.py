@@ -12,7 +12,7 @@ LIFECYCLE = ["qemu_init", "qemu_main_loop", "qemu_cleanup", "qemu_system_shutdow
 def make_package(root: Path, mode: str, *, revision: str = "utm-revision-1", callback: bool | None = None,
                  missing_symbol: str | None = None, qemu_bytes: str | None = None,
                  shared_bytes: str = "shared dependency", extra_symbols: list[str] | None = None,
-                 tci_backend: str = "standard-tci") -> Path:
+                 tci_backend: str = "standard-tci", marker: bool | None = None) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "Frameworks" / "QEMU.framework").mkdir(parents=True)
     (root / "Frameworks" / "Shared.framework").mkdir(parents=True)
@@ -35,6 +35,9 @@ def make_package(root: Path, mode: str, *, revision: str = "utm-revision-1", cal
     include_callback = mode == "jit" if callback is None else callback
     if include_callback:
         symbols.append("00000000 T _isteam_qemu_set_jit_callbacks")
+    include_tci_marker = mode == "tci" if marker is None else marker
+    if include_tci_marker:
+        symbols.append("00000000 R _isteam_qemu_tci_backend_marker")
     symbols.extend(extra_symbols or [])
     (root / "exports.txt").write_text("\n".join(symbols) + "\n", encoding="utf-8")
     if mode == "jit":
@@ -125,6 +128,24 @@ class MergeQEMURuntimeVariantsTests(unittest.TestCase):
         result = self.run_merge(tci=tci)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("qemu_system_shutdown_request", result.stderr)
+
+    def test_rejects_missing_standard_tci_backend_marker(self):
+        tci = make_package(self.build / "bad-tci-marker", "tci", marker=False)
+        result = self.run_merge(tci=tci)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("standard-TCI backend marker", result.stderr)
+
+    def test_rejects_standard_tci_marker_in_jit_runtime(self):
+        jit = make_package(self.build / "bad-jit-marker", "jit", marker=True)
+        result = self.run_merge(jit=jit)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpectedly contains the standard-TCI backend marker", result.stderr)
+
+    def test_tci_package_selects_only_marker_bearing_runtime(self):
+        package = (ROOT / "scripts" / "package-utm-qemu-tci-runtime.sh").read_text(encoding="utf-8")
+        self.assertIn("has_tci_marker=false", package)
+        self.assertIn("isteam_qemu_tci_backend_marker", package)
+        self.assertIn('[ "$has_tci_marker" = true ]', package)
 
     def test_rejects_jit_callback_export_in_tci(self):
         tci = make_package(self.build / "bad-tci", "tci", callback=True)
