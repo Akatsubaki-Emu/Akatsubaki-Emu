@@ -25,6 +25,8 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
         self.assertIn("instructionWindow[0] == 0xF3", eligibility)
         self.assertIn("instructionWindowLength >= 4", eligibility)
         self.assertIn("pageRemaining >= 4", eligibility)
+        self.assertIn("instructionWindow[1] == 0x0F", eligibility)
+        self.assertIn("instructionWindow[2] == 0x1E", eligibility)
         self.assertIn("instructionWindow[3] == 0xFA", eligibility)
 
     def test_aot_eligibility_never_crosses_guest_page_boundary(self):
