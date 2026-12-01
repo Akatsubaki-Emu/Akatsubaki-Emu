@@ -383,7 +383,7 @@ enum LinuxRuntimeSmokeGuest {
         return Data(bytes)
     }
 
-    static let atomicInstructionOutputText = "KENRAN_BUTO_ATOMIC_OK\\n"
+    static let atomicInstructionOutputText = "KENRAN_BUTO_ATOMIC_OK\n"
 
     static func makeAtomicInstructionELF() -> Data {
         let output = Array(atomicInstructionOutputText.utf8)
