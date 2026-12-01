@@ -548,17 +548,21 @@ struct StaticELFExecutionTests {
                                   outOfOrderTarget: Bool = false,
                                   duplicateTarget: Bool = false,
                                   directInsideBitmapWindow: Bool = false,
-                                  relaOverlap: Bool = false) -> Data {
+                                  relaOverlap: Bool = false,
+                                  relaPartialOverlap: Bool = false,
+                                  duplicateRelaTarget: Bool = false,
+                                  overlappingRelaTargets: Bool = false) -> Data {
         var bytes = [UInt8](makePIE().prefix(4096))
         var dynamicEntries: [(UInt64, UInt64)] = [
             (36, 0x500), // DT_RELR
             (35, 24),    // DT_RELRSZ
             (37, 8)      // DT_RELRENT
         ]
-        if relaOverlap {
+        if relaOverlap || relaPartialOverlap || duplicateRelaTarget || overlappingRelaTargets {
+            let relaSize: UInt64 = duplicateRelaTarget || overlappingRelaTargets ? 48 : 24
             dynamicEntries += [
                 (7, 0xA00), // DT_RELA
-                (8, 24),    // DT_RELASZ
+                (8, relaSize),
                 (9, 24)     // DT_RELAENT
             ]
         }
@@ -607,10 +611,17 @@ struct StaticELFExecutionTests {
         if overflowAddend {
             put64(UInt64.max - 0x400000 + 1, 0x600, &bytes)
         }
-        if relaOverlap {
-            put64(0x600, 0xA00, &bytes) // RELA targets the first RELR slot.
-            put64(8, 0xA08, &bytes)     // R_X86_64_RELATIVE, symbol index zero.
+        if relaOverlap || relaPartialOverlap || duplicateRelaTarget || overlappingRelaTargets {
+            let firstTarget: UInt64 = relaPartialOverlap ? 0x604 : 0x600
+            put64(firstTarget, 0xA00, &bytes)
+            put64(8, 0xA08, &bytes) // R_X86_64_RELATIVE, symbol index zero.
             put64(0x700, 0xA10, &bytes)
+            if duplicateRelaTarget || overlappingRelaTargets {
+                let secondTarget: UInt64 = duplicateRelaTarget ? 0x600 : 0x604
+                put64(secondTarget, 0xA18, &bytes)
+                put64(8, 0xA20, &bytes)
+                put64(0x710, 0xA28, &bytes)
+            }
         }
         return Data(bytes)
     }
@@ -954,6 +965,12 @@ struct StaticELFExecutionTests {
                      "RELR must reject a direct entry inside the preceding bitmap window")
         precondition(rejectsPIE(makePIEWithRELR(relaOverlap: true)),
                      "RELA must reject a target already relocated by RELR")
+        precondition(rejectsPIE(makePIEWithRELR(relaPartialOverlap: true)),
+                     "RELA must reject a relocation word partially overlapping a RELR target")
+        precondition(rejectsPIE(makePIEWithRELR(duplicateRelaTarget: true)),
+                     "RELA must reject duplicate relocation target words")
+        precondition(rejectsPIE(makePIEWithRELR(overlappingRelaTargets: true)),
+                     "RELA must reject partially overlapping relocation target words")
 
         let failedURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + "-invalid-relr.pie")
