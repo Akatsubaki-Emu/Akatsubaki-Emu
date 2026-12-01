@@ -1833,6 +1833,7 @@ for token in ("0x8B010802", "0x91004042", "0x0B010402",
               "leaRipRelative", "guestRIP", "leaLargeDisplacement", "movzxHighByte",
               "movsxHighByte", "movsxd64", "0x53083C00", "0x93407C60",
               "0x13003C00", "0x131F7C02", "0x93407C00", "0x937FFC02",
+              "movzxWordHighByte", "movsxWordHighByte", "movzxWordMemory",
               "signExtensionBlock", translator_version_test):
     if token not in aot_translator_tests:
         print(f"AOT LEA regression missing {token!r}", file=sys.stderr)
@@ -1869,7 +1870,8 @@ for token in ("#if KENRAN_BUTO_AOT_TESTS", "iSteamAOTGuestMemoryRead",
               "unavailableAOT.refreshCalls == 1",
               "unavailableAOT.invalidationCalls == invalidationsBeforeRun + 1",
               "readyAOT.executeCalls == 0",
-              "readyAOT.refreshCalls == 1"):
+              "readyAOT.refreshCalls == 1",
+              "wordExtendFirstHybrid", "wordExtendHybrid"):
     if token not in aot_tests:
         print(f"AOT runtime regression missing {token!r}", file=sys.stderr)
         failed = True
@@ -1914,7 +1916,8 @@ for token in (translator_version_declaration, "case 0x87:", "case 0x90...0x97:",
         print(f"XCHG register translator contract missing {token!r}", file=sys.stderr)
         failed = True
 xchg_register_interpreter = Path("src/Runtime/X86_64Interpreter.swift").read_text(encoding="utf-8")
-for token in ("case 0x87:", "canTranslateRegisterXCHGAtCurrentWindow", "width16", "memory.exchangeUInt16"):
+for token in ("case 0x87:", "canTranslateRegisterXCHGAtCurrentWindow", "width16", "memory.exchangeUInt16",
+              "second == 0xB6 || second == 0xBE"):
     if token not in xchg_register_interpreter:
         print(f"XCHG register block-entry contract missing {token!r}", file=sys.stderr)
         failed = True
