@@ -172,6 +172,7 @@ final class LinuxSyscallDispatcher {
         standardDescriptorNonBlockingMask = 0
         signalActions.removeAll(keepingCapacity: true)
         blockedSignalMask = 0
+        alternateSignalStack = .disabled
         clearChildTIDAddress = 0
         robustListHeadAddress = 0
         robustListLength = 0

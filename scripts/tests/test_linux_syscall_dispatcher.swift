@@ -1614,7 +1614,17 @@ struct LinuxSyscallDispatcherTests {
         assertSignalStack(0x1680, base: 0, flags: 2, size: 0)
         print("Linux sigaltstack set/query, SS_ONSTACK, SS_AUTODISARM, active-stack and error-path tests passed")
 
+        // A process reset must discard active alternate-stack state and allow a new stack.
+        writeSignalStack(0x1600, base: 0xA000, flags: 0, size: 4096)
+        precondition(signalResult(131, [0x1600, 0, 0, 0, 0, 0]) == 0)
+        dispatcher.beginAlternateSignalStackDelivery()
         dispatcher.reset()
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0, flags: 2, size: 0)
+        writeSignalStack(0x1600, base: 0xB000, flags: 0, size: 4096)
+        precondition(signalResult(131, [0x1600, 0, 0, 0, 0, 0]) == 0)
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0xB000, flags: 0, size: 4096)
         precondition(signalResult(13, [2, 0, 0x1560, 8, 0, 0]) == 0)
         precondition(memory.readUInt64(offset: 0x1560) == 0)
         precondition(signalResult(14, [99, 0, 0x1568, 8, 0, 0]) == 0)
