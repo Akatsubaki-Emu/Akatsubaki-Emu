@@ -576,7 +576,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             case 0xF6: // TEST, NOT and NEG r/m8
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
-                guard group == 0 || group == 2 || group == 3 || group == 4 || group == 5 else {
+                guard group == 0 || group == 2 || group == 3 || group == 4 || group == 5 || group == 6 || group == 7 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -602,6 +602,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                     }
                 case 4, 5:
                     executeOneOperandMultiply(UInt64(source), width: 8, signed: group == 5)
+                case 6, 7:
+                    guard executeOneOperandDivision(UInt64(source), width: 8, signed: group == 7) else {
+                        rip = instructionAddress
+                        return .divideError(address: instructionAddress)
+                    }
                 default:
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
@@ -630,7 +635,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             case 0xF7: // TEST, NOT and NEG r/m16/r/m32/r/m64
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
-                guard group == 0 || group == 2 || group == 3 || group == 4 || group == 5 else {
+                guard group == 0 || group == 2 || group == 3 || group == 4 || group == 5 || group == 6 || group == 7 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -706,6 +711,24 @@ final class X86_64Interpreter: GuestCPUBackend {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
                         executeOneOperandMultiply(source, width: width64 ? 64 : 32, signed: group == 5)
+                    }
+                case 6, 7:
+                    if width16 {
+                        guard let source = readWordOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        guard executeOneOperandDivision(UInt64(source), width: 16, signed: group == 7) else {
+                            rip = instructionAddress
+                            return .divideError(address: instructionAddress)
+                        }
+                    } else {
+                        guard let source = readOperand(decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        guard executeOneOperandDivision(source, width: width64 ? 64 : 32, signed: group == 7) else {
+                            rip = instructionAddress
+                            return .divideError(address: instructionAddress)
+                        }
                     }
                 default:
                     rip = instructionAddress
@@ -1898,6 +1921,122 @@ final class X86_64Interpreter: GuestCPUBackend {
         }
         instructionWindowLength = count
         instructionWindowCursor = 0
+    }
+
+    /// Executes x86 DIV/IDIV. A false result represents #DE (zero divisor or
+    /// quotient overflow); architectural flags are undefined and left unchanged.
+    private func executeOneOperandDivision(_ source: UInt64, width: Int, signed: Bool) -> Bool {
+        switch width {
+        case 8:
+            let dividend = UInt16(truncatingIfNeeded: registers[0])
+            if signed {
+                let divisor = Int8(bitPattern: UInt8(truncatingIfNeeded: source))
+                guard divisor != 0 else { return false }
+                let signedDividend = Int16(bitPattern: dividend)
+                let quotient = Int32(signedDividend) / Int32(divisor)
+                let remainder = Int32(signedDividend) % Int32(divisor)
+                guard quotient >= Int32(Int8.min), quotient <= Int32(Int8.max) else { return false }
+                let quotientByte = UInt8(bitPattern: Int8(quotient))
+                let remainderByte = UInt8(bitPattern: Int8(remainder))
+                registers[0] = (registers[0] & ~UInt64(0xFFFF))
+                    | UInt64(quotientByte) | (UInt64(remainderByte) << 8)
+            } else {
+                let divisor = UInt8(truncatingIfNeeded: source)
+                guard divisor != 0 else { return false }
+                let quotient = dividend / UInt16(divisor)
+                let remainder = dividend % UInt16(divisor)
+                guard quotient <= UInt16(UInt8.max) else { return false }
+                registers[0] = (registers[0] & ~UInt64(0xFFFF))
+                    | UInt64(UInt8(quotient)) | (UInt64(UInt8(remainder)) << 8)
+            }
+        case 16:
+            let dividendBits = (UInt32(UInt16(truncatingIfNeeded: registers[2])) << 16)
+                | UInt32(UInt16(truncatingIfNeeded: registers[0]))
+            if signed {
+                let divisor = Int16(bitPattern: UInt16(truncatingIfNeeded: source))
+                guard divisor != 0 else { return false }
+                let dividend = Int32(bitPattern: dividendBits)
+                let quotient = Int64(dividend) / Int64(divisor)
+                let remainder = Int64(dividend) % Int64(divisor)
+                guard quotient >= Int64(Int16.min), quotient <= Int64(Int16.max) else { return false }
+                registers[0] = (registers[0] & ~UInt64(0xFFFF))
+                    | UInt64(UInt16(bitPattern: Int16(quotient)))
+                registers[2] = (registers[2] & ~UInt64(0xFFFF))
+                    | UInt64(UInt16(bitPattern: Int16(remainder)))
+            } else {
+                let divisor = UInt16(truncatingIfNeeded: source)
+                guard divisor != 0,
+                      UInt16(truncatingIfNeeded: dividendBits >> 16) < divisor else { return false }
+                let quotient = dividendBits / UInt32(divisor)
+                let remainder = dividendBits % UInt32(divisor)
+                guard quotient <= UInt32(UInt16.max) else { return false }
+                registers[0] = (registers[0] & ~UInt64(0xFFFF)) | UInt64(UInt16(quotient))
+                registers[2] = (registers[2] & ~UInt64(0xFFFF)) | UInt64(UInt16(remainder))
+            }
+        case 32:
+            let dividendBits = (UInt64(UInt32(truncatingIfNeeded: registers[2])) << 32)
+                | UInt64(UInt32(truncatingIfNeeded: registers[0]))
+            if signed {
+                let divisor = Int32(bitPattern: UInt32(truncatingIfNeeded: source))
+                guard divisor != 0 else { return false }
+                let dividend = Int64(bitPattern: dividendBits)
+                guard !(dividend == Int64.min && divisor == -1) else { return false }
+                let quotient = dividend / Int64(divisor)
+                let remainder = dividend % Int64(divisor)
+                guard quotient >= Int64(Int32.min), quotient <= Int64(Int32.max) else { return false }
+                registers[0] = UInt64(UInt32(bitPattern: Int32(quotient)))
+                registers[2] = UInt64(UInt32(bitPattern: Int32(remainder)))
+            } else {
+                let divisor = UInt32(truncatingIfNeeded: source)
+                guard divisor != 0,
+                      UInt32(truncatingIfNeeded: dividendBits >> 32) < divisor else { return false }
+                let quotient = dividendBits / UInt64(divisor)
+                let remainder = dividendBits % UInt64(divisor)
+                guard quotient <= UInt64(UInt32.max) else { return false }
+                registers[0] = UInt64(UInt32(quotient))
+                registers[2] = UInt64(UInt32(remainder))
+            }
+        case 64:
+            if signed {
+                let divisor = Int64(bitPattern: source)
+                guard divisor != 0 else { return false }
+                let dividendNegative = registers[2] & (UInt64(1) << 63) != 0
+                let divisorNegative = divisor < 0
+                let magnitudeHigh: UInt64
+                let magnitudeLow: UInt64
+                if dividendNegative {
+                    let (low, carry) = (~registers[0]).addingReportingOverflow(1)
+                    magnitudeLow = low
+                    magnitudeHigh = (~registers[2]) &+ (carry ? 1 : 0)
+                } else {
+                    magnitudeHigh = registers[2]
+                    magnitudeLow = registers[0]
+                }
+                let divisorMagnitude = divisor.magnitude
+                guard magnitudeHigh < divisorMagnitude else { return false }
+                let result = divisorMagnitude.dividingFullWidth((high: magnitudeHigh, low: magnitudeLow))
+                let quotientNegative = dividendNegative != divisorNegative
+                let quotient: UInt64
+                if quotientNegative {
+                    guard result.quotient <= (UInt64(1) << 63) else { return false }
+                    quotient = 0 &- result.quotient
+                } else {
+                    guard result.quotient <= UInt64(Int64.max) else { return false }
+                    quotient = result.quotient
+                }
+                let remainder = dividendNegative ? (0 &- result.remainder) : result.remainder
+                registers[0] = quotient
+                registers[2] = remainder
+            } else {
+                guard source != 0, registers[2] < source else { return false }
+                let result = source.dividingFullWidth((high: registers[2], low: registers[0]))
+                registers[0] = result.quotient
+                registers[2] = result.remainder
+            }
+        default:
+            return false
+        }
+        return true
     }
 
     private func executeOneOperandMultiply(_ source: UInt64, width: Int, signed: Bool) {
