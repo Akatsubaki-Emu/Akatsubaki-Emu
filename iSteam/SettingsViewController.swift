@@ -24,7 +24,7 @@ final class SettingsViewController: UITableViewController {
 
     override func numberOfSections(in tableView: UITableView) -> Int {
 #if os(iOS)
-        return 14
+        return 13
 #else
         return 11
 #endif
@@ -38,16 +38,16 @@ final class SettingsViewController: UITableViewController {
         case 3: return frameRates.count
         case 4: return vrModes.count + 2
         case 5: return jitMethods.count + 1
-        case 6, 7, 8, 9, 10, 11, 12: return 1
+        case 6, 7, 8, 9, 10, 11: return 1
 #if os(iOS)
-        case 13: return AkatsubakiAppIcon.allCases.count
+        case 12: return AkatsubakiAppIcon.allCases.count
 #endif
         default: return 0
         }
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        ["Windows Runtime", "VM / Hypervisor", "Resolution", "Display / FPS", "VR / Input", "JIT", "Diagnostics", "Performance", "Android Experiment", "Device Compatibility", "DroidDeck Port", "Entitlements", "Experiments", "App Icon"][section]
+        ["Windows Runtime", "VM / Hypervisor", "Resolution", "Display / FPS", "VR / Input", "JIT", "Diagnostics", "Performance", "Android Experiment", "Device Compatibility", "DroidDeck Port", "Experiments", "App Icon"][section]
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -129,15 +129,11 @@ final class SettingsViewController: UITableViewController {
             c.secondaryText = "See which library, controller, storage, XR and guest-runtime features are implemented, partial or unavailable."
             cell.accessoryType = .disclosureIndicator
         case 11:
-            c.text = "Apple Developer account"
-            c.secondaryText = "Enable Increased Memory Limit for this installation's App ID"
-            cell.accessoryType = .disclosureIndicator
-        case 12:
             c.text = "Add Anything"
             c.secondaryText = "Request a custom capability for this app's App ID"
             cell.accessoryType = .disclosureIndicator
 #if os(iOS)
-        case 13:
+        case 12:
             let icon = AkatsubakiAppIcon.allCases[indexPath.row]
             c.text = icon.title
             c.secondaryText = icon.detail
@@ -224,14 +220,10 @@ final class SettingsViewController: UITableViewController {
             navigationController?.pushViewController(DroidDeckPortStatusViewController(), animated: true)
         case 11:
 #if os(iOS)
-            navigationController?.pushViewController(UIHostingController(rootView: EntitlementSettingsView()), animated: true)
-#endif
-        case 12:
-#if os(iOS)
             navigationController?.pushViewController(UIHostingController(rootView: ExperimentsView()), animated: true)
 #endif
 #if os(iOS)
-        case 13:
+        case 12:
             applyAppIcon(AkatsubakiAppIcon.allCases[indexPath.row])
 #endif
         default:
@@ -264,7 +256,7 @@ final class SettingsViewController: UITableViewController {
                     alert.addAction(UIAlertAction(title: "OK", style: .default))
                     self.present(alert, animated: true)
                 }
-                self.tableView.reloadSections(IndexSet(integer: 13), with: .automatic)
+                self.tableView.reloadSections(IndexSet(integer: 12), with: .automatic)
             }
         }
     }
