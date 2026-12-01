@@ -2,8 +2,11 @@
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
+#include <time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -139,6 +142,70 @@ static int run_case(const char *name, int locked, int read_only,
     return 1;
 }
 
+
+static int run_dirty_case(const char *name, int locked, int execute_instruction) {
+    char path[] = "/tmp/akatsubaki-cmpxchg-dirty-XXXXXX";
+    const int fd = mkstemp(path);
+    if (fd < 0) return 1;
+    unlink(path);
+    const long page_size = sysconf(_SC_PAGESIZE);
+    if (page_size <= 0 || ftruncate(fd, page_size) != 0) {
+        close(fd);
+        return 1;
+    }
+    volatile uint32_t *destination = mmap(NULL, (size_t)page_size,
+        PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (destination == MAP_FAILED) {
+        close(fd);
+        return 1;
+    }
+    *destination = 7;
+    if (msync((void *)destination, (size_t)page_size, MS_SYNC) != 0 || fsync(fd) != 0) {
+        munmap((void *)destination, (size_t)page_size);
+        close(fd);
+        return 1;
+    }
+    const struct timespec sentinel[2] = {
+        { .tv_sec = 1, .tv_nsec = 0 }, { .tv_sec = 1, .tv_nsec = 0 }
+    };
+    if (futimens(fd, sentinel) != 0 || fsync(fd) != 0) {
+        munmap((void *)destination, (size_t)page_size);
+        close(fd);
+        return 1;
+    }
+
+    uint32_t accumulator = 5;
+    const uint32_t source = 9;
+    if (execute_instruction) {
+        if (locked) {
+            __asm__ volatile("lock cmpxchgl %2, (%1)"
+                : "+a"(accumulator) : "r"(destination), "r"(source)
+                : "memory", "cc");
+        } else {
+            __asm__ volatile("cmpxchgl %2, (%1)"
+                : "+a"(accumulator) : "r"(destination), "r"(source)
+                : "memory", "cc");
+        }
+    }
+    const int sync_ok = msync((void *)destination, (size_t)page_size, MS_SYNC) == 0 && fsync(fd) == 0;
+    struct stat status;
+    const int stat_ok = fstat(fd, &status) == 0;
+    const int dirty = stat_ok && (status.st_mtim.tv_sec != 1 || status.st_mtim.tv_nsec != 0);
+    const int expected_dirty = execute_instruction;
+    const uint32_t observed_memory = *destination;
+    const int correct = sync_ok && stat_ok && dirty == expected_dirty &&
+        accumulator == (execute_instruction ? 7U : 5U) && observed_memory == 7;
+    munmap((void *)destination, (size_t)page_size);
+    close(fd);
+    if (correct) {
+        printf("PASS %s: shared-file dirty state=%d\\n", name, dirty);
+        return 0;
+    }
+    fprintf(stderr, "FAIL %s: sync=%d stat=%d dirty=%d expected=%d accumulator=%u memory=%u\\n",
+        name, sync_ok, stat_ok, dirty, expected_dirty, accumulator, observed_memory);
+    return 1;
+}
+
 int main(void) {
     int failures = 0;
     failures += run_case("unlocked read-only mismatch", 0, 1, 5, 7, 9, 1, 0, 0);
@@ -149,5 +216,8 @@ int main(void) {
     failures += run_case("locked writable mismatch", 1, 0, 5, 7, 9, 0, 7, 7);
     failures += run_case("unlocked writable match", 0, 0, 7, 7, 9, 0, 7, 9);
     failures += run_case("locked writable match", 1, 0, 7, 7, 9, 0, 7, 9);
+    failures += run_dirty_case("no-operation control", 0, 0);
+    failures += run_dirty_case("unlocked writable mismatch dirties shared page", 0, 1);
+    failures += run_dirty_case("locked writable mismatch dirties shared page", 1, 1);
     return failures == 0 ? 0 : 1;
 }

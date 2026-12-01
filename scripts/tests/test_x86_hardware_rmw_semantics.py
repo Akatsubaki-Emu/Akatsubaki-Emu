@@ -27,11 +27,14 @@ class X86HardwareRMWTest(unittest.TestCase):
             self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
             result = subprocess.run([str(executable)], check=False, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(result.stdout.count("PASS "), 8, result.stdout)
+            self.assertEqual(result.stdout.count("PASS "), 11, result.stdout)
             self.assertIn("unlocked read-only mismatch", result.stdout)
             self.assertIn("locked read-only mismatch", result.stdout)
             self.assertIn("unlocked writable mismatch", result.stdout)
             self.assertIn("locked writable match", result.stdout)
+            self.assertIn("no-operation control", result.stdout)
+            self.assertIn("unlocked writable mismatch dirties shared page", result.stdout)
+            self.assertIn("locked writable mismatch dirties shared page", result.stdout)
 
 
 if __name__ == "__main__":
