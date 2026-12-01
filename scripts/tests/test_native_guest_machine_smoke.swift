@@ -587,6 +587,14 @@ struct NativeGuestMachineSmoke {
             return result
         }
 
+        func shiftBytes(_ source: [UInt8], count: Int, left: Bool) -> [UInt8] {
+            guard count < 16 else { return [UInt8](repeating: 0, count: 16) }
+            if left {
+                return [UInt8](repeating: 0, count: count) + Array(source.prefix(16 - count))
+            }
+            return Array(source.suffix(16 - count)) + [UInt8](repeating: 0, count: count)
+        }
+
         func unpack(_ lhs: [UInt8], _ rhs: [UInt8], laneBytes: Int, high: Bool) -> [UInt8] {
             let halfLaneCount = 8 / laneBytes
             let firstLane = high ? halfLaneCount : 0
@@ -639,7 +647,9 @@ struct NativeGuestMachineSmoke {
             comparePacked(left, right, laneBytes: 4, signedGreaterThan: true), // PCMPGTD
             comparePacked(left, right, laneBytes: 1, signedGreaterThan: false), // PCMPEQB
             comparePacked(left, right, laneBytes: 2, signedGreaterThan: false), // PCMPEQW
-            comparePacked(left, right, laneBytes: 4, signedGreaterThan: false) // PCMPEQD
+            comparePacked(left, right, laneBytes: 4, signedGreaterThan: false), // PCMPEQD
+            shiftBytes(left, count: 3, left: true), // PSLLDQ
+            shiftBytes(left, count: 5, left: false) // PSRLDQ
         ]
         for (index, bytes) in expected.enumerated() {
             let offset = UInt64(0x401020 + index * 0x10)
@@ -652,7 +662,7 @@ struct NativeGuestMachineSmoke {
         machine.stop()
         precondition(machine.memory.allocatedPageCount == 0,
                      "Packed SSE2 GuestMachine stop did not release guest pages")
-        print("GuestMachine verified 24 packed SSE2 logical, arithmetic, compare, shuffle and unpack operations with JIT unavailable")
+        print("GuestMachine verified 26 packed SSE2 logical, arithmetic, compare, shuffle, unpack and byte-shift operations with JIT unavailable")
     }
 
     private static func testBuiltInAtomicInstructionFallback() throws {
