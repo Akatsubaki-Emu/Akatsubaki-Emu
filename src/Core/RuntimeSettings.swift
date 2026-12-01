@@ -41,7 +41,7 @@ enum VMAccelerationBackend: String, CaseIterable {
     var detail: String {
         switch self {
         case .automatic:
-            return "Uses QEMU JIT when the device has a ready supported JIT session; otherwise falls back to the bundled standard TCI bytecode interpreter (no JIT). The TCI runtime still requires a valid device-arm64 package."
+            return "Attempts to activate QEMU JIT through StikDebug; if the session is unavailable or activation fails, it falls back to the bundled standard TCI bytecode interpreter (no JIT). Choose QEMU TCI to avoid requesting JIT. The TCI runtime still requires a valid device-arm64 package."
         case .qemuJIT:
             return "TCG with a 128 MiB translation-block cache and split-WX; requires physical iOS 26+ and a supported StikDebug JIT session."
         case .qemuInterpreter:
