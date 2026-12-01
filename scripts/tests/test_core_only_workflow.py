@@ -54,7 +54,7 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         project = (ROOT / "project.yml").read_text()
         self.assertIn('MARKETING_VERSION: "0.1.0"', project)
         self.assertIn('CURRENT_PROJECT_VERSION: "1"', project)
-        self.assertIn('CLANG_CXX_LANGUAGE_STANDARD: "gnu++17"', project)
+        self.assertIn('CLANG_CXX_LANGUAGE_STANDARD: "gnu++20"', project)
         self.assertIn("permissions:\n  contents: write", workflow)
         self.assertNotIn("\nconcurrency:\n", workflow)
         self.assertIn("softprops/action-gh-release@v3", workflow)
