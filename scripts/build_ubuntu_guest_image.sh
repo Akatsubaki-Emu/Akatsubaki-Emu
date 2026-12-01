@@ -97,17 +97,7 @@ users:
     sudo: "ALL=(ALL) NOPASSWD:ALL"
     plain_text_passwd: "Akatsubaki-Emu-Guest"
     lock_passwd: false
-write_files:
-  - path: /etc/systemd/system/getty@tty1.service.d/override.conf
-    owner: root:root
-    permissions: '0644'
-    content: |
-      [Service]
-      ExecStart=
-      ExecStart=-/sbin/agetty --autologin emu --noclear %I $TERM
 runcmd:
-  - [systemctl, daemon-reload]
-  - [systemctl, restart, getty@tty1.service]
   - [sh, -c, "echo KENRAN_BUTO_UBUNTU_BOOT_OK > /dev/ttyS0"]
 USERDATA
 
