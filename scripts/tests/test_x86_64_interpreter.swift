@@ -3666,6 +3666,89 @@ struct InterpreterTests {
         precondition(selfModifyingInterpreter.registerValue(0) == 2)
         precondition(selfModifyingMemory.readPrefixCalls == 2)
 
-        print("x86-64 interpreter register, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        let simdSourceBytes = (0..<16).map { UInt8($0 + 1) }
+        let movdquMemory = GuestMemory(size: 0x8000)
+        precondition(movdquMemory.write(Data(simdSourceBytes), offset: 0x2001))
+        let movdquProgram: [UInt8] = [
+            0x48, 0xBE, 0x01, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xBF, 0x11, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x6F, 0x06,
+            0xF3, 0x0F, 0x7F, 0x07,
+            0x0F, 0x0B
+        ]
+        precondition(movdquMemory.write(Data(movdquProgram), offset: 0x1000))
+        let movdquInterpreter = X86_64Interpreter(memory: movdquMemory)
+        try movdquInterpreter.reset(entryPoint: 0x1000)
+        let movdquExit = try movdquInterpreter.run(maxInstructions: 8)
+        precondition(movdquExit == .unsupportedInstruction(address: 0x101C))
+        precondition(movdquMemory.read(offset: 0x2011, length: 16) == Data(simdSourceBytes))
+        let loadedXMM0 = movdquInterpreter.xmmRegisterValue(0)
+        precondition(loadedXMM0?.low == 0x0807060504030201)
+        precondition(loadedXMM0?.high == 0x100F0E0D0C0B0A09)
+
+        let movdqaMemory = GuestMemory(size: 0x8000)
+        precondition(movdqaMemory.write(Data(simdSourceBytes), offset: 0x2000))
+        let movdqaProgram: [UInt8] = [
+            0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x66, 0x0F, 0x6F, 0x06,
+            0x66, 0x0F, 0x7F, 0x07,
+            0x0F, 0x0B
+        ]
+        precondition(movdqaMemory.write(Data(movdqaProgram), offset: 0x1000))
+        let movdqaInterpreter = X86_64Interpreter(memory: movdqaMemory)
+        try movdqaInterpreter.reset(entryPoint: 0x1000)
+        let movdqaExit = try movdqaInterpreter.run(maxInstructions: 8)
+        precondition(movdqaExit == .unsupportedInstruction(address: 0x101C))
+        precondition(movdqaMemory.read(offset: 0x2010, length: 16) == Data(simdSourceBytes))
+
+        let pxorMemory = GuestMemory(size: 0x8000)
+        precondition(pxorMemory.write(Data(simdSourceBytes), offset: 0x2000))
+        let pxorProgram: [UInt8] = [
+            0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x6F, 0x06,
+            0x66, 0x0F, 0xEF, 0xC0,
+            0xF3, 0x0F, 0x7F, 0x07,
+            0x0F, 0x0B
+        ]
+        precondition(pxorMemory.write(Data(pxorProgram), offset: 0x1000))
+        let pxorInterpreter = X86_64Interpreter(memory: pxorMemory)
+        try pxorInterpreter.reset(entryPoint: 0x1000)
+        let pxorExit = try pxorInterpreter.run(maxInstructions: 8)
+        precondition(pxorExit == .unsupportedInstruction(address: 0x1020))
+        precondition(pxorMemory.read(offset: 0x2010, length: 16) == Data(repeating: 0, count: 16))
+        precondition(pxorInterpreter.xmmRegisterValue(0) == .zero)
+
+        let movapsMemory = GuestMemory(size: 0x8000)
+        precondition(movapsMemory.write(Data(simdSourceBytes), offset: 0x2000))
+        let movapsProgram: [UInt8] = [
+            0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x6F, 0x06,
+            0x0F, 0x28, 0xC8,
+            0x0F, 0x57, 0xC0,
+            0x0F, 0x0B
+        ]
+        precondition(movapsMemory.write(Data(movapsProgram), offset: 0x1000))
+        let movapsInterpreter = X86_64Interpreter(memory: movapsMemory)
+        try movapsInterpreter.reset(entryPoint: 0x1000)
+        let movapsExit = try movapsInterpreter.run(maxInstructions: 8)
+        precondition(movapsExit == .unsupportedInstruction(address: 0x1015))
+        precondition(movapsInterpreter.xmmRegisterValue(1) == X86_64SIMD128(data: Data(simdSourceBytes)))
+        precondition(movapsInterpreter.xmmRegisterValue(0) == .zero)
+
+        let misalignedDqaMemory = GuestMemory(size: 0x8000)
+        let misalignedDqaProgram: [UInt8] = [
+            0x48, 0xBE, 0x01, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x66, 0x0F, 0x6F, 0x06,
+            0x0F, 0x0B
+        ]
+        precondition(misalignedDqaMemory.write(Data(misalignedDqaProgram), offset: 0x1000))
+        let misalignedDqaInterpreter = X86_64Interpreter(memory: misalignedDqaMemory)
+        try misalignedDqaInterpreter.reset(entryPoint: 0x1000)
+        let misalignedDqaExit = try misalignedDqaInterpreter.run(maxInstructions: 8)
+        precondition(misalignedDqaExit == .unsupportedInstruction(address: 0x100A))
+
+        print("x86-64 interpreter register, SSE2 XMM moves/XOR, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
