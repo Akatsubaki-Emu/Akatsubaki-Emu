@@ -129,6 +129,9 @@ boot_repeat_guest() {
     return 1
   }
 
+  python3 scripts/verify_qemu_vnc_roundtrip.py \
+    "$vnc_sock" "$serial_log" "$output_dir/repeat-boot-$expected_count-vnc.ppm"
+
   python3 - "$qmp_sock" <<'PY'
 import json
 import socket
@@ -203,12 +206,12 @@ Guest account
 - Root SSH login and SSH password authentication are disabled.
 
 Verification
-The same writable QCOW2 overlay was booted three times. The cloud-init bootcmd module emitted persistent counter values 1, 2 and 3; each boot verified QMP running state, VNC socket creation, and ACPI shutdown. The overlay was flattened into the delivered QCOW2 image. This verifies guest repeat boot and persistent state on hosted Linux; it does not prove that QEMU is packaged in Akatsubaki or that the guest has run on a physical iPad.
+The same writable QCOW2 overlay was booted three times. The cloud-init bootcmd module emitted persistent counter values 1, 2 and 3; each boot verified QMP running state, VNC framebuffer pixels, a VNC keyboard command echoed through `sudo tee /dev/ttyS0`, and ACPI shutdown. Each captured PPM is a host-QEMU screenshot from that boot. The overlay was flattened into the delivered QCOW2 image. This verifies guest repeat boot and persistent state on hosted Linux; it does not prove that QEMU is packaged in Akatsubaki or that the guest has run on a physical iPad.
 README
 
 (
   cd "$output_dir"
-  sha256sum ubuntu-24.04-akatsubaki-x86_64.qcow2 cloud-init-seed-cidata.img README.txt repeat-boot-1-serial.log repeat-boot-2-serial.log repeat-boot-3-serial.log disk-image-info.json > SHA256SUMS
+  sha256sum ubuntu-24.04-akatsubaki-x86_64.qcow2 cloud-init-seed-cidata.img README.txt repeat-boot-1-serial.log repeat-boot-2-serial.log repeat-boot-3-serial.log repeat-boot-1-vnc.ppm repeat-boot-2-vnc.ppm repeat-boot-3-vnc.ppm disk-image-info.json > SHA256SUMS
 )
 
 printf 'Repeat-boot and persistent-state verification passed.\n'

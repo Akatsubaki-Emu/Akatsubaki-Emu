@@ -22,6 +22,18 @@ class VNCFramebufferPublicationTests(unittest.TestCase):
         self.assertLess(client.index("VNCPixelFormat.normalizeBGRXToBGRA(&pixels)"),
                         client.index("pixels.withUnsafeBytes"))
 
+    def test_host_vnc_roundtrip_verifier_exercises_pixels_and_keyboard(self):
+        root = Path(__file__).resolve().parents[2]
+        script = (root / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
+        repeat = (root / "scripts" / "verify_ubuntu_guest_repeat_boot.sh").read_text(encoding="utf-8")
+        self.assertIn("FramebufferUpdateRequest", script)
+        self.assertIn("framebuffer_has_visible_pixels", script)
+        self.assertIn("AKATSUBAKI_VNC_KEY_OK", script)
+        self.assertIn("KEYSYM_CTRL", script)
+        self.assertIn("sudo tee /dev/ttyS0", script)
+        self.assertIn("verify_qemu_vnc_roundtrip.py", repeat)
+        self.assertIn("repeat-boot-$expected_count-vnc.ppm", repeat)
+
     def test_old_reader_cannot_clear_or_publish_into_a_new_session(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / "src" / "QEMU" / "QEMUVNCClient.swift").read_text(encoding="utf-8")
