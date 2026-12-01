@@ -417,6 +417,26 @@ func isteam_read_le64(_ data: UnsafePointer<UInt8>, _ length: Int, _ offset: Int
     return true
 }
 
+private final class UnavailableAOTExecutorForNoJITTest: KenranButoAOTExecuting {
+    private(set) var refreshCount = 0
+    private(set) var executeCount = 0
+    var isAvailable: Bool { false }
+
+    func refreshAvailability() -> Bool {
+        refreshCount += 1
+        return false
+    }
+
+    func execute(guestCode: Data, registers: inout [UInt64], rip: UInt64,
+                 rflags: UInt64, fsBase: UInt64, gsBase: UInt64,
+                 memory: GuestMemory, maximumInstructions: Int) -> KenranButoAOTExecutionResult? {
+        executeCount += 1
+        return nil
+    }
+
+    func invalidateAll() {}
+}
+
 @main
 struct StaticELFExecutionTests {
     static func put16(_ value: UInt16, _ offset: Int, _ bytes: inout [UInt8]) {
@@ -1486,6 +1506,21 @@ struct StaticELFExecutionTests {
     }
 #endif
 
+    static func testInterpreterFallbackWhenAOTUnavailable() throws {
+        let memory = GuestMemory(size: 4096)
+        let code = Data([0xB8, 0x2A, 0x00, 0x00, 0x00, 0xF4]) // mov eax, 42; hlt
+        precondition(memory.write(code, offset: 0))
+        let aotExecutor = UnavailableAOTExecutorForNoJITTest()
+        let interpreter = X86_64Interpreter(memory: memory, aotExecutor: aotExecutor)
+        try interpreter.reset(entryPoint: 0)
+        let exit = try interpreter.run(maxInstructions: 8)
+        precondition(exit == .halted, "Interpreter did not run when AOT executable memory was unavailable")
+        precondition(interpreter.registerValue(0) == 42, "No-JIT interpreter fallback produced the wrong result")
+        precondition(aotExecutor.refreshCount == 1, "Interpreter did not refresh AOT availability before execution")
+        precondition(aotExecutor.executeCount == 0, "AOT executor was invoked despite unavailable executable memory")
+        print("No-JIT mode correctly fell back to the x86-64 interpreter")
+    }
+
     static func main() throws {
         let transferMemory = GuestMemory(size: 4096)
         let transferPayload = Data([0x10, 0x20, 0x30, 0x40])
@@ -1496,6 +1531,7 @@ struct StaticELFExecutionTests {
         precondition(!transferMemory.read(offset: 0x100, length: 4, into: &transferDestination, destinationOffset: 4))
         precondition(transferMemory.read(offset: 0x100, length: 0, into: &transferDestination, destinationOffset: 6))
 
+        try testInterpreterFallbackWhenAOTUnavailable()
         testExecutePrefixPermissionBoundary()
         try testMoffsMemoryInstructions()
         try testStaticELFGuestTLS()
