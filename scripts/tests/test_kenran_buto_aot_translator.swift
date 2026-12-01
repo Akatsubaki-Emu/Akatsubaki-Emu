@@ -625,15 +625,34 @@ struct KenranButoAOTTranslatorTests {
         let movzxREXExtended = translator.translate(Data([0x4D, 0x0F, 0xB6, 0xC8]))
         precondition(movzxREXExtended.isComplete && word(movzxREXExtended.machineCode, 0) == 0xD3401D09)
 
-        // MOVSXD r64,r/m32 uses a 64-bit SBFM and honours REX.R/REX.B.
+        // MOVSXD r32,r/m32 is a 32-bit register move and clears the upper half.
+        let movsxd32 = translator.translate(Data([0x63, 0xC3]))
+        precondition(movsxd32.isComplete && movsxd32.guestBytesConsumed == 2)
+        precondition(word(movsxd32.machineCode, 0) == 0x2A0303E0) // ORR W0, WZR, W3
+        let movsxd32Extended = translator.translate(Data([0x45, 0x63, 0xC8]))
+        precondition(movsxd32Extended.isComplete && word(movsxd32Extended.machineCode, 0) == 0x2A0803E9)
+
+        // 66 63 is a 16-bit move; the destination's upper 48 bits are preserved.
+        let movsxd16 = translator.translate(Data([0x66, 0x63, 0xC3]))
+        precondition(movsxd16.isComplete && movsxd16.guestBytesConsumed == 3)
+        precondition(word(movsxd16.machineCode, 0) == 0xB3403E60) // BFI X0, X3, #0, #16
+        let movsxd16Extended = translator.translate(Data([0x66, 0x45, 0x63, 0xC8]))
+        precondition(movsxd16Extended.isComplete && word(movsxd16Extended.machineCode, 0) == 0xB3403D09)
+
+        // REX.W selects the 64-bit sign-extending form, even with a 66 prefix.
         let movsxd64 = translator.translate(Data([0x48, 0x63, 0xC3]))
         precondition(movsxd64.isComplete && word(movsxd64.machineCode, 0) == 0x93407C60)
         let movsxdExtended = translator.translate(Data([0x4D, 0x63, 0xC8]))
         precondition(movsxdExtended.isComplete && word(movsxdExtended.machineCode, 0) == 0x93407D09)
-        let movsxdMemory = translator.translate(Data([0x48, 0x63, 0x00]))
-        precondition(movsxdMemory.stopReason == .unsupportedInstruction && movsxdMemory.guestBytesConsumed == 0)
-        let movsxdWithoutREXW = translator.translate(Data([0x63, 0xC3]))
-        precondition(movsxdWithoutREXW.stopReason == .unsupportedInstruction && movsxdWithoutREXW.guestBytesConsumed == 0)
+        let movsxd64WithIgnored66 = translator.translate(Data([0x66, 0x48, 0x63, 0xC3]))
+        precondition(movsxd64WithIgnored66.isComplete && word(movsxd64WithIgnored66.machineCode, 0) == 0x93407C60)
+
+        for bytes in [[UInt8]([0x63, 0x00]), [UInt8]([0x66, 0x63, 0x00]), [UInt8]([0x48, 0x63, 0x00])] {
+            let movsxdMemory = translator.translate(Data(bytes))
+            precondition(movsxdMemory.stopReason == .unsupportedInstruction && movsxdMemory.guestBytesConsumed == 0)
+        }
+        let movsxdTruncated = translator.translate(Data([0x63]))
+        precondition(movsxdTruncated.stopReason == .truncatedInstruction && movsxdTruncated.guestBytesConsumed == 0)
 
         // BSWAP is flag-neutral and maps to REV W/X, including REX.B registers.
         let bswap32 = translator.translate(Data([0x0F, 0xC8]))
@@ -794,7 +813,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "26")
+        precondition(X86_64AOTTranslator.translatorVersion == "27")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,
