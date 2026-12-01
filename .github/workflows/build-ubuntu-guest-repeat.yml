@@ -4,8 +4,10 @@ on:
   push:
     branches: [main]
     paths:
+      - scripts/build_ubuntu_guest_image.sh
       - scripts/verify_ubuntu_guest_repeat_boot.sh
       - scripts/verify_qemu_vnc_roundtrip.py
+      - scripts/tests/test_qemu_vnc_roundtrip.py
       - .github/workflows/build-ubuntu-guest-repeat.yml
   workflow_dispatch:
 
@@ -34,6 +36,9 @@ jobs:
 
       - name: Validate repeat-boot verifier syntax
         run: bash -n scripts/verify_ubuntu_guest_repeat_boot.sh
+
+      - name: Run VNC verifier protocol tests
+        run: python3 -m unittest discover -s scripts/tests -p 'test_qemu_vnc_roundtrip.py' -v
 
       - name: Build and host-boot the Ubuntu base guest
         run: |
