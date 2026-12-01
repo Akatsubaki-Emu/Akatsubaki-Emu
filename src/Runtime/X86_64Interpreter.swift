@@ -948,7 +948,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             case 0x80: // ADD/OR/AND/SUB/XOR/CMP r/m8, imm8
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
-                guard group == 0 || group == 1 || group == 4 || group == 5 || group == 6 || group == 7 else {
+                guard group == 0 || group == 1 || group == 2 || group == 3 || group == 4 || group == 5 || group == 6 || group == 7 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -1053,7 +1053,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                     }
                     writeByteRegister(value, encodedIndex: decoded.reg, rex: rex)
                 }
-            case 0x00, 0x02, 0x08, 0x0A, 0x20, 0x22, 0x28, 0x2A, 0x30, 0x32, 0x38, 0x3A, 0x84:
+            case 0x00, 0x02, 0x08, 0x0A, 0x10, 0x12, 0x18, 0x1A, 0x20, 0x22, 0x28, 0x2A, 0x30, 0x32, 0x38, 0x3A, 0x84:
                 guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
@@ -1069,10 +1069,13 @@ final class X86_64Interpreter: GuestCPUBackend {
                     let rhs = reverseDirection ? rmValue : regValue
                     let operation = opcode & 0xF8
                     let result: X86_64ALU.Result
+                    let carryIn = flags & X86_64ALU.carry != 0
                     switch operation {
                     case 0x00: result = X86_64ALU.add8(lhs, rhs, flags: flags)
+                    case 0x10: result = X86_64ALU.addWithCarry8(lhs, rhs, carryIn: carryIn, flags: flags)
                     case 0x08: result = X86_64ALU.or8(lhs, rhs, flags: flags)
                     case 0x20: result = X86_64ALU.and8(lhs, rhs, flags: flags)
+                    case 0x18: result = X86_64ALU.subtractWithBorrow8(lhs, rhs, borrowIn: carryIn, flags: flags)
                     case 0x28, 0x38: result = X86_64ALU.subtract8(lhs, rhs, flags: flags)
                     case 0x30: result = X86_64ALU.xor8(lhs, rhs, flags: flags)
                     default:
@@ -1125,14 +1128,14 @@ final class X86_64Interpreter: GuestCPUBackend {
                 registers[decoded.reg] = rex & 0x08 != 0
                     ? address
                     : UInt64(UInt32(truncatingIfNeeded: address))
-            case 0x01, 0x03, 0x09, 0x0B, 0x21, 0x23, 0x29, 0x2B, 0x31, 0x33, 0x39, 0x3B, 0x85:
+            case 0x01, 0x03, 0x09, 0x0B, 0x11, 0x13, 0x19, 0x1B, 0x21, 0x23, 0x29, 0x2B, 0x31, 0x33, 0x39, 0x3B, 0x85:
                 guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
                 let reg = decoded.reg
                 let width64 = rex & 0x08 != 0
                 let width16 = operandSizeOverride && !width64
-                let registerIsDestination = opcode == 0x03 || opcode == 0x0B || opcode == 0x23 || opcode == 0x2B || opcode == 0x33 || opcode == 0x3B
+                let registerIsDestination = opcode == 0x03 || opcode == 0x0B || opcode == 0x13 || opcode == 0x1B || opcode == 0x23 || opcode == 0x2B || opcode == 0x33 || opcode == 0x3B
                 let lhs: UInt64
                 let rhs: UInt64
                 if width16 {
@@ -1163,11 +1166,20 @@ final class X86_64Interpreter: GuestCPUBackend {
                     rhs = registers[reg]
                 }
                 let result: X86_64ALU.Result
+                let carryIn = flags & X86_64ALU.carry != 0
                 switch opcode {
                 case 0x01, 0x03:
                     result = width16
                         ? X86_64ALU.add16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), flags: flags)
                         : X86_64ALU.add(lhs, rhs, width64: width64, flags: flags)
+                case 0x11, 0x13:
+                    result = width16
+                        ? X86_64ALU.addWithCarry16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), carryIn: carryIn, flags: flags)
+                        : X86_64ALU.addWithCarry(lhs, rhs, width64: width64, carryIn: carryIn, flags: flags)
+                case 0x19, 0x1B:
+                    result = width16
+                        ? X86_64ALU.subtractWithBorrow16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), borrowIn: carryIn, flags: flags)
+                        : X86_64ALU.subtractWithBorrow(lhs, rhs, width64: width64, borrowIn: carryIn, flags: flags)
                 case 0x29, 0x2B, 0x39, 0x3B:
                     result = width16
                         ? X86_64ALU.subtract16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), flags: flags)
@@ -1245,11 +1257,20 @@ final class X86_64Interpreter: GuestCPUBackend {
                     lhs = value
                 }
                 let result: X86_64ALU.Result
+                let carryIn = flags & X86_64ALU.carry != 0
                 switch group {
                 case 0:
                     result = width16
                         ? X86_64ALU.add16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), flags: flags)
                         : X86_64ALU.add(lhs, rawImmediate, width64: width64, flags: flags)
+                case 2:
+                    result = width16
+                        ? X86_64ALU.addWithCarry16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), carryIn: carryIn, flags: flags)
+                        : X86_64ALU.addWithCarry(lhs, rawImmediate, width64: width64, carryIn: carryIn, flags: flags)
+                case 3:
+                    result = width16
+                        ? X86_64ALU.subtractWithBorrow16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), borrowIn: carryIn, flags: flags)
+                        : X86_64ALU.subtractWithBorrow(lhs, rawImmediate, width64: width64, borrowIn: carryIn, flags: flags)
                 case 1:
                     result = width16
                         ? X86_64ALU.or16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), flags: flags)
