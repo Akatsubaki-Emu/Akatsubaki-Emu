@@ -6,6 +6,23 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class LinuxELFRuntimeInitializationTests(unittest.TestCase):
+    def test_backend_replacement_restores_linux_process_and_filesystem_state(self):
+        source = (ROOT / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
+        replacement = source.split("func installCPUBackend", 1)[1].split(
+            "/// Loads an ELF64 image", 1
+        )[0]
+
+        self.assertIn("guard let loadedEntryPoint, cpu != nil", replacement)
+        self.assertIn("backend.reset(entryPoint: loadedEntryPoint)", replacement)
+        self.assertIn("backend.setInitialStackPointer(initialStackPointer)", replacement)
+        self.assertIn("backend.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)", replacement)
+        self.assertIn("linuxBackend.setInitialFSBase(initialFSBase)", replacement)
+        self.assertIn("linuxBackend.configureLinuxFileSystem(", replacement)
+        self.assertIn("rootDirectory: initialGuestDirectory", replacement)
+        self.assertIn("workingDirectory: initialGuestDirectory", replacement)
+        self.assertNotIn("currentCPU.reset", replacement)
+        self.assertNotIn("cpu?.requestStop()", replacement.split("backend.resume()", 1)[0])
+
     def test_guest_machine_retains_typed_initialization_errors(self):
         source = (ROOT / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
 
