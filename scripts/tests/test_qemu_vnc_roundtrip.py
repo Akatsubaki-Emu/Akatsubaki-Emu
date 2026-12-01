@@ -64,10 +64,12 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         )[0]
         ready = profile.index("AKATSUBAKI_VNC_READY")
         read = profile.index("IFS= read -r marker")
-        token_check = profile.index('if [ "$marker" = "akatsubaki_vnc_shell_ready" ]; then')
+        received = profile.index("AKATSUBAKI_VNC_INPUT=%s")
+        token_check = profile.index('if [ "$marker" = "akatsubaki-vnc-shell-ready" ]; then')
         shell_ready = profile.index("AKATSUBAKI_VNC_SHELL_READY")
         self.assertLess(ready, read)
-        self.assertLess(read, token_check)
+        self.assertLess(read, received)
+        self.assertLess(received, token_check)
         self.assertLess(token_check, shell_ready)
 
     def test_repeat_boot_restarts_autologin_getty_after_writing_profile(self):
@@ -76,6 +78,19 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         restart = REPEAT_BOOT_SCRIPT.index("[systemctl, restart, getty@tty1.service]")
         self.assertLess(profile, runcmd)
         self.assertLess(runcmd, restart)
+
+    def test_shell_ready_token_avoids_guest_keymap_shifted_symbols(self):
+        token = MODULE.SHELL_READY_TOKEN
+        self.assertTrue(token.isascii())
+        self.assertTrue(token.islower())
+        self.assertTrue(all(character.isalpha() or character == "-" for character in token))
+        self.assertNotIn("_", token)
+        self.assertEqual(MODULE.KEY_MARKER, "AKATSUBAKI-VNC-KEY-OK")
+
+    def test_handshake_failure_captures_the_guest_console(self):
+        source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
+        self.assertIn("shell-handshake-failure.ppm", source)
+        self.assertIn("receive_visible_frame(", source)
 
     def test_shell_ready_handshake_precedes_terminal_command(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
