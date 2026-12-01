@@ -635,7 +635,7 @@ struct KenranButoAOTTranslatorTests {
         // 66 63 is a 16-bit move; the destination's upper 48 bits are preserved.
         let movsxd16 = translator.translate(Data([0x66, 0x63, 0xC3]))
         precondition(movsxd16.isComplete && movsxd16.guestBytesConsumed == 3)
-        precondition(word(movsxd16.machineCode, 0) == 0xB3403E60) // BFI X0, X3, #0, #16
+        precondition(word(movsxd16.machineCode, 0) == 0xB3403C60) // BFI X0, X3, #0, #16
         let movsxd16Extended = translator.translate(Data([0x66, 0x45, 0x63, 0xC8]))
         precondition(movsxd16Extended.isComplete && word(movsxd16Extended.machineCode, 0) == 0xB3403D09)
 
