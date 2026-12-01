@@ -1942,13 +1942,23 @@ struct InterpreterTests {
              carryMask, 0),
             ("NEG r/m16", clearCarryFlag + readOnlyRDI + [0x66, 0xF7, 0x1F] + ud2,
              carryMask, 0),
+            ("NEG r/m32", clearCarryFlag + readOnlyRDI + [0xF7, 0x1F] + ud2,
+             carryMask, 0),
             ("NEG r/m64", clearCarryFlag + readOnlyRDI + [0x48, 0xF7, 0x1F] + ud2,
              carryMask, 0),
             ("INC r/m8", setZeroFlag + readOnlyRDI + [0xFE, 0x07] + ud2,
              zeroMask, zeroMask),
             ("INC r/m16", setZeroFlag + readOnlyRDI + [0x66, 0xFF, 0x07] + ud2,
              zeroMask, zeroMask),
+            ("INC r/m32", setZeroFlag + readOnlyRDI + [0xFF, 0x07] + ud2,
+             zeroMask, zeroMask),
             ("INC r/m64", setZeroFlag + readOnlyRDI + [0x48, 0xFF, 0x07] + ud2,
+             zeroMask, zeroMask),
+            ("DEC r/m8", setZeroFlag + readOnlyRDI + [0xFE, 0x0F] + ud2,
+             zeroMask, zeroMask),
+            ("DEC r/m16", setZeroFlag + readOnlyRDI + [0x66, 0xFF, 0x0F] + ud2,
+             zeroMask, zeroMask),
+            ("DEC r/m32", setZeroFlag + readOnlyRDI + [0xFF, 0x0F] + ud2,
              zeroMask, zeroMask),
             ("DEC r/m64", setZeroFlag + readOnlyRDI + [0x48, 0xFF, 0x0F] + ud2,
              zeroMask, zeroMask),
@@ -1956,11 +1966,15 @@ struct InterpreterTests {
              zeroMask, zeroMask),
             ("SHL r/m16", setZeroFlag + readOnlyRDI + [0x66, 0xD1, 0x27] + ud2,
              zeroMask, zeroMask),
+            ("SHL r/m32", setZeroFlag + readOnlyRDI + [0xD1, 0x27] + ud2,
+             zeroMask, zeroMask),
             ("SHL r/m64", setZeroFlag + readOnlyRDI + [0x48, 0xD1, 0x27] + ud2,
              zeroMask, zeroMask),
             ("ADD r/m8, imm8", setZeroFlag + readOnlyRDI + [0x80, 0x07, 0x01] + ud2,
              zeroMask, zeroMask),
             ("ADD r/m16, imm8", setZeroFlag + readOnlyRDI + [0x66, 0x83, 0x07, 0x01] + ud2,
+             zeroMask, zeroMask),
+            ("ADD r/m32, imm8", setZeroFlag + readOnlyRDI + [0x83, 0x07, 0x01] + ud2,
              zeroMask, zeroMask),
             ("ADD r/m64, imm8", setZeroFlag + readOnlyRDI + [0x48, 0x83, 0x07, 0x01] + ud2,
              zeroMask, zeroMask),
@@ -1968,16 +1982,28 @@ struct InterpreterTests {
              zeroMask, zeroMask),
             ("ADD r/m16, r16", setZeroFlag + readOnlyRDI + setRCXToOne + [0x66, 0x01, 0x0F] + ud2,
              zeroMask, zeroMask),
+            ("ADD r/m32, r32", setZeroFlag + readOnlyRDI + setRCXToOne + [0x01, 0x0F] + ud2,
+             zeroMask, zeroMask),
             ("ADD r/m64, r64", setZeroFlag + readOnlyRDI + setRCXToOne + [0x48, 0x01, 0x0F] + ud2,
              zeroMask, zeroMask),
+            ("BTS r/m32, r32", setCarryFlag + readOnlyRDI + setRCXToOne
+                + [0x0F, 0xAB, 0x0F] + ud2, carryMask, carryMask),
             ("BTS r/m64, r64", setCarryFlag + readOnlyRDI + setRCXToOne
                 + [0x48, 0x0F, 0xAB, 0x0F] + ud2, carryMask, carryMask),
+            ("BTR r/m32, r32", setCarryFlag + readOnlyRDI + setRCXToOne
+                + [0x0F, 0xB3, 0x0F] + ud2, carryMask, carryMask),
             ("BTR r/m64, r64", setCarryFlag + readOnlyRDI + setRCXToOne
                 + [0x48, 0x0F, 0xB3, 0x0F] + ud2, carryMask, carryMask),
+            ("BTC r/m32, r32", setCarryFlag + readOnlyRDI + setRCXToOne
+                + [0x0F, 0xBB, 0x0F] + ud2, carryMask, carryMask),
             ("BTC r/m64, r64", setCarryFlag + readOnlyRDI + setRCXToOne
                 + [0x48, 0x0F, 0xBB, 0x0F] + ud2, carryMask, carryMask),
+            ("SHLD r/m32, r32, imm8", setZeroFlag + readOnlyRDI + setRCXToOne
+                + [0x0F, 0xA4, 0x0F, 0x01] + ud2, zeroMask, zeroMask),
             ("SHLD r/m64, r64, imm8", setZeroFlag + readOnlyRDI + setRCXToOne
                 + [0x48, 0x0F, 0xA4, 0x0F, 0x01] + ud2, zeroMask, zeroMask),
+            ("SHRD r/m32, r32, imm8", setZeroFlag + readOnlyRDI + setRCXToOne
+                + [0x0F, 0xAC, 0x0F, 0x01] + ud2, zeroMask, zeroMask),
             ("SHRD r/m64, r64, imm8", setZeroFlag + readOnlyRDI + setRCXToOne
                 + [0x48, 0x0F, 0xAC, 0x0F, 0x01] + ud2, zeroMask, zeroMask)
         ]
