@@ -261,16 +261,18 @@ final class X86_64Interpreter: GuestCPUBackend {
                 opcode = next
             }
 
-            // This interpreter only implements 0x66 for CBW/CWD, and the
-            // accumulator-self XCHG/NOP forms whose semantics are unchanged.
-            // All other 16-bit operand forms remain an explicit fallback.
-            // REX.W overrides 0x66. Only enforce the narrow 16-bit subset
-            // when the effective operand size is actually 16 bits.
+            // REX.W overrides 0x66. The interpreter supports the bounded
+            // 16-bit MOV/XCHG forms below; other operand-size-sensitive opcodes
+            // remain explicit fallbacks.
             if operandSizeOverride && (rex & 0x08) == 0 {
-                let accumulatorNop = opcode == 0x90 && (rex & 0x01) == 0
+                let byteOperation = (0xB0...0xB7).contains(opcode)
+                    || opcode == 0x88 || opcode == 0x8A || opcode == 0xC6
+                let wordOperation = (0x90...0x97).contains(opcode)
+                    || opcode == 0x87 || opcode == 0x89 || opcode == 0x8B
+                    || (0xB8...0xBF).contains(opcode) || opcode == 0xC7
                 let accumulatorMoffs = (0xA0...0xA3).contains(opcode)
-                guard opcode == 0x98 || opcode == 0x99 || accumulatorNop
-                        || accumulatorMoffs || opcode == 0x0F else {
+                guard opcode == 0x98 || opcode == 0x99 || opcode == 0x0F
+                        || byteOperation || wordOperation || accumulatorMoffs else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -328,11 +330,16 @@ final class X86_64Interpreter: GuestCPUBackend {
                     return .memoryFault(address: nextStackPointer)
                 }
                 registers[4] = nextStackPointer
-            case 0x90...0x97: // XCHG EAX/RAX, r32/r64
+            case 0x90...0x97: // XCHG AX/EAX/RAX, r16/r32/r64
                 let index = Int(opcode - 0x90) | (rex & 0x01 != 0 ? 8 : 0)
                 if index != 0 {
                     if rex & 0x08 != 0 {
                         registers.swapAt(0, index)
+                    } else if operandSizeOverride {
+                        let accumulator = UInt16(truncatingIfNeeded: registers[0])
+                        let value = UInt16(truncatingIfNeeded: registers[index])
+                        registers[0] = (registers[0] & ~UInt64(0xFFFF)) | UInt64(value)
+                        registers[index] = (registers[index] & ~UInt64(0xFFFF)) | UInt64(accumulator)
                     } else {
                         let accumulator = UInt32(truncatingIfNeeded: registers[0])
                         let value = UInt32(truncatingIfNeeded: registers[index])
@@ -394,7 +401,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                     }
                     writeByteRegister(previous, encodedIndex: decoded.reg, rex: rex)
                 }
-            case 0x87: // XCHG r/m32,r32 or r/m64,r64; memory form is implicitly atomic.
+            case 0x87: // XCHG r/m16,r/m32,r/m64; memory form is implicitly atomic.
                 guard let modRM = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 guard let decoded = decodeRM(modRM, rex: rex) else {
                     return instructionFetchFailure(at: instructionAddress)
@@ -404,12 +411,19 @@ final class X86_64Interpreter: GuestCPUBackend {
                     return .unsupportedInstruction(address: instructionAddress)
                 }
                 let width64 = rex & 0x08 != 0
-                let source = width64 ? registers[decoded.reg]
-                    : UInt64(UInt32(truncatingIfNeeded: registers[decoded.reg]))
+                let width16 = operandSizeOverride && !width64
+                let source: UInt64 = width64 ? registers[decoded.reg]
+                    : (width16
+                        ? UInt64(UInt16(truncatingIfNeeded: registers[decoded.reg]))
+                        : UInt64(UInt32(truncatingIfNeeded: registers[decoded.reg])))
                 switch decoded.operand {
                 case .register(let index):
                     if width64 {
                         registers.swapAt(index, decoded.reg)
+                    } else if width16 {
+                        let previous = UInt16(truncatingIfNeeded: registers[index])
+                        registers[index] = (registers[index] & ~UInt64(0xFFFF)) | source
+                        registers[decoded.reg] = (registers[decoded.reg] & ~UInt64(0xFFFF)) | UInt64(previous)
                     } else {
                         let previous = UInt32(truncatingIfNeeded: registers[index])
                         registers[index] = source
@@ -421,6 +435,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                             return .memoryFault(address: address)
                         }
                         registers[decoded.reg] = previous
+                    } else if width16 {
+                        guard let previous = memory.exchangeUInt16(UInt16(truncatingIfNeeded: source), offset: address) else {
+                            return .memoryFault(address: address)
+                        }
+                        registers[decoded.reg] = (registers[decoded.reg] & ~UInt64(0xFFFF)) | UInt64(previous)
                     } else {
                         guard let previous = memory.exchangeUInt32(UInt32(truncatingIfNeeded: source), offset: address) else {
                             return .memoryFault(address: address)
@@ -449,11 +468,14 @@ final class X86_64Interpreter: GuestCPUBackend {
                 guard let immediate = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let index = Int(opcode - 0xB0) | (rex & 0x01 != 0 ? 8 : 0)
                 writeByteRegister(immediate, encodedIndex: index, rex: rex)
-            case 0xB8...0xBF: // MOV r32, imm32 or MOV r64, imm64
+            case 0xB8...0xBF: // MOV r16/r32/r64, immediate
                 let index = Int(opcode - 0xB8) | (rex & 0x01 != 0 ? 8 : 0)
                 if rex & 0x08 != 0 {
                     guard let immediate = fetchUInt64() else { return instructionFetchFailure(at: instructionAddress) }
                     registers[index] = immediate
+                } else if operandSizeOverride {
+                    guard let immediate = fetchUInt16() else { return instructionFetchFailure(at: instructionAddress) }
+                    registers[index] = (registers[index] & ~UInt64(0xFFFF)) | UInt64(immediate)
                 } else {
                     guard let immediate = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
                     registers[index] = UInt64(immediate)
@@ -700,19 +722,31 @@ final class X86_64Interpreter: GuestCPUBackend {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
             case 0xC7:
-                guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: 4) else {
+                let width64 = rex & 0x08 != 0
+                let width16 = operandSizeOverride && !width64
+                let immediateBytes = width16 ? 2 : 4
+                guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: immediateBytes) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
                 guard (modrm >> 3) & 7 == 0 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
-                guard let immediate = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
-                let width64 = rex & 0x08 != 0
-                let value = width64
-                    ? UInt64(bitPattern: Int64(Int32(bitPattern: immediate)))
-                    : UInt64(immediate)
-                guard writeOperand(value, to: decoded.operand, width64: width64) else {
+                let value: UInt64
+                if width64 {
+                    guard let immediate = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
+                    value = UInt64(bitPattern: Int64(Int32(bitPattern: immediate)))
+                } else if width16 {
+                    guard let immediate = fetchUInt16() else { return instructionFetchFailure(at: instructionAddress) }
+                    value = UInt64(immediate)
+                } else {
+                    guard let immediate = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
+                    value = UInt64(immediate)
+                }
+                let writeSucceeded = width16
+                    ? writeWordOperand(UInt16(truncatingIfNeeded: value), to: decoded.operand)
+                    : writeOperand(value, to: decoded.operand, width64: width64)
+                guard writeSucceeded else {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
             case 0x63: // MOVSXD r32/r64, r/m32
@@ -889,10 +923,19 @@ final class X86_64Interpreter: GuestCPUBackend {
                 }
                 let sourceRegister = decoded.reg
                 let width64 = rex & 0x08 != 0
+                let width16 = operandSizeOverride && !width64
                 if opcode == 0x89 {
-                    guard writeOperand(registers[sourceRegister], to: decoded.operand, width64: width64) else {
+                    let succeeded = width16
+                        ? writeWordOperand(UInt16(truncatingIfNeeded: registers[sourceRegister]), to: decoded.operand)
+                        : writeOperand(registers[sourceRegister], to: decoded.operand, width64: width64)
+                    guard succeeded else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
+                } else if width16 {
+                    guard let value = readWordOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    registers[sourceRegister] = (registers[sourceRegister] & ~UInt64(0xFFFF)) | UInt64(value)
                 } else {
                     guard let value = readOperand(decoded.operand, width64: width64) else {
                         return .memoryFault(address: operandAddress(decoded.operand))
@@ -1338,6 +1381,20 @@ final class X86_64Interpreter: GuestCPUBackend {
             return UInt16(truncatingIfNeeded: registers[index])
         case .memory(let address):
             return memory.readUInt16(offset: address)
+        }
+    }
+
+    private func writeWordOperand(_ value: UInt16, to operand: Operand) -> Bool {
+        switch operand {
+        case .register(let index):
+            registers[index] = (registers[index] & ~UInt64(0xFFFF)) | UInt64(value)
+            return true
+        case .memory(let address):
+            var word = value.littleEndian
+            return withUnsafeBytes(of: &word) { bytes in
+                guard let base = bytes.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return false }
+                return memory.write(Data(bytes: base, count: 2), offset: address)
+            }
         }
     }
 
