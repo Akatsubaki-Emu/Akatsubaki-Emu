@@ -15,7 +15,9 @@ extern "C" {
 
 /// Loads the candidate library with RTLD_NOW and verifies the required
 /// QEMU lifecycle exports without starting a guest or consuming the one-shot
-/// QEMU session lifecycle.
+/// QEMU session lifecycle. JIT runtimes must export the StikJIT callback and must
+/// not export the standard-TCI marker; standard TCI runtimes must export the
+/// `standard-tci` marker and must not export the JIT callback.
 bool isteam_qemu_validate_library(const char * ISTEAM_NONNULL library_path,
                                   bool requires_jit,
                                   char * ISTEAM_NONNULL error_buffer, int error_capacity);
