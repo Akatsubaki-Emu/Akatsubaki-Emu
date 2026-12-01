@@ -57,6 +57,10 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         )
         self.assertIn("scripts/build_hybrid_xchg_smoke_elf.py", workflow)
         self.assertIn('cp "$RUNNER_TEMP/hybrid_xchg_smoke.elf" "$DIST/hybrid_xchg_smoke.elf"', workflow)
+        self.assertIn("scripts/build_hybrid_fileio_smoke_elf.py", workflow)
+        self.assertIn('cp "$RUNNER_TEMP/hybrid_fileio_smoke.elf" "$DIST/hybrid_fileio_smoke.elf"', workflow)
+        self.assertIn("KENRAN_BUTO_FILE_IO_CREATED", workflow)
+        self.assertIn("KENRAN_BUTO_FILE_IO_PERSISTED", workflow)
         project = (ROOT / "project.yml").read_text()
         self.assertIn('MARKETING_VERSION: "0.1.0"', project)
         self.assertIn('CURRENT_PROJECT_VERSION: "1"', project)
@@ -111,6 +115,9 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
             "'scripts/tests/test_hybrid_xchg_smoke_elf.py'",
             "'scripts/tests/test_hybrid_runtime_smoke_elf.py'",
             "'scripts/tests/test_hybrid_stdin_smoke_elf.py'",
+            "'scripts/build_hybrid_fileio_smoke_elf.py'",
+            "'scripts/tests/test_hybrid_fileio_smoke_elf.py'",
+            "'scripts/tests/test_native_guest_machine_smoke.swift'",
         ):
             self.assertIn(path, push_paths)
         self.assertNotIn("'scripts/tests/**'", push_paths)
@@ -139,3 +146,6 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn("SideStore", doc)
         self.assertIn("full-system VM", doc)
         self.assertIn("Akatsubaki-Emu-CoreOnly-iOS.ipa.sha256", doc)
+        self.assertIn("KENRAN_BUTO_FILE_IO_CREATED", doc)
+        self.assertIn("KENRAN_BUTO_FILE_IO_PERSISTED", doc)
+        self.assertIn("launch the same Library entry twice", doc)
