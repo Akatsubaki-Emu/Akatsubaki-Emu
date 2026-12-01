@@ -78,6 +78,9 @@ bootcmd:
     count=$((count + 1))
     printf '%s\\n' "$count" > "$state_file"
     printf 'AKATSUBAKI_GUEST_BOOT_OK count=%s\\n' "$count" > /dev/ttyS0 || true
+runcmd:
+  # write_files runs before runcmd; restart tty1 so autologin sources the new profile.
+  - [systemctl, restart, getty@tty1.service]
 USERDATA
 cat > "$meta_data" <<METADATA
 instance-id: $instance_id
