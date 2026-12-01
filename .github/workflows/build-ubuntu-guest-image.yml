@@ -1,0 +1,65 @@
+name: Build Ubuntu x86-64 guest image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_ubuntu_guest_image.sh"
+      - ".github/workflows/build-ubuntu-guest-image.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-guest-image:
+    name: Build and boot-test Ubuntu 24.04 x86-64
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Require the canonical main branch
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "Guest image builds must run from the existing main branch." >&2
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install host image and boot-test tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            curl coreutils procps python3 \
+            qemu-system-x86 qemu-utils dosfstools mtools
+          qemu-system-x86_64 --version
+          qemu-img --version
+          mcopy --version
+
+      - name: Build, boot, inspect and shut down the guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          output_dir="${RUNNER_TEMP}/akatsubaki-guest-image"
+          bash scripts/build_ubuntu_guest_image.sh "$output_dir"
+          (
+            cd "$output_dir"
+            sha256sum --check SHA256SUMS
+            qemu-img check ubuntu-24.04-akatsubaki-x86_64.qcow2
+            test -s cloud-init-seed-cidata.img
+            grep -q KENRAN_BUTO_UBUNTU_BOOT_OK host-qemu-serial.log
+          )
+          du -h "$output_dir"/*
+
+      - name: Publish verified guest-image package
+        uses: actions/upload-artifact@v4
+        with:
+          name: akatsubaki-ubuntu-24.04-x86_64-${{ github.sha }}
+          path: ${{ runner.temp }}/akatsubaki-guest-image/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
