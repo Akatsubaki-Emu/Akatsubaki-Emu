@@ -5,6 +5,7 @@
 ## Project licensing and branding
 
 - Eligible Akatsubaki-authored source files in `iSteam/`, `src/`, `tvOSApp/`, `scripts/` and `docs/` are declared under **GNU GPL-2.0-only**, as inventoried in `.reuse/dep5`.
+- **Contributor-rights clearance (not yet verified):** earlier project records described original project code as GPL-3.0-or-later. Changing contributor grants to GPL-2.0-only requires documented copyright ownership or permission from every relevant rights holder. Repository administration or ownership alone does not transfer contributor copyright. Do not describe the downgrade as legally cleared until the permission record exists.
 - Third-party and mixed-provenance files retain their own licence expressions and notices. Do not relicense upstream code by changing a repository-wide declaration.
 - The `Akatsubaki Emu` name and project artwork in `Icons/` and `screenshots/` are `LicenseRef-AllRightsReserved`, separate from the software GPL.
 - GPL-2.0-only does not prohibit charging for copies or commercial distribution. It requires distributors to preserve recipients' GPL rights and satisfy applicable corresponding-source and notice obligations. Brand restrictions are separate and do not remove GPL rights to redistribute modified software under another name.

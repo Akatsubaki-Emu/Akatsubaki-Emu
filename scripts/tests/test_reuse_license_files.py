@@ -96,6 +96,12 @@ class ReuseLicenseFilesTests(unittest.TestCase):
                 self.assertIn(path, dep5)
                 self.assertTrue((ROOT / path).is_file())
 
+    def test_gplv3_to_gplv2_relicensing_requires_rights_clearance(self):
+        checklist = (ROOT / "docs" / "QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md").read_text(encoding="utf-8")
+        self.assertIn("Contributor-rights clearance (not yet verified)", checklist)
+        self.assertIn("GPL-3.0-or-later", checklist)
+        self.assertIn("does not transfer contributor copyright", checklist)
+
     def test_required_jit_activation_sources_remain(self):
         for path in (
             "iSteam/JITCoordinator.swift",
