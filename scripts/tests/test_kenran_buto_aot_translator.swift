@@ -434,9 +434,39 @@ struct KenranButoAOTTranslatorTests {
         precondition(leaRipWithoutAddress.stopReason == .unsupportedInstruction)
         precondition(leaRipWithoutAddress.guestBytesConsumed == 0)
 
-        let leaLargeDisplacement = translator.translate(Data([0x48, 0x8D, 0x94, 0x88, 0x00, 0x10, 0, 0]))
-        precondition(leaLargeDisplacement.stopReason == .unsupportedInstruction)
-        precondition(leaLargeDisplacement.guestBytesConsumed == 0 && leaLargeDisplacement.fallbackOpcode == 0x48)
+        let leaLargeDisplacementBytes = Data([0x48, 0x8D, 0x94, 0x88, 0x00, 0x10, 0, 0])
+        let leaLargeDisplacement = translator.translate(leaLargeDisplacementBytes)
+        precondition(leaLargeDisplacement.isComplete && leaLargeDisplacement.guestBytesConsumed == 8)
+        precondition(leaLargeDisplacement.instructionCount == 1)
+        precondition(word(leaLargeDisplacement.machineCode, 0) == 0x8B010802)
+        precondition(word(leaLargeDisplacement.machineCode, 1) == 0xD2820010) // MOVZ X16, #0x1000
+        precondition(word(leaLargeDisplacement.machineCode, 2) == 0x8B100042) // ADD X2, X2, X16
+
+        let leaLargeNegative = translator.translate(Data([0x48, 0x8D, 0x94, 0x88, 0x00, 0xF0, 0xFF, 0xFF]))
+        precondition(leaLargeNegative.isComplete && leaLargeNegative.guestBytesConsumed == 8)
+        precondition(leaLargeNegative.instructionCount == 1)
+        precondition(word(leaLargeNegative.machineCode, 0) == 0x8B010802)
+        precondition(word(leaLargeNegative.machineCode, 1) == 0xD29E0010) // MOVZ X16, #0xF000
+        precondition(word(leaLargeNegative.machineCode, 2) == 0xF2BFFFF0)
+        precondition(word(leaLargeNegative.machineCode, 3) == 0xF2DFFFF0)
+        precondition(word(leaLargeNegative.machineCode, 4) == 0xF2FFFFF0)
+        precondition(word(leaLargeNegative.machineCode, 5) == 0x8B100042)
+
+        let leaLargeBaseOnly = translator.translate(Data([0x48, 0x8D, 0x90, 0x00, 0x10, 0, 0]))
+        precondition(leaLargeBaseOnly.isComplete && leaLargeBaseOnly.guestBytesConsumed == 7)
+        precondition(word(leaLargeBaseOnly.machineCode, 0) == 0xAA0003E2) // MOV X2, X0
+        precondition(word(leaLargeBaseOnly.machineCode, 1) == 0xD2820010)
+        precondition(word(leaLargeBaseOnly.machineCode, 2) == 0x8B100042)
+
+        let lea32Large = translator.translate(Data([0x8D, 0x94, 0x88, 0x00, 0x10, 0, 0]))
+        precondition(lea32Large.isComplete && lea32Large.guestBytesConsumed == 7)
+        precondition(word(lea32Large.machineCode, 0) == 0x0B010802)
+        precondition(word(lea32Large.machineCode, 1) == 0x52820010) // MOVZ W16, #0x1000
+        precondition(word(lea32Large.machineCode, 2) == 0x0B100042) // ADD W2, W2, W16
+
+        let leaLargeOutputLimited = translator.translate(leaLargeDisplacementBytes, maximumOutputBytes: 8)
+        precondition(leaLargeOutputLimited.stopReason == .outputLimit)
+        precondition(leaLargeOutputLimited.guestBytesConsumed == 0 && leaLargeOutputLimited.machineCode.isEmpty)
 
         let leaRegisterMode = translator.translate(Data([0x48, 0x8D, 0xD0]))
         precondition(leaRegisterMode.stopReason == .unsupportedInstruction)
@@ -747,7 +777,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "24")
+        precondition(X86_64AOTTranslator.translatorVersion == "25")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,
