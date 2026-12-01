@@ -89,6 +89,16 @@ class LinuxELFRuntimeInitializationTests(unittest.TestCase):
         self.assertIn("queue.async { machine.stop() }", stop)
         self.assertNotIn("machine?.stop()", stop)
 
+    def test_console_stops_linux_guest_when_popped_or_dismissed(self):
+        console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
+        lifecycle = console.split("override func viewDidDisappear", 1)[1]
+
+        self.assertIn("isMovingFromParent || isBeingDismissed", lifecycle)
+        self.assertIn("&& !hasStopped", lifecycle)
+        self.assertIn("displayLink?.invalidate()", lifecycle)
+        self.assertIn("LinuxELFRuntime.shared.stop()", lifecycle)
+        self.assertIn("hasStopped = true", lifecycle)
+
 
 
 
