@@ -4696,25 +4696,69 @@ struct InterpreterTests {
         precondition(invalidLockedRegister.0.registerValue(1) == 0)
 
         let readOnlyAtomicMemory = GuestMemory(size: 0x4000)
-        precondition(readOnlyAtomicMemory.writeUInt32(0x1122_3344, offset: 0x2000))
         let readOnlyAtomicProgram: [UInt8] = [
             0x48, 0xBF, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0xB8, 0xDD, 0xCC, 0xBB, 0xAA,
+            0xB8, 0x44, 0x33, 0x22, 0x11,
             0xBB, 0x88, 0x77, 0x66, 0x55,
             0xF0, 0x0F, 0xB1, 0x1F,
             0xF4
         ]
+        precondition(readOnlyAtomicMemory.mapTransaction(
+            offset: 0x1000, length: 0x1000, permissions: 7, replaceExisting: false
+        ) == .success)
+        precondition(readOnlyAtomicMemory.mapTransaction(
+            offset: 0x2000, length: 0x1000, permissions: 3, replaceExisting: false
+        ) == .success)
         precondition(readOnlyAtomicMemory.write(Data(readOnlyAtomicProgram), offset: 0x1000))
-        precondition(readOnlyAtomicMemory.beginMapping())
-        precondition(readOnlyAtomicMemory.map(offset: 0x1000, length: 0x1000, permissions: 5, merge: false))
-        precondition(readOnlyAtomicMemory.map(offset: 0x2000, length: 0x1000, permissions: 1, merge: false))
+        precondition(readOnlyAtomicMemory.writeUInt32(0x1122_3344, offset: 0x2000))
+        precondition(readOnlyAtomicMemory.protect(offset: 0x1000, length: 0x1000, permissions: 5))
+        precondition(readOnlyAtomicMemory.protect(offset: 0x2000, length: 0x1000, permissions: 1))
         let readOnlyAtomicInterpreter = X86_64Interpreter(memory: readOnlyAtomicMemory)
         try readOnlyAtomicInterpreter.reset(entryPoint: 0x1000)
         let readOnlyAtomicExit = try readOnlyAtomicInterpreter.run(maxInstructions: 32)
         precondition(readOnlyAtomicExit == .memoryFault(address: 0x2000))
-        precondition(readOnlyAtomicInterpreter.registerValue(0) == 0xAABB_CCDD)
+        precondition(readOnlyAtomicInterpreter.registerValue(0) == 0x1122_3344)
         precondition(readOnlyAtomicInterpreter.conditionFlags == 0x2)
         precondition(readOnlyAtomicMemory.readUInt32(offset: 0x2000) == 0x1122_3344)
+
+        let readOnlyXaddMemory = GuestMemory(size: 0x4000)
+        let readOnlyXaddProgram: [UInt8] = [
+            0x48, 0xBF, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xB8, 0x03, 0x00, 0x00, 0x00,
+            0xBB, 0x01, 0x00, 0x00, 0x00,
+            0xBA, 0x02, 0x00, 0x00, 0x00,
+            0x39, 0xD3,
+            0xF0, 0x0F, 0xC1, 0x07,
+            0xF4
+        ]
+        precondition(readOnlyXaddMemory.mapTransaction(
+            offset: 0x1000, length: 0x1000, permissions: 7, replaceExisting: false
+        ) == .success)
+        precondition(readOnlyXaddMemory.mapTransaction(
+            offset: 0x2000, length: 0x1000, permissions: 3, replaceExisting: false
+        ) == .success)
+        precondition(readOnlyXaddMemory.write(Data(readOnlyXaddProgram), offset: 0x1000))
+        precondition(readOnlyXaddMemory.writeUInt32(10, offset: 0x2000))
+        precondition(readOnlyXaddMemory.protect(offset: 0x1000, length: 0x1000, permissions: 5))
+        precondition(readOnlyXaddMemory.protect(offset: 0x2000, length: 0x1000, permissions: 1))
+        let readOnlyXaddInterpreter = X86_64Interpreter(memory: readOnlyXaddMemory)
+        try readOnlyXaddInterpreter.reset(entryPoint: 0x1000)
+        let readOnlyXaddExit = try readOnlyXaddInterpreter.run(maxInstructions: 32)
+        precondition(readOnlyXaddExit == .memoryFault(address: 0x2000))
+        precondition(readOnlyXaddInterpreter.registerValue(0) == 3)
+        precondition(readOnlyXaddInterpreter.registerValue(3) == 1)
+        precondition(readOnlyXaddInterpreter.registerValue(2) == 2)
+        precondition(readOnlyXaddInterpreter.conditionFlags & 0x01 != 0)
+        precondition(readOnlyXaddInterpreter.conditionFlags & 0x40 == 0)
+        precondition(readOnlyXaddMemory.readUInt32(offset: 0x2000) == 10)
+
+        let (xaddAlias, xaddAliasExit) = try runProgram([
+            0xB8, 0x05, 0x00, 0x00, 0x00,
+            0x0F, 0xC1, 0xC0,
+            0xF4
+        ])
+        precondition(xaddAliasExit == .halted)
+        precondition(xaddAlias.registerValue(0) == 10)
 
         print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
