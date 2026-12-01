@@ -363,8 +363,8 @@ jobs:
           echo "Runtime smoke guest expected output: Linuxx86_64KENRAN_BUTO_RUNTIME_OK" >> "$DIST/build-info.txt"
           echo "Interactive stdin smoke guest: hybrid_stdin_smoke.elf (read(0), echo and exit)" >> "$DIST/build-info.txt"
           echo "Interactive input: type hello and press Send; expected output KENRAN_BUTO_STDIN_ECHO:hello and KENRAN_BUTO_STDIN_OK" >> "$DIST/build-info.txt"
-          echo "Sandbox file-I/O guest: hybrid_fileio_smoke.elf (openat create/write/readback)" >> "$DIST/build-info.txt"
-          echo "File-I/O expected output: KENRAN_BUTO_FILE_IO_OK; creates sample.txt in the imported game's sandbox" >> "$DIST/build-info.txt"
+          echo "Sandbox file-I/O guest: hybrid_fileio_smoke.elf (O_EXCL create on first launch; readback on later launches)" >> "$DIST/build-info.txt"
+          echo "File-I/O first launch: KENRAN_BUTO_FILE_IO_CREATED; later launch: KENRAN_BUTO_FILE_IO_OK and KENRAN_BUTO_FILE_IO_PERSISTED" >> "$DIST/build-info.txt"
 
       - name: Validate core-only IPA
         shell: bash
