@@ -43,6 +43,7 @@ final class GuestMemory {
     private(set) var readExecuteByteCalls = 0
     private(set) var readUInt16Calls = 0
     private(set) var readPrefixCalls = 0
+    private(set) var mutationGeneration: UInt64 = 0
     private var executableBytes: [Bool]
     private let pageSize: UInt64 = 4096
     private var permissionsEnabled = false
@@ -52,6 +53,10 @@ final class GuestMemory {
         self.size = size
         bytes = [UInt8](repeating: 0, count: Int(size))
         executableBytes = [Bool](repeating: true, count: Int(size))
+    }
+
+    private func markMutation() {
+        mutationGeneration &+= 1
     }
 
     func hasMappedPages(offset: UInt64, length: UInt64) -> Bool {
@@ -82,6 +87,7 @@ final class GuestMemory {
                                       with: repeatElement(0, count: Int(end - start)))
             }
         }
+        markMutation()
         return .success
     }
 
@@ -93,6 +99,7 @@ final class GuestMemory {
         let last = (offset + length - 1) / pageSize
         guard (first...last).allSatisfy({ pagePermissions[$0] != nil }) else { return false }
         for page in first...last { pagePermissions[page] = permissions }
+        markMutation()
         return true
     }
 
@@ -110,6 +117,7 @@ final class GuestMemory {
                                       with: repeatElement(0, count: Int(end - start)))
             }
         }
+        markMutation()
         return true
     }
 
@@ -156,6 +164,7 @@ final class GuestMemory {
     func writeByte(_ value: UInt8, offset: UInt64) -> Bool {
         guard offset < size else { return false }
         bytes[Int(offset)] = value
+        markMutation()
         return true
     }
 
@@ -192,6 +201,7 @@ final class GuestMemory {
         guard length >= 0, offset <= size, UInt64(length) <= size - offset else { return false }
         let start = Int(offset)
         for index in 0..<length { executableBytes[start + index] = enabled }
+        markMutation()
         return true
     }
 
@@ -220,12 +230,14 @@ final class GuestMemory {
         for shift in 0..<4 {
             bytes[index + shift] = UInt8(truncatingIfNeeded: value >> (shift * 8))
         }
+        markMutation()
         return true
     }
 
     func zero(offset: UInt64, length: UInt64) -> Bool {
         guard offset <= size, length <= size - offset, length <= UInt64(Int.max) else { return false }
         bytes.replaceSubrange(Int(offset)..<Int(offset + length), with: repeatElement(0, count: Int(length)))
+        markMutation()
         return true
     }
 
@@ -236,6 +248,7 @@ final class GuestMemory {
             bytes[start + index] = UInt8(truncatingIfNeeded: first >> (index * 8))
             bytes[start + 8 + index] = UInt8(truncatingIfNeeded: second >> (index * 8))
         }
+        markMutation()
         return true
     }
 
@@ -245,6 +258,7 @@ final class GuestMemory {
         for shift in 0..<8 {
             bytes[index + shift] = UInt8(truncatingIfNeeded: value >> (shift * 8))
         }
+        markMutation()
         return true
     }
 
@@ -283,6 +297,7 @@ final class GuestMemory {
     func write(_ data: Data, offset: UInt64) -> Bool {
         guard offset <= size, UInt64(data.count) <= size - offset else { return false }
         bytes.replaceSubrange(Int(offset)..<Int(offset) + data.count, with: data)
+        markMutation()
         return true
     }
 }
@@ -3184,6 +3199,27 @@ struct InterpreterTests {
         precondition(repeatFaultInterpreter.registerValue(6) == 0x4000)
         precondition(repeatFaultInterpreter.registerValue(7) == 0x2001)
         precondition(repeatFaultMemory.readByte(offset: 0x2000) == 0x5A)
+
+        let fetchWindowReuseMemory = GuestMemory(size: 0x2000)
+        precondition(fetchWindowReuseMemory.write(Data([0x90, 0x90, 0x90, 0xF4]), offset: 0x1000))
+        let fetchWindowReuseInterpreter = X86_64Interpreter(memory: fetchWindowReuseMemory)
+        try fetchWindowReuseInterpreter.reset(entryPoint: 0x1000)
+        let fetchWindowReuseExit = try fetchWindowReuseInterpreter.run(maxInstructions: 4)
+        precondition(fetchWindowReuseExit == .halted)
+        precondition(fetchWindowReuseMemory.readPrefixCalls == 1)
+
+        let selfModifyingMemory = GuestMemory(size: 0x2000)
+        precondition(selfModifyingMemory.write(Data([0x90, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xF4]), offset: 0x1000))
+        let selfModifyingInterpreter = X86_64Interpreter(memory: selfModifyingMemory)
+        try selfModifyingInterpreter.reset(entryPoint: 0x1000)
+        let selfModifyingFirstExit = try selfModifyingInterpreter.run(maxInstructions: 1)
+        precondition(selfModifyingFirstExit == .instructionLimit)
+        precondition(selfModifyingMemory.readPrefixCalls == 1)
+        precondition(selfModifyingMemory.write(Data([0xB8, 0x02, 0x00, 0x00, 0x00]), offset: 0x1001))
+        let selfModifyingSecondExit = try selfModifyingInterpreter.run(maxInstructions: 1)
+        precondition(selfModifyingSecondExit == .instructionLimit)
+        precondition(selfModifyingInterpreter.registerValue(0) == 2)
+        precondition(selfModifyingMemory.readPrefixCalls == 2)
 
         print("x86-64 interpreter register, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
