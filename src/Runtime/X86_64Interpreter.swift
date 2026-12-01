@@ -1352,14 +1352,12 @@ final class X86_64Interpreter: GuestCPUBackend {
                         second == 0x1F || second == 0x28 || second == 0x29 ||
                         second == 0x57 || second == 0x6F || second == 0x7F ||
                         second == 0xA2 ||
-                        second == 0xB6 || second == 0xBE ||
-                        (second >= 0x80 && second <= 0x8F) ||
-                        (second >= 0xC8 && second <= 0xCF) || second == 0xEF
                         second == 0xA4 || second == 0xA5 ||
                         second == 0xAC || second == 0xAD ||
                         second == 0xB0 || second == 0xB1 ||
                         second == 0xB6 || second == 0xBE ||
                         second == 0xC0 || second == 0xC1 ||
+                        second == 0xEF ||
                         (second >= 0x80 && second <= 0x8F) ||
                         (second >= 0xC8 && second <= 0xCF)
                     guard supports16BitPrefix else {
@@ -1385,7 +1383,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         }
                     }
 
-                if endbrPrefix {
+                } else if endbrPrefix {
                     guard second == 0x1E, rex == 0, activeSegmentBase == 0 else {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
