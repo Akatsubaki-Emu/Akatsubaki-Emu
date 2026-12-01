@@ -4271,6 +4271,43 @@ struct InterpreterTests {
             try runSSE2PackedArithmetic(opcode, memorySource: true)
         }
 
+        // PSHUFD selects each destination dword from any source dword via imm8.
+        let sse2ShuffleSource = Data((0..<16).map { UInt8($0 + 0x10) })
+        func runSSE2ShuffleDwords(_ control: UInt8, memorySource: Bool) throws {
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(sse2ShuffleSource, offset: 0x2000))
+            precondition(memory.write(sse2ShuffleSource, offset: 0x2010))
+            var program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x06
+            ]
+            if !memorySource {
+                program.append(contentsOf: [0xF3, 0x0F, 0x6F, 0x0F])
+            }
+            program.append(contentsOf: [0x66, 0x0F, 0x70, memorySource ? 0x07 : 0xC1, control])
+            program.append(contentsOf: [0x0F, 0x0B])
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+            let sourceWords = (0..<4).map { lane in
+                Array(sse2ShuffleSource[(lane * 4)..<(lane * 4 + 4)])
+            }
+            let expected = (0..<4).flatMap { destinationLane in
+                let sourceLane = Int((control >> (destinationLane * 2)) & 0x03)
+                return sourceWords[sourceLane]
+            }
+            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: Data(expected)))
+        }
+
+        for control: UInt8 in [0x1B, 0xE4, 0x00, 0xFF] {
+            try runSSE2ShuffleDwords(control, memorySource: false)
+            try runSSE2ShuffleDwords(control, memorySource: true)
+        }
+
         let movsdRegisterMemory = GuestMemory(size: 0x8000)
         let movsdRegisterSource = Data((0..<16).map { UInt8($0 + 1) })
         let movsdRegisterOther = Data((0..<16).map { UInt8($0 + 0x21) })
@@ -4422,6 +4459,6 @@ struct InterpreterTests {
         ])
         precondition(unsupportedMovsdStoreExit == .unsupportedInstruction(address: 0))
 
-        print("x86-64 interpreter register, SSE2 XMM moves/bitwise/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        print("x86-64 interpreter register, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
