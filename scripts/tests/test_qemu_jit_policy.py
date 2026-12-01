@@ -40,6 +40,8 @@ class QEMUJITPolicyTests(unittest.TestCase):
         self.assertIn("return stored.isAvailable ? stored : .automatic", settings)
         self.assertIn("standard TCI", settings)
         self.assertIn("standard TCI bytecode", settings)
+        self.assertIn("Attempts to activate QEMU JIT through StikDebug", settings)
+        self.assertIn("Choose QEMU TCI to avoid requesting JIT", settings)
         self.assertIn("if mode.isAvailable", ui)
         self.assertIn("guard mode.isAvailable else { return }", ui)
         self.assertIn("standard TCI", ui)
