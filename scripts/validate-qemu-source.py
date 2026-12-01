@@ -1334,7 +1334,7 @@ required = {
         "def test_missing_lifecycle_export_is_rejected",
         "def test_duplicate_shutdown_export_is_rejected",
         "def test_duplicate_jit_callback_is_rejected",
-        "def test_export_file_is_updated_idempotently",
+        "def test_export_file_and_tci_source_are_patched_idempotently",
     ],
     "scripts/patch_utm_qemu_ios.py": [
         "ISTEAM_QEMU_TCI_EXPORT_PATCHER is required for TCI mode",
