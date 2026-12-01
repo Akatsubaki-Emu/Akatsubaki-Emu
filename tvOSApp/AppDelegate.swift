@@ -63,6 +63,9 @@ private final class TVHomeViewController: UIViewController {
                 message: "Apple TV settings controls will be added as the tvOS target is ported."
             )
         })
+        stack.addArrangedSubview(makeButton("Legal & Open Source") { [weak self] in
+            self?.navigationController?.pushViewController(LegalNoticesViewController(), animated: true)
+        })
 
         NSLayoutConstraint.activate([
             stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
