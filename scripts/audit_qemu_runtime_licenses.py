@@ -866,6 +866,22 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     output_dir.mkdir(parents=True, exist_ok=True)
     license_files, spdx_files = source_inventory(utm_root)
     spdx_counts = Counter({key: len(value) for key, value in spdx_files.items()})
+    copied_license_files: list[dict[str, str]] = []
+    license_bundle_root = output_dir / "third-party-licenses"
+    for relative_path in license_files:
+        source_path = resolve_inside_root(utm_root / relative_path, utm_root)
+        if source_path is None or not source_path.is_file():
+            raise ValueError(f"license file disappeared or escaped the UTM source tree: {relative_path}")
+        destination = license_bundle_root / relative_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, destination)
+        copied_license_files.append({
+            "source_path": relative_path,
+            "bundle_path": destination.relative_to(output_dir).as_posix(),
+            "sha256": sha256_file(destination),
+        })
+    if len(copied_license_files) != len(license_files):
+        raise ValueError("not every discovered upstream license file was copied into the review bundle")
     qemu_source_roots = qemu_source_root_inventory(utm_root)
     compile_database_paths, compiled_sources = compiled_source_object_inventory(utm_root, qemu_source_roots)
     xcode_derived_data_paths, xcode_dependency_file_paths, xcode_records = xcode_derived_data_qemu_source_object_inventory(
@@ -1000,6 +1016,8 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "runtime_package": package_root.name,
         "license_file_count": len(license_files),
         "license_files": license_files,
+        "copied_license_file_count": len(copied_license_files),
+        "copied_license_files": copied_license_files,
         "spdx_expression_counts": dict(sorted(spdx_counts.items())),
         "spdx_files": {key: sorted(value) for key, value in sorted(spdx_files.items())},
         "qemu_source_root_count": len(qemu_source_roots),
@@ -1102,6 +1120,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         f"- JIT/TCI linked objects reconciled to one hashed source and license record: {qemu_link_map_source_inventory_complete}",
         f"- Link-map source reconciliation counts by mode: {qemu_link_map_source_summary}",
         f"- License/copyright files found: {len(license_files)}",
+        f"- License/copyright files copied into the review bundle: {len(copied_license_files)}",
         f"- Distinct SPDX expressions found in scanned source headers: {len(spdx_counts)}",
         f"- QEMU source roots discovered: {len(qemu_source_roots)}",
         f"- Meson compile databases discovered: {len(compile_database_paths)}",
