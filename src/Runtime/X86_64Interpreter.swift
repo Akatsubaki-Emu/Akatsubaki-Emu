@@ -105,6 +105,29 @@ struct X86_64SIMD128: Equatable {
         )
     }
 
+    func shuffleWords(
+        _ source: X86_64SIMD128,
+        control: UInt8,
+        highHalf: Bool
+    ) -> X86_64SIMD128 {
+        let sourceHalf = highHalf ? source.high : source.low
+        func lane(_ index: Int) -> UInt16 {
+            UInt16(truncatingIfNeeded: sourceHalf >> (index * 16))
+        }
+
+        let first = lane(Int(control & 0x03))
+        let second = lane(Int((control >> 2) & 0x03))
+        let third = lane(Int((control >> 4) & 0x03))
+        let fourth = lane(Int((control >> 6) & 0x03))
+        let shuffled = UInt64(first) |
+            (UInt64(second) << 16) |
+            (UInt64(third) << 32) |
+            (UInt64(fourth) << 48)
+        return highHalf
+            ? X86_64SIMD128(low: low, high: shuffled)
+            : X86_64SIMD128(low: shuffled, high: high)
+    }
+
     private func packedLane(_ index: Int, elementWidth: Int) -> UInt64 {
         let bitOffset = index * elementWidth
         let word = bitOffset < 64 ? low : high
@@ -1709,6 +1732,20 @@ final class X86_64Interpreter: GuestCPUBackend {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
                     xmmRegisters[decoded.reg] = source.shuffleDwords(control)
+                } else if second == 0x70 && repeatPrefix && !operandSizeOverride &&
+                    (repnePrefix || endbrPrefix) {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex),
+                          let control = fetchByte() else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard let source = readSIMDOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    xmmRegisters[decoded.reg] = xmmRegisters[decoded.reg].shuffleWords(
+                        source,
+                        control: control,
+                        highHalf: endbrPrefix
+                    )
                 } else if !repeatPrefix && (second == 0x57 || second == 0xEF) {
                     guard second == 0x57 || operandSizeOverride else {
                         rip = instructionAddress
