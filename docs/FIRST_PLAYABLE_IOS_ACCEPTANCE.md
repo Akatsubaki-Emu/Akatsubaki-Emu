@@ -46,18 +46,18 @@
 
 ---
 
-# Current snapshot — 2026-12-01 13:25 UTC
+# Current snapshot — 2026-12-01 13:28 UTC
 
 **Status: PARTIALLY VERIFIED.** The core now has interpreter CMPXCHG/XADD support across 8/16/32/64-bit operands, Intel-correct memory writeback on failed CMPXCHG, selected SSE2 packed operations and no-JIT GuestMachine static-ELF fixtures. There is still no verified current IPA or physical iPad guest execution.
 
 ## Source and validation state
 
-- **Source behavior validated:** GitHub main app/test commit `dbb77c9809036edb1e269bbedc8871da22ead3c7`; GitLab mirror matched. The later `0c58d26c33e74e9a295cdd877857a0d5ef621b00` commit refreshes documentation only and is synced to GitLab main.
-- **Repository validation:** run `46655211311` passed workflow/config checks and all **610 Python tests** on `dbb77c98`. Swift guest-runtime job `142669702483` remained QUEUED at the last read-back.
+- **Source behavior validated:** GitHub main at this read-back `5eac4252a78b902a26cc4baccb16f62df41f23e0`; GitLab application mirror matched. The latest mainline also contains the precise memory-fault RIP restoration and its source-validator correction.
+- **Repository validation:** run `46656284165` passed workflow/config checks and all **610 Python tests** on `5eac4252`. Swift guest-runtime job `142673524112` remained QUEUED at the last read-back.
 - **CMPXCHG hardware oracle:** eight native x86-64 cases cover LOCK/unlocked, readable/writable, match/mismatch behavior. The Python suite includes the oracle; the earlier `-Werror=unused-result` failure was fixed in `dbb77c98`.
-- **AOT validation:** run `46654937214` remained QUEUED.
-- **Core-only IPA:** run `46654937045` remained QUEUED on app-source commit `4f90461d`. It includes the no-JIT GuestMachine fixtures, but no IPA artifact has been produced or inspected.
-- **GitHub-to-GitLab sync:** run `46655027648` succeeded; the current documentation-only tip `0c58d26c` is also present on GitLab main.
+- **AOT validation:** run `46656284315` remained QUEUED.
+- **Core-only IPA:** run `46656115584` remained QUEUED on the app-source snapshot containing the current interpreter and no-JIT GuestMachine fixtures. The broader iOS platform validation run `46656284454` also remained QUEUED. No IPA artifact has been produced or inspected.
+- **GitHub-to-GitLab sync:** run `46656284075` succeeded; GitHub and GitLab main both read back at `5eac4252`.
 - **Runner:** `xcode-27` is a valid GitHub-hosted runner, not a misspelled self-hosted label. Its image includes Xcode 27.1/27.2 and the iOS 27.2 SDK ([image manifest](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)). The outstanding wait is runner capacity ([runner issue](https://github.com/actions/runner-images/issues/14404)), not a reason to downgrade the SDK.
 
 ## New no-JIT guest coverage
@@ -65,6 +65,7 @@
 - The interpreter executes CMPXCHG (`0F B0/B1`) and XADD (`0F C0/C1`) for byte, word, dword and qword widths, including REX and 16-bit operand-size override.
 - Memory-form CMPXCHG performs a write cycle on both comparison outcomes. A writable mismatch writes the old destination back and copies it into the accumulator; a read-only destination faults even on mismatch. Register and EFLAGS updates are committed only after a successful memory write.
 - The current runtime schedules one guest thread. LOCK-prefixed memory operations are supported in that single-thread execution model; guest thread lifecycle and multi-thread synchronization remain unsupported.
+- `GameLauncher` routes Linux ELF through `LinuxELFRuntime`, which constructs `GuestMachine` with a real `KenranButoAOTExecutor`. On physical iOS, that executor requires the configured JIT protocol, `get-task-allow`, a ready standard/StikDebug session and prepared executable memory. `X86_64Interpreter.run` refreshes availability before each batch and invokes the translator only when the gate succeeds; otherwise it continues in the interpreter. This is source-level verified, not a physical-device result. The current so-called AOT block translator compiles guest blocks at runtime and is not build-time precompiled ARM64 code; stock iOS without JIT therefore relies on the interpreter.
 - A built-in static ELF GuestMachine fixture executes LOCK CMPXCHG and LOCK XADD with the AOT/JIT executor unavailable, then checks the resulting guest-memory values and output marker. The Swift job remains queued, so this fixture is implemented but not yet CI-verified.
 - Selected SSE/SSE2 fixtures cover scalar moves, packed arithmetic/logical operations, PSHUFD/PSHUFLW/PSHUFHW and selected PUNPCK operations. CPUID still intentionally does not advertise SSE2.
 
