@@ -28,6 +28,8 @@ class ELFValidatorLimitTests(unittest.TestCase):
         self.assertIn("case unsupportedDynamicImage", self.validator)
         self.assertIn("if type == 3", self.validator)
         self.assertIn("unsupportedDynamicTags.contains(tag)", self.validator)
+        self.assertIn("let value = u64(dynamicData, at: dynamicOffset + 8)", self.validator)
+        self.assertIn("if tag == 30 && (value & 0x4) != 0", self.validator)
         self.assertIn("foundTerminator", self.validator)
         self.assertIn("memoryBytes >= fileBytes", self.validator)
         self.assertIn(
@@ -35,6 +37,8 @@ class ELFValidatorLimitTests(unittest.TestCase):
             self.validator,
         )
         self.assertIn("case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 28, 32, 33:", self.loader)
+        self.assertIn("case 30:", self.loader)
+        self.assertIn("value & 0x4 == 0", self.loader)
         self.assertIn("makeImage(includeNeeded: true)", self.swift_test)
         self.assertIn("makeImage(includeFiniArraySize: true)", self.swift_test)
         self.assertIn("makeImage(includeInterpreter: true)", self.swift_test)
