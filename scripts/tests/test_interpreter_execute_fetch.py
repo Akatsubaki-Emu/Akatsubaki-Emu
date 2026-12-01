@@ -18,6 +18,15 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
         self.assertIn("memory.readPrefix(offset: address, into: &instructionWindow)", SOURCE)
 
 
+    def test_endbr64_aot_eligibility_requires_complete_instruction_in_page(self):
+        eligibility = SOURCE.split("private func canStartAOTBlock() -> Bool {", 1)[1].split(
+            "private func canTranslateRegisterXCHGAtCurrentWindow", 1
+        )[0]
+        self.assertIn("instructionWindow[0] == 0xF3", eligibility)
+        self.assertIn("instructionWindowLength >= 4", eligibility)
+        self.assertIn("pageRemaining >= 4", eligibility)
+        self.assertIn("instructionWindow[3] == 0xFA", eligibility)
+
     def test_aot_eligibility_never_crosses_guest_page_boundary(self):
         eligibility = SOURCE.split("private func canStartAOTBlock() -> Bool {", 1)[1].split(
             "private func canTranslateRegisterXCHGAtCurrentWindow", 1
