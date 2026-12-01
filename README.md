@@ -61,9 +61,11 @@ Features are still evolving. Some screens and options are prototypes, and import
 | **Apple TV (tvOS)** | Early interface preview; game launching is not implemented |
 | **Apple Vision (visionOS)** | Experimental app target |
 
-**Guest software compatibility:** There is currently no verified general-purpose Windows game compatibility. The project does not yet provide a complete, device-verified PC emulation experience. Linux execution experiments are limited and do not represent support for arbitrary Linux applications or full operating-system images.
+**Guest software compatibility:** There is currently no verified general-purpose Windows game compatibility. The internal diagnostic path can execute a bounded subset of static x86-64 ELF programs through a no-JIT interpreter with text-console output/input. It is not general Linux compatibility, does not boot a full operating system, and has not yet been verified on a physical iPad. Full-system QEMU TCI, Windows PE/Wine/Proton and production graphics/audio translation remain incomplete. See the [first-playable iOS acceptance record](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md) for exact scope and test status.
 
-The long-term goal is to make guest software run locally on Apple devices. The team is developing the runtime, platform integration, graphics and input support needed to work toward that goal. We will update compatibility information as capabilities are tested and confirmed.
+**Performance status:** No device-side throughput or frame-rate figures are published. Host tests are correctness checks, not iPad performance benchmarks. Device measurements will be reported only after guest execution is independently verified on physical hardware.
+
+The long-term goal is to make guest software run locally on Apple devices. The team is developing the runtime, platform integration, graphics and input support needed to work toward that goal. Compatibility information will be updated as capabilities are tested and confirmed.
 
 ## Help and documentation
 
