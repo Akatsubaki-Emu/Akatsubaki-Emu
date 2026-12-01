@@ -549,6 +549,44 @@ struct NativeGuestMachineSmoke {
             return result
         }
 
+        func comparePacked(
+            _ lhs: [UInt8],
+            _ rhs: [UInt8],
+            laneBytes: Int,
+            signedGreaterThan: Bool
+        ) -> [UInt8] {
+            var result = [UInt8](repeating: 0, count: 16)
+            for start in stride(from: 0, to: 16, by: laneBytes) {
+                var lhsLane: UInt64 = 0
+                var rhsLane: UInt64 = 0
+                for byte in 0..<laneBytes {
+                    lhsLane |= UInt64(lhs[start + byte]) << (byte * 8)
+                    rhsLane |= UInt64(rhs[start + byte]) << (byte * 8)
+                }
+                let matches: Bool
+                if signedGreaterThan {
+                    switch laneBytes {
+                    case 1:
+                        matches = Int8(bitPattern: UInt8(truncatingIfNeeded: lhsLane)) >
+                            Int8(bitPattern: UInt8(truncatingIfNeeded: rhsLane))
+                    case 2:
+                        matches = Int16(bitPattern: UInt16(truncatingIfNeeded: lhsLane)) >
+                            Int16(bitPattern: UInt16(truncatingIfNeeded: rhsLane))
+                    default:
+                        matches = Int32(bitPattern: UInt32(truncatingIfNeeded: lhsLane)) >
+                            Int32(bitPattern: UInt32(truncatingIfNeeded: rhsLane))
+                    }
+                } else {
+                    matches = lhsLane == rhsLane
+                }
+                result.replaceSubrange(
+                    start..<(start + laneBytes),
+                    with: repeatElement(matches ? UInt8.max : 0, count: laneBytes)
+                )
+            }
+            return result
+        }
+
         func unpack(_ lhs: [UInt8], _ rhs: [UInt8], laneBytes: Int, high: Bool) -> [UInt8] {
             let halfLaneCount = 8 / laneBytes
             let firstLane = high ? halfLaneCount : 0
@@ -595,7 +633,13 @@ struct NativeGuestMachineSmoke {
             unpack(left, right, laneBytes: 2, high: false), // PUNPCKLWD
             unpack(left, right, laneBytes: 2, high: true), // PUNPCKHWD
             unpack(left, right, laneBytes: 4, high: false), // PUNPCKLDQ
-            unpack(left, right, laneBytes: 4, high: true) // PUNPCKHDQ
+            unpack(left, right, laneBytes: 4, high: true), // PUNPCKHDQ
+            comparePacked(left, right, laneBytes: 1, signedGreaterThan: true), // PCMPGTB
+            comparePacked(left, right, laneBytes: 2, signedGreaterThan: true), // PCMPGTW
+            comparePacked(left, right, laneBytes: 4, signedGreaterThan: true), // PCMPGTD
+            comparePacked(left, right, laneBytes: 1, signedGreaterThan: false), // PCMPEQB
+            comparePacked(left, right, laneBytes: 2, signedGreaterThan: false), // PCMPEQW
+            comparePacked(left, right, laneBytes: 4, signedGreaterThan: false) // PCMPEQD
         ]
         for (index, bytes) in expected.enumerated() {
             let offset = UInt64(0x401020 + index * 0x10)
@@ -608,7 +652,7 @@ struct NativeGuestMachineSmoke {
         machine.stop()
         precondition(machine.memory.allocatedPageCount == 0,
                      "Packed SSE2 GuestMachine stop did not release guest pages")
-        print("GuestMachine verified packed SSE2 logical, arithmetic, dword/word shuffle and byte/word/dword/qword unpack operations with JIT unavailable")
+        print("GuestMachine verified 24 packed SSE2 logical, arithmetic, compare, shuffle and unpack operations with JIT unavailable")
     }
 
     private static func testBuiltInAtomicInstructionFallback() throws {
