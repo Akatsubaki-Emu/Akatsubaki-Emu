@@ -214,13 +214,22 @@ struct ELFProgramHeaderTests {
         return Data(bytes)
     }
 
+    static var loadCount = 0
     static func load(_ data: Data) throws -> (ELF64Loader.Image, GuestMemory) {
+        loadCount += 1
+        let fixture = loadCount
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".elf")
         try data.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         let memory = GuestMemory(size: 8 * 1024 * 1024)
-        let image = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
-        return (image, memory)
+        do {
+            let image = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
+            print("ELF loader fixture #\(fixture) loaded")
+            return (image, memory)
+        } catch {
+            print("ELF loader fixture #\(fixture) failed: \(error)")
+            throw error
+        }
     }
     static func main() throws {
         // DT_RELR direct entries and bitmap entries both add the PIE load bias.
