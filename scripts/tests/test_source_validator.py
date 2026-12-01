@@ -974,7 +974,9 @@ class SourceValidatorTests(unittest.TestCase):
         helper = source.split("private func canTranslateRegisterImmediateMOVAtCurrentWindow", 1)[1].split(
             "private func canTranslateLEAAtCurrentWindow", 1
         )[0]
-        self.assertIn("opcodeOffset + 6 <= pageRemaining", helper)
+        self.assertIn("let instructionEnd = opcodeOffset + 2 + immediateBytes", helper)
+        self.assertIn("instructionEnd <= pageRemaining", helper)
+        self.assertIn("operandSizeOverride", helper)
 
     def test_aot_architecture_docs_match_translator_version(self):
         root = Path(__file__).resolve().parents[2]
