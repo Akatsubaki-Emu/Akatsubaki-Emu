@@ -356,7 +356,8 @@ jobs:
           set -euo pipefail
           MANIFEST="build/qemu-license-review/license-manifest.json"
           SOURCE="build/qemu-license-review/third-party-licenses"
-          DEST="build/qemu-runtime/QEMU/Legal"
+          LEGAL_DIR="build/qemu-runtime/QEMU/Legal"
+          THIRD_PARTY_DEST="build/qemu-runtime/QEMU/Legal/ThirdParty"
           test -s "$MANIFEST" || { echo "QEMU license manifest is missing." >&2; exit 1; }
           test -d "$SOURCE" || { echo "Discovered upstream license text bundle is missing." >&2; exit 1; }
           python3 - "$MANIFEST" "$SOURCE" <<'PY'
@@ -390,17 +391,17 @@ jobs:
                   raise SystemExit(f"Upstream license text hash mismatch: {relative}")
           print(f"Verified {expected} upstream license/copyright files and SHA-256 digests.")
           PY
-          mkdir -p "$DEST/ThirdParty"
-          cp -R "$SOURCE/." "$DEST/ThirdParty/"
-          cp build/qemu-license-review/license-review.md "$DEST/"
-          cp build/qemu-license-review/license-manifest.json "$DEST/"
-          cp build/qemu-license-review/license-files.txt "$DEST/"
-          cp build/qemu-license-review/spdx-summary.txt "$DEST/"
-          test -s "$DEST/license-review.md"
-          test -s "$DEST/license-manifest.json"
-          test -s "$DEST/license-files.txt"
-          test -s "$DEST/spdx-summary.txt"
-          test -n "$(find "$DEST/ThirdParty" -type f -size +0c -print -quit)"
+          mkdir -p "$THIRD_PARTY_DEST"
+          cp -R "$SOURCE/." "$THIRD_PARTY_DEST/"
+          cp build/qemu-license-review/license-review.md "$LEGAL_DIR/"
+          cp build/qemu-license-review/license-manifest.json "$LEGAL_DIR/"
+          cp build/qemu-license-review/license-files.txt "$LEGAL_DIR/"
+          cp build/qemu-license-review/spdx-summary.txt "$LEGAL_DIR/"
+          test -s "$LEGAL_DIR/license-review.md"
+          test -s "$LEGAL_DIR/license-manifest.json"
+          test -s "$LEGAL_DIR/license-files.txt"
+          test -s "$LEGAL_DIR/spdx-summary.txt"
+          test -n "$(find "$THIRD_PARTY_DEST" -type f -size +0c -print -quit)"
           echo "Bundled upstream license texts and review evidence into the QEMU runtime."
 
       - name: Upload QEMU runtime license review report (metadata only)
