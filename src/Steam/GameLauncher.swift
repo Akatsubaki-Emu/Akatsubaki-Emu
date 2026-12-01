@@ -105,6 +105,9 @@ final class LinuxELFRuntime {
     private var generation: UInt64 = 0
     private var isLaunching = false
     private var isGuestReady = false
+    private var isPaused = false
+    private var pauseRequested = false
+    private var pendingPauseCompletion: ((Bool) -> Void)?
     private var pendingInput = Data()
     private static let maximumPendingInputBytes = 65_536
 
@@ -126,6 +129,9 @@ final class LinuxELFRuntime {
         let token = generation
         isLaunching = true
         isGuestReady = false
+        isPaused = false
+        pauseRequested = false
+        pendingPauseCompletion = nil
         pendingInput.removeAll(keepingCapacity: true)
         pendingCompletion = completion
         lock.unlock()
@@ -219,6 +225,57 @@ final class LinuxELFRuntime {
         return data.count
     }
 
+    @discardableResult
+    func pause(completion: @escaping (Bool) -> Void) -> Bool {
+        lock.lock()
+        guard let machine = activeMachine, isGuestReady, !isPaused, !pauseRequested else {
+            lock.unlock()
+            DispatchQueue.main.async { completion(false) }
+            return false
+        }
+        pauseRequested = true
+        pendingPauseCompletion = completion
+        lock.unlock()
+
+        // Signal the active CPU without blocking the UI. The batch loop
+        // acknowledges the pause after safely side-exiting.
+        machine.requestPause()
+        return true
+    }
+
+    @discardableResult
+    func resume(completion: @escaping (Bool) -> Void) -> Bool {
+        lock.lock()
+        guard let machine = activeMachine, isGuestReady, isPaused else {
+            lock.unlock()
+            DispatchQueue.main.async { completion(false) }
+            return false
+        }
+        let token = generation
+        isPaused = false
+        lock.unlock()
+
+        queue.async { [weak self] in
+            guard let self, self.isCurrent(token: token, machine: machine) else {
+                DispatchQueue.main.async { completion(false) }
+                return
+            }
+            let resumed = machine.resume()
+            if !resumed {
+                self.lock.lock()
+                if token == self.generation, self.activeMachine === machine {
+                    self.isPaused = machine.state == .paused
+                }
+                self.lock.unlock()
+            }
+            DispatchQueue.main.async { completion(resumed) }
+            if resumed {
+                self.executeNextBatch(machine: machine, token: token)
+            }
+        }
+        return true
+    }
+
     func stop() {
         lock.lock()
         generation &+= 1
@@ -226,9 +283,13 @@ final class LinuxELFRuntime {
         activeMachine = nil
         isLaunching = false
         isGuestReady = false
+        isPaused = false
+        pauseRequested = false
         pendingInput.removeAll(keepingCapacity: true)
         let callback = pendingCompletion
         pendingCompletion = nil
+        let pauseCallback = pendingPauseCompletion
+        pendingPauseCompletion = nil
         lock.unlock()
 
         machine?.requestStop()
@@ -239,6 +300,9 @@ final class LinuxELFRuntime {
         }
         if let callback {
             DispatchQueue.main.async { callback(.success(.interrupted)) }
+        }
+        if let pauseCallback {
+            DispatchQueue.main.async { pauseCallback(false) }
         }
     }
 
@@ -256,11 +320,31 @@ final class LinuxELFRuntime {
                 queue.asyncAfter(deadline: .now() + .milliseconds(1)) { [weak self] in
                     self?.executeNextBatch(machine: machine, token: token)
                 }
+            } else if exit == .interrupted && machine.state == .paused {
+                completePause(token: token, machine: machine)
             } else {
                 finish(token: token, machine: machine, result: .success(exit))
             }
         } catch {
             finish(token: token, machine: machine, result: .failure(error))
+        }
+    }
+
+    private func completePause(token: UInt64, machine: GuestMachine) {
+        lock.lock()
+        guard token == generation, activeMachine === machine else {
+            lock.unlock()
+            return
+        }
+        isPaused = machine.state == .paused
+        pauseRequested = false
+        let callback = pendingPauseCompletion
+        pendingPauseCompletion = nil
+        let paused = isPaused
+        lock.unlock()
+
+        if let callback {
+            DispatchQueue.main.async { callback(paused) }
         }
     }
 
@@ -281,14 +365,21 @@ final class LinuxELFRuntime {
         activeMachine = nil
         isLaunching = false
         isGuestReady = false
+        isPaused = false
+        pauseRequested = false
         pendingInput.removeAll(keepingCapacity: true)
         let callback = pendingCompletion
         pendingCompletion = nil
+        let pauseCallback = pendingPauseCompletion
+        pendingPauseCompletion = nil
         lock.unlock()
 
         machine?.stop()
         if let callback {
             DispatchQueue.main.async { callback(result) }
+        }
+        if let pauseCallback {
+            DispatchQueue.main.async { pauseCallback(false) }
         }
     }
 }

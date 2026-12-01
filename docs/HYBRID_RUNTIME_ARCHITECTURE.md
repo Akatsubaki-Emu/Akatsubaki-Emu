@@ -1,12 +1,20 @@
 # Kenran Butō (絢爛舞踏) — Hybrid runtime composition
 
 - **System name:** Kenran Butō (絢爛舞踏).
-- **Status:** composable execution-policy prototype with an explicit upstream-reuse strategy. The translation-cache artifact layer, bounded x86-64 → AArch64 AOT bring-up, limited static Linux process-entry stack, and QEMU integration work exist. FEXCore, Box64, Wine, Proton and a32rt are planned reuse/port targets, not currently integrated or packaged as a working user-mode stack.
+- **Status:** composable execution-policy prototype with an explicit upstream-reuse strategy. The translation-cache artifact layer, bounded x86-64 → AArch64 AOT bring-up, limited static Linux process-entry stack, and QEMU integration work exist. Launch Setup now exposes an experimental static-ELF console path backed by the diagnostic interpreter/AOT subset. This is not a general Linux userspace or a physical-device verification. FEXCore, Box64, Wine, Proton and a32rt are planned reuse/port targets, not currently integrated or packaged as a working user-mode stack.
 - **Component naming:** Kenran Butō AOT is a bounded static x86-64 → ARM64 translator bring-up; Kenran Butō Cache stores validated translated-code artifacts; Kenran Butō Router selects backends and fallback; Kenran Butō Runtime orchestrates execution; Kenran Butō Graphics owns graphics translation. These names do not imply that missing implementations are complete.
 - **Planner:** `src/Runtime/ExecutionBackendRouter.swift`
 - **Cache:** `src/Performance/TranslationCache.swift`
 - **Launch entry point:** `src/Steam/GameLauncher.swift` → `src/Steam/LinuxELFRuntime` (bounded static ELF bring-up through `GuestMachine`) or `src/Runtime/WindowsRuntime.swift` (Windows path still requires a verified compatibility stack)
 - **Related code:** `src/Runtime/WindowsPEImage.swift`, `src/Runtime/WindowsPELoader.swift`, `src/Runtime/X86_64Interpreter.swift`, `iSteam/Box64Bridge.*`, `src/QEMU/`, `src/Windows/`, `src/GPU/`.
+
+## iOS static ELF console bring-up
+
+Launch Setup exposes a separate **Run Linux x86-64 ELF** action. It validates the ELF64/x86-64 header, copies the executable into a per-import directory under Application Support, and opens a text console without changing the existing Full VM or Windows EXE-library routes. The guest filesystem is rooted at that per-import directory.
+
+The console forwards guest stdout/stderr and standard input, and supports pause, resume and stop while retaining the same guest process state. Execution uses Kenran Butō AOT blocks only when the current iOS executable-memory provider is available; otherwise the diagnostic interpreter remains the correctness fallback.
+
+This is a narrow first user-visible guest path, not a claim of general Linux compatibility. It accepts only static ELF64 x86-64 ET_EXEC images and self-contained static PIE images supported by the loader. Dynamic interpreters/libraries, complete Linux kernel boot, Windows PE execution, graphical output, audio, networking and anti-cheat are not provided by this console. The current interpreter and AOT instruction subsets still reject unsupported instructions. A hosted compile or source-level test does not establish successful execution on a physical iPad; that still requires a signed device build and recorded guest run.
 
 ## How simultaneous composition works
 

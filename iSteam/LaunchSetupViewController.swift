@@ -15,6 +15,7 @@ final class LaunchSetupViewController: UIViewController, UIDocumentPickerDelegat
     private var selectedDiskURL: URL?
     private var selectedWritableDiskURL: URL?
     private var selectingWritableDisk = false
+    private var selectingLinuxExecutable = false
     private var loadedConfiguration: VMConfiguration?
     private var launchInProgress = false
 
@@ -158,6 +159,24 @@ final class LaunchSetupViewController: UIViewController, UIDocumentPickerDelegat
         diskHelp.textColor = .secondaryLabel
         diskHelp.numberOfLines = 0
         stack.addArrangedSubview(diskHelp)
+
+        let linuxELFHeading = UILabel()
+        linuxELFHeading.text = "Linux user-mode (experimental)"
+        linuxELFHeading.font = .systemFont(ofSize: 17, weight: .semibold)
+        stack.addArrangedSubview(linuxELFHeading)
+
+        let linuxELFHelp = UILabel()
+        linuxELFHelp.text = "Import a statically linked x86-64 ELF executable to run it in an isolated app-storage directory with a text console. Dynamic linking, full Linux OS boot, Windows, graphics and audio are not supported in this mode."
+        linuxELFHelp.font = .preferredFont(forTextStyle: .footnote)
+        linuxELFHelp.textColor = .secondaryLabel
+        linuxELFHelp.numberOfLines = 0
+        stack.addArrangedSubview(linuxELFHelp)
+
+        let linuxELFButton = UIButton(type: .system)
+        linuxELFButton.setTitle("Run Linux x86-64 ELF…", for: .normal)
+        linuxELFButton.contentHorizontalAlignment = .leading
+        linuxELFButton.addTarget(self, action: #selector(chooseLinuxExecutable), for: .touchUpInside)
+        stack.addArrangedSubview(linuxELFButton)
 
         statusLabel.numberOfLines = 0
         statusLabel.font = .preferredFont(forTextStyle: .footnote)
@@ -358,6 +377,53 @@ final class LaunchSetupViewController: UIViewController, UIDocumentPickerDelegat
         )
     }
 
+    @objc private func chooseLinuxExecutable() {
+        selectingLinuxExecutable = true
+        selectingWritableDisk = false
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: false)
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        present(picker, animated: true)
+    }
+
+    private func importLinuxGuestExecutable(at sourceURL: URL) throws {
+        let scoped = sourceURL.startAccessingSecurityScopedResource()
+        defer { if scoped { sourceURL.stopAccessingSecurityScopedResource() } }
+        try ELFValidator.validate(url: sourceURL)
+
+        let fileManager = FileManager.default
+        let supportDirectory = try fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let guestsDirectory = supportDirectory.appendingPathComponent("LinuxGuests", isDirectory: true)
+        try fileManager.createDirectory(at: guestsDirectory, withIntermediateDirectories: true)
+
+        let guestRoot = guestsDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: guestRoot, withIntermediateDirectories: true)
+        let fileName = sourceURL.lastPathComponent
+        guard !fileName.isEmpty, fileName != ".", fileName != "/" else {
+            try? fileManager.removeItem(at: guestRoot)
+            throw NSError(domain: "LinuxGuestImport", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "The selected executable has an invalid file name."])
+        }
+        let executable = guestRoot.appendingPathComponent(fileName)
+        do {
+            try fileManager.copyItem(at: sourceURL, to: executable)
+        } catch {
+            try? fileManager.removeItem(at: guestRoot)
+            throw error
+        }
+
+        statusLabel.text = "Imported \(fileName) into an isolated guest directory. Starting the diagnostic static-ELF console…"
+        navigationController?.pushViewController(
+            LinuxELFConsoleViewController(executableURL: executable, workingDirectoryURL: guestRoot),
+            animated: true
+        )
+    }
+
     @objc private func chooseGuestImage() {
         selectingWritableDisk = false
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: false)
@@ -400,6 +466,15 @@ final class LaunchSetupViewController: UIViewController, UIDocumentPickerDelegat
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard let url = urls.first else { return }
+        if selectingLinuxExecutable {
+            selectingLinuxExecutable = false
+            do {
+                try importLinuxGuestExecutable(at: url)
+            } catch {
+                statusLabel.text = "Could not import Linux ELF: \(error.localizedDescription)"
+            }
+            return
+        }
         if selectingWritableDisk {
             selectedWritableDiskURL = url
             writableDiskLabel.text = "Additional writable VM disk: \(url.lastPathComponent)"
@@ -414,6 +489,7 @@ final class LaunchSetupViewController: UIViewController, UIDocumentPickerDelegat
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         selectingWritableDisk = false
-        statusLabel.text = "No image selected; the VM was not started."
+        selectingLinuxExecutable = false
+        statusLabel.text = "No file selected; no guest was started."
     }
 }

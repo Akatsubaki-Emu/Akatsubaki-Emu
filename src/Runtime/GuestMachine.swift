@@ -402,9 +402,15 @@ final class GuestMachine {
         }
     }
 
+    /// Requests a pause without waiting for the current instruction batch.
+    /// The run loop acknowledges it as an interrupted exit.
+    func requestPause() {
+        _ = requestActivePause()
+    }
+
     func pause() {
         // Preserve a blocked guest read: it is retried from the same RIP on resume.
-        _ = requestActivePause()
+        requestPause()
         withExecutionLock {
             if state == .configured {
                 state = .paused
