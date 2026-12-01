@@ -132,8 +132,9 @@ struct X86_64AOTTranslator {
             cursor += 1
             var words = EncodedWords()
             if operandSizeOverride && !(0x90...0x97).contains(opcode)
-                && !(0xB8...0xBF).contains(opcode)
-                && opcode != 0x87 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B {
+                && !(0xB0...0xB7).contains(opcode) && !(0xB8...0xBF).contains(opcode)
+                && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
+                && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B {
                 return fallback(output, consumed: start, instructions: instructions,
                                 reason: .unsupportedInstruction, opcode: bytes[start])
             }
