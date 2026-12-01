@@ -1,4 +1,6 @@
 import importlib.util
+import socket
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -139,8 +141,40 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
         self.assertLess(
             source.index("release_login_shell(connection, serial_log, expected_count)"),
-            source.index('connection.sendall(text_key_events("sudo tee /dev/ttyS0\\n"))'),
+            source.index('connection.sendall(text_key_events("sudo -n tee /dev/ttyS0\\n"))'),
         )
+
+    def test_keyboard_marker_is_verified_before_control_d_closes_tee(self):
+        source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
+        marker_check = source.index(
+            "if not wait_for_serial_marker(serial_log, KEY_MARKER.lower(), timeout=20):"
+        )
+        close_stdin = source.index("connection.sendall(control_d_events())")
+        self.assertLess(marker_check, close_stdin)
+        self.assertIn("initial_framebuffer=framebuffer", source)
+
+    def test_incremental_frame_update_preserves_previous_pixels(self):
+        width, height = 2, 2
+        initial = bytes((0x20, 0x30, 0x40, 0x00)) * (width * height)
+        updated_pixel = bytes((0xAA, 0xBB, 0xCC, 0x00))
+        update = (
+            bytes((0, 0, 0, 1))
+            + struct.pack(">HHHHi", 0, 0, 1, 1, 0)
+            + updated_pixel
+        )
+        client, server = socket.socketpair()
+        try:
+            client.settimeout(1)
+            server.sendall(update)
+            frame, actual_width, actual_height = MODULE.receive_visible_frame(
+                client, width, height, initial_framebuffer=initial
+            )
+        finally:
+            client.close()
+            server.close()
+        self.assertEqual((actual_width, actual_height), (width, height))
+        self.assertEqual(frame[:4], updated_pixel)
+        self.assertEqual(frame[4:], initial[4:])
 
     def test_control_d_releases_both_keys_in_order(self):
         packets = MODULE.control_d_events()
