@@ -16,7 +16,7 @@ class LegalNoticesViewController: UITableViewController {
         super.viewDidLoad()
         title = "Legal & Open Source"
         navigationItem.rightBarButtonItem = UIBarButtonItem(
-            title: "Credits",
+            title: "Replay Startup Credits",
             style: .plain,
             target: self,
             action: #selector(showStartupCredits)
