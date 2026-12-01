@@ -199,6 +199,24 @@ def wait_for_serial_marker(serial_log: Path, marker: str, timeout: float = 20.0)
     return serial_log.exists() and marker in serial_log.read_text(errors="replace")
 
 
+def wait_for_serial_marker_count(
+    serial_log: Path, marker: str, minimum_count: int, timeout: float = 20.0
+) -> bool:
+    if minimum_count < 1:
+        raise ValueError("minimum_count must be positive")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if serial_log.exists():
+            observed = serial_log.read_text(errors="replace").count(marker)
+            if observed >= minimum_count:
+                return True
+        time.sleep(0.25)
+    return (
+        serial_log.exists()
+        and serial_log.read_text(errors="replace").count(marker) >= minimum_count
+    )
+
+
 def release_login_shell(connection: socket.socket, serial_log: Path, expected_count: str) -> None:
     """Release the cloud-init login-shell gate and wait until the prompt can accept commands."""
     connection.sendall(text_key_events(f"{SHELL_READY_TOKEN}\n"))
@@ -224,9 +242,9 @@ def main() -> int:
         connection.settimeout(10)
         connection.connect(str(vnc_socket))
         width, height = perform_handshake(connection)
-        if not wait_for_serial_marker(serial_log, ready_marker, timeout=120):
+        if not wait_for_serial_marker_count(serial_log, ready_marker, 2, timeout=120):
             tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
-            raise RuntimeError(f"Guest did not publish its VNC-ready marker {ready_marker!r}.\n{tail}")
+            raise RuntimeError(f"Guest did not publish its post-getty-restart VNC-ready marker twice {ready_marker!r}.\n{tail}")
         try:
             release_login_shell(connection, serial_log, expected_count)
         except RuntimeError:
