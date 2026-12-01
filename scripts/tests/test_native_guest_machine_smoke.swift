@@ -428,8 +428,10 @@ struct NativeGuestMachineSmoke {
         precondition(exit == .exited(0), "Scalar SSE GuestMachine guest did not exit successfully")
         precondition(aot.availabilityChecks > 0,
                      "Scalar SSE guest did not check the available AOT executor")
-        precondition(aot.executeRIPs.contains(image.entryPoint),
-                     "Scalar SSE guest did not offer its initial block to the available AOT executor")
+        precondition(!aot.executeRIPs.contains(image.entryPoint),
+                     "AOT executor was offered the unsupported first MOVDQU instruction")
+        precondition(aot.executeRIPs.contains(image.entryPoint + 0x70),
+                     "AOT executor was not consulted after the interpreter handled the scalar SSE block")
 
         let sourceA = Data((0..<16).map { UInt8(0x10 + $0) })
         let sourceB = Data((0..<16).map { UInt8(0x20 + $0) })
