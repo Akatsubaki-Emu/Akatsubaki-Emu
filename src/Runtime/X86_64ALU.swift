@@ -432,6 +432,59 @@ enum X86_64ALU {
     }
 
 
+    static func shift8(_ value: UInt8, count: UInt8, kind: ShiftKind, flags: UInt64) -> Result {
+        let amount = Int(count & 0x1F)
+        guard amount != 0 else { return Result(value: UInt64(value), flags: flags) }
+
+        let result: UInt8
+        let carryOut: Bool?
+        switch kind {
+        case .left:
+            if amount < 8 {
+                carryOut = ((value >> (8 - amount)) & 1) != 0
+                result = value << amount
+            } else {
+                carryOut = amount == 8 ? (value & 1 != 0) : nil
+                result = 0
+            }
+        case .logicalRight:
+            if amount < 8 {
+                carryOut = ((value >> (amount - 1)) & 1) != 0
+                result = value >> amount
+            } else {
+                carryOut = amount == 8 ? (value & 0x80 != 0) : nil
+                result = 0
+            }
+        case .arithmeticRight:
+            if amount < 8 {
+                carryOut = ((value >> (amount - 1)) & 1) != 0
+                result = UInt8(bitPattern: Int8(bitPattern: value) >> amount)
+            } else {
+                let signSet = value & 0x80 != 0
+                carryOut = amount == 8 ? signSet : nil
+                result = signSet ? 0xFF : 0
+            }
+        }
+
+        let carryFlag = carryOut ?? (flags & carry != 0)
+        let overflowFlag: Bool
+        if amount == 1 {
+            switch kind {
+            case .left: overflowFlag = (result & 0x80 != 0) != (carryOut ?? false)
+            case .logicalRight: overflowFlag = value & 0x80 != 0
+            case .arithmeticRight: overflowFlag = false
+            }
+        } else {
+            overflowFlag = flags & overflow != 0
+        }
+        let updatedFlags = makeFlags8(
+            result, carry: carryFlag,
+            auxiliary: flags & auxiliaryCarry != 0,
+            overflow: overflowFlag, previous: flags
+        )
+        return Result(value: UInt64(result), flags: updatedFlags)
+    }
+
     static func shift16(_ value: UInt16, count: UInt8, kind: ShiftKind, flags: UInt64) -> Result {
         let masked = value
         let amount = Int(count & 0x1F)
