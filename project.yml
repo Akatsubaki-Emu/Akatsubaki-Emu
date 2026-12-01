@@ -32,6 +32,9 @@ targets:
       - path: src
         excludes:
           - Display/VMDisplayViewController-tvOS.swift
+    resources:
+      - path: LICENSE
+      - path: THIRD_PARTY_NOTICES.md
     dependencies:
       - sdk: IOKit.framework
     settings:
@@ -60,6 +63,9 @@ targets:
       - path: src
         excludes:
           - Display/VMDisplayViewController-tvOS.swift
+    resources:
+      - path: LICENSE
+      - path: THIRD_PARTY_NOTICES.md
     dependencies:
       - sdk: IOKit.framework
     settings:
@@ -80,6 +86,9 @@ targets:
     sources:
       - path: tvOSApp
       - path: iSteam/LegalNoticesViewController.swift
+    resources:
+      - path: LICENSE
+      - path: THIRD_PARTY_NOTICES.md
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xthrx.isteam.tvos
@@ -102,6 +111,9 @@ targets:
       - path: src
         excludes:
           - Display/VMDisplayViewController-tvOS.swift
+    resources:
+      - path: LICENSE
+      - path: THIRD_PARTY_NOTICES.md
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xthrx.isteam.visionos

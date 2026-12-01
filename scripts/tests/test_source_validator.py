@@ -5,6 +5,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import yaml
+
 
 class SourceValidatorTests(unittest.TestCase):
     def test_required_source_contracts_have_no_duplicate_dictionary_keys(self):
@@ -934,6 +936,28 @@ class SourceValidatorTests(unittest.TestCase):
                           "JIT26Protocol.h", "LocalDevVPNCallback.swift",
                           "universal.js"):
             self.assertTrue((root / "iSteam" / preserved).is_file(), preserved)
+
+    def test_all_app_targets_bundle_legal_documents_and_settings_exposes_screen(self):
+        root = Path(__file__).resolve().parents[2]
+        project = yaml.safe_load((root / "project.yml").read_text(encoding="utf-8"))
+        for target_name in ("iSteam", "iSteamNightly", "iSteamTV", "iSteamVision"):
+            with self.subTest(target=target_name):
+                resources = project["targets"][target_name].get("resources", [])
+                resource_paths = {
+                    entry.get("path") for entry in resources if isinstance(entry, dict)
+                }
+                self.assertIn("LICENSE", resource_paths)
+                self.assertIn("THIRD_PARTY_NOTICES.md", resource_paths)
+
+        settings = (root / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
+        self.assertIn('UIBarButtonItem(title: "Legal"', settings)
+        self.assertIn("showLegalNotices", settings)
+        self.assertIn("LegalNoticesViewController()", settings)
+
+        presenter = (root / "iSteam" / "StartupCreditsPresenter.swift").read_text(encoding="utf-8")
+        welcome = (root / "iSteam" / "WelcomeCreditsViewController.swift").read_text(encoding="utf-8")
+        self.assertIn("hasAcceptedStartupCreditsV1", welcome)
+        self.assertIn("WelcomeCreditsViewController", presenter)
 
     def test_root_project_license_is_gpl_2_only(self):
         root = Path(__file__).resolve().parents[2]
