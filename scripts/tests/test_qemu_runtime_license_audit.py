@@ -99,6 +99,19 @@ class QEMULicenseAuditTests(unittest.TestCase):
 
             manifest = build_report(utm, package, output)
             self.assertEqual(manifest["license_file_count"], 2)
+            self.assertEqual(manifest["copied_license_file_count"], 2)
+            self.assertEqual(
+                {item["source_path"] for item in manifest["copied_license_files"]},
+                {"LICENSE", "build-iOS-arm64/glib/COPYING"},
+            )
+            self.assertEqual(
+                (output / "third-party-licenses" / "LICENSE").read_text(encoding="utf-8"),
+                "Example license text\\n",
+            )
+            self.assertEqual(
+                (output / "third-party-licenses" / "build-iOS-arm64" / "glib" / "COPYING").read_text(encoding="utf-8"),
+                "GLib license placeholder\\n",
+            )
             self.assertEqual(manifest["spdx_expression_counts"], {"MIT": 1})
             self.assertEqual(manifest["framework_count"], 1)
             self.assertEqual(manifest["runtime_library_count"], 1)
