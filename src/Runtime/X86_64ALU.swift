@@ -47,6 +47,21 @@ enum X86_64ALU {
             auxiliary: false, overflow: false, previous: flags))
     }
 
+    static func and16(_ lhs: UInt16, _ rhs: UInt16, flags: UInt64) -> Result {
+        let value = lhs & rhs
+        return Result(value: UInt64(value), flags: makeFlags16(value, carry: false,
+            auxiliary: false, overflow: false, previous: flags))
+    }
+
+    static func subtract16(_ lhs: UInt16, _ rhs: UInt16, flags: UInt64) -> Result {
+        let value = lhs &- rhs
+        let borrow = lhs < rhs
+        let overflowOut = (((lhs ^ rhs) & (lhs ^ value)) & 0x8000) != 0
+        let auxiliary = ((lhs ^ rhs ^ value) & 0x10) != 0
+        return Result(value: UInt64(value), flags: makeFlags16(value, carry: borrow,
+            auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
     static func or(_ lhs: UInt64, _ rhs: UInt64, width64: Bool, flags: UInt64) -> Result {
         let mask = width64 ? UInt64.max : UInt64(UInt32.max)
         let value = (lhs | rhs) & mask
@@ -205,6 +220,18 @@ enum X86_64ALU {
         if auxiliary { result |= auxiliaryCarry }
         if value == 0 { result |= zero }
         if value & 0x80 != 0 { result |= sign }
+        if overflow { result |= self.overflow }
+        return result
+    }
+
+    private static func makeFlags16(_ value: UInt16, carry: Bool,
+                                    auxiliary: Bool, overflow: Bool, previous: UInt64) -> UInt64 {
+        var result = (previous & ~arithmeticMask) | 0x2
+        if carry { result |= self.carry }
+        if UInt8(truncatingIfNeeded: value).nonzeroBitCount.isMultiple(of: 2) { result |= parity }
+        if auxiliary { result |= auxiliaryCarry }
+        if value == 0 { result |= zero }
+        if value & 0x8000 != 0 { result |= sign }
         if overflow { result |= self.overflow }
         return result
     }
