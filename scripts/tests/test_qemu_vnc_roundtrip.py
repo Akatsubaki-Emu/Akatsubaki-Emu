@@ -30,6 +30,14 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertFalse(MODULE.framebuffer_has_visible_pixels(bytes((0, 0, 0, 255))))
         self.assertFalse(MODULE.framebuffer_has_visible_pixels(bytes((1, 2, 3))))
 
+    def test_changed_pixel_count_ignores_only_unused_x_byte(self):
+        before = bytes((1, 2, 3, 0, 4, 5, 6, 0))
+        same_rgb = bytes((1, 2, 3, 255, 4, 5, 6, 255))
+        changed = bytes((1, 2, 9, 255, 4, 5, 6, 255))
+        self.assertEqual(MODULE.changed_pixel_count(before, same_rgb), 0)
+        self.assertEqual(MODULE.changed_pixel_count(before, changed), 1)
+        self.assertEqual(MODULE.changed_pixel_count(before, bytes((1, 2, 3))), 8)
+
     def test_ppm_conversion_maps_bgrx_to_rgb(self):
         ppm = MODULE.framebuffer_to_ppm(bytes((0x10, 0x20, 0x30, 0xFF)), 1, 1)
         self.assertTrue(ppm.startswith(b"P6\n1 1\n255\n"))

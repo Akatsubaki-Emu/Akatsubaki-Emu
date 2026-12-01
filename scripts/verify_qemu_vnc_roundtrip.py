@@ -57,6 +57,13 @@ def framebuffer_has_visible_pixels(framebuffer: bytes) -> bool:
                for offset in range(0, len(framebuffer), 4))
 
 
+def changed_pixel_count(before: bytes, after: bytes) -> int:
+    if len(before) != len(after) or len(before) % 4:
+        return max(len(before), len(after))
+    return sum(1 for offset in range(0, len(before), 4)
+               if before[offset:offset + 3] != after[offset:offset + 3])
+
+
 def framebuffer_to_ppm(framebuffer: bytes, width: int, height: int) -> bytes:
     if width <= 0 or height <= 0 or width > 8192 or height > 8192:
         raise ValueError("Invalid framebuffer dimensions")
@@ -204,9 +211,15 @@ def main() -> int:
         connection.sendall(text_key_events(f"{KEY_MARKER.lower()}\n"))
         time.sleep(0.25)
         connection.sendall(control_d_events())
+        time.sleep(0.5)
+        after_frame, after_width, after_height = receive_visible_frame(connection, width, height)
+        after_path = output_ppm.with_name(output_ppm.stem + "-after-input.ppm")
+        after_path.write_bytes(framebuffer_to_ppm(after_frame, after_width, after_height))
+        changed = changed_pixel_count(framebuffer, after_frame)
+        print(f"VNC keyboard screen delta: {changed} changed pixels, screenshot={after_path}")
         if not wait_for_serial_marker(serial_log, KEY_MARKER.lower()):
             tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
-            raise RuntimeError(f"VNC keyboard marker did not reach serial output.\n{tail}")
+            raise RuntimeError(f"VNC keyboard marker did not reach serial output; framebuffer changed pixels={changed}.\n{tail}")
         print("VNC keyboard round-trip verified through sudo tee /dev/ttyS0.")
     return 0
 

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - scripts/verify_ubuntu_guest_repeat_boot.sh
+      - scripts/verify_qemu_vnc_roundtrip.py
       - .github/workflows/build-ubuntu-guest-repeat.yml
   workflow_dispatch:
 
@@ -51,6 +52,16 @@ jobs:
           grep -Fq 'AKATSUBAKI_GUEST_BOOT_OK count=1' repeat-boot-1-serial.log
           grep -Fq 'AKATSUBAKI_GUEST_BOOT_OK count=2' repeat-boot-2-serial.log
           grep -Fq 'AKATSUBAKI_GUEST_BOOT_OK count=3' repeat-boot-3-serial.log
+
+      - name: Upload repeat-boot diagnostic captures on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ubuntu-24.04-akatsubaki-repeat-boot-diagnostics-${{ github.run_id }}
+          path: ${{ runner.temp }}/akatsubaki-ubuntu-repeat/
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 0
 
       - name: Publish repeat-boot verified guest image
         uses: actions/upload-artifact@v7
