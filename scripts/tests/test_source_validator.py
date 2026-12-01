@@ -1149,7 +1149,9 @@ class SourceValidatorTests(unittest.TestCase):
         invoke = provider.split("bool iSteamAOTExecutableMemoryInvoke", 1)[1].split("void iSteamAOTExecutableMemoryDestroy", 1)[0]
         self.assertIn("iSteamAOTExecutableMemoryIsAvailable()", invoke)
         self.assertLess(invoke.index("iSteamAOTExecutableMemoryIsAvailable()"), invoke.index("entry(s)"))
-        preflight_failure = executor.split("guard block.invoke(&state) else {", 1)[1].split("}", 1)[0]
+        preflight_failure = executor.split("guard block.invoke(&state) else {", 1)[1].split(
+            "                }\n                guard iSteamAOTGuestStateIsValid(&state)", 1
+        )[0]
         self.assertIn("return nil", preflight_failure)
         self.assertNotIn("exitReason: .invalidState", preflight_failure)
         post_invoke_validation = executor.split("guard iSteamAOTGuestStateIsValid(&state)", 1)[1]
