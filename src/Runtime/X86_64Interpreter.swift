@@ -323,16 +323,19 @@ final class X86_64Interpreter: GuestCPUBackend {
             }
 
             // REX.W overrides 0x66.
-            // 16-bit MOV/XCHG forms below; other operand-size-sensitive opcodes
-            // remain explicit fallbacks.
+            // 0x66 is ignored by byte operations. Admit supported byte forms and
+            // explicitly implemented 16-bit forms; unknown word-size forms stay fail-closed.
             if operandSizeOverride && (rex & 0x08) == 0 {
                 let byteOperation = (0xB0...0xB7).contains(opcode)
-                    || opcode == 0x86 || opcode == 0x88 || opcode == 0x8A || opcode == 0xC6
+                    || [0x00, 0x02, 0x08, 0x0A, 0x10, 0x12, 0x18, 0x1A,
+                        0x20, 0x22, 0x28, 0x2A, 0x30, 0x32, 0x38, 0x3A,
+                        0x80, 0x84, 0x86, 0x88, 0x8A, 0xA8,
+                        0xC0, 0xC6, 0xD0, 0xD2, 0xF6, 0xFE].contains(opcode)
                 let wordOperation = (0x90...0x97).contains(opcode)
                     || opcode == 0x87 || opcode == 0x89 || opcode == 0x8B
                     || (0xB8...0xBF).contains(opcode) || opcode == 0xC7
                     || opcode == 0xF7
-                let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x21, 0x23,
+                let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x11, 0x13, 0x19, 0x1B, 0x21, 0x23,
                     0x29, 0x2B, 0x31, 0x33, 0x39, 0x3B, 0x81, 0x83, 0x85].contains(opcode)
                 let wordUnaryOperation = [0xC1, 0xD1, 0xD3, 0xFF].contains(opcode)
                 let accumulatorMoffs = (0xA0...0xA3).contains(opcode)
