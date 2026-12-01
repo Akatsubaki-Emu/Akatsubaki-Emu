@@ -1615,8 +1615,8 @@ final class X86_64Interpreter: GuestCPUBackend {
                                          width64: false, loadToRegister: second == 0x10) else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
-                } else if endbrPrefix {
-                    guard second == 0x1E, rex == 0, activeSegmentBase == 0 else {
+                } else if endbrPrefix && second == 0x1E {
+                    guard rex == 0, activeSegmentBase == 0 else {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
                     }
