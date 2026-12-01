@@ -1394,8 +1394,11 @@ struct InterpreterTests {
         ]), offset: 0))
         let bytePrefixCore = X86_64Interpreter(memory: bytePrefixCoreMemory)
         try bytePrefixCore.reset(entryPoint: 0)
-        let bytePrefixCoreExit = try bytePrefixCore.run(maxInstructions: 6)
-        precondition(bytePrefixCoreExit == .unsupportedInstruction(address: 20))
+        let bytePrefixCoreExit = try bytePrefixCore.run(maxInstructions: 7)
+        precondition(
+            bytePrefixCoreExit == .unsupportedInstruction(address: 20),
+            "byte-prefix sequence must reach UD2 after six supported instructions: \(bytePrefixCoreExit)"
+        )
         precondition(bytePrefixCore.registerValue(0)! & 0xFFFF_FFFF == 0x0002_0007)
         precondition(bytePrefixCore.conditionFlags & X86_64ALU.carry == 0)
         precondition(bytePrefixCore.conditionFlags & X86_64ALU.overflow == 0)
