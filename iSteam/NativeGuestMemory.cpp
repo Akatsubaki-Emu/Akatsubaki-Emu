@@ -467,7 +467,7 @@ bool isteam_guest_memory_can_write(const ISteamGuestMemory *memory, uint64_t off
 
 bool isteam_guest_memory_exchange(ISteamGuestMemory *memory, uint64_t offset,
                                    uint8_t *value, size_t length) {
-    if (!memory || !value || (length != 1 && length != 4 && length != 8)
+    if (!memory || !value || (length != 1 && length != 2 && length != 4 && length != 8)
         || !validRange(memory, offset, static_cast<uint64_t>(length))) return false;
 
     std::array<uint8_t, 8> replacement{};
