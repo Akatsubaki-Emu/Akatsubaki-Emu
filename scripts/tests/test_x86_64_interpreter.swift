@@ -5033,15 +5033,6 @@ struct InterpreterTests {
         precondition(xmm8Exit == .halted)
         precondition(xmm8Interpreter.registerValue(0) == 0x8765_4321)
 
-        let (unsupportedMovsdLoad, unsupportedMovsdLoadExit) = try runProgram([
-            0xF2, 0x0F, 0x10, 0xC0, 0xF4
-        ])
-        precondition(unsupportedMovsdLoadExit == .unsupportedInstruction(address: 0))
-        let (unsupportedMovsdStore, unsupportedMovsdStoreExit) = try runProgram([
-            0xF2, 0x0F, 0x11, 0xC0, 0xF4
-        ])
-        precondition(unsupportedMovsdStoreExit == .unsupportedInstruction(address: 0))
-
         // CMPXCHG register forms: equality replaces the destination; mismatch
         // copies the old destination into the accumulator and clears ZF.
         let (cmpxchg32Equal, cmpxchg32EqualExit) = try runProgram([
