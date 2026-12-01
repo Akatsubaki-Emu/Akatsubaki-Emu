@@ -287,6 +287,24 @@ struct ELFProgramHeaderTests {
         precondition(relroMemory.hasPermission(offset: 0x402000, length: 1, required: 0x2),
                      "PT_GNU_RELRO protected the partial trailing page")
 
+        // A read/execute-only PT_LOAD prefix sharing a page with GNU_RELRO
+        // must retain execute permission; protection must not make live code NX.
+        let (_, executablePrefixMemory) = try load(makeELFWithExtraProgramHeader(
+            type: 0x6474E552, offset: 0x800, address: 0x400800,
+            fileSize: 0x800, memorySize: 0x1800, alignment: 1,
+            loadFlags: 5, loadMemorySize: 0x3000
+        ))
+        precondition(executablePrefixMemory.hasPermission(offset: 0x400200, length: 1, required: 0x5),
+                     "PT_GNU_RELRO removed execute permission from live code before its declared start")
+        precondition(!executablePrefixMemory.hasPermission(offset: 0x400200, length: 1, required: 0x2),
+                     "Read/execute prefix unexpectedly gained write permission")
+        precondition(executablePrefixMemory.hasPermission(offset: 0x401000, length: 1, required: 0x1),
+                     "PT_GNU_RELRO removed read permission from the complete interior page")
+        precondition(!executablePrefixMemory.hasPermission(offset: 0x401000, length: 1, required: 0x2),
+                     "PT_GNU_RELRO did not remove write permission from the complete interior page")
+        precondition(!executablePrefixMemory.hasPermission(offset: 0x401000, length: 1, required: 0x4),
+                     "PT_GNU_RELRO did not remove execute permission from its read-only page")
+
         do {
             _ = try load(makeELFWithExtraProgramHeader(
                 type: 0x6474E552, offset: 0x800, address: 0x500800,
