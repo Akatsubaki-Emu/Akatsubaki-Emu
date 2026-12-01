@@ -33,6 +33,38 @@ final class HostDeviceBridge {
 
     func writeSharedFile(_ data: Data, relativePath: String) throws {}
 }
+ 
+private final class RecordingLinuxBackend: GuestLinuxUserModeBackend {
+    let architecture: VMConfiguration.Architecture = .x86_64
+    private(set) var instructionCount: UInt64 = 0
+    private(set) var resetEntryPoint: UInt64?
+    private(set) var initialStackPointer: UInt64?
+    private(set) var programBreak: UInt64?
+    private(set) var stackBase: UInt64?
+    private(set) var initialFSBase: UInt64?
+    private(set) var rootDirectory: URL?
+    private(set) var workingDirectory: URL?
+    private(set) var fileSystemResetCount = 0
+
+    func reset(entryPoint: UInt64) throws { resetEntryPoint = entryPoint }
+    func setInitialStackPointer(_ pointer: UInt64) throws { initialStackPointer = pointer }
+    func configureLinuxProcess(programBreak: UInt64, stackBase: UInt64) throws {
+        self.programBreak = programBreak
+        self.stackBase = stackBase
+    }
+    func run(maxInstructions: UInt64) throws -> GuestCPUExit { .instructionLimit }
+    func requestStop() {}
+    func requestPause() {}
+    func resume() {}
+    func setInitialFSBase(_ base: UInt64) throws { initialFSBase = base }
+    func configureLinuxFileSystem(rootDirectory: URL, workingDirectory: URL) throws {
+        self.rootDirectory = rootDirectory
+        self.workingDirectory = workingDirectory
+    }
+    func resetLinuxFileSystem() { fileSystemResetCount += 1 }
+    func enqueueStandardInput(_ data: Data) -> Int { data.count }
+    func closeStandardInput() {}
+}
 
 private final class GuestRunResult: @unchecked Sendable {
     private let lock = NSLock()
@@ -98,6 +130,40 @@ struct NativeGuestMachineSmoke {
             code: 3,
             userInfo: [NSLocalizedDescriptionKey: "Guest did not exit within four 256-instruction batches."]
         )
+    }
+
+    private static func testBackendSwitchRestoresLinuxProcessContext() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KenranButoBackendSwitch-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let executable = directory.appendingPathComponent("backend-switch-smoke.elf")
+        try LinuxRuntimeSmokeGuest.makeELF().write(to: executable, options: .atomic)
+        let machine = GuestMachine(
+            configuration: VMConfiguration(architecture: .x86_64, memoryMB: 256),
+            memorySize: UInt64(64 * 1024 * 1024)
+        )
+        let image = try machine.loadELFImage(at: executable, workingDirectory: directory)
+        let replacement = RecordingLinuxBackend()
+        try machine.installCPUBackend(replacement)
+
+        precondition(replacement.resetEntryPoint == image.entryPoint,
+                     "Replacement Linux backend did not receive the loaded ELF entry point")
+        precondition(replacement.initialStackPointer != nil,
+                     "Replacement Linux backend did not receive the Linux process stack")
+        precondition(replacement.programBreak != nil && replacement.stackBase != nil,
+                     "Replacement Linux backend did not receive the Linux process memory bounds")
+        precondition(replacement.rootDirectory?.standardizedFileURL == directory.standardizedFileURL,
+                     "Replacement Linux backend did not receive the imported guest filesystem root")
+        precondition(replacement.workingDirectory?.standardizedFileURL == directory.standardizedFileURL,
+                     "Replacement Linux backend did not receive the guest working directory")
+        precondition(machine.state == .configured,
+                     "GuestMachine did not return to configured state after backend replacement")
+        machine.stop()
+        precondition(replacement.fileSystemResetCount == 1,
+                     "GuestMachine did not release the replacement backend's filesystem state")
+        print("GuestMachine backend replacement restored ELF entry, stack, memory bounds and sandbox filesystem")
     }
 
     private static func testBuiltInLinuxRuntimeSelfTest() throws {
@@ -498,6 +564,7 @@ struct NativeGuestMachineSmoke {
         print("C-backed GuestMachine opened, read and closed a sandboxed guest file; traversal and symlink escapes were rejected")
         print("C-backed GuestMachine paused and resumed blocked read(0) without delivering EINTR")
         print("C-backed GuestMachine loaded, ran twice, captured stdout and released guest pages")
+        try testBackendSwitchRestoresLinuxProcessContext()
         try testBuiltInLinuxRuntimeSelfTest()
     }
 }
