@@ -156,6 +156,17 @@ enum X86_64ALU {
         return Result(value: value, flags: newFlags)
     }
 
+    static func multiply16(_ lhs: UInt64, _ rhs: UInt64, flags: UInt64) -> Result {
+        let left = Int32(Int16(bitPattern: UInt16(truncatingIfNeeded: lhs)))
+        let right = Int32(Int16(bitPattern: UInt16(truncatingIfNeeded: rhs)))
+        let product = left * right
+        let low = UInt16(truncatingIfNeeded: product)
+        let overflowOut = product < Int32(Int16.min) || product > Int32(Int16.max)
+        var newFlags = flags & ~(carry | overflow)
+        if overflowOut { newFlags |= carry | overflow }
+        return Result(value: UInt64(low), flags: newFlags)
+    }
+
     enum ShiftKind {
         case left
         case logicalRight
