@@ -642,7 +642,8 @@ struct X86_64AOTTranslator {
                 cursor += 1
                 let is64Bit = (rex & 0x08) != 0
                 if operandSizeOverride && !is64Bit
-                    && secondOpcode != 0x1F && secondOpcode != 0xB6 && secondOpcode != 0xBE {
+                    && secondOpcode != 0x1F && secondOpcode != 0xB6 && secondOpcode != 0xBE
+                    && !(0xC8...0xCF).contains(secondOpcode) {
                     return fallback(output, consumed: start, instructions: instructions,
                                     reason: .unsupportedInstruction, opcode: bytes[start])
                 }
