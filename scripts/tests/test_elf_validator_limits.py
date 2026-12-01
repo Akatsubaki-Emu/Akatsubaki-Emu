@@ -31,11 +31,12 @@ class ELFValidatorLimitTests(unittest.TestCase):
         self.assertIn("foundTerminator", self.validator)
         self.assertIn("memoryBytes >= fileBytes", self.validator)
         self.assertIn(
-            "private static let unsupportedDynamicTags: Set<UInt64> = [1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 32, 33]",
+            "private static let unsupportedDynamicTags: Set<UInt64> = [1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 28, 32, 33]",
             self.validator,
         )
         self.assertIn("case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 28, 32, 33:", self.loader)
         self.assertIn("makeImage(includeNeeded: true)", self.swift_test)
+        self.assertIn("makeImage(includeFiniArraySize: true)", self.swift_test)
         self.assertIn("makeImage(includeInterpreter: true)", self.swift_test)
         self.assertIn("makeMalformedProgramHeaderTable()", self.swift_test)
         self.assertIn("test_elf_validator.swift", self.workflow)
