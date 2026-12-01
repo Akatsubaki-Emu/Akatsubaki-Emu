@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "22"
+    static let translatorVersion = "23"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -635,11 +635,66 @@ struct X86_64AOTTranslator {
                 cursor += 1
                 let is64Bit = (rex & 0x08) != 0
                 if operandSizeOverride && !is64Bit
-                    && secondOpcode != 0xB6 && secondOpcode != 0xBE {
+                    && secondOpcode != 0x1F && secondOpcode != 0xB6 && secondOpcode != 0xBE {
                     return fallback(output, consumed: start, instructions: instructions,
                                     reason: .unsupportedInstruction, opcode: bytes[start])
                 }
-                if (0xC8...0xCF).contains(secondOpcode) {
+                if secondOpcode == 0x1F {
+                    // Multi-byte NOP (0F 1F /0) consumes its complete addressing
+                    // encoding but never evaluates or accesses the effective address.
+                    guard cursor < bytes.count else {
+                        if bytes.count < guestCodeCount {
+                            return result(output, consumed: start, instructions: instructions,
+                                          reason: .inputLimit, fallbackOffset: start)
+                        }
+                        return fallback(output, consumed: start, instructions: instructions,
+                                        reason: .truncatedInstruction, opcode: bytes[start])
+                    }
+                    let modRM = bytes[cursor]
+                    cursor += 1
+                    guard ((modRM >> 3) & 0x07) == 0, (rex & 0x04) == 0 else {
+                        return fallback(output, consumed: start, instructions: instructions,
+                                        reason: .unsupportedInstruction, opcode: bytes[start])
+                    }
+                    let mod = Int(modRM >> 6)
+                    let rm = Int(modRM & 0x07)
+                    var displacementBytes = 0
+                    if mod != 3 {
+                        if rm == 4 {
+                            guard cursor < bytes.count else {
+                                if bytes.count < guestCodeCount {
+                                    return result(output, consumed: start, instructions: instructions,
+                                                  reason: .inputLimit, fallbackOffset: start)
+                                }
+                                return fallback(output, consumed: start, instructions: instructions,
+                                                reason: .truncatedInstruction, opcode: bytes[start])
+                            }
+                            let sib = bytes[cursor]
+                            cursor += 1
+                            if mod == 0 && (sib & 0x07) == 5 {
+                                displacementBytes = 4
+                            }
+                        } else if mod == 0 && rm == 5 {
+                            displacementBytes = 4
+                        }
+                        if mod == 1 { displacementBytes = 1 }
+                        if mod == 2 { displacementBytes = 4 }
+                    }
+                    guard cursor - start <= Self.maximumX86InstructionLength - displacementBytes else {
+                        return fallback(output, consumed: start, instructions: instructions,
+                                        reason: .unsupportedInstruction, opcode: bytes[start])
+                    }
+                    guard bytes.count - cursor >= displacementBytes else {
+                        if bytes.count < guestCodeCount {
+                            return result(output, consumed: start, instructions: instructions,
+                                          reason: .inputLimit, fallbackOffset: start)
+                        }
+                        return fallback(output, consumed: start, instructions: instructions,
+                                        reason: .truncatedInstruction, opcode: bytes[start])
+                    }
+                    cursor += displacementBytes
+                    words.append(0xD503201F)
+                } else if (0xC8...0xCF).contains(secondOpcode) {
                     let register = Int(secondOpcode - 0xC8) | ((rex & 0x01) != 0 ? 8 : 0)
                     words.append(Self.reverseBytes(register, is64Bit: (rex & 0x08) != 0))
                 } else {
