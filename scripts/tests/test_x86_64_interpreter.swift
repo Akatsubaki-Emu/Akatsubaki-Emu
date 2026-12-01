@@ -2087,6 +2087,48 @@ struct InterpreterTests {
             precondition(movImmediateFirstHybrid.registerValue(0) == 0xFFFF_FFFF_8000_0000)
             precondition(executor.blocksExecuted == blocksBeforeMovImmediate + 1)
 
+            // Operand-size override must be recognized by the interpreter's AOT start probe.
+            let wordFirstProgram = Data([0x66, 0xB8, 0x34, 0x12, 0x0F, 0x0B])
+            let wordFirstMemory = GuestMemory(size: 8192)
+            precondition(wordFirstMemory.write(wordFirstProgram, offset: 0x1000))
+            let blocksBeforeWordFirst = executor.blocksExecuted
+            let wordFirstBaseline = X86_64Interpreter(memory: wordFirstMemory)
+            let wordFirstHybrid = X86_64Interpreter(memory: wordFirstMemory, aotExecutor: executor)
+            try wordFirstBaseline.reset(entryPoint: 0x1000)
+            try wordFirstHybrid.reset(entryPoint: 0x1000)
+            let wordFirstBaselineExit = try wordFirstBaseline.run(maxInstructions: 4)
+            let wordFirstHybridExit = try wordFirstHybrid.run(maxInstructions: 4)
+            precondition(wordFirstHybridExit == wordFirstBaselineExit)
+            precondition(wordFirstHybridExit == .unsupportedInstruction(address: 0x1004))
+            precondition(wordFirstHybrid.instructionCount == wordFirstBaseline.instructionCount)
+            precondition(wordFirstHybrid.registerValue(0) == 0x1234)
+            precondition(executor.blocksExecuted == blocksBeforeWordFirst + 1)
+
+            // AOT must preserve both upper 48-bit halves across 16-bit MOV/XCHG.
+            let wordProgram = Data([
+                0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+                0x48, 0xB9, 0x11, 0x00, 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA,
+                0x66, 0xB8, 0x34, 0x12,
+                0x66, 0x91,
+                0x0F, 0x0B
+            ])
+            let wordMemory = GuestMemory(size: 8192)
+            precondition(wordMemory.write(wordProgram, offset: 0x1000))
+            let wordBaseline = X86_64Interpreter(memory: wordMemory)
+            let wordHybrid = X86_64Interpreter(memory: wordMemory, aotExecutor: executor)
+            try wordBaseline.reset(entryPoint: 0x1000)
+            try wordHybrid.reset(entryPoint: 0x1000)
+            let wordBaselineExit = try wordBaseline.run(maxInstructions: 8)
+            let wordHybridExit = try wordHybrid.run(maxInstructions: 8)
+            precondition(wordHybridExit == wordBaselineExit)
+            precondition(wordHybridExit == .unsupportedInstruction(address: 0x101A))
+            precondition(wordHybrid.instructionCount == wordBaseline.instructionCount)
+            precondition(wordHybrid.registerValue(0) == 0x1122334455660011)
+            precondition(wordHybrid.registerValue(1) == 0xAABBCCDDEEFF1234)
+            for index in 0..<16 {
+                precondition(wordHybrid.registerValue(index) == wordBaseline.registerValue(index))
+            }
+
             // A C7 instruction crossing the guest-page boundary must not start
             // an AOT block because the translator receives only the current page.
             let pageCrossingProgram = Data([0x48, 0xC7, 0xC0, 0x2A, 0x00, 0x00, 0x00, 0x0F, 0x0B])
