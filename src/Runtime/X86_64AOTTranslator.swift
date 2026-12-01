@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "19"
+    static let translatorVersion = "20"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -93,7 +93,7 @@ struct X86_64AOTTranslator {
         var instructions = 0
         var output = [UInt32]()
         let inputCapacity = min(bytes.count, 4096)
-        let instructionCapacity = min(maximumInstructions, 1024) * 4
+        let instructionCapacity = min(maximumInstructions, 1024) * 5
         let reserveWords = min(maximumOutputBytes / 4, max(1, min(inputCapacity, instructionCapacity)))
         output.reserveCapacity(reserveWords)
 
@@ -133,7 +133,7 @@ struct X86_64AOTTranslator {
             var words = EncodedWords()
             if operandSizeOverride && !(0x90...0x97).contains(opcode)
                 && !(0xB0...0xB7).contains(opcode) && !(0xB8...0xBF).contains(opcode)
-                && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
+                && opcode != 0x86 && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
                 && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B
                 && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7 {
                 return fallback(output, consumed: start, instructions: instructions,
@@ -301,6 +301,40 @@ struct X86_64AOTTranslator {
                         : immediate
                     words = Self.moveImmediate(value, to: register, is64Bit: is64Bit)
                 }
+
+            case 0x86:
+                // Register-only byte XCHG; memory operands remain atomic interpreter side exits.
+                guard cursor < bytes.count else {
+                    if bytes.count < guestCodeCount {
+                        return result(output, consumed: start, instructions: instructions,
+                                      reason: .inputLimit, fallbackOffset: start)
+                    }
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .truncatedInstruction, opcode: bytes[start])
+                }
+                guard cursor - start < Self.maximumX86InstructionLength else {
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
+                }
+                let modRM = bytes[cursor]
+                cursor += 1
+                guard modRM >> 6 == 0b11 else {
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
+                }
+                let hasREX = rex != 0
+                let regField = Int((modRM >> 3) & 0x07)
+                let rmField = Int(modRM & 0x07)
+                let reg = regField | ((rex & 0x04) != 0 ? 8 : 0)
+                let rm = rmField | ((rex & 0x01) != 0 ? 8 : 0)
+                let regByte = hasREX || regField < 4
+                    ? (register: reg, bitOffset: 0)
+                    : (register: regField - 4, bitOffset: 8)
+                let rmByte = hasREX || rmField < 4
+                    ? (register: rm, bitOffset: 0)
+                    : (register: rmField - 4, bitOffset: 8)
+                words = Self.exchangeByteRegisters(rmByte.register, leftBitOffset: rmByte.bitOffset,
+                                                   regByte.register, rightBitOffset: regByte.bitOffset)
 
             case 0x87:
                 // Only register operands are translated. Memory XCHG is implicitly locked.
@@ -721,6 +755,10 @@ struct X86_64AOTTranslator {
             if words.count > 1 { append(words.second, to: &output) }
             if words.count > 2 { append(words.third, to: &output) }
             if words.count > 3 { append(words.fourth, to: &output) }
+            if words.count > 4 { append(words.fifth, to: &output) }
+            if words.count > 5 { append(words.sixth, to: &output) }
+            if words.count > 6 { append(words.seventh, to: &output) }
+            if words.count > 7 { append(words.eighth, to: &output) }
             instructions += 1
         }
 
@@ -736,6 +774,10 @@ struct X86_64AOTTranslator {
         var second: UInt32 = 0
         var third: UInt32 = 0
         var fourth: UInt32 = 0
+        var fifth: UInt32 = 0
+        var sixth: UInt32 = 0
+        var seventh: UInt32 = 0
+        var eighth: UInt32 = 0
         var count = 0
 
         mutating func append(_ word: UInt32) {
@@ -744,7 +786,11 @@ struct X86_64AOTTranslator {
             case 1: second = word
             case 2: third = word
             case 3: fourth = word
-            default: preconditionFailure("A translated instruction emitted more than four words")
+            case 4: fifth = word
+            case 5: sixth = word
+            case 6: seventh = word
+            case 7: eighth = word
+            default: preconditionFailure("A translated instruction emitted more than eight words")
             }
             count += 1
         }
@@ -813,6 +859,18 @@ struct X86_64AOTTranslator {
             | (UInt32(source) << 5) | UInt32(destination)
     }
 
+    /// EOR Xd, Xd, Xm, LSR #shift; used to isolate the differing byte with one scratch GPR.
+    private static func xorShiftedRightRegister(_ source: Int, into destination: Int, shift: Int) -> UInt32 {
+        0xCA400000 | (UInt32(shift) << 10) | (UInt32(source) << 16)
+            | (UInt32(destination) << 5) | UInt32(destination)
+    }
+
+    /// EOR Xd, Xd, Xm, LSL #shift; preserves all guest bits outside the selected byte.
+    private static func xorShiftedLeftRegister(_ source: Int, into destination: Int, shift: Int) -> UInt32 {
+        0xCA000000 | (UInt32(shift) << 10) | (UInt32(source) << 16)
+            | (UInt32(destination) << 5) | UInt32(destination)
+    }
+
     private static func addShiftedRegister(_ base: Int, _ index: Int, scale: Int,
                                             to destination: Int, is64Bit: Bool) -> UInt32 {
         let opcode: UInt32 = is64Bit ? 0x8B000000 : 0x0B000000
@@ -875,6 +933,25 @@ struct X86_64AOTTranslator {
         let widthMask = UInt32(is64Bit ? 63 : 31)
         return opcode | (UInt32(shift) << 16) | (widthMask << 10)
             | (UInt32(source) << 5) | UInt32(destination)
+    }
+
+    /// XCHG r/m8,r8 swaps only the selected byte fields and preserves all other bits.
+    /// x16 is the only translator scratch register; x17 carries the live guest-state pointer.
+    private static func exchangeByteRegisters(_ left: Int, leftBitOffset: Int,
+                                              _ right: Int, rightBitOffset: Int) -> EncodedWords {
+        var words = EncodedWords()
+        guard left != right || leftBitOffset != rightBitOffset else {
+            words.append(0xD503201F)
+            return words
+        }
+        words.append(extendRegister(left, to: 16, sourceBits: 8, sourceLSB: leftBitOffset,
+                                    is64Bit: true, signExtend: false))
+        words.append(xorShiftedRightRegister(right, into: 16, shift: rightBitOffset))
+        words.append(extendRegister(16, to: 16, sourceBits: 8, sourceLSB: 0,
+                                    is64Bit: true, signExtend: false))
+        words.append(xorShiftedLeftRegister(16, into: left, shift: leftBitOffset))
+        words.append(xorShiftedLeftRegister(16, into: right, shift: rightBitOffset))
+        return words
     }
 
     /// XCHG r16,r16 swaps only the low word and preserves both upper 48-bit halves.

@@ -457,7 +457,7 @@ required = {
         "func setInitialStackPointer(_ pointer: UInt64) throws",
         "func configureLinuxProcess(programBreak: UInt64, stackBase: UInt64) throws",
         "registers[4] = pointer",
-        "case 0xB8...0xBF: // MOV r32, imm32 or MOV r64, imm64",
+        "case 0xB8...0xBF: // MOV r16/r32/r64, immediate",
         "registers[index] = UInt64(immediate)",
         "let width64 = rex & 0x08 != 0",
         "X86_64ALU.add(lhs, rhs",
@@ -1961,7 +1961,7 @@ for token in (
     "0x55667788",
     "0x300C",
     "xchgSame32BaselineMemory.write(xchgSameRegister32Program, offset: 0x3000)",
-    "byteXchgHybrid", "wordExtendFirstHybrid", "wordExtendHybrid",
+    "xchgByteHybrid", "wordExtendFirstHybrid", "wordExtendHybrid",
 ):
     if token not in xchg_register_interpreter_tests:
         print(f"XCHG register interpreter test missing {token!r}", file=sys.stderr)

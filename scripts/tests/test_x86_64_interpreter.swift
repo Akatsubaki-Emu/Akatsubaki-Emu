@@ -2533,7 +2533,7 @@ struct InterpreterTests {
             precondition(xchgSame32Hybrid.registerValue(0) == 0x55667788)
             precondition(executor.blocksExecuted == blocksBeforeXCHGSame32 + 1)
 
-            // Byte XCHG supports REX.B and REX.R register extensions in the interpreter fallback.
+            // Byte XCHG uses AOT register-only translation for REX.B and REX.R register extensions.
             let xchgByteProgram = Data([
                 0xB0, 0x12,
                 0x41, 0xB0, 0x34,
@@ -2558,7 +2558,7 @@ struct InterpreterTests {
             precondition(xchgByteHybrid.conditionFlags == xchgByteBaseline.conditionFlags)
             precondition(xchgByteHybrid.registerValue(0)! & 0xFF == 0x12)
             precondition(xchgByteHybrid.registerValue(8)! & 0xFF == 0x34)
-            // The two leading MOVs execute in one AOT block; byte XCHG then side-exits to the interpreter.
+            // Both MOVs and both byte XCHG instructions execute in one AOT block; UD2 is the side exit.
             precondition(executor.blocksExecuted == blocksBeforeByteXCHG + 1)
 
             let xchgBaselineMemory = GuestMemory(size: 8192)

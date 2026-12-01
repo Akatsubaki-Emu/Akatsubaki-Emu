@@ -276,11 +276,12 @@ final class X86_64Interpreter: GuestCPUBackend {
                 return .unsupportedInstruction(address: instructionAddress)
             }
 
-            // REX.W overrides 0x66. The interpreter supports bounded 16-bit
-            // MOV/XCHG, integer ALU, and unary operations; unsupported forms side-exit.
+            // REX.W overrides 0x66.
+            // 16-bit MOV/XCHG forms below; other operand-size-sensitive opcodes
+            // remain explicit fallbacks.
             if operandSizeOverride && (rex & 0x08) == 0 {
                 let byteOperation = (0xB0...0xB7).contains(opcode)
-                    || opcode == 0x88 || opcode == 0x8A || opcode == 0xC6
+                    || opcode == 0x86 || opcode == 0x88 || opcode == 0x8A || opcode == 0xC6
                 let wordOperation = (0x90...0x97).contains(opcode)
                     || opcode == 0x87 || opcode == 0x89 || opcode == 0x8B
                     || (0xB8...0xBF).contains(opcode) || opcode == 0xC7
@@ -289,11 +290,12 @@ final class X86_64Interpreter: GuestCPUBackend {
                     0x29, 0x2B, 0x31, 0x33, 0x39, 0x3B, 0x81, 0x83, 0x85].contains(opcode)
                 let accumulatorMoffs = (0xA0...0xA3).contains(opcode)
                 guard opcode == 0x98 || opcode == 0x99 || opcode == 0x0F
-                        || byteOperation || wordOperation || wordALUOperation || accumulatorMoffs else {
+                        || byteOperation || wordOperation || wordALUOperation || accumulatorMoffs || stringOperation else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
             }
+
             // F3 90 is PAUSE; F3 string instructions use REP/REPE semantics.
             if endbrPrefix && opcode == 0x90 {
                 endbrPrefix = false
@@ -1061,7 +1063,40 @@ final class X86_64Interpreter: GuestCPUBackend {
                 case 0x01, 0x03:
                     result = width16
                         ? X86_64ALU.add16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), flags: flags)
-                             case 0x81, 0x83:
+                        : X86_64ALU.add(lhs, rhs, width64: width64, flags: flags)
+                case 0x29, 0x2B, 0x39, 0x3B:
+                    result = width16
+                        ? X86_64ALU.subtract16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), flags: flags)
+                        : X86_64ALU.subtract(lhs, rhs, width64: width64, flags: flags)
+                case 0x31, 0x33:
+                    result = width16
+                        ? X86_64ALU.xor16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), flags: flags)
+                        : X86_64ALU.xor(lhs, rhs, width64: width64, flags: flags)
+                case 0x09, 0x0B:
+                    result = width16
+                        ? X86_64ALU.or16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), flags: flags)
+                        : X86_64ALU.or(lhs, rhs, width64: width64, flags: flags)
+                default:
+                    result = width16
+                        ? X86_64ALU.and16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), flags: flags)
+                        : X86_64ALU.and(lhs, rhs, width64: width64, flags: flags)
+                }
+                flags = result.flags
+                if opcode != 0x39 && opcode != 0x3B && opcode != 0x85 {
+                    if width16 {
+                        if registerIsDestination {
+                            registers[reg] = (registers[reg] & ~UInt64(0xFFFF))
+                                | UInt64(UInt16(truncatingIfNeeded: result.value))
+                        } else if !writeWordOperand(UInt16(truncatingIfNeeded: result.value), to: decoded.operand) {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                    } else if registerIsDestination {
+                        registers[reg] = result.value
+                    } else if !writeOperand(result.value, to: decoded.operand, width64: width64) {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                }
+            case 0x81, 0x83:
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
                 guard group == 0 || group == 1 || group == 4 || group == 5 || group == 6 || group == 7 else {
@@ -1140,36 +1175,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                     } else if !writeOperand(result.value, to: decoded.operand, width64: width64) {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
-                }
-nt64
-                if opcode == 0x83 {
-                    guard let immediate = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
-                    rawImmediate = width64
-                        ? UInt64(bitPattern: Int64(Int8(bitPattern: immediate)))
-                        : UInt64(UInt32(bitPattern: Int32(Int8(bitPattern: immediate))))
-                } else {
-                    guard let immediate = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
-                    rawImmediate = width64
-                        ? UInt64(bitPattern: Int64(Int32(bitPattern: immediate)))
-                        : UInt64(immediate)
-                }
-                guard let lhs = readOperand(decoded.operand, width64: width64) else {
-                    return .memoryFault(address: operandAddress(decoded.operand))
-                }
-                let result: X86_64ALU.Result
-                switch group {
-                case 0: result = X86_64ALU.add(lhs, rawImmediate, width64: width64, flags: flags)
-                case 1: result = X86_64ALU.or(lhs, rawImmediate, width64: width64, flags: flags)
-                case 4: result = X86_64ALU.and(lhs, rawImmediate, width64: width64, flags: flags)
-                case 5, 7: result = X86_64ALU.subtract(lhs, rawImmediate, width64: width64, flags: flags)
-                case 6: result = X86_64ALU.xor(lhs, rawImmediate, width64: width64, flags: flags)
-                default:
-                    rip = instructionAddress
-                    return .unsupportedInstruction(address: instructionAddress)
-                }
-                flags = result.flags
-                if group != 7 && !writeOperand(result.value, to: decoded.operand, width64: width64) {
-                    return .memoryFault(address: operandAddress(decoded.operand))
                 }
             case 0x70...0x7F:
                 guard let raw = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
@@ -1585,6 +1590,10 @@ nt64
             return true
         case 0x98, 0x99:
             return !operandSizeOverride
+        case 0x86:
+            guard cursor + 2 <= instructionWindowLength,
+                  cursor + 2 <= pageRemaining else { return false }
+            return instructionWindow[cursor + 1] >> 6 == 0b11
         case 0x87:
             guard cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }

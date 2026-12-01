@@ -346,6 +346,52 @@ struct KenranButoAOTTranslatorTests {
         precondition(xchgWordMemory.stopReason == .unsupportedInstruction)
         precondition(xchgWordMemory.guestBytesConsumed == 0)
 
+        let xchgByteALBL = translator.translate(Data([0x86, 0xC3]))
+        precondition(xchgByteALBL.isComplete && xchgByteALBL.guestBytesConsumed == 2)
+        precondition(xchgByteALBL.machineCode.count == 20)
+        precondition(word(xchgByteALBL.machineCode, 0) == 0xD3401C70) // UBFX X16, X3, #0, #8
+        precondition(word(xchgByteALBL.machineCode, 1) == 0xCA400210) // EOR X16, X16, X0, LSR #0
+        precondition(word(xchgByteALBL.machineCode, 2) == 0xD3401E10) // UBFX X16, X16, #0, #8
+        precondition(word(xchgByteALBL.machineCode, 3) == 0xCA100063) // EOR X3, X3, X16
+        precondition(word(xchgByteALBL.machineCode, 4) == 0xCA100000) // EOR X0, X0, X16
+
+        let xchgByteAHAL = translator.translate(Data([0x86, 0xE0]))
+        precondition(xchgByteAHAL.isComplete && xchgByteAHAL.guestBytesConsumed == 2)
+        precondition(word(xchgByteAHAL.machineCode, 0) == 0xD3401C10)
+        precondition(word(xchgByteAHAL.machineCode, 1) == 0xCA402210) // EOR X16, X16, X0, LSR #8
+        precondition(word(xchgByteAHAL.machineCode, 2) == 0xD3401E10)
+        precondition(word(xchgByteAHAL.machineCode, 3) == 0xCA100000)
+        precondition(word(xchgByteAHAL.machineCode, 4) == 0xCA102000) // EOR X0, X0, X16, LSL #8
+
+        let xchgByteExtended = translator.translate(Data([0x45, 0x86, 0xC1]))
+        precondition(xchgByteExtended.isComplete && xchgByteExtended.guestBytesConsumed == 3)
+        precondition(word(xchgByteExtended.machineCode, 0) == 0xD3401D30) // UBFX X16, X9, #0, #8
+        precondition(word(xchgByteExtended.machineCode, 1) == 0xCA480210) // EOR X16, X16, X8, LSR #0
+        precondition(word(xchgByteExtended.machineCode, 3) == 0xCA100129) // EOR X9, X9, X16
+        precondition(word(xchgByteExtended.machineCode, 4) == 0xCA100108) // EOR X8, X8, X16
+
+        let xchgByteREXHigh = translator.translate(Data([0x40, 0x86, 0xE0]))
+        precondition(xchgByteREXHigh.isComplete && xchgByteREXHigh.guestBytesConsumed == 3)
+        precondition(word(xchgByteREXHigh.machineCode, 1) == 0xCA440210) // REX disables AH and selects SPL
+
+        let xchgByteWithIgnored66 = translator.translate(Data([0x66, 0x86, 0xC3]))
+        precondition(xchgByteWithIgnored66.isComplete && xchgByteWithIgnored66.guestBytesConsumed == 3)
+        precondition(xchgByteWithIgnored66.machineCode == xchgByteALBL.machineCode)
+
+        let xchgByteSelf = translator.translate(Data([0x86, 0xC0]))
+        precondition(xchgByteSelf.isComplete && xchgByteSelf.instructionCount == 1)
+        precondition(word(xchgByteSelf.machineCode, 0) == 0xD503201F)
+
+        let xchgByteMemory = translator.translate(Data([0x86, 0x18]))
+        precondition(xchgByteMemory.stopReason == .unsupportedInstruction)
+        precondition(xchgByteMemory.guestBytesConsumed == 0)
+        let xchgByteTruncated = translator.translate(Data([0x86]))
+        precondition(xchgByteTruncated.stopReason == .truncatedInstruction)
+        precondition(xchgByteTruncated.guestBytesConsumed == 0)
+        let xchgByteOutputLimited = translator.translate(Data([0x86, 0xC3]), maximumOutputBytes: 16)
+        precondition(xchgByteOutputLimited.stopReason == .outputLimit)
+        precondition(xchgByteOutputLimited.guestBytesConsumed == 0)
+
         // LEA r64, [base + index*4 + disp8] emits flag-preserving AArch64 ADDs.
         let lea64Code = Data([0x48, 0x8D, 0x54, 0x88, 0x10])
         let lea64 = translator.translate(lea64Code)
