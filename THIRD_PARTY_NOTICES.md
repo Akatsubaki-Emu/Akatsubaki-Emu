@@ -20,20 +20,20 @@ This document distinguishes upstream code used in the build from projects consul
 
 ## Reference-only projects — no upstream source copied
 
-| Project | Upstream licence | Use in Akatsubaki Emu |
-|---|---|---|
-| [FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX) | MIT | Upstream SDK build/evaluation input only; no FEX engine source is vendored into or enabled in the app. Other forks' modifications may carry separate terms. |
-| [Box64](https://github.com/ptitSeb/box64) | MIT | Runtime architecture/reference only; no Box64 engine source is copied or shipped as an enabled backend. |
-| [DroidDeck](https://github.com/Droid-Deck/DroidDeck) | GPL-3.0-only (see upstream LICENSE) | Feature and architecture reference only; zero upstream source copied. This GPLv3 project is not integrated into Akatsubaki. |
-| [MeloNX](https://github.com/emuPlace/MeloNX) | Refer to upstream repository | Conceptual/architectural reference only; zero source code copied or integrated. |
-| [a32rt](https://github.com/zw3rk/a32rt) | Apache-2.0 | ARM32 candidate/reference only; no upstream source imported. |
-| [Wine](https://github.com/wine-mirror/wine) | LGPL family; check per-file | Windows compatibility research only; not integrated. |
-| [Proton](https://github.com/ValveSoftware/Proton) | Mixed; check submodules and components | Game-runtime research only; not integrated. |
+| Project | Copyright holders / maintainers | Upstream SPDX licence | Use in Akatsubaki Emu |
+|---|---|---|---|
+| [FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX) | FEX-Emu contributors | MIT | Upstream SDK build/evaluation input only; no FEX engine source is vendored into or enabled in the app. Other forks' modifications may carry separate terms. |
+| [Box64](https://github.com/ptitSeb/box64) | ptitSeb and Box64 contributors | MIT | Runtime architecture/reference only; no Box64 engine source is copied or shipped as an enabled backend. |
+| [DroidDeck](https://github.com/Droid-Deck/DroidDeck) | DroidDeck contributors | GPL-3.0-only (see upstream LICENSE) | Feature and architecture reference only; zero upstream source copied. This GPLv3 project is not integrated into Akatsubaki. |
+| [MeloNX](https://github.com/emuPlace/MeloNX) | MeloNX contributors | Refer to upstream repository | Conceptual/architectural reference only; zero source code copied or integrated. |
+| [a32rt](https://github.com/zw3rk/a32rt) | zw3rk and contributors | Apache-2.0 | ARM32 candidate/reference only; no upstream source imported. |
+| [Wine](https://github.com/wine-mirror/wine) | Wine contributors | LGPL family; check per-file | Windows compatibility research only; not integrated. |
+| [Proton](https://github.com/ValveSoftware/Proton) | Valve and upstream component contributors | Mixed; check submodules and components | Game-runtime research only; not integrated. |
 
 ## JIT activation references — external tools, no implementation source copied
 
-- [StikDebug](https://github.com/StikDebug/StikDebug) — AGPL-3.0-only upstream tool; external and not bundled. No StikDebug implementation source is copied into Akatsubaki Emu.
-- [StikJIT](https://github.com/StikDebug/StikJIT) — MPL-2.0 upstream framework/tool; external and not bundled. No StikJIT implementation source is copied into Akatsubaki Emu.
+- [StikDebug](https://github.com/StikDebug/StikDebug) — AGPL-3.0-only upstream tool; copyright held by StikDebug contributors; external and not bundled. No StikDebug implementation source is copied into Akatsubaki Emu.
+- [StikJIT](https://github.com/StikDebug/StikJIT) — MPL-2.0 upstream framework/tool; copyright held by StikJIT contributors; external and not bundled. No StikJIT implementation source is copied into Akatsubaki Emu.
 - LocalDevVPN is an external VPN/helper integration; it is not bundled and no upstream implementation source is copied.
 - The repository's `iSteam/universal.js` is a one-line integration pointer. The actual developer-provided upstream script is external and is not included in the app.
 - `JITCoordinator.swift`, `JIT26Protocol.c/.h` and `LocalDevVPNCallback.swift` are Akatsubaki-authored integration glue, not copied StikDebug or StikJIT implementation code.
