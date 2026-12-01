@@ -30,6 +30,17 @@ jobs:
             ca-certificates curl coreutils procps python3 \
             qemu-system-x86 qemu-utils cloud-image-utils mtools
 
+      - name: Record host QEMU toolchain
+        run: |
+          {
+            printf 'workflow_sha=%s\n' "$GITHUB_SHA"
+            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
+            printf 'runner_os=%s\n' "$RUNNER_OS"
+            printf 'runner_arch=%s\n' "$RUNNER_ARCH"
+            uname -a
+            qemu-system-x86_64 --version
+            qemu-img --version
+          } > "$RUNNER_TEMP/host-toolchain.txt"
       - name: Validate repeat-boot verifier syntax
         run: bash -n scripts/verify_ubuntu_guest_repeat_boot.sh
 
@@ -47,7 +58,10 @@ jobs:
           bash scripts/verify_ubuntu_guest_repeat_boot.sh \
             "$RUNNER_TEMP/akatsubaki-ubuntu-base/ubuntu-24.04-akatsubaki-x86_64.qcow2" \
             "$RUNNER_TEMP/akatsubaki-ubuntu-repeat"
+          cp "$RUNNER_TEMP/host-toolchain.txt" "$RUNNER_TEMP/akatsubaki-ubuntu-repeat/host-toolchain.txt"
+          printf '\nHost runner and QEMU toolchain details: host-toolchain.txt\n' >> "$RUNNER_TEMP/akatsubaki-ubuntu-repeat/README.txt"
           cd "$RUNNER_TEMP/akatsubaki-ubuntu-repeat"
+          sha256sum host-toolchain.txt >> SHA256SUMS
           sha256sum --check SHA256SUMS
           qemu-img check ubuntu-24.04-akatsubaki-x86_64.qcow2
           grep -Fq 'AKATSUBAKI_GUEST_BOOT_OK count=1' repeat-boot-1-serial.log
@@ -59,7 +73,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ubuntu-24.04-akatsubaki-repeat-boot-diagnostics-${{ github.run_id }}
-          path: ${{ runner.temp }}/akatsubaki-ubuntu-repeat/
+          path: |
+            ${{ runner.temp }}/akatsubaki-ubuntu-repeat/
+            ${{ runner.temp }}/host-toolchain.txt
           if-no-files-found: warn
           retention-days: 7
           compression-level: 0
