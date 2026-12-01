@@ -43,6 +43,24 @@ class SourceValidatorTests(unittest.TestCase):
                 f"duplicate source-contract tokens for {key.value}: {duplicate_tokens}",
             )
 
+    def test_static_pie_loader_rejects_text_relocations_and_unrun_finalizers(self):
+        root = Path(__file__).resolve().parents[2]
+        loader = (root / "src" / "Runtime" / "ELF64Loader.swift").read_text(encoding="utf-8")
+        validator = (root / "scripts" / "validate-qemu-source.py").read_text(encoding="utf-8")
+        fixture = (root / "scripts" / "tests" / "test_static_elf_execution.swift").read_text(encoding="utf-8")
+        for token in (
+            "case 30:",
+            "value & 0x4 == 0",
+            "case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 28, 32, 33:",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, loader)
+                self.assertIn(token, validator)
+        self.assertIn("makePIE(textRelocations: true)", fixture)
+        self.assertIn("makePIE(includeFinalizerArray: true)", fixture)
+        self.assertIn("testRejectsUnsupportedStaticPIEDynamicMetadata()", fixture)
+
+
     def test_gitlab_validation_pipeline_builds_both_static_elf_guests(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".gitlab-ci.yml").read_text(encoding="utf-8")
