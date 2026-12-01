@@ -254,6 +254,69 @@ enum X86_64ALU {
         case right
     }
 
+    enum RotateKind {
+        case left
+        case right
+    }
+
+    private static func rotateBits(_ value: UInt64, count: UInt8, kind: RotateKind,
+                                     bitCount: Int, countMask: UInt8, flags: UInt64) -> Result {
+        let maskedCount = Int(count & countMask)
+        guard maskedCount != 0 else { return Result(value: value, flags: flags) }
+        let mask = bitCount == 64 ? UInt64.max : (UInt64(1) << bitCount) - 1
+        let signBit = UInt64(1) << (bitCount - 1)
+        let input = value & mask
+        let rotation = maskedCount % bitCount
+        let result: UInt64
+        switch kind {
+        case .left:
+            result = rotation == 0
+                ? input
+                : ((input << rotation) | (input >> (bitCount - rotation))) & mask
+        case .right:
+            result = rotation == 0
+                ? input
+                : ((input >> rotation) | (input << (bitCount - rotation))) & mask
+        }
+        let carryOut: Bool
+        switch kind {
+        case .left: carryOut = result & 1 != 0
+        case .right: carryOut = result & signBit != 0
+        }
+        var updatedFlags = flags & ~carry
+        if carryOut { updatedFlags |= carry }
+        if maskedCount == 1 {
+            updatedFlags &= ~overflow
+            let overflowOut: Bool
+            switch kind {
+            case .left: overflowOut = (result & signBit != 0) != carryOut
+            case .right:
+                overflowOut = (result & signBit != 0)
+                    != (result & (signBit >> 1) != 0)
+            }
+            if overflowOut { updatedFlags |= overflow }
+        }
+        return Result(value: result, flags: updatedFlags)
+    }
+
+    static func rotate(_ value: UInt64, count: UInt8, kind: RotateKind,
+                       width64: Bool, flags: UInt64) -> Result {
+        rotateBits(value, count: count, kind: kind, bitCount: width64 ? 64 : 32,
+                   countMask: width64 ? 0x3F : 0x1F, flags: flags)
+    }
+
+    static func rotate16(_ value: UInt16, count: UInt8, kind: RotateKind,
+                         flags: UInt64) -> Result {
+        rotateBits(UInt64(value), count: count, kind: kind, bitCount: 16,
+                   countMask: 0x1F, flags: flags)
+    }
+
+    static func rotate8(_ value: UInt8, count: UInt8, kind: RotateKind,
+                        flags: UInt64) -> Result {
+        rotateBits(UInt64(value), count: count, kind: kind, bitCount: 8,
+                   countMask: 0x1F, flags: flags)
+    }
+
     static func shift(_ value: UInt64, count: UInt8, kind: ShiftKind,
                       width64: Bool, flags: UInt64) -> Result {
         let bitCount = width64 ? 64 : 32
