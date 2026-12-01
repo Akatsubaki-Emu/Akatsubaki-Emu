@@ -65,5 +65,16 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
         )[0]
         self.assertIn("second == 0xAF", two_byte_gate)
 
+    def test_byte_accumulator_immediate_forms_are_admitted_with_ignored_66_prefix(self):
+        byte_gate = SOURCE.split("let byteOperation =", 1)[1].split(
+            "let wordOperation", 1
+        )[0]
+        for opcode in ("0x04", "0x0C", "0x14", "0x1C", "0x24", "0x2C", "0x34", "0x3C"):
+            self.assertIn(opcode, byte_gate)
+        self.assertIn(
+            "case 0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x34, 0x3C",
+            SOURCE,
+        )
+
 if __name__ == "__main__":
     unittest.main()

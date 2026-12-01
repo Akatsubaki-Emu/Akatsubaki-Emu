@@ -551,8 +551,8 @@ final class X86_64Interpreter: GuestCPUBackend {
             // explicitly implemented 16-bit forms; unknown word-size forms stay fail-closed.
             if operandSizeOverride && (rex & 0x08) == 0 {
                 let byteOperation = (0xB0...0xB7).contains(opcode)
-                    || [0x00, 0x02, 0x08, 0x0A, 0x10, 0x12, 0x18, 0x1A,
-                        0x20, 0x22, 0x28, 0x2A, 0x30, 0x32, 0x38, 0x3A,
+                    || [0x00, 0x02, 0x04, 0x08, 0x0A, 0x0C, 0x10, 0x12, 0x14, 0x18, 0x1A, 0x1C,
+                        0x20, 0x22, 0x24, 0x28, 0x2A, 0x2C, 0x30, 0x32, 0x34, 0x38, 0x3A, 0x3C,
                         0x80, 0x84, 0x86, 0x88, 0x8A, 0xA8,
                         0xC0, 0xC6, 0xD0, 0xD2, 0xF6, 0xFE].contains(opcode)
                 let wordOperation = (0x90...0x97).contains(opcode)
@@ -1377,6 +1377,28 @@ final class X86_64Interpreter: GuestCPUBackend {
                 instructionCost = max(1, outcome.iterationsExecuted)
                 instructionCompleted = outcome.completed
                 if let exit = outcome.exit { return exit }
+            case 0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x34, 0x3C: // AL, imm8
+                guard let immediate = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
+                let accumulator = readByteRegister(0, rex: rex)
+                let carryIn = flags & X86_64ALU.carry != 0
+                let operation = opcode & 0xF8
+                let result: X86_64ALU.Result
+                switch operation {
+                case 0x00: result = X86_64ALU.add8(accumulator, immediate, flags: flags)
+                case 0x08: result = X86_64ALU.or8(accumulator, immediate, flags: flags)
+                case 0x10: result = X86_64ALU.addWithCarry8(accumulator, immediate, carryIn: carryIn, flags: flags)
+                case 0x18: result = X86_64ALU.subtractWithBorrow8(accumulator, immediate, borrowIn: carryIn, flags: flags)
+                case 0x20: result = X86_64ALU.and8(accumulator, immediate, flags: flags)
+                case 0x28, 0x38: result = X86_64ALU.subtract8(accumulator, immediate, flags: flags)
+                case 0x30: result = X86_64ALU.xor8(accumulator, immediate, flags: flags)
+                default:
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
+                }
+                if operation != 0x38 {
+                    writeByteRegister(UInt8(truncatingIfNeeded: result.value), encodedIndex: 0, rex: rex)
+                }
+                flags = result.flags
             case 0xA8: // TEST AL, imm8
                 guard let immediate = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 flags = X86_64ALU.and8(readByteRegister(0, rex: rex), immediate, flags: flags).flags

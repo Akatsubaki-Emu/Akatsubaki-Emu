@@ -1784,6 +1784,34 @@ struct InterpreterTests {
         precondition(ror8.registerValue(0) == 0x80)
         precondition(ror8.conditionFlags & X86_64ALU.carry != 0)
 
+        func assertByteAccumulatorImmediate(
+            opcode: UInt8,
+            initial: UInt8,
+            immediate: UInt8,
+            expected: UInt8,
+            setCarry: Bool = false
+        ) throws -> X86_64Interpreter {
+            var bytes: [UInt8] = [0xB0, initial]
+            if setCarry { bytes.append(0xF9) }
+            bytes.append(contentsOf: [0x66, opcode, immediate, 0x0F, 0x0B])
+            let exitAddress = UInt64(bytes.count - 2)
+            let (interpreter, exit) = try runProgram(bytes)
+            precondition(exit == .unsupportedInstruction(address: exitAddress))
+            precondition((interpreter.registerValue(0) ?? 0) & 0xFF == UInt64(expected))
+            return interpreter
+        }
+        let byteAddImmediate = try assertByteAccumulatorImmediate(
+            opcode: 0x04, initial: 0xFF, immediate: 0x01, expected: 0x00
+        )
+        precondition(byteAddImmediate.conditionFlags & X86_64ALU.carry != 0)
+        _ = try assertByteAccumulatorImmediate(opcode: 0x0C, initial: 0x50, immediate: 0x0F, expected: 0x5F)
+        _ = try assertByteAccumulatorImmediate(opcode: 0x14, initial: 0x50, immediate: 0x0F, expected: 0x60, setCarry: true)
+        _ = try assertByteAccumulatorImmediate(opcode: 0x1C, initial: 0x50, immediate: 0x0F, expected: 0x40, setCarry: true)
+        _ = try assertByteAccumulatorImmediate(opcode: 0x24, initial: 0x5A, immediate: 0x0F, expected: 0x0A)
+        _ = try assertByteAccumulatorImmediate(opcode: 0x2C, initial: 0x50, immediate: 0x0F, expected: 0x41)
+        _ = try assertByteAccumulatorImmediate(opcode: 0x34, initial: 0x5A, immediate: 0x0F, expected: 0x55)
+        _ = try assertByteAccumulatorImmediate(opcode: 0x3C, initial: 0x5A, immediate: 0x0F, expected: 0x5A)
+
         let (rcl8, rcl8Exit) = try runProgram([
             0xB8, 0xFF, 0x00, 0x00, 0x00,
             0x04, 0x01,
