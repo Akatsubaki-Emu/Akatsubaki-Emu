@@ -1241,16 +1241,29 @@ struct StaticELFExecutionTests {
             workingDirectory: url.deletingLastPathComponent()
         )
         precondition(image.entryPoint == 0x400200)
+        guard let initialFSBase = image.initialFSBase else {
+            preconditionFailure("The static PT_TLS image did not receive an initial x86-64 thread pointer")
+        }
+        precondition(initialFSBase & 0xF == 0 && initialFSBase < machine.memory.size,
+                     "The initial FS base must be aligned and inside guest memory")
         let exit = try machine.runBatch(maxInstructions: 32)
         precondition(exit == .halted, "GuestMachine did not execute the static TLS ELF to HLT")
-        precondition(machine.memory.readUInt64(offset: 0x400900) == 0,
-                     "GuestMachine did not preserve the initial ARCH_GET_FS result")
+        precondition(machine.memory.readUInt64(offset: 0x400900) == initialFSBase,
+                     "GuestMachine did not seed the initial FS base from the PT_TLS image")
         precondition(machine.memory.readUInt64(offset: 0x400910) == 0x0807060504030201,
                      "GuestMachine did not execute the FS-relative PT_TLS template load")
         precondition(machine.memory.readUInt64(offset: 0x400918) == 0,
                      "GuestMachine did not execute the zero-filled PT_TLS BSS load")
+
+        try machine.reset(entryPoint: image.entryPoint)
+        let secondExit = try machine.runBatch(maxInstructions: 32)
+        precondition(secondExit == .halted, "GuestMachine did not restore static TLS on repeat launch")
+        precondition(machine.memory.readUInt64(offset: 0x400900) == initialFSBase,
+                     "A repeat launch must restore the loader-provided initial FS base")
+        precondition(machine.memory.readUInt64(offset: 0x400910) == 0x0807060504030201)
+        precondition(machine.memory.readUInt64(offset: 0x400918) == 0)
         machine.stop()
-        print("GuestMachine static ELF PT_TLS, Linux filesystem setup, ARCH_SET_FS and BSS execution passed")
+        print("GuestMachine static ELF PT_TLS template/BSS, initial FS base and repeat-launch restoration passed")
     }
 #endif
 
