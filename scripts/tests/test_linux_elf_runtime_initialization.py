@@ -136,6 +136,24 @@ class LinuxELFRuntimeInitializationTests(unittest.TestCase):
         self.assertIn("queue.async { machine.stop() }", stop)
         self.assertNotIn("machine?.stop()", stop)
 
+    def test_static_elf_console_runs_without_a_host_jit_entitlement(self):
+        guest = (ROOT / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
+        launcher = (ROOT / "src" / "Steam" / "GameLauncher.swift").read_text(encoding="utf-8")
+        console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
+        interpreter = (ROOT / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
+        aot = (ROOT / "src" / "Runtime" / "KenranButoAOTExecution.swift").read_text(encoding="utf-8")
+        entitlements = (ROOT / "iSteam" / "iSteam.entitlements").read_text(encoding="utf-8")
+
+        self.assertIn("let interpreter = X86_64Interpreter(memory: self.memory, aotExecutor: aotExecutor)", guest)
+        self.assertIn("aotExecutor: KenranButoAOTExecutor()", launcher)
+        self.assertNotIn("JITCoordinator.shared.requestJIT", launcher)
+        self.assertNotIn("JITCoordinator.shared.requestJIT", console)
+        self.assertIn("let aotIsAvailable = aotExecutor?.refreshAvailability() == true", interpreter)
+        self.assertIn("if let aotExecutor, aotIsAvailable", interpreter)
+        self.assertIn("guard isAvailable else{invalidateAll();return nil}", aot)
+        self.assertIn("return coordinator.isJITReady && iSteamAOTExecutableMemoryIsAvailable()", aot)
+        self.assertNotIn("com.apple.security.cs.allow-jit", entitlements)
+
     def test_console_stops_linux_guest_when_popped_or_dismissed(self):
         console = (ROOT / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
         lifecycle = console.split("override func viewDidDisappear", 1)[1]
