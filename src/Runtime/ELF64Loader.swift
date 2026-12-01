@@ -431,12 +431,30 @@ final class ELF64Loader {
             let (biasedStart, startOverflow) = relroSegment.virtualAddress.addingReportingOverflow(loadBias)
             let (relroEnd, endOverflow) = biasedStart.addingReportingOverflow(relroSegment.memorySize)
             guard !startOverflow, !endOverflow else { throw LoadError.invalidSegment }
-            // Match the ELF loader convention: protect only complete host guest
-            // pages within PT_GNU_RELRO, rounding both boundaries down.
-            let pageStart = biasedStart & ~(Self.pageSize - 1)
+            let firstPage = biasedStart & ~(Self.pageSize - 1)
             let pageEnd = relroEnd & ~(Self.pageSize - 1)
-            if pageEnd > pageStart {
-                guard memory.protect(offset: pageStart, length: pageEnd - pageStart,
+
+            // A RELRO start in the middle of a writable PT_LOAD page must not
+            // revoke writes to live data before the declared RELRO interval.
+            // Keep the leading-slack optimization only when no writable segment
+            // contributes bytes to that prefix.
+            let hasWritablePrefix = biasedStart > firstPage && segments.contains { segment in
+                guard segment.flags & 0x2 != 0, segment.guestAddress < biasedStart else {
+                    return false
+                }
+                let (segmentEnd, overflow) = segment.guestAddress.addingReportingOverflow(segment.memorySize)
+                return !overflow && segmentEnd > firstPage
+            }
+            let protectionStart: UInt64
+            if hasWritablePrefix {
+                let (nextPage, overflow) = firstPage.addingReportingOverflow(Self.pageSize)
+                guard !overflow else { throw LoadError.invalidSegment }
+                protectionStart = nextPage
+            } else {
+                protectionStart = firstPage
+            }
+            if pageEnd > protectionStart {
+                guard memory.protect(offset: protectionStart, length: pageEnd - protectionStart,
                                      permissions: 0x1) else {
                     throw LoadError.memoryMappingFailed
                 }
