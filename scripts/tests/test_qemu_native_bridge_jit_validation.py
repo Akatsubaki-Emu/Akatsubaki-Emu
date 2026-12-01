@@ -60,6 +60,14 @@ class QEMUNativeBridgeJITValidationTests(unittest.TestCase):
         )
         gitlab_ci = (root / ".gitlab-ci.yml").read_text(encoding="utf-8")
         self.assertIn("tci-reject-jit build/libfakeqemu-jit.so", gitlab_ci)
+        self.assertIn(
+            "scripts/tests/fake_qemu_runtime_tci.c -o build/libfakeqemu-tci.so",
+            gitlab_ci,
+        )
+        self.assertNotIn(
+            "scripts/tests/fake_qemu_runtime.c -o build/libfakeqemu-tci.so",
+            gitlab_ci,
+        )
         tci_patcher = (root / "scripts" / "patch_qemu_tci_exports.py").read_text(encoding="utf-8")
         self.assertIn("TCI_MARKER_EXPORT", tci_patcher)
         self.assertIn("TCG_TARGET_INTERPRETER", tci_patcher)
