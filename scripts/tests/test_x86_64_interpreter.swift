@@ -4217,6 +4217,60 @@ struct InterpreterTests {
             _ = try runSSE2PackedLogic(opcode, memorySource: true)
         }
 
+        let sse2ArithmeticLeft = Data((0..<16).map { UInt8(0xF0 + $0) })
+        let sse2ArithmeticRight = Data((0..<16).map { UInt8(0x10 + $0) })
+
+        func runSSE2PackedArithmetic(_ opcode: UInt8, memorySource: Bool) throws {
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(sse2ArithmeticLeft, offset: 0x2000))
+            precondition(memory.write(sse2ArithmeticRight, offset: 0x2010))
+            var program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x06
+            ]
+            if !memorySource {
+                program.append(contentsOf: [0xF3, 0x0F, 0x6F, 0x0F])
+            }
+            program.append(contentsOf: [0x66, 0x0F, opcode, memorySource ? 0x07 : 0xC1])
+            program.append(contentsOf: [0x0F, 0x0B])
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+
+            let elementBytes: Int
+            switch opcode {
+            case 0xFC, 0xF8: elementBytes = 1
+            case 0xFD, 0xF9: elementBytes = 2
+            case 0xFE, 0xFA: elementBytes = 4
+            default: elementBytes = 8
+            }
+            let isAddition = [0xD4, 0xFC, 0xFD, 0xFE].contains(opcode)
+            let mask = elementBytes == 8 ? UInt64.max : (UInt64(1) << (elementBytes * 8)) - 1
+            var expectedBytes: [UInt8] = []
+            for laneStart in stride(from: 0, to: 16, by: elementBytes) {
+                var lhs: UInt64 = 0
+                var rhs: UInt64 = 0
+                for byte in 0..<elementBytes {
+                    lhs |= UInt64(sse2ArithmeticLeft[laneStart + byte]) << (byte * 8)
+                    rhs |= UInt64(sse2ArithmeticRight[laneStart + byte]) << (byte * 8)
+                }
+                let value = (isAddition ? lhs &+ rhs : lhs &- rhs) & mask
+                for byte in 0..<elementBytes {
+                    expectedBytes.append(UInt8(truncatingIfNeeded: value >> (byte * 8)))
+                }
+            }
+            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: Data(expectedBytes)))
+        }
+
+        for opcode: UInt8 in [0xFC, 0xFD, 0xFE, 0xD4, 0xF8, 0xF9, 0xFA, 0xFB] {
+            try runSSE2PackedArithmetic(opcode, memorySource: false)
+            try runSSE2PackedArithmetic(opcode, memorySource: true)
+        }
+
         let movsdRegisterMemory = GuestMemory(size: 0x8000)
         let movsdRegisterSource = Data((0..<16).map { UInt8($0 + 1) })
         let movsdRegisterOther = Data((0..<16).map { UInt8($0 + 0x21) })
