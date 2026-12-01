@@ -27,6 +27,8 @@ final class ELF64Loader {
         let programHeaderEntrySize: UInt16
         let programHeaderCount: UInt16
         let maximumGuestAddress: UInt64
+        /// Initial x86-64 thread pointer for a bounded static PT_TLS image.
+        let initialFSBase: UInt64?
     }
 
     enum LoadError: LocalizedError {
@@ -172,7 +174,7 @@ final class ELF64Loader {
         var pending: [(Segment, Int)] = []
         var rawLoadSegments: [LoadSegmentMapping] = []
         var dynamicSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64)?
-        var tlsSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64)?
+        var tlsSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64, alignment: UInt64)?
         var total: UInt64 = 0
         var mappedProgramHeaderAddress: UInt64?
         var declaredProgramHeaderAddress: UInt64?
@@ -225,11 +227,11 @@ final class ELF64Loader {
                       ) else {
                     throw LoadError.unsupportedDynamicImage
                 }
-                // PT_TLS is metadata: its template must already be covered by a
-                // PT_LOAD mapping. The guest libc initializes the process/thread
-                // control block and sets FS through ARCH_SET_FS.
+                // PT_TLS must describe a template already covered by PT_LOAD.
+                // The static main-module template is copied into a private TLS block
+                // and paired with a bounded x86-64 TCB/DTV after segment mapping.
                 tlsSegment = (virtualAddress: virtualAddress, fileOffset: fileOffset,
-                              fileSize: fileSize, memorySize: memorySize)
+                              fileSize: fileSize, memorySize: memorySize, alignment: alignment)
                 continue
             }
             if type == 3 {
@@ -393,11 +395,96 @@ final class ELF64Loader {
                 throw LoadError.memoryMappingFailed
             }
         }
-        let maximumGuestAddress = orderedSegments.reduce(UInt64(0)) { max($0, $1.guestAddress + $1.memorySize) }
+        let imageMaximumGuestAddress = orderedSegments.reduce(UInt64(0)) { max($0, $1.guestAddress + $1.memorySize) }
+        let initialTLS = try installInitialTLS(
+            tlsSegment, data: data, imageMaximumAddress: imageMaximumGuestAddress, memory: memory
+        )
+        let maximumGuestAddress = initialTLS?.maximumGuestAddress ?? imageMaximumGuestAddress
         didCommitGuestMemory = true
         return Image(entryPoint: loadedEntryPoint, machine: machine, segments: segments, loadedByteCount: total,
                      programHeaderAddress: phdrAddress, programHeaderEntrySize: phentsize,
-                     programHeaderCount: phnum, maximumGuestAddress: maximumGuestAddress)
+                     programHeaderCount: phnum, maximumGuestAddress: maximumGuestAddress,
+                     initialFSBase: initialTLS?.fsBase)
+    }
+
+
+    /// Installs the main executable's static TLS module using the x86-64
+    /// variant-II layout. This does not implement dynamic TLS or DTV growth.
+    private func installInitialTLS(
+        _ segment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64,
+                    memorySize: UInt64, alignment: UInt64)?,
+        data: Data,
+        imageMaximumAddress: UInt64,
+        memory: GuestMemory
+    ) throws -> (fsBase: UInt64, maximumGuestAddress: UInt64)? {
+        guard let segment, segment.memorySize > 0 else { return nil }
+        let tlsAlignment = max(segment.alignment, UInt64(16))
+        let allocationAlignment = max(Self.pageSize, tlsAlignment)
+        func alignUp(_ value: UInt64, to alignment: UInt64) -> UInt64? {
+            guard alignment > 0, alignment & (alignment - 1) == 0 else { return nil }
+            let (sum, overflow) = value.addingReportingOverflow(alignment - 1)
+            guard !overflow else { return nil }
+            return sum & ~(alignment - 1)
+        }
+        guard let tlsSize = alignUp(segment.memorySize, to: tlsAlignment),
+              tlsSize > 0,
+              let tlsBase = alignUp(imageMaximumAddress, to: allocationAlignment) else {
+            throw LoadError.segmentOutsideGuestMemory
+        }
+        let (fsBase, fsOverflow) = tlsBase.addingReportingOverflow(tlsSize)
+        let (requiredBytes, requiredOverflow) = tlsSize.addingReportingOverflow(Self.pageSize)
+        guard !fsOverflow, !requiredOverflow, fsBase & 0xF == 0,
+              let allocationLength = alignUp(requiredBytes, to: Self.pageSize) else {
+            throw LoadError.segmentOutsideGuestMemory
+        }
+        let (regionEnd, regionOverflow) = tlsBase.addingReportingOverflow(allocationLength)
+        guard !regionOverflow, tlsBase <= memory.size,
+              allocationLength <= memory.size - tlsBase else {
+            throw LoadError.segmentOutsideGuestMemory
+        }
+        guard memory.map(offset: tlsBase, length: allocationLength, permissions: 0x3) else {
+            throw LoadError.memoryMappingFailed
+        }
+        if segment.fileSize > 0 {
+            guard segment.fileOffset <= UInt64(data.count),
+                  segment.fileSize <= UInt64(data.count) - segment.fileOffset,
+                  segment.fileOffset <= UInt64(Int.max),
+                  segment.fileSize <= UInt64(Int.max) - segment.fileOffset else {
+                throw LoadError.unsupportedDynamicImage
+            }
+            let start = Int(segment.fileOffset)
+            let end = start + Int(segment.fileSize)
+            guard memory.write(data, sourceRange: start..<end, offset: tlsBase) else {
+                throw LoadError.memoryMappingFailed
+            }
+        }
+        // Minimal single-thread x86-64 TCB head. The DTV pointer addresses
+        // DTV[0]; the preceding word stores the DTV length (module 0 + module 1).
+        let dtv = fsBase + 0x100
+        var random = SystemRandomNumberGenerator()
+        let stackGuard = UInt64.random(in: 0...UInt64.max, using: &random) & ~UInt64(0xFF)
+        let pointerGuard = UInt64.random(in: 0...UInt64.max, using: &random)
+        let tcbWords: [(UInt64, UInt64)] = [
+            (fsBase, fsBase),             // tcb
+            (fsBase + 8, dtv),            // dtv
+            (fsBase + 16, fsBase),        // self
+            (fsBase + 24, 0),             // multiple_threads + gscope_flag
+            (fsBase + 32, 0),             // sysinfo
+            (fsBase + 40, stackGuard),    // stack_guard
+            (fsBase + 48, pointerGuard)   // pointer_guard
+        ]
+        for (address, value) in tcbWords {
+            guard memory.writeUInt64(value, offset: address) else {
+                throw LoadError.memoryMappingFailed
+            }
+        }
+        // DTV[-1] = length, DTV[0] = generation, DTV[1] = main TLS block.
+        guard memory.writeUInt64(2, offset: dtv - 8),
+              memory.writeUInt64(1, offset: dtv),
+              memory.writeUInt64(tlsBase, offset: dtv + 8) else {
+            throw LoadError.memoryMappingFailed
+        }
+        return (fsBase: fsBase, maximumGuestAddress: regionEnd)
     }
 
     private func applyStaticPIERelocations(
