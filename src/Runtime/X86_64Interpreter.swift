@@ -1484,11 +1484,13 @@ final class X86_64Interpreter: GuestCPUBackend {
                   cursor + 2 <= pageRemaining else { return false }
             return canTranslateRegisterNOTAtCurrentWindow(opcodeOffset: cursor, rex: rex)
         case 0x0F:
-            guard !operandSizeOverride,
-                  cursor + 2 <= 15,
+            guard cursor + 2 <= 15,
                   cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
-            switch instructionWindow[cursor + 1] {
+            let secondOpcode = instructionWindow[cursor + 1]
+            if operandSizeOverride && rex & 0x08 == 0
+                && secondOpcode != 0xB6 && secondOpcode != 0xBE { return false }
+            switch secondOpcode {
             case 0xC8...0xCF:
                 return true
             case 0xB6, 0xB7, 0xBE, 0xBF:
