@@ -20,7 +20,9 @@
 
 
 
-  ![Repository activity overview](docs/metrics-overview.svg)
+<p align="center">
+  <img src="docs/metrics-overview.svg" alt="Repository activity overview">
+</p>
 
 <sub>Repository activity is not a measure of emulator compatibility, performance or physical-device test coverage.</sub>
 
