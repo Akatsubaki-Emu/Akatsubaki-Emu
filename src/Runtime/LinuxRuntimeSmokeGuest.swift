@@ -154,6 +154,104 @@ enum LinuxRuntimeSmokeGuest {
         return Data(bytes)
     }
 
+
+    static func makeScalarSSEFallbackELF() -> Data {
+        let fileSize = 0x1080
+        let dataAddress: UInt64 = 0x401000
+        let sourceA = (0..<16).map { UInt8(0x10 + $0) }
+        let sourceB = (0..<16).map { UInt8(0x20 + $0) }
+        let initialDestination = [UInt8](repeating: 0xA5, count: 16)
+        let destinations: [UInt64] = stride(from: 0x20, to: 0x80, by: 0x10).map {
+            dataAddress + UInt64($0)
+        }
+        var bytes = [UInt8](repeating: 0, count: fileSize)
+
+        bytes.replaceSubrange(0..<16, with: [
+            0x7F, 0x45, 0x4C, 0x46, 0x02, 0x01, 0x01, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        ])
+        store16(2, at: 16, in: &bytes)
+        store16(62, at: 18, in: &bytes)
+        store32(1, at: 20, in: &bytes)
+        store64(0x400200, at: 24, in: &bytes)
+        store64(64, at: 32, in: &bytes)
+        store16(64, at: 52, in: &bytes)
+        store16(56, at: 54, in: &bytes)
+        store16(2, at: 56, in: &bytes)
+        store16(64, at: 58, in: &bytes)
+
+        // RX code/ELF page; keep executable guest pages non-writable for iOS W^X.
+        store32(1, at: 64, in: &bytes)
+        store32(5, at: 68, in: &bytes)
+        store64(0, at: 72, in: &bytes)
+        store64(0x400000, at: 80, in: &bytes)
+        store64(0, at: 88, in: &bytes)
+        store64(0x1000, at: 96, in: &bytes)
+        store64(0x1000, at: 104, in: &bytes)
+        store64(0x1000, at: 112, in: &bytes)
+
+        // RW data page contains two source vectors and six sentinel destinations.
+        store32(1, at: 120, in: &bytes)
+        store32(6, at: 124, in: &bytes)
+        store64(0x1000, at: 128, in: &bytes)
+        store64(dataAddress, at: 136, in: &bytes)
+        store64(0, at: 144, in: &bytes)
+        store64(0x80, at: 152, in: &bytes)
+        store64(0x1000, at: 160, in: &bytes)
+        store64(0x1000, at: 168, in: &bytes)
+
+        var data = [UInt8](repeating: 0, count: 0x80)
+        data.replaceSubrange(0..<16, with: sourceA)
+        data.replaceSubrange(0x10..<0x20, with: sourceB)
+        for offset in stride(from: 0x20, to: 0x80, by: 0x10) {
+            data.replaceSubrange(offset..<(offset + 16), with: initialDestination)
+        }
+
+        func appendDisplacement(_ value: Int64, to code: inout [UInt8]) {
+            precondition(value >= Int64(Int32.min) && value <= Int64(Int32.max))
+            let bits = UInt32(bitPattern: Int32(value))
+            for index in 0..<4 {
+                code.append(UInt8(truncatingIfNeeded: bits >> (index * 8)))
+            }
+        }
+        func appendRIPRelative(_ opcode: [UInt8], target: UInt64, to code: inout [UInt8]) {
+            let nextInstruction = UInt64(0x400200 + code.count + opcode.count + 4)
+            code += opcode
+            appendDisplacement(Int64(target) - Int64(nextInstruction), to: &code)
+        }
+        func movImmediate(_ opcode: UInt8, _ value: UInt32) -> [UInt8] {
+            [opcode] + (0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
+        }
+
+        var code: [UInt8] = []
+        // Register forms: scalar MOVSS merges the low 32 bits; MOVSD merges 64 bits.
+        appendRIPRelative([0xF3, 0x0F, 0x6F, 0x05], target: dataAddress, to: &code)
+        appendRIPRelative([0xF3, 0x0F, 0x6F, 0x0D], target: dataAddress + 0x10, to: &code)
+        code += [0xF3, 0x0F, 0x10, 0xC1] // movss xmm0, xmm1
+        appendRIPRelative([0xF3, 0x0F, 0x7F, 0x05], target: destinations[0], to: &code)
+        appendRIPRelative([0xF3, 0x0F, 0x6F, 0x05], target: dataAddress, to: &code)
+        code += [0xF2, 0x0F, 0x10, 0xC1] // movsd xmm0, xmm1
+        appendRIPRelative([0xF3, 0x0F, 0x7F, 0x05], target: destinations[1], to: &code)
+
+        // Memory loads zero the unused upper bits of the low 128-bit XMM register.
+        appendRIPRelative([0xF3, 0x0F, 0x10, 0x05], target: dataAddress + 0x10, to: &code)
+        appendRIPRelative([0xF3, 0x0F, 0x7F, 0x05], target: destinations[2], to: &code)
+        appendRIPRelative([0xF2, 0x0F, 0x10, 0x05], target: dataAddress + 0x10, to: &code)
+        appendRIPRelative([0xF3, 0x0F, 0x7F, 0x05], target: destinations[3], to: &code)
+
+        // Scalar stores must leave bytes outside their exact 4- or 8-byte width intact.
+        appendRIPRelative([0xF2, 0x0F, 0x10, 0x05], target: dataAddress + 0x10, to: &code)
+        appendRIPRelative([0xF3, 0x0F, 0x11, 0x05], target: destinations[4], to: &code)
+        appendRIPRelative([0xF3, 0x0F, 0x10, 0x05], target: dataAddress, to: &code)
+        appendRIPRelative([0xF2, 0x0F, 0x11, 0x05], target: destinations[5], to: &code)
+        code += movImmediate(0xB8, 60) // exit(0)
+        code += [0x31, 0xFF, 0x0F, 0x05]
+        precondition(code.count < 0x100, "Scalar SSE smoke code overlaps the ELF marker area")
+        bytes.replaceSubrange(0x200..<(0x200 + code.count), with: code)
+        bytes.replaceSubrange(0x1000..<0x1080, with: data)
+        return Data(bytes)
+    }
+
     private static func store16(_ value: UInt16, at offset: Int, in bytes: inout [UInt8]) {
         for index in 0..<2 { bytes[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8)) }
     }
