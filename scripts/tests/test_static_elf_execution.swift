@@ -25,33 +25,6 @@ struct VMConfiguration {
     let bootUEFI: Bool
 }
 
-protocol GuestCPUBackend {
-    var architecture: VMConfiguration.Architecture { get }
-    var instructionCount: UInt64 { get }
-    func reset(entryPoint: UInt64) throws
-    func setInitialStackPointer(_ pointer: UInt64) throws
-    func configureLinuxProcess(programBreak: UInt64, stackBase: UInt64) throws
-    func requestStop()
-    func resume()
-    func run(maxInstructions: UInt64) throws -> GuestCPUExit
-}
-
-enum GuestCPUExit: Equatable {
-    case halted, instructionLimit, interrupted
-    case exited(Int32)
-    case memoryFault(address: UInt64)
-    case divideError(address: UInt64)
-    case unsupportedInstruction(address: UInt64)
-    case backendUnavailable(String)
-}
-
-enum GuestEngineError: Error {
-    case backendNotInstalled(VMConfiguration.Architecture)
-    case memoryUnavailable
-    case invalidInstructionBudget
-    case invalidState(String)
-}
-
 enum GuestMemoryTransactionResult: Int32 {
     case success = 0
     case invalid = 1
