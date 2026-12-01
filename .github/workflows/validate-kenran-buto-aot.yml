@@ -47,6 +47,9 @@ on:
       - "iSteam/NativeGuestMemory.cpp"
       - "iSteam/NativeGuestMemory.h"
       - "scripts/tests/test_guest_memory_cabi.swift"
+      - "scripts/tests/test_native_guest_memory.cpp"
+      - "scripts/tests/test_x86_instruction_window.py"
+      - "scripts/tests/test_x86_instruction_window_cursor.py"
       - "scripts/tests/test_linux_fileio_transactions.swift"
       - "src/Runtime/ExecutionBackendRouter.swift"
       - "scripts/tests/test_execution_backend_router.swift"
@@ -177,6 +180,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s scripts/tests -p 'test_source_validator.py'
+          python3 -m unittest discover -s scripts/tests -p 'test_x86_instruction_window*.py' -v
           python3 -m unittest discover -s scripts/tests -p 'test_ios_jit_memory_contract.py' -v
           python3 -m unittest discover -s scripts/tests -p 'test_jit_protocol.py' -v
           python3 -m unittest discover -s scripts/tests -p 'test_jit_coordinator.py' -v
@@ -221,6 +225,12 @@ jobs:
             -o "$RUNNER_TEMP/test-guest-memory-cabi"
           "$RUNNER_TEMP/test-guest-memory-cabi"
 
+      - name: Run native guest-memory mutation-generation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          clang++ -D ISTEAM_GUEST_MEMORY_TESTING -std=c++17 -Wall -Wextra -Werror -pthread -I iSteam -o "$RUNNER_TEMP/test-native-guest-memory" iSteam/NativeGuestMemory.cpp scripts/tests/test_native_guest_memory.cpp
+          "$RUNNER_TEMP/test-native-guest-memory"
       - name: Compile and test Linux file-I/O syscall transactions
         shell: bash
         run: |
