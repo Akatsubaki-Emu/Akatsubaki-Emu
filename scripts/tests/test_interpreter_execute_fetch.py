@@ -13,9 +13,13 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
         self.assertIn("memory.readExecuteByte(offset: rip)", fetch)
         self.assertNotIn("memory.readByte(offset: rip)", fetch)
 
-    def test_instruction_window_stays_bounded_to_one_instruction(self):
+    def test_decode_window_stays_bounded_while_fetch_cache_is_reused(self):
         self.assertIn("private var instructionWindow = [UInt8](repeating: 0, count: 15)", SOURCE)
-        self.assertIn("memory.readPrefix(offset: address, into: &instructionWindow)", SOURCE)
+        self.assertIn("instructionFetchWindow = [UInt8](repeating: 0, count: 64)", SOURCE)
+        self.assertIn("memory.mutationGeneration", SOURCE)
+        self.assertIn("maximumLength: instructionFetchWindow.count", SOURCE)
+        self.assertIn("into: &instructionFetchWindow", SOURCE)
+        self.assertIn("instructionFetchWindowWasFull", SOURCE)
 
 
     def test_endbr64_aot_eligibility_requires_complete_instruction_in_page(self):
