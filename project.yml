@@ -18,7 +18,7 @@ settings:
     SWIFT_VERSION: "5.9"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    CLANG_CXX_LANGUAGE_STANDARD: "gnu++17"
+    CLANG_CXX_LANGUAGE_STANDARD: "gnu++20"
     ARCHS: "arm64"
     EXCLUDED_ARCHS[sdk=iphonesimulator*]: "arm64e"
 targets:
