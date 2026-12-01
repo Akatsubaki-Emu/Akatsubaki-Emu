@@ -265,7 +265,7 @@ enum LinuxRuntimeSmokeGuest {
             0x0F, 0x1E, 0x2D, 0x3C, 0x4B, 0x5A, 0x69, 0x78,
             0x87, 0x96, 0xA5, 0xB4, 0xC3, 0xD2, 0xE1, 0xF0
         ]
-        let destinations: [UInt64] = stride(from: 0x20, to: 0x120, by: 0x10).map {
+        let destinations: [UInt64] = stride(from: 0x20, to: 0x140, by: 0x10).map {
             dataAddress + UInt64($0)
         }
         var bytes = [UInt8](repeating: 0, count: fileSize)
@@ -294,7 +294,7 @@ enum LinuxRuntimeSmokeGuest {
         store64(0x1000, at: 104, in: &bytes)
         store64(0x1000, at: 112, in: &bytes)
 
-        // RW data segment contains two vectors and ten sentinel result slots.
+        // RW data segment contains two vectors and eighteen sentinel result slots.
         store32(1, at: 120, in: &bytes)
         store32(6, at: 124, in: &bytes)
         store64(0x1000, at: 128, in: &bytes)
@@ -355,14 +355,16 @@ enum LinuxRuntimeSmokeGuest {
         appendMemoryOperation([0x66, 0x0F, 0xFD, 0x05], source: dataAddress + 0x10, output: destinations[5], to: &code) // paddw
         appendMemoryOperation([0x66, 0x0F, 0xFA, 0x05], source: dataAddress + 0x10, output: destinations[6], to: &code) // psubd
         appendRegisterOperation([0x66, 0x0F, 0x70, 0xC1, 0x1B], output: destinations[7], to: &code) // pshufd
-        appendRegisterOperation([0x66, 0x0F, 0x6C, 0xC1], output: destinations[8], to: &code) // punpcklqdq
-        appendRegisterOperation([0x66, 0x0F, 0x6D, 0xC1], output: destinations[9], to: &code) // punpckhqdq
-        appendRegisterOperation([0x66, 0x0F, 0x60, 0xC1], output: destinations[10], to: &code) // punpcklbw
-        appendRegisterOperation([0x66, 0x0F, 0x68, 0xC1], output: destinations[11], to: &code) // punpckhbw
-        appendRegisterOperation([0x66, 0x0F, 0x61, 0xC1], output: destinations[12], to: &code) // punpcklwd
-        appendRegisterOperation([0x66, 0x0F, 0x69, 0xC1], output: destinations[13], to: &code) // punpckhwd
-        appendRegisterOperation([0x66, 0x0F, 0x62, 0xC1], output: destinations[14], to: &code) // punpckldq
-        appendRegisterOperation([0x66, 0x0F, 0x6A, 0xC1], output: destinations[15], to: &code) // punpckhdq
+        appendRegisterOperation([0x66, 0x0F, 0x70, 0xC1, 0x1B], output: destinations[8], to: &code) // pshuflw
+        appendRegisterOperation([0xF3, 0x0F, 0x70, 0xC1, 0x1B], output: destinations[9], to: &code) // pshufhw
+        appendRegisterOperation([0x66, 0x0F, 0x6C, 0xC1], output: destinations[10], to: &code) // punpcklqdq
+        appendRegisterOperation([0x66, 0x0F, 0x6D, 0xC1], output: destinations[11], to: &code) // punpckhqdq
+        appendRegisterOperation([0x66, 0x0F, 0x60, 0xC1], output: destinations[12], to: &code) // punpcklbw
+        appendRegisterOperation([0x66, 0x0F, 0x68, 0xC1], output: destinations[13], to: &code) // punpckhbw
+        appendRegisterOperation([0x66, 0x0F, 0x61, 0xC1], output: destinations[14], to: &code) // punpcklwd
+        appendRegisterOperation([0x66, 0x0F, 0x69, 0xC1], output: destinations[15], to: &code) // punpckhwd
+        appendRegisterOperation([0x66, 0x0F, 0x62, 0xC1], output: destinations[16], to: &code) // punpckldq
+        appendRegisterOperation([0x66, 0x0F, 0x6A, 0xC1], output: destinations[17], to: &code) // punpckhdq
 
         code += movImmediate(0xB8, 1) // write(1, marker, length).
         code += movImmediate(0xBF, 1)
