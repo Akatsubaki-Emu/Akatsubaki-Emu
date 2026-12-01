@@ -677,6 +677,8 @@ struct InterpreterTests {
         // These instructions are already implemented by the translator. They must
         // also be eligible when they are the first instruction in an AOT block.
         let extensionStartPrograms: [([UInt8], UInt64)] = [
+            ([0x63, 0xC0, 0x0F, 0x0B], 2), // MOVSXD EAX, EAX
+            ([0x66, 0x63, 0xC0, 0x0F, 0x0B], 3), // MOVSXD AX, AX
             ([0x48, 0x63, 0xC0, 0x0F, 0x0B], 3), // MOVSXD RAX, EAX
             ([0x48, 0x0F, 0xB6, 0xC0, 0x0F, 0x0B], 4), // MOVZX RAX, AL
             ([0x48, 0x0F, 0xB7, 0xC0, 0x0F, 0x0B], 4), // MOVZX RAX, AX
@@ -745,8 +747,9 @@ struct InterpreterTests {
 
         // Unsupported translator forms must stay on the architectural interpreter.
         let interpreterOnlyStartPrograms: [([UInt8], UInt64)] = [
-            ([0x63, 0xC0, 0x0F, 0x0B], 2), // MOVSXD without REX.W
-            ([0x48, 0x63, 0x00, 0x0F, 0x0B], 3), // MOVSXD memory source
+            ([0x63, 0x00, 0x0F, 0x0B], 2), // MOVSXD memory source
+            ([0x66, 0x63, 0x00, 0x0F, 0x0B], 3), // 16-bit MOVSXD memory source
+            ([0x48, 0x63, 0x00, 0x0F, 0x0B], 3), // 64-bit MOVSXD memory source
             ([0x0F, 0xB6, 0x00, 0x0F, 0x0B], 3) // MOVZX memory source
         ]
         for (program, sideExitAddress) in interpreterOnlyStartPrograms {
