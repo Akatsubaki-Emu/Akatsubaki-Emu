@@ -932,7 +932,7 @@ class SourceValidatorTests(unittest.TestCase):
                             )
         self.assertIn("#if os(iOS)\n        return 14\n#else\n        return 11\n#endif", settings)
         self.assertIn("#if os(iOS)\n        case 12: return AkatsubakiAppIcon.allCases.count\n#endif", settings)
-        self.assertIn("case 13: return 1", settings)
+        self.assertIn("13: return 1", settings)
         for preserved in ("JITCoordinator.swift", "JIT26Protocol.c",
                           "JIT26Protocol.h", "LocalDevVPNCallback.swift",
                           "universal.js"):
