@@ -10,11 +10,10 @@ import time
 from pathlib import Path
 
 KEYSYM_RETURN = 0xFF0D
-KEYSYM_CTRL = 0xFFE3
 KEYSYM_SHIFT_L = 0xFFE1
 KEYSYM_MINUS = ord("-")
-KEYSYM_D = ord("d")
-KEY_MARKER = "AKATSUBAKI-VNC-KEY-OK"
+KEYBOARD_TOKEN = "akatsubaki-vnc-key-ok"
+KEYBOARD_MARKER = "AKATSUBAKI_VNC_KEYBOARD_OK"
 SHELL_READY_TOKEN = "akatsubaki-vnc-shell-ready"
 SHELL_READY_MARKER = "AKATSUBAKI_VNC_SHELL_READY"
 MAX_FRAMEBUFFER_BYTES = 64 * 1024 * 1024
@@ -52,14 +51,6 @@ def text_key_events(text: str) -> bytes:
         packets.extend(key_event(keysym, False))
     return bytes(packets)
 
-
-def control_d_events() -> bytes:
-    return (
-        key_event(KEYSYM_CTRL, True)
-        + key_event(KEYSYM_D, True)
-        + key_event(KEYSYM_D, False)
-        + key_event(KEYSYM_CTRL, False)
-    )
 
 
 def framebuffer_has_visible_pixels(framebuffer: bytes) -> bool:
@@ -219,6 +210,15 @@ def release_login_shell(connection: socket.socket, serial_log: Path, expected_co
         raise RuntimeError(f"Guest login shell did not acknowledge readiness marker {marker!r}.\n{tail}")
 
 
+def send_keyboard_marker(connection: socket.socket, serial_log: Path, expected_count: str) -> None:
+    """Send a second VNC key sequence and require the guest profile to echo it to serial."""
+    connection.sendall(text_key_events(f"{KEYBOARD_TOKEN}\\n"))
+    marker = f"{KEYBOARD_MARKER} count={expected_count}"
+    if not wait_for_serial_marker(serial_log, marker, timeout=20):
+        tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
+        raise RuntimeError(f"VNC keyboard marker did not reach serial output {marker!r}.\\n{tail}")
+
+
 def main() -> int:
     if len(sys.argv) != 5:
         print("Usage: verify_qemu_vnc_roundtrip.py VNC_SOCKET SERIAL_LOG OUTPUT_PPM EXPECTED_BOOT_COUNT", file=sys.stderr)
@@ -267,10 +267,9 @@ def main() -> int:
         output_ppm.write_bytes(framebuffer_to_ppm(framebuffer, width, height))
         print(f"VNC framebuffer verified: {width}x{height}, screenshot={output_ppm}")
 
-        connection.sendall(text_key_events("sudo -n tee /dev/ttyS0\n"))
-        time.sleep(2)
-        connection.sendall(text_key_events(f"{KEY_MARKER.lower()}\n"))
-        if not wait_for_serial_marker(serial_log, KEY_MARKER.lower(), timeout=20):
+        try:
+            send_keyboard_marker(connection, serial_log, expected_count)
+        except RuntimeError as error:
             diagnostic_path = output_ppm.with_name(output_ppm.stem + "-keyboard-failure.ppm")
             try:
                 diagnostic_frame, diagnostic_width, diagnostic_height = receive_visible_frame(
@@ -281,12 +280,9 @@ def main() -> int:
                 )
             except Exception:
                 diagnostic_path = None
-            tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
             raise RuntimeError(
-                "VNC keyboard marker did not reach serial output; "
-                f"diagnostic screenshot={diagnostic_path!s}.\n{tail}"
-            )
-        connection.sendall(control_d_events())
+                f"VNC keyboard marker failed; diagnostic screenshot={diagnostic_path!s}.\\n{error}"
+            ) from error
         time.sleep(0.5)
         after_frame, after_width, after_height = receive_visible_frame(
             connection, width, height, initial_framebuffer=framebuffer
@@ -295,7 +291,7 @@ def main() -> int:
         after_path.write_bytes(framebuffer_to_ppm(after_frame, after_width, after_height))
         changed = changed_pixel_count(framebuffer, after_frame)
         print(f"VNC keyboard screen delta: {changed} changed pixels, screenshot={after_path}")
-        print("VNC keyboard round-trip verified through sudo tee /dev/ttyS0.")
+        print("VNC keyboard round-trip verified through the guest login-shell read and serial marker.")
     return 0
 
 
