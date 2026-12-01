@@ -1911,7 +1911,9 @@ for token in ("hasBase = false", "AOT execution passes the guest block RIP to th
         failed = True
 
 xchg_register_translator = Path("src/Runtime/X86_64AOTTranslator.swift").read_text(encoding="utf-8")
-for token in (translator_version_declaration, "case 0x87:", "case 0x90...0x97:", "exchangeRegisters", "exchangeWordRegisters", "0xCA000000", "0x4A000000"):
+for token in (translator_version_declaration, "case 0x86:", "case 0x87:", "case 0x90...0x97:",
+              "exchangeByteRegisters", "exchangeRegisters", "exchangeWordRegisters",
+              "0xCA000000", "0x4A000000"):
     if token not in xchg_register_translator:
         print(f"XCHG register translator contract missing {token!r}", file=sys.stderr)
         failed = True
@@ -1923,7 +1925,8 @@ for token in ("case 0x87:", "canTranslateRegisterXCHGAtCurrentWindow", "width16"
         failed = True
 xchg_register_translator_tests = Path("scripts/tests/test_kenran_buto_aot_translator.swift").read_text(encoding="utf-8")
 for token in ("xchg64", "xchg32", "xchgExtended", "xchgSameRegister", "xchgMemory", "xchgTruncated",
-              "xchgAXBX", "xchgAXCXAccumulator", "xchgAXSelf", "xchgWordMemory"):
+              "xchgAXBX", "xchgAXCXAccumulator", "xchgAXSelf", "xchgWordMemory",
+              "xchgByteALBL", "xchgByteAHAL"):
     if token not in xchg_register_translator_tests:
         print(f"XCHG register translator test missing {token!r}", file=sys.stderr)
         failed = True
@@ -1941,6 +1944,7 @@ for token in (
     "0x55667788",
     "0x300C",
     "xchgSame32BaselineMemory.write(xchgSameRegister32Program, offset: 0x3000)",
+    "byteXchgHybrid", "wordExtendFirstHybrid", "wordExtendHybrid",
 ):
     if token not in xchg_register_interpreter_tests:
         print(f"XCHG register interpreter test missing {token!r}", file=sys.stderr)
