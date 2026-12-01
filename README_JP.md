@@ -2,7 +2,7 @@
 
 > [English project README](README.md) · [香港繁體中文ガイド](README_HK.md) · [言語を自動選択する公式サイト](https://akatsubaki-emu.github.io/?region=auto)
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](https://spdx.org/licenses/GPL-3.0-or-later.html)
+[![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](https://spdx.org/licenses/GPL-2.0-only.html)
 [![Stars](https://img.shields.io/github/stars/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/stargazers)
 [![Forks](https://img.shields.io/github/forks/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/forks)
 [![Issues](https://img.shields.io/github/issues/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
@@ -104,4 +104,4 @@ iPhone／iPad では iOS 用 IPA を選択してください。tvOS 用パッケ
 
 ## ライセンス
 
-プロジェクトが作成した Akatsubaki Emu のファイルは GPL-3.0-or-later でライセンスされています。サードパーティコンポーネントには、それぞれのライセンス条件が適用されます。詳細は [LICENSE](LICENSE)、[REUSE/DEP5](.reuse/dep5)、[サードパーティ告知](THIRD_PARTY_NOTICES.md)を参照してください。
+Akatsubaki Emu のプロジェクト作成ソフトウェアは GPL-2.0-only です。混在由来ファイルとサードパーティコンポーネントには個別のライセンス条件が適用されます。Akatsubaki Emu の名称、ロゴ、アイコン、スクリーンショットおよび artwork は All Rights Reserved であり、GPL の対象外です。詳細は [LICENSE](LICENSE)、[REUSE/DEP5](.reuse/dep5)、[サードパーティ告知](THIRD_PARTY_NOTICES.md)を参照してください。
