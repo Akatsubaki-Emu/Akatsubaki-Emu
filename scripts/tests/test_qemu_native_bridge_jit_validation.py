@@ -142,5 +142,13 @@ class QEMUNativeBridgeJITValidationTests(unittest.TestCase):
         self.assertEqual(source.count("static void clear_starting(void) {"), 1)
 
 
+    def test_native_bridge_is_project_authored_gpl2_source(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "iSteam" / "QEMUNativeBridge.c").read_text(encoding="utf-8")
+        self.assertIn("SPDX-License-Identifier: GPL-2.0-only", source)
+        self.assertNotIn("UTM", source)
+        self.assertNotIn("Apache-2.0", source)
+
+
 if __name__ == "__main__":
     unittest.main()

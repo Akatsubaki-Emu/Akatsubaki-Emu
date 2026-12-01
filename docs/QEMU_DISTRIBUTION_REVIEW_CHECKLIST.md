@@ -62,4 +62,4 @@ The release workflow must verify the required files in the final IPA after packa
 | Conditions / exclusions | Components or distribution channels not approved |
 | Gate decision | Explicit approve / reject / needs remediation |
 
-**Current decision: NOT APPROVED.** The mixed UTM-derived bridge and incomplete exact linked-dependency closure remain blockers. This is the conservative engineering gate state, not a legal conclusion about compatibility.
+**Current decision: NOT APPROVED.** The app-side bridge has been replaced and classified GPL-2.0-only, but contributor-rights verification, UTM-origin build/patch inputs, exact linked-dependency closure, corresponding-source evidence and qualified combined-work review remain outstanding. This is the conservative engineering gate state, not a legal conclusion about compatibility.

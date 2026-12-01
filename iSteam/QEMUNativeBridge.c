@@ -400,7 +400,7 @@ bool isteam_qemu_qmp_command(const char *socket_path, const char *command,
     }
     memcpy(address.sun_path, socket_path, path_length + 1);
 #if defined(__APPLE__)
-    address.sun_len = (uint8_t)sizeof(address);
+    address.sun_len = (unsigned char)sizeof(address);
 #endif
 
     int fd = -1;

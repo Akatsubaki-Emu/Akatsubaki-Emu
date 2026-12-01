@@ -127,7 +127,7 @@ def check_gpl2_runtime_policy(
             "kind": "incompatible_project_bridge",
             "source_path": "iSteam/QEMUNativeBridge.c",
             "effective_license": bridge_license,
-            "evidence": "UTM-derived Apache-2.0 material is incompatible with a GPL-2.0-only combined app",
+            "evidence": "the native bridge licence expression is incompatible with a GPL-2.0-only combined app",
         })
 
     return findings

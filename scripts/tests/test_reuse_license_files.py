@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors
 # SPDX-License-Identifier: GPL-2.0-only
 
+import fnmatch
 import re
 import unittest
 from pathlib import Path
@@ -41,10 +42,19 @@ class ReuseLicenseFilesTests(unittest.TestCase):
 
     def test_project_authored_groups_use_gpl_2_only(self):
         dep5 = DEP5.read_text(encoding="utf-8")
-        project_groups = dep5.split("# Mixed-provenance bridge:", 1)[0]
-        self.assertIn("License: GPL-2.0-only", project_groups)
-        self.assertNotIn("GPL-3.0-or-later", project_groups)
-        self.assertIn("License: Apache-2.0 AND GPL-2.0-only", dep5)
+        self.assertIn("License: GPL-2.0-only", dep5)
+        self.assertNotIn("GPL-3.0", dep5)
+        self.assertNotIn("Apache-2.0 AND GPL-2.0-only", dep5)
+        bridge_block = next(
+            block for block in dep5.split("\n\n")
+            if "Files: iSteam/QEMUNativeBridge.c" in block
+        )
+        self.assertIn("Copyright: 2026 Akatsubaki Emu contributors", bridge_block)
+        self.assertIn("License: GPL-2.0-only", bridge_block)
+        bridge_source = (ROOT / "iSteam/QEMUNativeBridge.c").read_text(encoding="utf-8")
+        self.assertIn("SPDX-License-Identifier: GPL-2.0-only", bridge_source)
+        self.assertNotIn("UTM", bridge_source)
+        self.assertNotIn("Apache-2.0", bridge_source)
 
     def test_brand_assets_are_separately_reserved(self):
         dep5 = DEP5.read_text(encoding="utf-8")
@@ -102,9 +112,56 @@ class ReuseLicenseFilesTests(unittest.TestCase):
 
     def test_gplv3_to_gplv2_relicensing_requires_rights_clearance(self):
         checklist = (ROOT / "docs" / "QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md").read_text(encoding="utf-8")
-        self.assertIn("Contributor-rights clearance (not yet verified)", checklist)
+        self.assertIn("Contributor-rights clearance (maintainer authorization recorded; title verification remains open)", checklist)
         self.assertIn("GPL-3.0-or-later", checklist)
         self.assertIn("does not transfer contributor copyright", checklist)
+
+    def test_all_project_authored_source_docs_and_configuration_are_covered(self):
+        dep5 = DEP5.read_text(encoding="utf-8")
+        patterns = [
+            pattern
+            for line in dep5.splitlines()
+            if line.startswith("Files: ")
+            for pattern in line[len("Files: "):].split()
+        ]
+        extensions = {
+            ".swift", ".c", ".h", ".cpp", ".hpp", ".m", ".mm", ".py",
+            ".sh", ".js", ".md", ".yml", ".yaml", ".json", ".xml",
+            ".plist", ".entitlements", ".pbxproj", ".xcscheme", ".gitignore",
+            ".svg", ".html", ".css", ".scss", ".txt", ".toml", ".cfg",
+            ".ini", ".properties", ".metal", ".def", ".cmake", ".mk",
+            ".inc", ".map", ".ld", ".asm", ".bat", ".ps1",
+        }
+        intentionally_external = {"iSteam/universal.js"}
+        missing = []
+        for directory in (
+            "iSteam", "src", "tvOSApp", "scripts", "docs", ".github",
+            "iSteam.xcodeproj", "runtime",
+        ):
+            for path in (ROOT / directory).rglob("*"):
+                if not path.is_file() or path.suffix.lower() not in extensions:
+                    continue
+                relative = path.relative_to(ROOT).as_posix()
+                if relative in intentionally_external:
+                    continue
+                if not any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns):
+                    missing.append(relative)
+        root_files = (
+            ".gitignore", ".gitlab-ci.yml", "CONTRIBUTING.md", "INSTALL.md",
+            "README.md", "README.ja.md", "README.zh-HK.md", "README_HK.md",
+            "README_JP.md", "THIRD_PARTY_NOTICES.md", "docusaurus.config.js",
+            "project.yml", "scripts.sh", "Test",
+        )
+        for relative in root_files:
+            if (ROOT / relative).is_file() and not any(
+                fnmatch.fnmatchcase(relative, pattern) for pattern in patterns
+            ):
+                missing.append(relative)
+        self.assertEqual(
+            sorted(set(missing)),
+            [],
+            "Project-authored source, documentation and configuration files are missing from REUSE DEP5",
+        )
 
     def test_required_jit_activation_sources_remain(self):
         for path in (

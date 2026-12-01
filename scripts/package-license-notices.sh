@@ -16,15 +16,19 @@ fi
 
 APP="$(cd "$APP_INPUT" && pwd -P)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-# The app-side bridge retains UTM-derived Apache-2.0 material. Do not distribute
-# any IPA until this file is independently reimplemented or separately cleared.
+# Fail closed if the app-side bridge is not classified as original GPL-2.0-only
+# source. This marker check catches accidental restoration of the former
+# externally adapted file; it does not replace a human provenance review.
+BRIDGE_SOURCE="$ROOT/iSteam/QEMUNativeBridge.c"
 BRIDGE_LICENSE="$(awk '
   /^Files: iSteam\/QEMUNativeBridge\.c$/ { in_bridge = 1; next }
   /^Files:/ && in_bridge { exit }
   in_bridge && /^License:/ { sub(/^License:[[:space:]]*/, ""); print; exit }
 ' "$ROOT/.reuse/dep5")"
-if [ "$BRIDGE_LICENSE" != "GPL-2.0-only" ]; then
-  echo "IPA distribution blocked: iSteam/QEMUNativeBridge.c has unresolved mixed UTM Apache-2.0 provenance ($BRIDGE_LICENSE)." >&2
+if [ "$BRIDGE_LICENSE" != "GPL-2.0-only" ] ||
+   ! grep -Fq 'SPDX-License-Identifier: GPL-2.0-only' "$BRIDGE_SOURCE" ||
+   grep -Eqi 'UTM|Apache-2\.0|utmapp/UTM' "$BRIDGE_SOURCE"; then
+  echo "IPA distribution blocked: iSteam/QEMUNativeBridge.c is not verified as project-authored GPL-2.0-only source." >&2
   exit 1
 fi
 REQUIRED_FILES=(

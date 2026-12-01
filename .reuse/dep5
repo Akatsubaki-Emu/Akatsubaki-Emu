@@ -1,7 +1,7 @@
 # REUSE metadata for Akatsubaki Emu project-authored source files.
 # Third-party-origin files are excluded and retain their own terms.
 
-Files: .github/workflows/Update?stats.yml .github/workflows/blank.yml .github/workflows/build-core-only-ios.yml .github/workflows/build-qemu-runtime.yml .github/workflows/reconcile-gitlab-main.yml .github/workflows/release.yml .github/workflows/validate-ios-build.yml .github/workflows/validate-kenran-buto-aot.yml .github/workflows/validate-qemu-runtime-pr.yml .github/workflows/validate-repository.yml .gitlab-ci.yml iSteam/AOTExecutableArena.c iSteam/AOTExecutableArena.h iSteam/AppDelegate-tvOS.swift iSteam/AppDelegate.swift iSteam/Box64Bridge.c iSteam/Box64Bridge.h iSteam/Box64Bridge.swift iSteam/ConsoleViewController.swift iSteam/CrashLogViewController.swift iSteam/CrashLogger.swift iSteam/ELFValidator.swift
+Files: .github/workflows/* .gitlab-ci.yml iSteam/AOTExecutableArena.c iSteam/AOTExecutableArena.h iSteam/AppDelegate-tvOS.swift iSteam/AppDelegate.swift iSteam/Box64Bridge.c iSteam/Box64Bridge.h iSteam/Box64Bridge.swift iSteam/ConsoleViewController.swift iSteam/CrashLogViewController.swift iSteam/CrashLogger.swift iSteam/ELFValidator.swift
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
 
@@ -46,12 +46,15 @@ Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
 
 
-# Mixed-provenance bridge: retains UTM-derived Apache-2.0 material and project-authored changes.
-# Do not distribute the combined iOS application until this bridge is replaced or the
-# exact combined-work compatibility is cleared by qualified review.
+# Project-authored QEMU lifecycle and QMP adapter; no UTM source retained.
 Files: iSteam/QEMUNativeBridge.c
-Copyright: 2020-2022 osy and UTM contributors; 2026 Akatsubaki Emu contributors
-License: Apache-2.0 AND GPL-2.0-only
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only
+
+# Root-level project docs, build configuration, CI and generated Xcode project metadata.
+Files: .gitignore .github/FUNDING.yml CONTRIBUTING.md INSTALL.md README* THIRD_PARTY_NOTICES.md docusaurus.config.js project.yml Test iSteam.xcodeproj/* runtime/qemu/README.md
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only
 
 # Reserved project branding; not covered by the software GPL.
 Files: Icons/* screenshots/*

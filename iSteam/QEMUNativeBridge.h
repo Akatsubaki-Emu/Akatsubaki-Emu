@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors */
+/* SPDX-License-Identifier: GPL-2.0-only */
 #ifndef iSteam_QEMUNativeBridge_h
 #define iSteam_QEMUNativeBridge_h
 

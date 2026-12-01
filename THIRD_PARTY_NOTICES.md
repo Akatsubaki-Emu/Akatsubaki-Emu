@@ -55,6 +55,6 @@ The source packaging workflow is configured but has not yet generated a real UTM
 
 ## Project licence and brand assets
 
-Project-authored software is GPL-2.0-only except where `.reuse/dep5` records separate third-party or mixed provenance. The UTM-derived bridge described above is not cleared for a GPL-2.0-only combined-app distribution.
+Project-authored software, build/test code, CI workflows, project configuration and documentation are GPL-2.0-only except where `.reuse/dep5` records third-party or reserved-brand terms. The native bridge is project-authored GPL-2.0-only; the QEMU runtime remains distribution-gated pending qualified review of its complete source, linked dependencies, UTM-origin inputs and combined-work status.
 
 The “Akatsubaki Emu” name, logos, icons, screenshots and artwork in `Icons/` and `screenshots/` are reserved and licensed under `LicenseRef-AllRightsReserved`, not under the GPL. The project name and artwork may not be used to identify or promote modified forks without separate written permission.

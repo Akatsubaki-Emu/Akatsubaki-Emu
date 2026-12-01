@@ -44,7 +44,7 @@ final class WelcomeCreditsViewController: UIViewController {
         addHeading("Open-source credits")
         let credits = [
             ("QEMU — GPL-2.0-only*", "Virtualization and emulation runtime; file-level licence notices apply."),
-            ("UTM — Apache-2.0", "QEMU iOS lifecycle, launcher and packaging reference; UTM-derived bridge provenance remains a distribution blocker."),
+            ("UTM — Apache-2.0", "Pinned QEMU build and packaging inputs; UTM-authored material retains its own licence. The app-side native bridge is independently authored by Akatsubaki."),
             ("FEX-Emu / FEXCore — MIT", "ARM64/x86-64 translation research and build inputs; no engine source bundled."),
             ("Box64 — MIT", "x86-64 compatibility-runtime research; no engine source bundled."),
             ("DroidDeck — GPL-3.0-only", "Interface/library reference only; no upstream source copied."),

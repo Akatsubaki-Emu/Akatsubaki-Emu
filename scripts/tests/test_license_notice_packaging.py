@@ -26,11 +26,12 @@ class LicenseNoticePackagingTests(unittest.TestCase):
             check=False,
         )
 
-    def make_cleared_test_root(self, parent: Path) -> Path:
+    def make_test_root(self, parent: Path) -> Path:
         """Build an isolated packaging fixture with the bridge permission gate cleared."""
         root = parent / "fixture-repository"
         files = (
             "scripts/package-license-notices.sh",
+            "iSteam/QEMUNativeBridge.c",
             ".reuse/dep5",
             "LICENSE",
             "LICENSES/GPL-2.0-only.txt",
@@ -44,17 +45,11 @@ class LicenseNoticePackagingTests(unittest.TestCase):
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination)
 
-        dep5_path = root / ".reuse/dep5"
-        dep5 = dep5_path.read_text(encoding="utf-8")
-        mixed = "License: Apache-2.0 AND GPL-2.0-only"
-        if mixed not in dep5:
-            raise AssertionError("test fixture did not find the mixed UTM bridge licence")
-        dep5_path.write_text(dep5.replace(mixed, "License: GPL-2.0-only", 1), encoding="utf-8")
         return root
 
-    def test_core_only_app_receives_project_and_mixed_provenance_notices(self):
+    def test_core_only_app_receives_project_and_third_party_notices(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = self.make_cleared_test_root(Path(temp))
+            root = self.make_test_root(Path(temp))
             app = Path(temp) / "iSteam.app"
             app.mkdir()
             result = self.run_packager(app, root)
@@ -83,7 +78,7 @@ class LicenseNoticePackagingTests(unittest.TestCase):
 
     def test_qemu_app_fails_closed_without_audited_upstream_license_bundle(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = self.make_cleared_test_root(Path(temp))
+            root = self.make_test_root(Path(temp))
             app = Path(temp) / "iSteam.app"
             (app / "QEMU").mkdir(parents=True)
             result = self.run_packager(app, root)
@@ -92,7 +87,7 @@ class LicenseNoticePackagingTests(unittest.TestCase):
 
     def test_qemu_app_accepts_only_an_app_bundle_with_audit_evidence_and_license_texts(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = self.make_cleared_test_root(Path(temp))
+            root = self.make_test_root(Path(temp))
             app = Path(temp) / "iSteam.app"
             legal = app / "QEMU" / "Legal"
             third_party = legal / "ThirdParty" / "example"

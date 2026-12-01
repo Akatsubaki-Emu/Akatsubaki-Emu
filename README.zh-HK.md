@@ -171,7 +171,7 @@ Akatsubaki Emu 会使用、構建或者研究多個独立開源項目。以下�
 
 ## 授權及品牌
 
-項目原创軟件按 **GNU GPL-2.0-only** 授權；個別混合来源檔案同第三方元件要按各自授權条款處理。UTM 衍生原生桥接部分仍然有 Apache-2.0／GPL-2.0-only 混合来源問题，未获批準作為合并 App 發佈。QEMU Runtime 嘅發佈審核亦仍然未完成。
+項目原創軟件、建置／測試程式碼、CI 設定、項目設定及文件，除 `.reuse/dep5` 另行分類的第三方素材外，均按 **GNU GPL-2.0-only** 授權。App 內原生橋接現為獨立編寫的 GPL-2.0-only 程式碼；QEMU Runtime 仍須審核 UTM 來源的建置／補丁輸入、連結依賴及整合發佈模式，未獲批准前不可發佈。
 
 GPL-2.0-only 并唔代表軟件禁止商業發佈；分發者必须遵守授權条款，包括适用作品嘅對應源代碼義务。请睇 [LICENSE](LICENSE)、[.reuse/dep5](.reuse/dep5) 同 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 

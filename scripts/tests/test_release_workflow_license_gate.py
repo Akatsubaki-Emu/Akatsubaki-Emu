@@ -67,14 +67,21 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         )
         self.assertIn("AkatsubakiEmu-qemu-runtime-ios-arm64", workflow)
 
-    def test_unresolved_bridge_blocks_all_ipa_distribution(self):
+    def test_native_bridge_is_gpl2_and_qemu_release_remains_gated(self):
         workflow = WORKFLOW.read_text()
         package = (ROOT / "scripts/package-license-notices.sh").read_text()
         dep5 = (ROOT / ".reuse/dep5").read_text()
+        bridge = (ROOT / "iSteam/QEMUNativeBridge.c").read_text()
         core_only = (ROOT / ".github/workflows/build-core-only-ios.yml").read_text()
-        self.assertIn("id: preflight", workflow)
+        bridge_block = dep5.split("Files: iSteam/QEMUNativeBridge.c", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("License: GPL-2.0-only", bridge_block)
+        self.assertNotIn("Apache-2.0 AND GPL-2.0-only", dep5)
+        self.assertIn("SPDX-License-Identifier: GPL-2.0-only", bridge)
+        self.assertNotIn("UTM", bridge)
+        self.assertNotIn("Apache-2.0", bridge)
         self.assertIn("IPA distribution blocked", package)
-        self.assertIn("Apache-2.0 AND GPL-2.0-only", dep5)
+        self.assertIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow)
+        self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", workflow)
         self.assertIn('bash scripts/package-license-notices.sh "$APP_PATH"', core_only)
         self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"', core_only)
 
