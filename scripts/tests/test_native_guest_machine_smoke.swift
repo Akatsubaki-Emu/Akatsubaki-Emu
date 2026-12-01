@@ -575,18 +575,47 @@ struct NativeGuestMachineSmoke {
         precondition(fileSystemImage.entryPoint == 0x401000, "Unexpected file-I/O smoke entry point")
         let fileSystemExit = try runToExit(fileSystemMachine)
         precondition(fileSystemExit == .exited(0), "Guest file-I/O smoke did not exit with status 0")
-        try capture.waitForMarker("KENRAN_BUTO_FILE_IO_OK", timeout: 5)
-        precondition(capture.guestStdout().contains("KENRAN_BUTO_FILE_IO_OK\n"),
-                     "Guest openat/read/write path did not return the sandboxed file contents")
+        try capture.waitForMarker("KENRAN_BUTO_FILE_IO_CREATED", timeout: 5)
+        precondition(capture.guestStdout().contains("KENRAN_BUTO_FILE_IO_CREATED\n"),
+                     "First guest launch did not create its persistent file")
         precondition(FileManager.default.fileExists(atPath: fixtureURL.path),
-                     "Guest openat(O_CREAT) did not create sample.txt in its per-game sandbox")
+                     "Guest openat(O_CREAT|O_EXCL) did not create sample.txt in its per-game sandbox")
         let guestCreatedContents = try Data(contentsOf: fixtureURL)
         precondition(guestCreatedContents == Data("KENRAN_BUTO_FILE_IO_OK\n".utf8),
-                     "Guest file-I/O readback did not match the file it created")
+                     "First guest launch did not persist the expected file contents")
         fileSystemMachine.stop()
         precondition(fileSystemMachine.memory.allocatedPageCount == 0,
                      "Guest file-I/O stop did not release native guest pages")
-        print("C-backed GuestMachine opened, read and closed a sandboxed guest file; traversal and symlink escapes were rejected")
+
+        let persistenceMachine = GuestMachine(
+            configuration: configuration,
+            memorySize: UInt64(64 * 1024 * 1024)
+        )
+        precondition(persistenceMachine.memory.isAvailable,
+                     "Native persistence GuestMemory initialization failed")
+        let persistenceImage = try persistenceMachine.loadELFImage(
+            at: fileIOGuestURL,
+            workingDirectory: fileSystemRoot
+        )
+        precondition(persistenceImage.entryPoint == 0x401000,
+                     "Unexpected persistent file-I/O smoke entry point")
+        let persistenceExit = try runToExit(persistenceMachine)
+        precondition(persistenceExit == .exited(0),
+                     "Second guest launch did not read its persistent file successfully")
+        try capture.waitForMarker("KENRAN_BUTO_FILE_IO_PERSISTED", timeout: 5)
+        let persistentOutput = capture.guestStdout()
+        precondition(persistentOutput.contains("KENRAN_BUTO_FILE_IO_OK\n"),
+                     "Second guest launch did not read back the first launch's file contents")
+        precondition(persistentOutput.contains("KENRAN_BUTO_FILE_IO_PERSISTED\n"),
+                     "Second guest launch did not emit its persistent-state marker")
+        let persistedContents = try Data(contentsOf: fixtureURL)
+        precondition(persistedContents == Data("KENRAN_BUTO_FILE_IO_OK\n".utf8),
+                     "Second guest launch changed the persistent file contents")
+        persistenceMachine.stop()
+        precondition(persistenceMachine.memory.allocatedPageCount == 0,
+                     "Second guest file-I/O stop did not release native guest pages")
+        print("C-backed GuestMachine created a sandboxed file, then reopened and read it on a second launch")
+        print("Guest filesystem traversal and symlink escapes were rejected")
         print("C-backed GuestMachine paused and resumed blocked read(0) without delivering EINTR")
         print("C-backed GuestMachine loaded, ran twice, captured stdout and released guest pages")
         try testBackendSwitchRestoresLinuxProcessContext()
