@@ -56,18 +56,20 @@ class GuestConsoleInputTests(unittest.TestCase):
         )
 
 
-    def test_launch_setup_imports_static_elf_into_the_existing_console_path(self):
+    def test_persistent_library_import_uses_existing_console_and_stops_on_pop(self):
         root = Path(__file__).resolve().parents[2]
         launch = (root / "iSteam" / "LaunchSetupViewController.swift").read_text(encoding="utf-8")
+        library = (root / "iSteam" / "LibraryViewController.swift").read_text(encoding="utf-8")
         console = (root / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
-        self.assertIn('linuxELFButton.setTitle("Run Linux x86-64 ELF…", for: .normal)', launch)
-        self.assertIn("ELFValidator.validate(url: sourceURL)", launch)
-        self.assertIn('fileName != ".."', launch)
-        self.assertIn("executable.deletingLastPathComponent() == guestRoot.standardizedFileURL", launch)
-        self.assertIn("ConsoleViewController(game: game)", launch)
-        self.assertNotIn("LinuxELFConsoleViewController", launch)
+        self.assertNotIn("LinuxGuests", launch)
+        self.assertNotIn("Run Linux x86-64 ELF", launch)
+        self.assertIn("GameStore.shared.add(entry)", library)
+        self.assertIn("ConsoleViewController(game: games[indexPath.row])", library)
         self.assertIn("GameLauncher.shared.launch(", console)
         self.assertIn("LinuxELFRuntime.shared.sendStandardInput(bytes)", console)
+        lifecycle = console.split("override func viewDidDisappear", 1)[1]
+        self.assertIn("if (isMovingFromParent || isBeingDismissed)", lifecycle)
+        self.assertIn("LinuxELFRuntime.shared.stop()", lifecycle)
 
 
 if __name__ == "__main__":
