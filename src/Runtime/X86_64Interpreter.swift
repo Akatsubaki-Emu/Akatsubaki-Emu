@@ -218,6 +218,38 @@ struct X86_64SIMD128: Equatable {
         }
         return X86_64SIMD128(low: resultLow, high: resultHigh)
     }
+
+    func shiftBytesLeft(_ count: UInt8) -> X86_64SIMD128 {
+        guard count < 16 else { return X86_64SIMD128(low: 0, high: 0) }
+        let shift = Int(count) * 8
+        guard shift > 0 else { return self }
+        if shift < 64 {
+            return X86_64SIMD128(
+                low: low << shift,
+                high: (high << shift) | (low >> (64 - shift))
+            )
+        }
+        if shift == 64 {
+            return X86_64SIMD128(low: 0, high: low)
+        }
+        return X86_64SIMD128(low: 0, high: low << (shift - 64))
+    }
+
+    func shiftBytesRight(_ count: UInt8) -> X86_64SIMD128 {
+        guard count < 16 else { return X86_64SIMD128(low: 0, high: 0) }
+        let shift = Int(count) * 8
+        guard shift > 0 else { return self }
+        if shift < 64 {
+            return X86_64SIMD128(
+                low: (low >> shift) | (high << (64 - shift)),
+                high: high >> shift
+            )
+        }
+        if shift == 64 {
+            return X86_64SIMD128(low: high, high: 0)
+        }
+        return X86_64SIMD128(low: high >> (shift - 64), high: 0)
+    }
 }
 
 final class X86_64Interpreter: GuestCPUBackend {
@@ -1621,7 +1653,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         (second >= 0x74 && second <= 0x76) ||
                         second == 0x1F || second == 0x28 || second == 0x29 ||
                         second == 0x57 || second == 0x6E || second == 0x6F ||
-                        second == 0x70 || second == 0x7E || second == 0x7F ||
+                        second == 0x70 || second == 0x73 || second == 0x7E || second == 0x7F || second == 0xD7 ||
                         second == 0xA2 ||
                         second == 0xA3 || second == 0xA4 || second == 0xA5 || second == 0xAB ||
                         second == 0xAC || second == 0xAD ||
@@ -1745,6 +1777,38 @@ final class X86_64Interpreter: GuestCPUBackend {
                     xmmRegisters[decoded.reg] = isAddition
                         ? destination.addPacked(source, elementWidth: elementWidth)
                         : destination.subtractPacked(source, elementWidth: elementWidth)
+                } else if operandSizeOverride && !repeatPrefix && !repnePrefix && second == 0x73 {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex),
+                          let amount = fetchByte() else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard decoded.reg == 3 || decoded.reg == 7,
+                          case let .register(destinationIndex) = decoded.operand else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    let destination = xmmRegisters[destinationIndex]
+                    xmmRegisters[destinationIndex] = decoded.reg == 7
+                        ? destination.shiftBytesLeft(amount)
+                        : destination.shiftBytesRight(amount)
+                } else if operandSizeOverride && !repeatPrefix && !repnePrefix && second == 0xD7 {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard case let .register(sourceIndex) = decoded.operand else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    let source = xmmRegisters[sourceIndex]
+                    var mask: UInt32 = 0
+                    for byte in 0..<16 {
+                        let word = byte < 8 ? source.low : source.high
+                        let value = UInt8(truncatingIfNeeded: word >> ((byte % 8) * 8))
+                        if (value & 0x80) != 0 {
+                            mask |= UInt32(1) << byte
+                        }
+                    }
+                    registers[decoded.reg] = UInt64(mask)
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
                     ((second >= 0x64 && second <= 0x66) || (second >= 0x74 && second <= 0x76)) {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
