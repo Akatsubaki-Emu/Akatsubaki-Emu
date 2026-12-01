@@ -18,7 +18,7 @@
 ### Runtime and platform boundary
 
 - Kenran Butō has a bounded x86-64 interpreter, a bounded x86-64-to-ARM64 AOT subset, translation cache, fallback and static ELF launch path. Unsupported AOT instructions side-exit to the interpreter. This is not a production-complete x86-64 backend.
-- The Linux guest loader accepts ET_EXEC and self-contained static ET_DYN images with limited relative relocations. It does not implement `PT_INTERP`, `DT_NEEDED`, a general dynamic linker, shared libraries or `PT_TLS`.
+- The Linux guest loader accepts ET_EXEC and self-contained static ET_DYN images with limited relative relocations. It does not implement `PT_INTERP`, `DT_NEEDED`, a general dynamic linker or shared libraries. The loader does initialize one static main-executable `PT_TLS` module with a bounded x86-64 TCB/DTV; dynamic TLS modules and DTV growth remain unsupported.
 - The syscall/filesystem implementation is a diagnostic subset. General signal delivery, clone/thread scheduling, TLS, futexes, robust mutexes, sockets/networking and broad Linux ABI coverage remain absent.
 - FEXCore's seven iOS ARM64 static archives were built previously, but FEXCore is **not linked or operational** as an app backend. Its 16-KiB host-page/4-KiB guest-page adapter, allocator integration, syscall/signal/thread/TLS/futex bridge and dynamic loader are still required. Box64 remains an audited candidate, not an integrated fallback. Do not mark either backend available based on archive presence.
 - Windows PE inspection is not Windows execution. A usable Windows path still needs a PE/DLL loader, Win32/NT services, Wine/Proton and graphics translation. Wine/Proton and production 3D translation are not integrated.
@@ -215,7 +215,7 @@ These items remain outside the first QEMU TCI Linux-boot milestone and should be
 | Area | Requested capability | Current boundary / missing work |
 |---|---|---|
 | Windows | Windows 10 guest, EXE installation and execution | PE metadata inspection is not a Windows kernel, Win32 API, dynamic translator, Wine, or Proton runtime |
-| Linux | General Linux applications and dynamic ELF files | Dynamic loader, shared libraries, broader syscall/ABI coverage, and full-system boot are missing |
+| Linux | General Linux applications and dynamic ELF files | Dynamic loader, shared libraries, dynamic TLS module loading, broader syscall/ABI coverage, and full-system boot are missing; static main-executable PT_TLS initialization is supported |
 | Steam | In-app Steam Store and library/game launch integration | The tvOS Store action is an explanatory prototype; a functional Steam client/session is not integrated |
 | Storage | Persistent VM disks, save slots, external drives and USB | Needs a real block-device layer, image management, snapshots, and device passthrough |
 | Graphics | Guest framebuffer, Metal rendering, 3D translation | Current display experiments are not a complete guest graphics backend |
