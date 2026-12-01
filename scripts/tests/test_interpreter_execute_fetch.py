@@ -95,7 +95,7 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
         self.assertIn("operands still require the architectural read-modify-write access.", SOURCE)
         self.assertIn("writeByteOperand(UInt8(truncatingIfNeeded: result.value)", SOURCE)
         self.assertIn("writeWordOperand(UInt16(truncatingIfNeeded: result.value)", SOURCE)
-        self.assertIn("writeOperand(result.value, decoded.operand, width64: width64)", SOURCE)
+        self.assertIn("writeOperand(result.value, to: decoded.operand, width64: width64)", SOURCE)
 
 
 
