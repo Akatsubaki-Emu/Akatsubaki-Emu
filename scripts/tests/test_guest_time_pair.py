@@ -14,6 +14,8 @@ class GuestTimePairWriteTests(unittest.TestCase):
         self.assertIn("memory.writeUInt64Pair(seconds, nanoseconds, offset: address)", timespec)
         self.assertIn("memory.writeUInt64Pair(seconds, microseconds, offset: address)", timeval)
         self.assertNotIn("memory.writeUInt64(seconds", timespec + timeval)
+        self.assertIn("memory.writeUInt64(0, offset: timezone)", timeval)
+        self.assertNotIn("memory.zero(offset: timezone", timeval)
 
 
 if __name__ == "__main__":
