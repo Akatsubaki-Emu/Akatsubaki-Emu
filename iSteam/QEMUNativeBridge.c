@@ -121,7 +121,7 @@ static void write_qemu_runtime_mode_error(bool requires_jit,
                  "QEMU runtime mode mismatch: JIT runtime must export isteam_qemu_set_jit_callbacks and must not export isteam_qemu_tci_backend_marker");
     } else {
         snprintf(error_buffer, (size_t)error_capacity,
-                 "QEMU runtime mode mismatch: TCI runtime must export isteam_qemu_tci_backend_marker=\\"standard-tci\\" and must not export isteam_qemu_set_jit_callbacks");
+                 "QEMU runtime mode mismatch: TCI runtime must export isteam_qemu_tci_backend_marker=\"standard-tci\" and must not export isteam_qemu_set_jit_callbacks");
     }
 }
 
