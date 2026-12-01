@@ -1212,6 +1212,54 @@ struct InterpreterTests {
         precondition(mul8AccumulatorWidth.registerValue(0)! & 0xFFFF == 0x0006)
         precondition(mul8AccumulatorWidth.conditionFlags & X86_64ALU.carry == 0 && mul8AccumulatorWidth.conditionFlags & X86_64ALU.overflow == 0)
 
+        // Operand-size override is ignored for byte-width ALU, shift and group operations.
+        let bytePrefixCoreMemory = GuestMemory(size: 64)
+        precondition(bytePrefixCoreMemory.write(Data([
+            0xB8, 0x80, 0x00, 0x02, 0x00,
+            0xB3, 0x02,
+            0x66, 0xC0, 0xE0, 0x01,
+            0x66, 0x10, 0xD8,
+            0x66, 0xF6, 0xE3,
+            0x66, 0xFE, 0xC0,
+            0x0F, 0x0B
+        ]), offset: 0))
+        let bytePrefixCore = X86_64Interpreter(memory: bytePrefixCoreMemory)
+        try bytePrefixCore.reset(entryPoint: 0)
+        let bytePrefixCoreExit = try bytePrefixCore.run(maxInstructions: 6)
+        precondition(bytePrefixCoreExit == .unsupportedInstruction(address: 20))
+        precondition(bytePrefixCore.registerValue(0)! & 0xFFFF_FFFF == 0x0002_0007)
+        precondition(bytePrefixCore.conditionFlags & X86_64ALU.carry == 0)
+        precondition(bytePrefixCore.conditionFlags & X86_64ALU.overflow == 0)
+
+        let bytePrefixImmediateAddMemory = GuestMemory(size: 64)
+        precondition(bytePrefixImmediateAddMemory.write(Data([
+            0xB8, 0xFF, 0x00, 0x02, 0x00,
+            0x66, 0x80, 0xC0, 0x01,
+            0x0F, 0x0B
+        ]), offset: 0))
+        let bytePrefixImmediateAdd = X86_64Interpreter(memory: bytePrefixImmediateAddMemory)
+        try bytePrefixImmediateAdd.reset(entryPoint: 0)
+        let bytePrefixImmediateAddExit = try bytePrefixImmediateAdd.run(maxInstructions: 3)
+        precondition(bytePrefixImmediateAddExit == .unsupportedInstruction(address: 9))
+        precondition(bytePrefixImmediateAdd.registerValue(0)! & 0xFFFF_FFFF == 0x0002_0000)
+        precondition(bytePrefixImmediateAdd.conditionFlags & X86_64ALU.carry != 0)
+        precondition(bytePrefixImmediateAdd.conditionFlags & X86_64ALU.zero != 0)
+
+        let bytePrefixShiftCLMemory = GuestMemory(size: 64)
+        precondition(bytePrefixShiftCLMemory.write(Data([
+            0xB8, 0x80, 0x00, 0x02, 0x00,
+            0xB1, 0x01,
+            0x66, 0xD2, 0xE0,
+            0x0F, 0x0B
+        ]), offset: 0))
+        let bytePrefixShiftCL = X86_64Interpreter(memory: bytePrefixShiftCLMemory)
+        try bytePrefixShiftCL.reset(entryPoint: 0)
+        let bytePrefixShiftCLExit = try bytePrefixShiftCL.run(maxInstructions: 4)
+        precondition(bytePrefixShiftCLExit == .unsupportedInstruction(address: 10))
+        precondition(bytePrefixShiftCL.registerValue(0)! & 0xFFFF_FFFF == 0x0002_0000)
+        precondition(bytePrefixShiftCL.conditionFlags & X86_64ALU.carry != 0)
+        precondition(bytePrefixShiftCL.conditionFlags & X86_64ALU.overflow != 0)
+
         // MUL r/m16 reads AX only; upper EAX bits must not enter DX:AX.
         let mul16AccumulatorWidthMemory = GuestMemory(size: 32)
         precondition(mul16AccumulatorWidthMemory.write(Data([0xB8, 0x03, 0x00, 0x01, 0x00, 0x66, 0xBB, 0x02, 0x00, 0x66, 0xF7, 0xE3, 0x0F, 0x0B]), offset: 0))
