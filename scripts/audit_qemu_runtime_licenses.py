@@ -684,6 +684,134 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
     return results
 
 
+
+def map_qemu_link_objects_to_sources(
+    root: Path,
+    link_maps: dict[str, dict[str, Any]],
+    compiled_sources: list[dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """Reconcile linker-map object entries with verified compile/source records.
+
+    Apple link maps identify archive members as archive.a(member.o). Meson
+    and Xcode compile records identify the corresponding object output. Exact
+    paths are preferred; archive members use a mode-filtered unique basename
+    match. Ambiguous and missing matches remain explicit and fail closed.
+    """
+    root = root.resolve()
+    by_path: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    by_basename: dict[str, list[dict[str, Any]]] = defaultdict(list)
+
+    def normalized_path(value: str) -> str:
+        candidate = Path(value)
+        if not candidate.is_absolute():
+            candidate = root / candidate
+        return os.path.normcase(os.path.normpath(str(candidate.resolve(strict=False))))
+
+    for record in compiled_sources:
+        object_value = record.get("object_path")
+        if not isinstance(object_value, str) or not object_value:
+            continue
+        if not record.get("object_exists") or not record.get("source_exists"):
+            continue
+        by_path[normalized_path(object_value)].append(record)
+        by_basename[Path(object_value).name].append(record)
+
+    result: dict[str, dict[str, Any]] = {}
+    for mode, link_map in sorted(link_maps.items()):
+        objects: list[dict[str, Any]] = []
+        for linked_path in link_map.get("object_paths", []):
+            if not isinstance(linked_path, str) or not linked_path.strip():
+                continue
+            linked_path = linked_path.strip()
+            archive_match = re.fullmatch(r"(.+?)\(([^()]+)\)", linked_path)
+            archive_path = archive_match.group(1) if archive_match else None
+            member_path = archive_match.group(2) if archive_match else None
+            exact_candidates = [] if archive_match else by_path.get(normalized_path(linked_path), [])
+            candidates = exact_candidates
+            match_method = "exact_path" if exact_candidates else None
+            if not candidates and archive_match:
+                basename = Path(member_path).name
+                candidates = by_basename.get(basename, [])
+                match_method = "unique_object_basename" if candidates else None
+            if candidates:
+                candidates = [
+                    record for record in candidates
+                    if not (
+                        (record.get("qemu_build_mode") or record.get("xcode_build_mode"))
+                        and (record.get("qemu_build_mode") or record.get("xcode_build_mode")) != mode
+                    )
+                ]
+
+            unique_candidates: dict[tuple[str, str, str], dict[str, Any]] = {}
+            for record in candidates:
+                identity = (
+                    str(record.get("source_path") or ""),
+                    str(record.get("object_path") or ""),
+                    str(record.get("compile_database") or ""),
+                )
+                unique_candidates[identity] = record
+            candidates = list(unique_candidates.values())
+
+            if len(candidates) == 1:
+                source = candidates[0]
+                status = "mapped" if source.get("effective_license") else "mapped_license_unresolved"
+                objects.append({
+                    "linked_object": linked_path,
+                    "archive_path": archive_path,
+                    "archive_member": member_path,
+                    "status": status,
+                    "match_method": match_method,
+                    "source_path": source.get("source_path"),
+                    "source_sha256": source.get("source_sha256"),
+                    "source_spdx": source.get("source_spdx"),
+                    "effective_license": source.get("effective_license"),
+                    "license_basis": source.get("license_basis"),
+                    "object_path": source.get("object_path"),
+                    "object_sha256": source.get("object_sha256"),
+                })
+            elif candidates:
+                objects.append({
+                    "linked_object": linked_path,
+                    "archive_path": archive_path,
+                    "archive_member": member_path,
+                    "status": "ambiguous",
+                    "match_method": None,
+                    "candidate_source_paths": sorted({
+                        str(record.get("source_path") or "") for record in candidates
+                    }),
+                })
+            else:
+                objects.append({
+                    "linked_object": linked_path,
+                    "archive_path": archive_path,
+                    "archive_member": member_path,
+                    "status": "unmapped",
+                    "match_method": None,
+                    "candidate_source_paths": [],
+                })
+
+        mapped_count = sum(item["status"] in ("mapped", "mapped_license_unresolved") for item in objects)
+        ambiguous_count = sum(item["status"] == "ambiguous" for item in objects)
+        unmapped_count = sum(item["status"] == "unmapped" for item in objects)
+        license_unmapped_count = sum(item["status"] == "mapped_license_unresolved" for item in objects)
+        complete = bool(objects) and all(
+            item["status"] == "mapped"
+            and item.get("source_sha256")
+            and item.get("object_sha256")
+            for item in objects
+        )
+        result[mode] = {
+            "object_count": len(objects),
+            "mapped_count": mapped_count,
+            "ambiguous_count": ambiguous_count,
+            "unmapped_count": unmapped_count,
+            "license_unmapped_count": license_unmapped_count,
+            "complete": complete,
+            "objects": objects,
+        }
+    return result
+
+
 def package_file_inventory(package_root: Path) -> list[dict[str, Any]]:
     """Hash every packaged file without following symlinks outside the package.
 
@@ -816,6 +944,24 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         and item["object_table_found"] and item["object_count"] > 0
         for item in qemu_link_maps.values()
     )
+    qemu_link_map_source_mapping = map_qemu_link_objects_to_sources(
+        utm_root, qemu_link_maps, compiled_sources
+    )
+    qemu_link_map_source_inventory_complete = (
+        qemu_link_map_inventory_complete
+        and bool(qemu_link_map_source_mapping)
+        and all(item["complete"] for item in qemu_link_map_source_mapping.values())
+    )
+    qemu_link_map_source_summary = {
+        mode: {
+            key: item[key]
+            for key in (
+                "object_count", "mapped_count", "ambiguous_count",
+                "unmapped_count", "license_unmapped_count", "complete"
+            )
+        }
+        for mode, item in qemu_link_map_source_mapping.items()
+    }
     qemu_link_map_object_counts = {
         mode: item["object_count"] for mode, item in qemu_link_maps.items()
     }
@@ -867,6 +1013,9 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "qemu_meson_inventory_complete": qemu_meson_inventory_complete,
         "qemu_link_map_inventory": qemu_link_maps,
         "qemu_link_map_inventory_complete": qemu_link_map_inventory_complete,
+        "qemu_link_map_source_mapping": qemu_link_map_source_mapping,
+        "qemu_link_map_source_inventory_complete": qemu_link_map_source_inventory_complete,
+        "qemu_link_map_source_summary": qemu_link_map_source_summary,
         "qemu_link_map_object_counts": qemu_link_map_object_counts,
         "qemu_link_map_objects": qemu_link_map_objects,
         "qemu_meson_compiled_source_count": len(qemu_meson_compiled_objects),
@@ -917,6 +1066,9 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     (output_dir / "qemu-link-map-object-inventory.json").write_text(
         json.dumps(qemu_link_map_objects, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
+    (output_dir / "qemu-link-map-source-inventory.json").write_text(
+        json.dumps(qemu_link_map_source_mapping, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     (output_dir / "xcode-derived-data-paths.txt").write_text(
         "\n".join(xcode_derived_data_paths) + ("\n" if xcode_derived_data_paths else ""),
         encoding="utf-8",
@@ -947,6 +1099,8 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         f"- QEMU source URL: {qemu_url}",
         f"- JIT/TCI QEMU Meson link maps present with verified SHA-256 and source paths: {qemu_link_map_inventory_complete}",
         f"- JIT/TCI linked object-table entry counts: {qemu_link_map_object_counts}",
+        f"- JIT/TCI linked objects reconciled to one hashed source and license record: {qemu_link_map_source_inventory_complete}",
+        f"- Link-map source reconciliation counts by mode: {qemu_link_map_source_summary}",
         f"- License/copyright files found: {len(license_files)}",
         f"- Distinct SPDX expressions found in scanned source headers: {len(spdx_counts)}",
         f"- QEMU source roots discovered: {len(qemu_source_roots)}",
@@ -1075,7 +1229,8 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "- dependency-report.txt records Mach-O linked libraries and LC_RPATH entries for the packaged runtime and framework tree.",
         "- qemu-source-root-inventory.json records QEMU LICENSE defaults and contribution-policy paths as written in each discovered source tree; it is not a legal conclusion.",
         "- compiled-source-object-inventory.json maps Meson compile database source entries to object paths and hashes. It is not the final linked-object closure and does not cover all Autotools/CMake builds.",
-        "- QEMU/JIT/qemu-link.map and QEMU/TCI/qemu-link.map preserve the actual Meson linker maps with verified SHA-256 and source-path manifests. Their Apple ld Object files tables are parsed into qemu-link-map-object-inventory.json, but raw linked paths are not yet reconciled to the source/license inventory; qualified review remains required.",
+        "- QEMU/JIT/qemu-link.map and QEMU/TCI/qemu-link.map preserve the actual Meson linker maps with verified SHA-256 and source-path manifests. qemu-link-map-source-inventory.json reconciles linked objects to exact compile outputs or unique mode-filtered archive-member basenames where possible; ambiguous and unmapped entries remain explicit and keep this inventory incomplete.",
+        "- Link-map reconciliation is an engineering cross-reference, not proof of the complete dependency closure or a legal conclusion. Autotools/CMake and prebuilt dependency objects still require independent source/build provenance and qualified review.",
         "- runtime-file-inventory.txt, BUILD-INFO.txt, QEMU-SOURCE-URL.txt and UTM-SOURCE-REVISION.txt preserve build provenance.",
         "- license-files.txt inventories license/copyright files under the pinned UTM checkout and downloaded dependency source trees.",
         "- spdx-summary.txt counts SPDX identifiers found in the first 80 lines of scanned source files. Missing SPDX headers are not evidence of public-domain or permissive licensing.",
