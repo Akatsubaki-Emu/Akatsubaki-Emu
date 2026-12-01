@@ -346,6 +346,31 @@ final class TestAOTExecutor: KenranButoAOTExecuting {
     func invalidateAll() { invalidationCalls += 1 }
 }
 
+final class PartiallyExecutingInvalidAOTExecutor: KenranButoAOTExecuting {
+    let isAvailable = true
+    private(set) var executeCalls = 0
+
+    func refreshAvailability() -> Bool { true }
+
+    func execute(guestCode: Data, registers: inout [UInt64], rip: UInt64,
+                 rflags: UInt64, fsBase: UInt64, gsBase: UInt64,
+                 memory: GuestMemory, maximumInstructions: Int) -> KenranButoAOTExecutionResult? {
+        executeCalls += 1
+        // Model a native block that committed a guest-memory callback before
+        // discovering an invalid post-invocation ABI/result state.
+        precondition(memory.write(Data([0xA5]), offset: 128))
+        return KenranButoAOTExecutionResult(
+            guestBytesConsumed: 0,
+            instructionCount: 0,
+            exitReason: .invalidState,
+            exitRip: rip,
+            exitAddress: 0
+        )
+    }
+
+    func invalidateAll() {}
+}
+
 final class EmulationLog {
     static let shared = EmulationLog()
     private(set) var messages: [String] = []
@@ -377,6 +402,32 @@ struct InterpreterTests {
         precondition(unavailableAOT.refreshCalls == 1)
         precondition(unavailableAOT.invalidationCalls == invalidationsBeforeRun + 1)
         precondition(noJITMemory.readPrefixCalls == 2)
+
+        // Once an AOT invocation reports an invalid post-execution state,
+        // do not retry the same guest instruction in the interpreter: guest
+        // memory callbacks may already have committed side effects.
+        let partialExecutionMemory = GuestMemory(size: 256)
+        precondition(partialExecutionMemory.write(
+            Data([0xB8, 0x2A, 0x00, 0x00, 0x00, 0xF4]), offset: 0
+        ))
+        let partialExecutionAOT = PartiallyExecutingInvalidAOTExecutor()
+        let partialExecutionInterpreter = X86_64Interpreter(
+            memory: partialExecutionMemory,
+            aotExecutor: partialExecutionAOT
+        )
+        try partialExecutionInterpreter.reset(entryPoint: 0)
+        let partialExecutionExit = try partialExecutionInterpreter.run(maxInstructions: 8)
+        precondition(
+            partialExecutionExit == .backendUnavailable("Kenran Butō AOT guest-state ABI validation failed."),
+            "Invalid post-invocation AOT state must fail closed instead of falling back"
+        )
+        precondition(partialExecutionAOT.executeCalls == 1)
+        precondition(partialExecutionMemory.readByte(offset: 128) == 0xA5,
+                     "The simulated native side effect was not retained")
+        precondition(partialExecutionInterpreter.registerValue(0) == 0,
+                     "The interpreter re-executed a partially completed AOT instruction")
+        precondition(partialExecutionInterpreter.instructionCount == 0,
+                     "A rejected AOT result must not count as a completed guest instruction")
 
         // Unsupported starts are rejected before asking the AOT executor to compile.
         let unsupportedStartMemory = GuestMemory(size: 64)
