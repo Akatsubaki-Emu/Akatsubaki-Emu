@@ -547,6 +547,7 @@ struct StaticELFExecutionTests {
                                   overflowAddend: Bool = false,
                                   outOfOrderTarget: Bool = false,
                                   duplicateTarget: Bool = false,
+                                  directInsideBitmapWindow: Bool = false,
                                   relaOverlap: Bool = false) -> Data {
         var bytes = [UInt8](makePIE().prefix(4096))
         var dynamicEntries: [(UInt64, UInt64)] = [
@@ -583,6 +584,10 @@ struct StaticELFExecutionTests {
         } else if duplicateTarget {
             // The final direct target repeats the last bitmap target.
             relrEntries = [0x600, 0b1011, 0x618]
+        } else if directInsideBitmapWindow {
+            // 0x620 follows the last set bit at 0x618 but is still inside the
+            // bitmap's reserved 0x608..<0x800 cursor window.
+            relrEntries = [0x600, 0b1011, 0x620]
         } else {
             // Direct target 0x600; bitmap targets 0x608 and 0x618;
             // the next direct entry exercises bitmap cursor advancement.
@@ -945,6 +950,8 @@ struct StaticELFExecutionTests {
                      "RELR must reject out-of-order decoded relocation targets")
         precondition(rejectsPIE(makePIEWithRELR(duplicateTarget: true)),
                      "RELR must reject duplicate decoded relocation targets")
+        precondition(rejectsPIE(makePIEWithRELR(directInsideBitmapWindow: true)),
+                     "RELR must reject a direct entry inside the preceding bitmap window")
         precondition(rejectsPIE(makePIEWithRELR(relaOverlap: true)),
                      "RELA must reject a target already relocated by RELR")
 
