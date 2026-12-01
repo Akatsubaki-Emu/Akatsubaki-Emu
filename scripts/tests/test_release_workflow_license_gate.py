@@ -89,6 +89,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("gpl2-distribution-policy.json", package)
         self.assertIn("qemu-10.0.12-utm-patched-source.tar.gz", package)
         self.assertIn("UIActivityViewController", legal_view)
+        self.assertIn("qemu-10.0.12-utm-patched-source.tar.gz", legal_view)
         self.assertIn("LicenseRef-AllRightsReserved.txt", legal_view)
         self.assertEqual(
             workflow.count('bash scripts/verify-ipa-legal-notices.sh "$APP"'),

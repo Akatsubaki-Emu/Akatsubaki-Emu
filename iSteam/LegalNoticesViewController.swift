@@ -42,6 +42,20 @@ final class LegalNoticesViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         let document = documents[indexPath.row]
+#if os(iOS) || os(visionOS)
+        if document.path.hasSuffix(".tar.gz") {
+            let activity = UIActivityViewController(
+                activityItems: [document.url],
+                applicationActivities: nil
+            )
+            if let popover = activity.popoverPresentationController {
+                popover.sourceView = tableView
+                popover.sourceRect = tableView.rectForRow(at: indexPath)
+            }
+            present(activity, animated: true)
+            return
+        }
+#endif
         do {
             let contents = try String(contentsOf: document.url, encoding: .utf8)
             navigationController?.pushViewController(
@@ -103,6 +117,13 @@ final class LegalNoticesViewController: UITableViewController {
             path: "QEMU/Legal/Source/SOURCE-MANIFEST.txt",
             root: bundle
         )
+#if os(iOS) || os(visionOS)
+        appendDocument(
+            "Share exact patched QEMU source archive",
+            path: "QEMU/Legal/Source/qemu-10.0.12-utm-patched-source.tar.gz",
+            root: bundle
+        )
+#endif
         appendDocument("Third-party notices", path: "Legal/THIRD_PARTY_NOTICES.md", root: bundle)
 
         let qemuLegal = bundle.appendingPathComponent("QEMU", isDirectory: true)
