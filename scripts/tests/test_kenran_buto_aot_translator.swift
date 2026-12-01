@@ -192,6 +192,47 @@ struct KenranButoAOTTranslatorTests {
         precondition(movC6OverMaximumLength.stopReason == .unsupportedInstruction)
         precondition(movC6OverMaximumLength.guestBytesConsumed == 0)
 
+        // F6/F7 /2 NOT preserves x86 flags and the unmodified destination bits.
+        let notAL = translator.translate(Data([0xF6, 0xD0]))
+        precondition(notAL.isComplete && notAL.instructionCount == 1)
+        precondition(word(notAL.machineCode, 0) == 0xD3401C10) // UBFM X16, X0, #0, #7
+        precondition(word(notAL.machineCode, 1) == 0x2A3003F0) // MVN W16, W16
+        precondition(word(notAL.machineCode, 2) == 0xB3401E00) // BFI X0, X16, #0, #8
+
+        let notAH = translator.translate(Data([0xF6, 0xD4]))
+        precondition(notAH.isComplete && notAH.guestBytesConsumed == 2)
+        precondition(word(notAH.machineCode, 0) == 0xD3483C10) // UBFM X16, X0, #8, #15
+        precondition(word(notAH.machineCode, 1) == 0x2A3003F0)
+        precondition(word(notAH.machineCode, 2) == 0xB3781E00) // BFI X0, X16, #8, #8
+
+        let notSPL = translator.translate(Data([0x40, 0xF6, 0xD4]))
+        precondition(notSPL.isComplete && notSPL.guestBytesConsumed == 3)
+        precondition(word(notSPL.machineCode, 0) == 0xD3401C90) // UBFM X16, X4, #0, #7
+        precondition(word(notSPL.machineCode, 2) == 0xB3401E04)
+
+        let notEAX = translator.translate(Data([0xF7, 0xD0]))
+        precondition(notEAX.isComplete && word(notEAX.machineCode, 0) == 0x2A2003E0) // MVN W0, W0
+        let notR9 = translator.translate(Data([0x49, 0xF7, 0xD1]))
+        precondition(notR9.isComplete && word(notR9.machineCode, 0) == 0xAA2903E9) // MVN X9, X9
+        let notAX = translator.translate(Data([0x66, 0xF7, 0xD0]))
+        precondition(notAX.isComplete && notAX.guestBytesConsumed == 3)
+        precondition(word(notAX.machineCode, 0) == 0xD3403C10) // UBFM X16, X0, #0, #15
+        precondition(word(notAX.machineCode, 1) == 0x2A3003F0)
+        precondition(word(notAX.machineCode, 2) == 0xB3403E00) // BFI X0, X16, #0, #16
+
+        let notMemory = translator.translate(Data([0xF7, 0x10]))
+        precondition(notMemory.stopReason == .unsupportedInstruction)
+        precondition(notMemory.guestBytesConsumed == 0 && notMemory.fallbackOpcode == 0xF7)
+        let notOtherExtension = translator.translate(Data([0xF7, 0xD8]))
+        precondition(notOtherExtension.stopReason == .unsupportedInstruction)
+        precondition(notOtherExtension.guestBytesConsumed == 0)
+        let notREXR = translator.translate(Data([0x44, 0xF7, 0xD0]))
+        precondition(notREXR.stopReason == .unsupportedInstruction)
+        precondition(notREXR.guestBytesConsumed == 0 && notREXR.fallbackOpcode == 0x44)
+        let notTruncated = translator.translate(Data([0xF6]))
+        precondition(notTruncated.stopReason == .truncatedInstruction)
+        precondition(notTruncated.guestBytesConsumed == 0)
+
         // C7 /0 register-only immediates preserve x86 MOV width semantics.
         let movImmediate32 = translator.translate(Data([0xC7, 0xC0, 0x78, 0x56, 0x34, 0x12]))
         precondition(movImmediate32.isComplete && movImmediate32.guestBytesConsumed == 6)
@@ -585,7 +626,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "16")
+        precondition(X86_64AOTTranslator.translatorVersion == "17")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,
