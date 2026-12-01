@@ -79,6 +79,12 @@ final class GuestMemory {
         return true
     }
 
+    func readUInt64(offset: UInt64) -> UInt64? {
+        guard offset <= size, 8 <= size - offset else { return nil }
+        var value: UInt64 = 0
+        for shift in 0..<8 { value |= UInt64(bytes[Int(offset) + shift]) << (shift * 8) }
+        return value
+    }
     func readByte(offset: UInt64) -> UInt8? {
         guard offset < size else { return nil }
         return bytes[Int(offset)]
@@ -163,6 +169,32 @@ struct ELFProgramHeaderTests {
         for index in 0..<16 { bytes[0x300 + index] = UInt8(index + 1) }
         return Data(bytes)
     }
+    static func makePIEWithRELR(bitmapWithoutBase: Bool = false) -> Data {
+        var bytes = [UInt8](makeELF(phdrFileSize: 168, phdrMemorySize: 168))
+        put16(3, 16, &bytes) // ET_DYN
+        put64(0x200, 24, &bytes)
+        put64(0, 64 + 16, &bytes) // PT_LOAD virtual address
+        put64(0x40, 64 + 56 + 16, &bytes) // PT_PHDR virtual address
+        put16(3, 56, &bytes)
+        let dynamic = 64 + 112
+        put32(2, dynamic, &bytes) // PT_DYNAMIC
+        put32(6, dynamic + 4, &bytes)
+        put64(0x300, dynamic + 8, &bytes)
+        put64(0x300, dynamic + 16, &bytes)
+        put64(0, dynamic + 24, &bytes)
+        put64(64, dynamic + 32, &bytes)
+        put64(64, dynamic + 40, &bytes)
+        put64(8, dynamic + 48, &bytes)
+        put64(36, 0x300, &bytes); put64(0x380, 0x308, &bytes) // DT_RELR
+        put64(35, 0x310, &bytes); put64(16, 0x318, &bytes) // DT_RELRSZ
+        put64(37, 0x320, &bytes); put64(8, 0x328, &bytes) // DT_RELRENT
+        put64(0, 0x330, &bytes); put64(0, 0x338, &bytes) // DT_NULL
+        put64(bitmapWithoutBase ? 3 : 0x3A0, 0x380, &bytes)
+        put64(3, 0x388, &bytes) // bitmap relocates the next word
+        put64(0x1234, 0x3A0, &bytes)
+        put64(0x2345, 0x3A8, &bytes)
+        return Data(bytes)
+    }
     static func load(_ data: Data) throws -> (ELF64Loader.Image, GuestMemory) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".elf")
         try data.write(to: url)
@@ -172,6 +204,15 @@ struct ELFProgramHeaderTests {
         return (image, memory)
     }
     static func main() throws {
+        // DT_RELR direct entries and bitmap entries both add the PIE load bias.
+        let (relrImage, relrMemory) = try load(makePIEWithRELR())
+        precondition(relrImage.entryPoint == 0x400200)
+        precondition(relrMemory.readUInt64(offset: 0x4003A0) == 0x401234)
+        precondition(relrMemory.readUInt64(offset: 0x4003A8) == 0x402345)
+        do {
+            _ = try load(makePIEWithRELR(bitmapWithoutBase: true))
+            preconditionFailure("A DT_RELR bitmap without a preceding direct base was accepted")
+        } catch ELF64Loader.LoadError.unsupportedDynamicImage {}
         let (valid, validMemory) = try load(makeELF())
         precondition(valid.programHeaderAddress == 0x400040)
         precondition(valid.entryPoint == 0x400200)
