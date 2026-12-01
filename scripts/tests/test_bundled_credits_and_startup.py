@@ -36,6 +36,9 @@ class BundledCreditsAndStartupTests(unittest.TestCase):
         self.assertIn("StikDebug", notices)
         self.assertIn("GPL-3.0-only", notices)
         self.assertIn("DroidDeck", notices)
+        self.assertIn("GPLv2 Section 3", notices)
+        self.assertIn("qemu-10.0.12-utm-patched-source.tar.gz", notices)
+        self.assertIn("github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases", notices)
 
     def test_startup_presentation_is_test_bypassable(self):
         presenter = (ROOT / "iSteam/StartupCreditsPresenter.swift").read_text(encoding="utf-8")
