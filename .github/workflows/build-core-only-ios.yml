@@ -40,6 +40,12 @@ on:
       - 'scripts/tests/test_hybrid_stdin_smoke_elf.py'
       - 'scripts/validate-core-only-ipa.sh'
       - 'scripts/check-build-freshness.sh'
+      - '.reuse/dep5'
+      - 'LICENSE'
+      - 'LICENSES/**'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'scripts/package-license-notices.sh'
+      - 'scripts/verify-ipa-legal-notices.sh'
 
 permissions:
   contents: write
@@ -321,6 +327,8 @@ jobs:
           APP_PATH="$(find "$DERIVED/Build/Products" -maxdepth 3 -type d -path '*/Release-iphoneos/*.app' -print -quit)"
           test -n "$APP_PATH" && test -d "$APP_PATH"
           echo "APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
+          bash scripts/package-license-notices.sh "$APP_PATH"
+          bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"
 
       - name: Package unsigned QEMU-free IPA
         shell: bash
