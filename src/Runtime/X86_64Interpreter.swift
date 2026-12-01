@@ -836,24 +836,89 @@ final class X86_64Interpreter: GuestCPUBackend {
                 }
                 registers[4] &+= 8
                 rip = target
-            case 0xC1, 0xD1, 0xD3: // SHL, SHR and SAR
-                guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: opcode == 0xC1 ? 1 : 0) else {
+            case 0xC0, 0xD0, 0xD2: // Group 2 byte forms
+                guard let modrm = fetchByte(),
+                      let decoded = decodeRM(
+                        modrm, rex: rex,
+                        trailingImmediateBytes: opcode == 0xC0 ? 1 : 0
+                      ) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
                 let group = (modrm >> 3) & 7
-                let kind: X86_64ALU.ShiftKind
-                switch group {
-                case 4: kind = .left
-                case 5: kind = .logicalRight
-                case 7: kind = .arithmeticRight
+                guard group != 6 else {
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
+                }
+                let count: UInt8
+                switch opcode {
+                case 0xC0:
+                    guard let immediate = fetchByte() else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    count = immediate
+                case 0xD0:
+                    count = 1
                 default:
+                    count = UInt8(truncatingIfNeeded: registers[1])
+                }
+                let maskedCount = count & 0x1F
+                let effectiveCount: UInt8
+                switch group {
+                case 0, 1: effectiveCount = maskedCount % 8
+                case 2, 3: effectiveCount = maskedCount % 9
+                default: effectiveCount = maskedCount
+                }
+                if effectiveCount == 0 { break }
+
+                guard let source = readByteOperand(decoded.operand, modrm: modrm, rex: rex) else {
+                    return .memoryFault(address: operandAddress(decoded.operand))
+                }
+                let result: X86_64ALU.Result
+                switch group {
+                case 0:
+                    result = X86_64ALU.rotate8(source, count: count, kind: .left, flags: flags)
+                case 1:
+                    result = X86_64ALU.rotate8(source, count: count, kind: .right, flags: flags)
+                case 2:
+                    result = X86_64ALU.rotateThroughCarry8(source, count: count, kind: .left, flags: flags)
+                case 3:
+                    result = X86_64ALU.rotateThroughCarry8(source, count: count, kind: .right, flags: flags)
+                case 4:
+                    result = X86_64ALU.shift8(source, count: count, kind: .left, flags: flags)
+                case 5:
+                    result = X86_64ALU.shift8(source, count: count, kind: .logicalRight, flags: flags)
+                case 7:
+                    result = X86_64ALU.shift8(source, count: count, kind: .arithmeticRight, flags: flags)
+                default:
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
+                }
+                flags = result.flags
+                guard writeByteOperand(
+                    UInt8(truncatingIfNeeded: result.value), to: decoded.operand,
+                    modrm: modrm, rex: rex
+                ) else {
+                    return .memoryFault(address: operandAddress(decoded.operand))
+                }
+            case 0xC1, 0xD1, 0xD3: // SHL, SHR and SAR
+                guard let modrm = fetchByte(),
+                      let decoded = decodeRM(
+                        modrm, rex: rex,
+                        trailingImmediateBytes: opcode == 0xC1 ? 1 : 0
+                      ) else {
+                    return instructionFetchFailure(at: instructionAddress)
+                }
+                let group = (modrm >> 3) & 7
+                guard group != 6 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
                 let count: UInt8
                 switch opcode {
                 case 0xC1:
-                    guard let immediate = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
+                    guard let immediate = fetchByte() else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
                     count = immediate
                 case 0xD1:
                     count = 1
@@ -862,18 +927,62 @@ final class X86_64Interpreter: GuestCPUBackend {
                 }
                 let width64 = rex & 0x08 != 0
                 let width16 = operandSizeOverride && !width64
-                let result: X86_64ALU.Result
+                let width = width64 ? 64 : (width16 ? 16 : 32)
+                let maskedCount = count & (width64 ? 0x3F : 0x1F)
+                let effectiveCount: UInt8
+                switch group {
+                case 0, 1: effectiveCount = maskedCount % UInt8(width)
+                case 2, 3: effectiveCount = maskedCount % UInt8(width + 1)
+                default: effectiveCount = maskedCount
+                }
+                if effectiveCount == 0 { break }
+
+                let source: UInt64
                 if width16 {
-                    guard let source = readWordOperand(decoded.operand) else {
+                    guard let word = readWordOperand(decoded.operand) else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
-                    result = X86_64ALU.shift16(source, count: count, kind: kind, flags: flags)
+                    source = UInt64(word)
                 } else {
-                    guard let source = readOperand(decoded.operand, width64: width64) else {
+                    guard let value = readOperand(decoded.operand, width64: width64) else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
-                    result = X86_64ALU.shift(source, count: count, kind: kind,
-                                             width64: width64, flags: flags)
+                    source = value
+                }
+
+                let result: X86_64ALU.Result
+                switch group {
+                case 0:
+                    result = width16
+                        ? X86_64ALU.rotate16(UInt16(truncatingIfNeeded: source), count: count, kind: .left, flags: flags)
+                        : X86_64ALU.rotate(source, count: count, kind: .left, width64: width64, flags: flags)
+                case 1:
+                    result = width16
+                        ? X86_64ALU.rotate16(UInt16(truncatingIfNeeded: source), count: count, kind: .right, flags: flags)
+                        : X86_64ALU.rotate(source, count: count, kind: .right, width64: width64, flags: flags)
+                case 2:
+                    result = width16
+                        ? X86_64ALU.rotateThroughCarry16(UInt16(truncatingIfNeeded: source), count: count, kind: .left, flags: flags)
+                        : X86_64ALU.rotateThroughCarry(source, count: count, kind: .left, width64: width64, flags: flags)
+                case 3:
+                    result = width16
+                        ? X86_64ALU.rotateThroughCarry16(UInt16(truncatingIfNeeded: source), count: count, kind: .right, flags: flags)
+                        : X86_64ALU.rotateThroughCarry(source, count: count, kind: .right, width64: width64, flags: flags)
+                case 4:
+                    result = width16
+                        ? X86_64ALU.shift16(UInt16(truncatingIfNeeded: source), count: count, kind: .left, flags: flags)
+                        : X86_64ALU.shift(source, count: count, kind: .left, width64: width64, flags: flags)
+                case 5:
+                    result = width16
+                        ? X86_64ALU.shift16(UInt16(truncatingIfNeeded: source), count: count, kind: .logicalRight, flags: flags)
+                        : X86_64ALU.shift(source, count: count, kind: .logicalRight, width64: width64, flags: flags)
+                case 7:
+                    result = width16
+                        ? X86_64ALU.shift16(UInt16(truncatingIfNeeded: source), count: count, kind: .arithmeticRight, flags: flags)
+                        : X86_64ALU.shift(source, count: count, kind: .arithmeticRight, width64: width64, flags: flags)
+                default:
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
                 }
                 flags = result.flags
                 let writeSucceeded = width16
