@@ -50,6 +50,14 @@ class QEMUNativeBridgeJITValidationTests(unittest.TestCase):
         self.assertIn("assert(!isteam_qemu_is_active());", harness)
         github_workflow = (root / ".github" / "workflows" / "validate-repository.yml").read_text(encoding="utf-8")
         self.assertIn('tci-reject-jit "$RUNNER_TEMP/libfakeqemu-jit.so"', github_workflow)
+        self.assertIn(
+            'scripts/tests/fake_qemu_runtime_tci.c -o "$RUNNER_TEMP/libfakeqemu-tci.so"',
+            github_workflow,
+        )
+        self.assertNotIn(
+            'scripts/tests/fake_qemu_runtime.c -o "$RUNNER_TEMP/libfakeqemu-tci.so"',
+            github_workflow,
+        )
         gitlab_ci = (root / ".gitlab-ci.yml").read_text(encoding="utf-8")
         self.assertIn("tci-reject-jit build/libfakeqemu-jit.so", gitlab_ci)
         tci_patcher = (root / "scripts" / "patch_qemu_tci_exports.py").read_text(encoding="utf-8")
