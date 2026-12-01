@@ -41,6 +41,18 @@ struct X86_64SIMD128: Equatable {
     func xor(_ other: X86_64SIMD128) -> X86_64SIMD128 {
         X86_64SIMD128(low: low ^ other.low, high: high ^ other.high)
     }
+
+    func and(_ other: X86_64SIMD128) -> X86_64SIMD128 {
+        X86_64SIMD128(low: low & other.low, high: high & other.high)
+    }
+
+    func andNot(_ other: X86_64SIMD128) -> X86_64SIMD128 {
+        X86_64SIMD128(low: ~low & other.low, high: ~high & other.high)
+    }
+
+    func or(_ other: X86_64SIMD128) -> X86_64SIMD128 {
+        X86_64SIMD128(low: low | other.low, high: high | other.high)
+    }
 }
 
 final class X86_64Interpreter: GuestCPUBackend {
@@ -1427,7 +1439,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         second == 0xB3 || second == 0xB6 || second == 0xBA || second == 0xBB || second == 0xBE ||
                         second == 0xBC || second == 0xBD ||
                          second == 0xC0 || second == 0xC1 ||
-                        second == 0xEF ||
+                        second == 0xDB || second == 0xDF || second == 0xEB || second == 0xEF ||
                         (second >= 0x80 && second <= 0x8F) ||
                         (second >= 0xC8 && second <= 0xCF)
                     guard supports16BitPrefix else {
@@ -1515,6 +1527,20 @@ final class X86_64Interpreter: GuestCPUBackend {
                         guard writeSIMDOperand(xmmRegisters[decoded.reg], to: decoded.operand) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
+                    }
+                } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
+                    (second == 0xDB || second == 0xDF || second == 0xEB) {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard let source = readSIMDOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    let destination = xmmRegisters[decoded.reg]
+                    switch second {
+                    case 0xDB: xmmRegisters[decoded.reg] = destination.and(source) // PAND
+                    case 0xDF: xmmRegisters[decoded.reg] = destination.andNot(source) // PANDN
+                    default: xmmRegisters[decoded.reg] = destination.or(source) // POR
                     }
                 } else if !repeatPrefix && (second == 0x57 || second == 0xEF) {
                     guard second == 0x57 || operandSizeOverride else {
