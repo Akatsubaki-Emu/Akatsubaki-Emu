@@ -78,7 +78,7 @@ final class GuestMemory {
         }
     }
 
-    /// Atomically exchanges a 1-, 4-, or 8-byte guest value and returns its previous value.
+    /// Atomically exchanges a 1-, 2-, 4-, or 8-byte guest value and returns its previous value.
     func exchangeByte(_ value: UInt8, offset: UInt64) -> UInt8? {
         guard let native, offset < size else { return nil }
         var exchanged = value
@@ -86,6 +86,16 @@ final class GuestMemory {
             isteam_guest_memory_exchange(native, offset, pointer, 1)
         }
         return success ? exchanged : nil
+    }
+
+    func exchangeUInt16(_ value: UInt16, offset: UInt64) -> UInt16? {
+        guard let native, offset <= size, 2 <= size - offset else { return nil }
+        var exchanged = value.littleEndian
+        let success = withUnsafeMutableBytes(of: &exchanged) { bytes -> Bool in
+            guard let base = bytes.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return false }
+            return isteam_guest_memory_exchange(native, offset, base, 2)
+        }
+        return success ? UInt16(littleEndian: exchanged) : nil
     }
 
     func exchangeUInt32(_ value: UInt32, offset: UInt64) -> UInt32? {
