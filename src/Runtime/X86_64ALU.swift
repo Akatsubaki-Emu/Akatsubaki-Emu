@@ -249,6 +249,11 @@ enum X86_64ALU {
         case arithmeticRight
     }
 
+    enum DoubleShiftKind {
+        case left
+        case right
+    }
+
     static func shift(_ value: UInt64, count: UInt8, kind: ShiftKind,
                       width64: Bool, flags: UInt64) -> Result {
         let bitCount = width64 ? 64 : 32
@@ -391,6 +396,70 @@ enum X86_64ALU {
         if value & 0x80 != 0 { result |= sign }
         if overflow { result |= self.overflow }
         return result
+    }
+
+    static func doubleShift(_ destination: UInt64, source: UInt64, count: UInt8,
+                            width: Int, kind: DoubleShiftKind, flags: UInt64) -> Result {
+        precondition(width == 16 || width == 32 || width == 64)
+        let countMask: UInt8 = width == 64 ? 0x3F : 0x1F
+        let amount = Int(count & countMask)
+        let mask = width == 64 ? UInt64.max : (UInt64(1) << width) - 1
+        let dest = destination & mask
+        let src = source & mask
+        guard amount != 0 else { return Result(value: dest, flags: flags) }
+
+        let result: UInt64
+        let carryOut: Bool?
+        if width < 64 {
+            switch kind {
+            case .left:
+                let combined = (dest << width) | src
+                result = ((combined << amount) >> width) & mask
+                carryOut = amount <= width
+                    ? ((dest >> (width - amount)) & 1) != 0
+                    : nil
+            case .right:
+                let combined = (src << width) | dest
+                result = (combined >> amount) & mask
+                carryOut = amount <= width
+                    ? ((dest >> (amount - 1)) & 1) != 0
+                    : nil
+            }
+        } else {
+            switch kind {
+            case .left:
+                result = ((dest << amount) | (src >> (64 - amount))) & mask
+                carryOut = ((dest >> (64 - amount)) & 1) != 0
+            case .right:
+                result = ((dest >> amount) | (src << (64 - amount))) & mask
+                carryOut = ((dest >> (amount - 1)) & 1) != 0
+            }
+        }
+
+        let signBit = UInt64(1) << (width - 1)
+        var updatedFlags = flags & ~(parity | zero | sign)
+        if let carryOut {
+            updatedFlags &= ~carry
+            if carryOut { updatedFlags |= carry }
+        }
+        if amount == 1 { updatedFlags &= ~overflow }
+        if UInt8(truncatingIfNeeded: result).nonzeroBitCount.isMultiple(of: 2) {
+            updatedFlags |= parity
+        }
+        if result == 0 { updatedFlags |= zero }
+        if result & signBit != 0 { updatedFlags |= sign }
+
+        if amount == 1 {
+            let overflowOut: Bool
+            switch kind {
+            case .left:
+                overflowOut = (result & signBit != 0) != (carryOut ?? false)
+            case .right:
+                overflowOut = (dest & signBit != 0) != (result & signBit != 0)
+            }
+            if overflowOut { updatedFlags |= overflow }
+        }
+        return Result(value: result, flags: updatedFlags)
     }
 
     private static func makeFlags16(_ value: UInt16, carry: Bool,
