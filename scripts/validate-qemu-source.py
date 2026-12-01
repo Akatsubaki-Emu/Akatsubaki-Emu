@@ -1858,7 +1858,7 @@ for token in ("0x8B010802", "0x91004042", "0x0B010402",
 aot_allocation_test = Path("scripts/tests/test_aot_translator_allocation_hot_path.py").read_text(encoding="utf-8")
 for token in ("test_guest_input_is_borrowed_without_copying_to_a_byte_array",
               "test_translated_output_uses_one_word_buffer_and_one_final_data_copy",
-              "test_each_instruction_uses_a_fixed_four_word_emission_buffer",
+              "test_each_instruction_uses_a_fixed_eight_word_emission_buffer",
               "test_move_immediate_does_not_allocate_chunk_or_word_arrays",
               "test_lea_encoder_uses_fixed_word_buffer_without_dynamic_arrays",
               "test_output_capacity_is_bounded_by_input_and_instruction_budgets",
