@@ -73,6 +73,14 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         # Stale runs still build and validate, but must not upload a stale
         # runtime artifact. Licence approval remains an independent gate.
 
+    def test_upstream_license_texts_are_bundled_and_required_for_qemu_upload(self):
+        self.assertIn("Bundle upstream license texts into QEMU runtime", self.workflow)
+        self.assertIn("build/qemu-license-review/third-party-licenses", self.workflow)
+        self.assertIn("build/qemu-runtime/QEMU/Legal/ThirdParty", self.workflow)
+        self.assertIn("copied_license_count == license_count", self.workflow)
+        binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
+        self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", binary_upload)
+
     def test_main_pushes_use_release_workflow_without_duplicate_qemu_build(self):
         event_header = self.workflow.split("  workflow_dispatch:", 1)[0]
         self.assertNotIn("\n  push:\n", event_header)
