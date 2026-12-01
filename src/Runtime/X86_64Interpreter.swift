@@ -279,6 +279,8 @@ final class X86_64Interpreter: GuestCPUBackend {
             var repeatPrefix = false
             var repeatWhileEqual = false
             var prefixCount = 0
+            let repnePrefix = repeatPrefix && !repeatWhileEqual
+
             while true {
                 if opcode == 0xF0 {
                     lockPrefix = true
