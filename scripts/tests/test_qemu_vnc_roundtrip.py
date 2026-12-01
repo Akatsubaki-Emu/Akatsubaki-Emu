@@ -101,7 +101,7 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         bootcmd = REPEAT_BOOT_SCRIPT.split("bootcmd:", 1)[1].split("runcmd:", 1)[0]
         self.assertIn("cat /var/lib/akatsubaki/boot-count", profile)
         self.assertIn("AKATSUBAKI_VNC_READY count=%s", profile)
-        self.assertIn("AKATSUBAKI_VNC_KEYBOARD_OK", profile)
+        self.assertNotIn("AKATSUBAKI_VNC_KEYBOARD_OK", profile)
         self.assertIn('state_file="$state_dir/boot-count"', bootcmd)
         self.assertIn("count=$((count + 1))", bootcmd)
         self.assertIn('> "$state_file"', bootcmd)
