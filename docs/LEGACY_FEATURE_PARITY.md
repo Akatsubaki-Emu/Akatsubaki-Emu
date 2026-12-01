@@ -1,20 +1,25 @@
 # Legacy feature parity and remaining Akatsubaki Emu requirements
 
-**Last audited:** 2026-12-01 13:10 UTC  
+**Last audited:** 2026-12-01 13:24 UTC  
 **Canonical repository:** Akatsubaki-Emu/Akatsubaki-Emu  
 **Canonical write target:** GitHub main; GitLab main is a downstream mirror.  
-**Observed GitHub main:** 90e604d1d370abe5ffc1ee615672c651fdad515f.  
-**Observed GitLab mirror main:** 5636571ac234bcecb324bf6f63fc09c2fcab9197; it includes the packed SSE2 arithmetic implementation and regression commit cd049685, but is behind GitHub main. Re-read both refs before assuming synchronization.
+**Observed GitHub main:** dbb77c9809036edb1e269bbedc8871da22ead3c7.  
+**Observed GitLab mirror main:** dbb77c9809036edb1e269bbedc8871da22ead3c7; exact SHA parity with GitHub main was verified after sync run `46655027648`.
 
 This document consolidates long-running requests from older Akatsubaki Emu conversations. It separates code/UI presence, host/CI verification, IPA availability and physical-device execution. The older 2026-11-27 notes and feature table below are retained as historical context and are superseded by this current snapshot.
 
-## Current mainline snapshot — 2026-11-30 21:46 UTC
+## Current mainline snapshot — 2026-12-01 13:24 UTC
 
-**Overall status: PARTIALLY VERIFIED.** Kenran Butō has a bounded static x86-64 Linux ELF execution path using a small validated ARM64 AOT subset with interpreter fallback. The Linux ABI now covers a substantially broader diagnostic subset, including positional/vectored file I/O, directory enumeration, descriptor flags and basic terminal ioctls. It is still not a general Linux userspace. A current installation-ready IPA and physical iPad guest execution remain unverified.
+**Overall status: PARTIALLY VERIFIED.** Kenran Butō has a bounded static x86-64 Linux ELF execution path using a small validated ARM64 AOT subset with interpreter fallback. The interpreter now includes selected SSE/SSE2 operations plus CMPXCHG/XADD integer atomics, with no-JIT GuestMachine fixtures. The Linux ABI remains a diagnostic subset, not a general Linux userspace. A current installation-ready IPA and physical iPad guest execution remain unverified.
 
 ### Current implementation
 
 - **Hybrid execution:** static ELF loading, Linux initial stack, native guest memory, x86-64 interpreter, bounded ARM64 AOT translation/cache, backend routing and interpreter fallback are integrated. This is a bounded user-mode path, not a general-purpose Linux runtime.
+- **Interpreter integer atomics:** CMPXCHG (`0F B0/B1`) and XADD (`0F C0/C1`) are implemented for 8/16/32/64-bit operands, including REX and 16-bit operand-size override. LOCK is accepted only for memory destinations. CMPXCHG memory operands perform a write cycle on both comparison outcomes: writable mismatch writes the old destination back and returns it in the accumulator; read-only memory faults. Guest registers and EFLAGS are committed only after a successful destination write. The current GuestMachine schedules one guest thread; guest thread lifecycle/concurrency is still unsupported.
+- **Selected SSE/SSE2 interpreter subset:** scalar MOVSS/MOVSD, XMM logical operations, packed integer arithmetic, PSHUFD/PSHUFLW/PSHUFHW and selected PUNPCK byte/word/dword/qword operations have register/memory and no-JIT GuestMachine regression coverage. CPUID intentionally does not advertise SSE2; this subset is not a claim of broad SSE2 compatibility.
+- **No-JIT GuestMachine regressions:** built-in static ELF fixtures now exercise scalar SSE, packed word shuffles and LOCK CMPXCHG/XADD with the AOT/JIT executor unavailable. The atomic fixture stores result registers and guest memory for assertions. These are host-side tests; they do not establish physical iPad execution.
+- **Native CMPXCHG hardware oracle:** an independent C/Python test covers eight locked/unlocked, read-only/writable, match/mismatch cases on native Linux x86-64. The exact-head Python validation now passes 610 tests after fixing a GCC `-Werror=unused-result` warning in the signal-handler pipe write.
+
 - **Linux syscall/file I/O:** the sandboxed guest filesystem now covers `openat`, `read`/`write`, `readv`/`writev`, `pread64`/`pwrite64`, `close`, `lseek`, `getdents64`, `stat`/`fstat`/`newfstatat`, `readlinkat`, `access`/`faccessat2`, `getcwd` and `chdir`. The bounded `fcntl` subset includes `F_GETFD`/`F_SETFD`, `F_GETFL`/`F_SETFL`, `F_DUPFD` and `F_DUPFD_CLOEXEC` (regular files; directory duplication and record locks remain unsupported). The bounded `ioctl` subset includes `TIOCGWINSZ`, `TIOCSWINSZ`, `FIONREAD` and `TCGETS`/`TCSETS`. Descriptor validation precedes guest pointer reads, and file reads restore offsets if guest-memory delivery fails. This remains a diagnostic subset, not a complete Linux ABI.
 - **Canonical smoke guest:** the Core-Only workflow builds and packages a self-creating file-I/O ELF that creates/truncates `sample.txt`, writes a marker, reopens/reads it and writes the contents to stdout. The workflow's standalone Swift test targets now include `LinuxGuestFileSystem.swift`.
 - **Supplemental O_APPEND guest:** a separate static ELF artifact exercises create/write, reopen with `O_APPEND`, seek to zero, append, read and stdout. It is host-verified only; see the message-board artifact record. No Akatsubaki or iPad execution is claimed.
@@ -23,8 +28,8 @@ This document consolidates long-running requests from older Akatsubaki Emu conve
 - **App icons:** four Icon Composer icons are packaged. Release/nightly build channels select the default/full and simple primary icons respectively, and Settings exposes all four choices using iOS alternate-icon APIs.
 - **QEMU:** JIT and TCI build/audit workflows exist. The Meson source/object inventory and JIT/TCI `qemu-link.map` package copies/hashes are now checked by fail-closed audit gates. The map inventory is not yet a complete source/license-to-final-linked-object closure; qualified combined-work licensing approval remains mandatory. No distributable QEMU runtime or full-system boot is verified.
 - **FEXCore:** seven pinned iOS ARM64 static archives and headers have been built/audited, and the SDK consumer-link probe passes. FEXCore is **not integrated** as a runtime backend; the 16-KiB host-page/4-KiB guest-page adapter, allocator/W^X integration, syscall, signal, thread, TLS/futex, dynamic-loader and context-lifecycle bridge remain.
-- **Repository validation:** run `46519373694` on commit `6bb36b18` passed the Ubuntu workflow/native checks and **538 Python tests**. Its macOS Swift guest-runtime job was still queued at the last check. This is an earlier mainline snapshot; the current `981cb1f` head requires fresh validation. No current-main Swift pass is claimed.
-- **Core-Only IPA:** previous Core-Only run `46519474692` was queued on an earlier mainline snapshot. No current-main IPA artifact, signing/install result or physical-device guest run is verified.
+- **Repository validation:** exact-main run `46655211311` on `dbb77c98` passed workflow/config checks and **610 Python tests**, including the native CMPXCHG hardware oracle; Swift guest-runtime job `142669702483` remained QUEUED at last read-back. GitHub-to-GitLab sync `46655027648` succeeded and both main refs read back at `dbb77c98`. No exact-head Swift pass is claimed.
+- **Core-Only IPA:** run `46654937045` remains QUEUED on app-source commit `4f90461d`; the later `dbb77c98` change only fixes the native CMPXCHG test fixture. AOT validation `46654937214` is also QUEUED. No IPA artifact, signing/install result or physical-device guest run is verified. The workflow uses the valid GitHub-hosted `xcode-27` runner and requires Xcode 27.1 or later; the current image provides Xcode 27.1/27.2 and the iOS 27.2 SDK ([runner image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)). Queue capacity is a known limitation of the Xcode 27 image ([runner issue](https://github.com/actions/runner-images/issues/14404)); this is not an invalid runner label.
 - **Physical device:** no guest execution on the target iPad has been independently verified. A current IPA must be built, inspected, signed/installed and exercised on-device before first-playable acceptance can pass.
 
 ### Outstanding requirements from older conversations
