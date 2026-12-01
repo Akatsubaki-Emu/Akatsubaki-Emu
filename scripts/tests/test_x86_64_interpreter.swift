@@ -1019,6 +1019,56 @@ struct InterpreterTests {
         precondition(imulImmediateExit == .unsupportedInstruction(address: 11))
         precondition(imulImmediate.registerValue(0) == 0xFFFF_FFF8)
 
+        let mul8Memory = GuestMemory(size: 32)
+        precondition(mul8Memory.write(Data([0xB0, 0x10, 0xB3, 0x10, 0xF6, 0xE3, 0x0F, 0x0B]), offset: 0))
+        let mul8 = X86_64Interpreter(memory: mul8Memory)
+        try mul8.reset(entryPoint: 0)
+        precondition(try mul8.run(maxInstructions: 4) == .unsupportedInstruction(address: 6))
+        precondition(mul8.registerValue(0)! & 0xFFFF == 0x0100)
+        precondition(mul8.conditionFlags & X86_64ALU.carry != 0 && mul8.conditionFlags & X86_64ALU.overflow != 0)
+
+        let imul8Memory = GuestMemory(size: 32)
+        precondition(imul8Memory.write(Data([0xB0, 0x80, 0xB3, 0x02, 0xF6, 0xEB, 0x0F, 0x0B]), offset: 0))
+        let imul8 = X86_64Interpreter(memory: imul8Memory)
+        try imul8.reset(entryPoint: 0)
+        precondition(try imul8.run(maxInstructions: 4) == .unsupportedInstruction(address: 6))
+        precondition(imul8.registerValue(0)! & 0xFFFF == 0xFF00)
+        precondition(imul8.conditionFlags & X86_64ALU.carry != 0 && imul8.conditionFlags & X86_64ALU.overflow != 0)
+
+        let imul16Memory = GuestMemory(size: 32)
+        precondition(imul16Memory.write(Data([0x66,0xB8,0xFF,0x7F,0x66,0xBB,0x02,0x00,0x66,0xF7,0xEB,0x0F,0x0B]), offset: 0))
+        let imul16 = X86_64Interpreter(memory: imul16Memory)
+        try imul16.reset(entryPoint: 0)
+        precondition(try imul16.run(maxInstructions: 4) == .unsupportedInstruction(address: 11))
+        precondition(imul16.registerValue(0)! & 0xFFFF == 0xFFFE && imul16.registerValue(2)! & 0xFFFF == 0)
+        precondition(imul16.conditionFlags & X86_64ALU.carry != 0 && imul16.conditionFlags & X86_64ALU.overflow != 0)
+
+        let mul32Memory = GuestMemory(size: 32)
+        precondition(mul32Memory.write(Data([0xB8,0xFF,0xFF,0xFF,0xFF,0xBB,0x02,0,0,0,0xF7,0xE3,0x0F,0x0B]), offset: 0))
+        let mul32 = X86_64Interpreter(memory: mul32Memory)
+        try mul32.reset(entryPoint: 0)
+        precondition(try mul32.run(maxInstructions: 4) == .unsupportedInstruction(address: 12))
+        precondition(mul32.registerValue(0) == 0xFFFF_FFFE && mul32.registerValue(2) == 1)
+        precondition(mul32.conditionFlags & X86_64ALU.carry != 0 && mul32.conditionFlags & X86_64ALU.overflow != 0)
+
+        let imul64Memory = GuestMemory(size: 64)
+        precondition(imul64Memory.write(Data([0x48,0xB8,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0x7F,
+                                              0x48,0xBB,0x02,0,0,0,0,0,0,0,0x48,0xF7,0xEB,0x0F,0x0B]), offset: 0))
+        let imul64 = X86_64Interpreter(memory: imul64Memory)
+        try imul64.reset(entryPoint: 0)
+        precondition(try imul64.run(maxInstructions: 4) == .unsupportedInstruction(address: 23))
+        precondition(imul64.registerValue(0) == 0xFFFF_FFFF_FFFF_FFFE && imul64.registerValue(2) == 0)
+        precondition(imul64.conditionFlags & X86_64ALU.carry != 0 && imul64.conditionFlags & X86_64ALU.overflow != 0)
+
+        let mul64Memory = GuestMemory(size: 64)
+        precondition(mul64Memory.write(Data([0x48,0xB8,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
+                                             0x48,0xBB,0x02,0,0,0,0,0,0,0,0x48,0xF7,0xE3,0x0F,0x0B]), offset: 0))
+        let mul64 = X86_64Interpreter(memory: mul64Memory)
+        try mul64.reset(entryPoint: 0)
+        precondition(try mul64.run(maxInstructions: 4) == .unsupportedInstruction(address: 23))
+        precondition(mul64.registerValue(0) == 0xFFFF_FFFF_FFFF_FFFE && mul64.registerValue(2) == 1)
+        precondition(mul64.conditionFlags & X86_64ALU.carry != 0 && mul64.conditionFlags & X86_64ALU.overflow != 0)
+
         let movExtendMemory = GuestMemory(size: 128)
         let movExtendProgram: [UInt8] = [
             0x48, 0x0F, 0xB7, 0x05, 0x18, 0x00, 0x00, 0x00,
