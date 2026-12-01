@@ -1759,15 +1759,16 @@ final class X86_64Interpreter: GuestCPUBackend {
                     let source = readSizedRegister(decoded.reg, width: width, rex: rex)
                     if second == 0xB0 || second == 0xB1 {
                         let accumulator = readSizedRegister(0, width: width, rex: rex)
+                        var comparisonFlags = flags
                         switch width {
                         case 1:
-                            flags = X86_64ALU.subtract8(UInt8(accumulator), UInt8(destination), flags: flags).flags
+                            comparisonFlags = X86_64ALU.subtract8(UInt8(accumulator), UInt8(destination), flags: flags).flags
                         case 2:
-                            flags = X86_64ALU.subtract16(UInt16(accumulator), UInt16(destination), flags: flags).flags
+                            comparisonFlags = X86_64ALU.subtract16(UInt16(accumulator), UInt16(destination), flags: flags).flags
                         case 4:
-                            flags = X86_64ALU.subtract(accumulator, destination, width64: false, flags: flags).flags
+                            comparisonFlags = X86_64ALU.subtract(accumulator, destination, width64: false, flags: flags).flags
                         default:
-                            flags = X86_64ALU.subtract(accumulator, destination, width64: true, flags: flags).flags
+                            comparisonFlags = X86_64ALU.subtract(accumulator, destination, width64: true, flags: flags).flags
                         }
                         if accumulator == destination {
                             guard writeSizedOperand(source, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
@@ -1776,32 +1777,43 @@ final class X86_64Interpreter: GuestCPUBackend {
                         } else {
                             writeSizedRegister(destination, index: 0, width: width, rex: rex)
                         }
+                        flags = comparisonFlags
                     } else {
                         var resultValue: UInt64 = 0
+                        var resultFlags = flags
                         switch width {
                         case 1:
                             let result = X86_64ALU.add8(UInt8(destination), UInt8(source), flags: flags)
                             resultValue = UInt64(result.value)
-                            flags = result.flags
+                            resultFlags = result.flags
                         case 2:
                             let result = X86_64ALU.add16(UInt16(destination), UInt16(source), flags: flags)
                             resultValue = UInt64(result.value)
-                            flags = result.flags
+                            resultFlags = result.flags
                         case 4:
                             let result = X86_64ALU.add(destination, source, width64: false, flags: flags)
                             resultValue = result.value
-                            flags = result.flags
+                            resultFlags = result.flags
                         default:
                             let result = X86_64ALU.add(destination, source, width64: true, flags: flags)
                             resultValue = result.value
-                            flags = result.flags
+                            resultFlags = result.flags
                         }
-                        // XADD writes the old destination to the source register before
-                        // committing the sum to the destination (including register aliases).
-                        writeSizedRegister(destination, index: decoded.reg, width: width, rex: rex)
-                        guard writeSizedOperand(resultValue, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
-                            return .memoryFault(address: operandAddress(decoded.operand))
+                        // The current guest runtime has one scheduled guest thread.
+                        // Commit the memory destination before changing source registers.
+                        if case .memory = decoded.operand {
+                            guard writeSizedOperand(resultValue, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
+                                return .memoryFault(address: operandAddress(decoded.operand))
+                            }
+                            writeSizedRegister(destination, index: decoded.reg, width: width, rex: rex)
+                        } else {
+                            // Preserve XADD's aliasing behavior when source and destination are the same register.
+                            writeSizedRegister(destination, index: decoded.reg, width: width, rex: rex)
+                            guard writeSizedOperand(resultValue, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
+                                return .memoryFault(address: operandAddress(decoded.operand))
+                            }
                         }
+                        flags = resultFlags
                     }
                 } else if second == 0x05 {
                     // SYSCALL saves the post-instruction RIP and guest flags in RCX/R11.
