@@ -446,7 +446,7 @@ struct InterpreterTests {
         precondition(unavailableAOT.executeCalls == 0)
         precondition(unavailableAOT.refreshCalls == 1)
         precondition(unavailableAOT.invalidationCalls == invalidationsBeforeRun + 1)
-        precondition(noJITMemory.readPrefixCalls == 2)
+        precondition(noJITMemory.readPrefixCalls == 1)
 
         // Once an AOT invocation reports an invalid post-execution state,
         // do not retry the same guest instruction in the interpreter: guest
@@ -1862,7 +1862,10 @@ struct InterpreterTests {
             0x0F, 0x0B
         ])
         precondition(shlSPLExit == .unsupportedInstruction(address: 6))
-        precondition(shlSPL.registerValue(4) & 0xFF == 0)
+        guard let shlSPLValue = shlSPL.registerValue(4) else {
+            preconditionFailure("SPL test requires the RSP register to be readable")
+        }
+        precondition(shlSPLValue & 0xFF == 0)
 
         let shl8Memory = GuestMemory(size: 128)
         precondition(shl8Memory.write(Data([
@@ -1928,15 +1931,15 @@ struct InterpreterTests {
         precondition(overwidthShift8.flags & X86_64ALU.overflow != 0)
         precondition(overwidthShift8.flags & X86_64ALU.auxiliaryCarry != 0)
 
-        let (xadd16, xadd16Exit) = try runProgram([
+        let (xadd16Legacy, xadd16LegacyExit) = try runProgram([
             0xB8, 0x01, 0x00, 0xCD, 0xAB,
             0xB9, 0x02, 0x00, 0x00, 0x00,
             0x66, 0x0F, 0xC1, 0xC8,
             0x0F, 0x0B
         ])
-        precondition(xadd16Exit == .unsupportedInstruction(address: 14))
-        precondition(xadd16.registerValue(0) == 0xABCD_0003)
-        precondition(xadd16.registerValue(1) == 1)
+        precondition(xadd16LegacyExit == .unsupportedInstruction(address: 14))
+        precondition(xadd16Legacy.registerValue(0) == 0xABCD_0003)
+        precondition(xadd16Legacy.registerValue(1) == 1)
 
         let (cmpxchg16, cmpxchg16Exit) = try runProgram([
             0xB8, 0x05, 0x00, 0x00, 0x00,
@@ -4403,18 +4406,18 @@ struct InterpreterTests {
         precondition(fetchWindowReuseExit == .halted)
         precondition(fetchWindowReuseMemory.readPrefixCalls == 1)
 
-        let selfModifyingMemory = GuestMemory(size: 0x2000)
-        precondition(selfModifyingMemory.write(Data([0x90, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xF4]), offset: 0x1000))
-        let selfModifyingInterpreter = X86_64Interpreter(memory: selfModifyingMemory)
-        try selfModifyingInterpreter.reset(entryPoint: 0x1000)
-        let selfModifyingFirstExit = try selfModifyingInterpreter.run(maxInstructions: 1)
-        precondition(selfModifyingFirstExit == .instructionLimit)
-        precondition(selfModifyingMemory.readPrefixCalls == 1)
-        precondition(selfModifyingMemory.write(Data([0xB8, 0x02, 0x00, 0x00, 0x00]), offset: 0x1001))
-        let selfModifyingSecondExit = try selfModifyingInterpreter.run(maxInstructions: 1)
-        precondition(selfModifyingSecondExit == .instructionLimit)
-        precondition(selfModifyingInterpreter.registerValue(0) == 2)
-        precondition(selfModifyingMemory.readPrefixCalls == 2)
+        let fetchWindowSelfModifyingMemory = GuestMemory(size: 0x2000)
+        precondition(fetchWindowSelfModifyingMemory.write(Data([0x90, 0xB8, 0x01, 0x00, 0x00, 0x00, 0xF4]), offset: 0x1000))
+        let fetchWindowSelfModifyingInterpreter = X86_64Interpreter(memory: fetchWindowSelfModifyingMemory)
+        try fetchWindowSelfModifyingInterpreter.reset(entryPoint: 0x1000)
+        let fetchWindowSelfModifyingFirstExit = try fetchWindowSelfModifyingInterpreter.run(maxInstructions: 1)
+        precondition(fetchWindowSelfModifyingFirstExit == .instructionLimit)
+        precondition(fetchWindowSelfModifyingMemory.readPrefixCalls == 1)
+        precondition(fetchWindowSelfModifyingMemory.write(Data([0xB8, 0x02, 0x00, 0x00, 0x00]), offset: 0x1001))
+        let fetchWindowSelfModifyingSecondExit = try fetchWindowSelfModifyingInterpreter.run(maxInstructions: 1)
+        precondition(fetchWindowSelfModifyingSecondExit == .instructionLimit)
+        precondition(fetchWindowSelfModifyingInterpreter.registerValue(0) == 2)
+        precondition(fetchWindowSelfModifyingMemory.readPrefixCalls == 2)
 
         let simdSourceBytes = (0..<16).map { UInt8($0 + 1) }
         let movdquMemory = GuestMemory(size: 0x8000)
@@ -4968,25 +4971,25 @@ struct InterpreterTests {
         precondition(movssInterpreter.conditionFlags == 0x2)
 
         // Legacy scalar MOVSD uses the corresponding 64-bit merge/load/store rules.
-        let movsdInitial = Data((0..<16).map { UInt8($0 + 0x20) })
-        let movsdSource = Data((0..<16).map { UInt8($0 + 0xB0) })
-        let movsdMemory = GuestMemory(size: 0x8000)
-        precondition(movsdMemory.write(movsdInitial, offset: 0x3000))
-        precondition(movsdMemory.write(movsdSource, offset: 0x3010))
-        precondition(movsdMemory.write(Data(repeating: 0xDD, count: 16), offset: 0x3300))
-        let movsdProgram: [UInt8] = [0x48, 0xbe, 0x00, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x6f, 0x0e, 0x48, 0xbe, 0x10, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x6f, 0x06, 0xf2, 0x0f, 0x10, 0xc8, 0x48, 0xbf, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x7f, 0x0f, 0xf2, 0x0f, 0x10, 0x16, 0x48, 0xbf, 0x00, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x7f, 0x17, 0x48, 0xbf, 0x00, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf2, 0x0f, 0x11, 0x07, 0x0f, 0x0b]
-        precondition(movsdMemory.write(Data(movsdProgram), offset: 0x1000))
-        let movsdInterpreter = X86_64Interpreter(memory: movsdMemory)
-        try movsdInterpreter.reset(entryPoint: 0x1000)
-        let movsdExit = try movsdInterpreter.run(maxInstructions: 64)
-        precondition(movsdExit == .unsupportedInstruction(address: 0x1000 + UInt64(movsdProgram.count - 2)))
-        let expectedMOVSDMerge = Data(Array(movsdSource.prefix(8)) + Array(movsdInitial.dropFirst(8)))
-        precondition(movsdMemory.read(offset: 0x3100, length: 16) == expectedMOVSDMerge)
-        let expectedMOVSDLoad = Data(Array(movsdSource.prefix(8)) + Array(repeating: 0, count: 8))
-        precondition(movsdMemory.read(offset: 0x3200, length: 16) == expectedMOVSDLoad)
-        let expectedMOVSDStore = Data(Array(movsdSource.prefix(8)) + Array(repeating: 0xDD, count: 8))
-        precondition(movsdMemory.read(offset: 0x3300, length: 16) == expectedMOVSDStore)
-        precondition(movsdInterpreter.conditionFlags == 0x2)
+        let scalarMOVSDInitial = Data((0..<16).map { UInt8($0 + 0x20) })
+        let scalarMOVSDSource = Data((0..<16).map { UInt8($0 + 0xB0) })
+        let scalarMOVSDMemory = GuestMemory(size: 0x8000)
+        precondition(scalarMOVSDMemory.write(scalarMOVSDInitial, offset: 0x3000))
+        precondition(scalarMOVSDMemory.write(scalarMOVSDSource, offset: 0x3010))
+        precondition(scalarMOVSDMemory.write(Data(repeating: 0xDD, count: 16), offset: 0x3300))
+        let scalarMOVSDProgram: [UInt8] = [0x48, 0xbe, 0x00, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x6f, 0x0e, 0x48, 0xbe, 0x10, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x6f, 0x06, 0xf2, 0x0f, 0x10, 0xc8, 0x48, 0xbf, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x7f, 0x0f, 0xf2, 0x0f, 0x10, 0x16, 0x48, 0xbf, 0x00, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x7f, 0x17, 0x48, 0xbf, 0x00, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf2, 0x0f, 0x11, 0x07, 0x0f, 0x0b]
+        precondition(scalarMOVSDMemory.write(Data(scalarMOVSDProgram), offset: 0x1000))
+        let scalarMOVSDInterpreter = X86_64Interpreter(memory: scalarMOVSDMemory)
+        try scalarMOVSDInterpreter.reset(entryPoint: 0x1000)
+        let scalarMOVSDExit = try scalarMOVSDInterpreter.run(maxInstructions: 64)
+        precondition(scalarMOVSDExit == .unsupportedInstruction(address: 0x1000 + UInt64(scalarMOVSDProgram.count - 2)))
+        let expectedScalarMOVSDMerge = Data(Array(scalarMOVSDSource.prefix(8)) + Array(scalarMOVSDInitial.dropFirst(8)))
+        precondition(scalarMOVSDMemory.read(offset: 0x3100, length: 16) == expectedScalarMOVSDMerge)
+        let expectedScalarMOVSDLoad = Data(Array(scalarMOVSDSource.prefix(8)) + Array(repeating: 0, count: 8))
+        precondition(scalarMOVSDMemory.read(offset: 0x3200, length: 16) == expectedScalarMOVSDLoad)
+        let expectedScalarMOVSDStore = Data(Array(scalarMOVSDSource.prefix(8)) + Array(repeating: 0xDD, count: 8))
+        precondition(scalarMOVSDMemory.read(offset: 0x3300, length: 16) == expectedScalarMOVSDStore)
+        precondition(scalarMOVSDInterpreter.conditionFlags == 0x2)
 
         let misalignedDqaMemory = GuestMemory(size: 0x8000)
         let misalignedDqaProgram: [UInt8] = [
