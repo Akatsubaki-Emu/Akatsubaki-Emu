@@ -16,6 +16,11 @@ fi
 
 APP="$(cd "$APP_INPUT" && pwd -P)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+if ! grep -Fq 'SPDX-License-Identifier: GPL-2.0-only' "$ROOT/LICENSE"; then
+  echo "IPA distribution blocked: root LICENSE is not marked GPL-2.0-only." >&2
+  exit 1
+fi
+
 # Fail closed if the app-side bridge is not classified as original GPL-2.0-only
 # source. This marker check catches accidental restoration of the former
 # externally adapted file; it does not replace a human provenance review.
