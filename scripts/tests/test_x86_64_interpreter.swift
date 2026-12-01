@@ -4507,6 +4507,176 @@ struct InterpreterTests {
         ])
         precondition(unsupportedMovsdStoreExit == .unsupportedInstruction(address: 0))
 
-        print("x86-64 interpreter register, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        // CMPXCHG register forms: equality replaces the destination; mismatch
+        // copies the old destination into the accumulator and clears ZF.
+        let (cmpxchg32Equal, cmpxchg32EqualExit) = try runProgram([
+            0xB8, 0x44, 0x33, 0x22, 0x11,
+            0xBB, 0x88, 0x77, 0x66, 0x55,
+            0xB9, 0x44, 0x33, 0x22, 0x11,
+            0x0F, 0xB1, 0xD9,
+            0xF4
+        ])
+        precondition(cmpxchg32EqualExit == .halted)
+        precondition(cmpxchg32Equal.registerValue(0) == 0x1122_3344)
+        precondition(cmpxchg32Equal.registerValue(1) == 0x5566_7788)
+        precondition(cmpxchg32Equal.conditionFlags & 0x40 != 0)
+
+        let (cmpxchg32Mismatch, cmpxchg32MismatchExit) = try runProgram([
+            0xB8, 0xDD, 0xCC, 0xBB, 0xAA,
+            0xBB, 0x88, 0x77, 0x66, 0x55,
+            0xB9, 0x44, 0x33, 0x22, 0x11,
+            0x0F, 0xB1, 0xD9,
+            0xF4
+        ])
+        precondition(cmpxchg32MismatchExit == .halted)
+        precondition(cmpxchg32Mismatch.registerValue(0) == 0x1122_3344)
+        precondition(cmpxchg32Mismatch.registerValue(1) == 0x1122_3344)
+        precondition(cmpxchg32Mismatch.conditionFlags & 0x40 == 0)
+
+        let (cmpxchg8Equal, cmpxchg8EqualExit) = try runProgram([
+            0xB0, 0x12, 0xB3, 0x34, 0xB1, 0x12,
+            0x0F, 0xB0, 0xD9, 0xF4
+        ])
+        precondition(cmpxchg8EqualExit == .halted)
+        precondition(cmpxchg8Equal.registerValue(0) == 0x12)
+        precondition(cmpxchg8Equal.registerValue(1) == 0x34)
+        precondition(cmpxchg8Equal.conditionFlags & 0x40 != 0)
+
+        let (cmpxchg16Equal, cmpxchg16EqualExit) = try runProgram([
+            0x48, 0xB8, 0x34, 0x12, 0xCC, 0xCC, 0xBB, 0xBB, 0xAA, 0xAA,
+            0x48, 0xBB, 0x78, 0x56, 0x33, 0x33, 0x22, 0x22, 0x11, 0x11,
+            0x48, 0xB9, 0x34, 0x12, 0xBB, 0xBB, 0xAA, 0xAA, 0x99, 0x99,
+            0x66, 0x0F, 0xB1, 0xD9,
+            0xF4
+        ])
+        precondition(cmpxchg16EqualExit == .halted)
+        precondition(cmpxchg16Equal.registerValue(0) == 0xAAAA_BBBB_CCCC_1234)
+        precondition(cmpxchg16Equal.registerValue(1) == 0x9999_AAAA_BBBB_5678)
+        precondition(cmpxchg16Equal.conditionFlags & 0x40 != 0)
+
+        let (cmpxchg64Extended, cmpxchg64ExtendedExit) = try runProgram([
+            0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0x49, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0x49, 0xB9, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88,
+            0x4D, 0x0F, 0xB1, 0xC8,
+            0xF4
+        ])
+        precondition(cmpxchg64ExtendedExit == .halted)
+        precondition(cmpxchg64Extended.registerValue(0) == 0x1122_3344_5566_7788)
+        precondition(cmpxchg64Extended.registerValue(8) == 0x8877_6655_4433_2211)
+        precondition(cmpxchg64Extended.conditionFlags & 0x40 != 0)
+
+        // XADD returns the old destination in its source register and sets
+        // arithmetic flags at byte, word, dword and qword widths.
+        let (xadd32, xadd32Exit) = try runProgram([
+            0xB8, 0x05, 0x00, 0x00, 0x00,
+            0xBB, 0x07, 0x00, 0x00, 0x00,
+            0x0F, 0xC1, 0xD8,
+            0xF4
+        ])
+        precondition(xadd32Exit == .halted)
+        precondition(xadd32.registerValue(0) == 12)
+        precondition(xadd32.registerValue(3) == 5)
+
+        let (xadd8, xadd8Exit) = try runProgram([
+            0xB0, 0xFE, 0xB3, 0x05,
+            0x0F, 0xC0, 0xD8,
+            0xF4
+        ])
+        precondition(xadd8Exit == .halted)
+        precondition(xadd8.registerValue(0) == 0x03)
+        precondition(xadd8.registerValue(3) == 0xFE)
+        precondition(xadd8.conditionFlags & 0x01 != 0)
+
+        let (xadd16, xadd16Exit) = try runProgram([
+            0x48, 0xB8, 0xFE, 0xFF, 0xCC, 0xCC, 0xBB, 0xBB, 0xAA, 0xAA,
+            0x48, 0xBB, 0x05, 0x00, 0x33, 0x33, 0x22, 0x22, 0x11, 0x11,
+            0x66, 0x0F, 0xC1, 0xD8,
+            0xF4
+        ])
+        precondition(xadd16Exit == .halted)
+        precondition(xadd16.registerValue(0) == 0xAAAA_BBBB_CCCC_0003)
+        precondition(xadd16.registerValue(3) == 0x1111_2222_3333_FFFE)
+        precondition(xadd16.conditionFlags & 0x01 != 0)
+
+        let (xadd64, xadd64Exit) = try runProgram([
+            0x48, 0xB8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F,
+            0x48, 0xBB, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0x0F, 0xC1, 0xD8,
+            0xF4
+        ])
+        precondition(xadd64Exit == .halted)
+        precondition(xadd64.registerValue(0) == 0x8000_0000_0000_0000)
+        precondition(xadd64.registerValue(3) == 0x7FFF_FFFF_FFFF_FFFF)
+        precondition(xadd64.conditionFlags & 0x800 != 0)
+
+        // LOCK memory forms validate write permissions and preserve state on faults.
+        let lockedCmpxchgMemory = GuestMemory(size: 0x4000)
+        precondition(lockedCmpxchgMemory.writeUInt32(0x1122_3344, offset: 0x2000))
+        let lockedCmpxchgProgram: [UInt8] = [
+            0x48, 0xBF, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xB8, 0x44, 0x33, 0x22, 0x11,
+            0xBB, 0x88, 0x77, 0x66, 0x55,
+            0xF0, 0x0F, 0xB1, 0x1F,
+            0xF4
+        ]
+        precondition(lockedCmpxchgMemory.write(Data(lockedCmpxchgProgram), offset: 0x1000))
+        let lockedCmpxchgInterpreter = X86_64Interpreter(memory: lockedCmpxchgMemory)
+        try lockedCmpxchgInterpreter.reset(entryPoint: 0x1000)
+        let lockedCmpxchgExit = try lockedCmpxchgInterpreter.run(maxInstructions: 32)
+        precondition(lockedCmpxchgExit == .halted)
+        precondition(lockedCmpxchgMemory.readUInt32(offset: 0x2000) == 0x5566_7788)
+        precondition(lockedCmpxchgInterpreter.registerValue(0) == 0x1122_3344)
+        precondition(lockedCmpxchgInterpreter.conditionFlags & 0x40 != 0)
+
+        let lockedXaddMemory = GuestMemory(size: 0x4000)
+        precondition(lockedXaddMemory.writeUInt32(10, offset: 0x2000))
+        let lockedXaddProgram: [UInt8] = [
+            0x48, 0xBF, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xB8, 0x03, 0x00, 0x00, 0x00,
+            0xF0, 0x0F, 0xC1, 0x07,
+            0xF4
+        ]
+        precondition(lockedXaddMemory.write(Data(lockedXaddProgram), offset: 0x1000))
+        let lockedXaddInterpreter = X86_64Interpreter(memory: lockedXaddMemory)
+        try lockedXaddInterpreter.reset(entryPoint: 0x1000)
+        let lockedXaddExit = try lockedXaddInterpreter.run(maxInstructions: 32)
+        precondition(lockedXaddExit == .halted)
+        precondition(lockedXaddMemory.readUInt32(offset: 0x2000) == 13)
+        precondition(lockedXaddInterpreter.registerValue(0) == 10)
+
+        let invalidLockedRegister = try runProgram([
+            0xB8, 0x01, 0x00, 0x00, 0x00,
+            0xBB, 0x02, 0x00, 0x00, 0x00,
+            0xF0, 0x0F, 0xB1, 0xD9,
+            0xF4
+        ])
+        precondition(invalidLockedRegister.1 == .unsupportedInstruction(address: 10))
+        precondition(invalidLockedRegister.0.registerValue(0) == 1)
+        precondition(invalidLockedRegister.0.registerValue(3) == 2)
+        precondition(invalidLockedRegister.0.registerValue(1) == 0)
+
+        let readOnlyAtomicMemory = GuestMemory(size: 0x4000)
+        precondition(readOnlyAtomicMemory.writeUInt32(0x1122_3344, offset: 0x2000))
+        let readOnlyAtomicProgram: [UInt8] = [
+            0x48, 0xBF, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xB8, 0xDD, 0xCC, 0xBB, 0xAA,
+            0xBB, 0x88, 0x77, 0x66, 0x55,
+            0xF0, 0x0F, 0xB1, 0x1F,
+            0xF4
+        ]
+        precondition(readOnlyAtomicMemory.write(Data(readOnlyAtomicProgram), offset: 0x1000))
+        precondition(readOnlyAtomicMemory.beginMapping())
+        precondition(readOnlyAtomicMemory.map(offset: 0x1000, length: 0x1000, permissions: 5, merge: false))
+        precondition(readOnlyAtomicMemory.map(offset: 0x2000, length: 0x1000, permissions: 1, merge: false))
+        let readOnlyAtomicInterpreter = X86_64Interpreter(memory: readOnlyAtomicMemory)
+        try readOnlyAtomicInterpreter.reset(entryPoint: 0x1000)
+        let readOnlyAtomicExit = try readOnlyAtomicInterpreter.run(maxInstructions: 32)
+        precondition(readOnlyAtomicExit == .memoryFault(address: 0x2000))
+        precondition(readOnlyAtomicInterpreter.registerValue(0) == 0xAABB_CCDD)
+        precondition(readOnlyAtomicInterpreter.conditionFlags == 0x2)
+        precondition(readOnlyAtomicMemory.readUInt32(offset: 0x2000) == 0x1122_3344)
+
+        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
