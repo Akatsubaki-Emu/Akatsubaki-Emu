@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "23"
+    static let translatorVersion = "24"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -580,19 +580,31 @@ struct X86_64AOTTranslator {
                 }
 
             case 0x98:
-                // CWDE sign-extends AX to EAX; CDQE sign-extends EAX to RAX.
+                // CBW, CWDE and CDQE are flag-neutral accumulator sign extensions.
                 let is64Bit = (rex & 0x08) != 0
-                words.append(Self.extendRegister(
-                    0, to: 0, sourceBits: is64Bit ? 32 : 16,
-                    sourceLSB: 0, is64Bit: is64Bit, signExtend: true
-                ))
+                if is64Bit {
+                    words.append(Self.extendRegister(0, to: 0, sourceBits: 32,
+                        sourceLSB: 0, is64Bit: true, signExtend: true))
+                } else if operandSizeOverride {
+                    words.append(Self.extendRegister(0, to: 16, sourceBits: 8,
+                        sourceLSB: 0, is64Bit: true, signExtend: true))
+                    words.append(Self.insertWord(from: 16, into: 0))
+                } else {
+                    words.append(Self.extendRegister(0, to: 0, sourceBits: 16,
+                        sourceLSB: 0, is64Bit: false, signExtend: true))
+                }
 
             case 0x99:
-                // CDQ/CQO sign-extend EAX/RAX into EDX/RDX without changing flags.
+                // CWD, CDQ and CQO sign-extend the accumulator into DX/EDX/RDX.
                 let is64Bit = (rex & 0x08) != 0
-                words.append(Self.arithmeticShiftRight(
-                    0, to: 2, shift: is64Bit ? 63 : 31, is64Bit: is64Bit
-                ))
+                if is64Bit {
+                    words.append(Self.arithmeticShiftRight(0, to: 2, shift: 63, is64Bit: true))
+                } else if operandSizeOverride {
+                    words.append(Self.arithmeticShiftRight(0, to: 16, shift: 15, is64Bit: true))
+                    words.append(Self.insertWord(from: 16, into: 2))
+                } else {
+                    words.append(Self.arithmeticShiftRight(0, to: 2, shift: 31, is64Bit: false))
+                }
 
             case 0x63:
                 // MOVSXD r64,r/m32 is safe for register operands: SBFM

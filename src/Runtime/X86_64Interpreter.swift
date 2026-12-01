@@ -1611,7 +1611,7 @@ final class X86_64Interpreter: GuestCPUBackend {
         case 0x90...0x97:
             return true
         case 0x98, 0x99:
-            return !operandSizeOverride
+            return true
         case 0x86:
             guard cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }

@@ -465,13 +465,19 @@ struct KenranButoAOTTranslatorTests {
         precondition(word(cqo.machineCode, 0) == 0x937FFC02) // ASR X2, X0, #63
         let signExtensionBlock = translator.translate(Data([0xB8, 0x00, 0x80, 0x00, 0x00, 0x98, 0x99]))
         precondition(signExtensionBlock.isComplete && signExtensionBlock.instructionCount == 3)
-        // 16-bit CBW/CWD are deliberately left to the interpreter, not miscompiled as 32-bit forms.
-        let cbwSideExit = translator.translate(Data([0x66, 0x98]))
-        precondition(cbwSideExit.stopReason == .unsupportedInstruction)
-        precondition(cbwSideExit.guestBytesConsumed == 0 && cbwSideExit.fallbackOpcode == 0x66)
-        let cwdSideExit = translator.translate(Data([0x66, 0x99]))
-        precondition(cwdSideExit.stopReason == .unsupportedInstruction)
-        precondition(cwdSideExit.guestBytesConsumed == 0 && cwdSideExit.fallbackOpcode == 0x66)
+        // CBW/CWD preserve the upper 48 bits while updating only AX/DX.
+        let cbw = translator.translate(Data([0x66, 0x98]))
+        precondition(cbw.isComplete && cbw.guestBytesConsumed == 2 && cbw.instructionCount == 1)
+        precondition(word(cbw.machineCode, 0) == 0x93401C10) // SBFM X16, X0, #0, #7
+        precondition(word(cbw.machineCode, 1) == 0xB3403E00) // BFI X0, X16, #0, #16
+        let cwd = translator.translate(Data([0x66, 0x99]))
+        precondition(cwd.isComplete && cwd.guestBytesConsumed == 2 && cwd.instructionCount == 1)
+        precondition(word(cwd.machineCode, 0) == 0x9340FC10) // ASR X16, X0, #15
+        precondition(word(cwd.machineCode, 1) == 0xB3403E02) // BFI X2, X16, #0, #16
+        let cdqeWithOperandOverride = translator.translate(Data([0x66, 0x48, 0x98]))
+        precondition(cdqeWithOperandOverride.isComplete && cdqeWithOperandOverride.machineCode == cdqe.machineCode)
+        let cqoWithOperandOverride = translator.translate(Data([0x66, 0x48, 0x99]))
+        precondition(cqoWithOperandOverride.isComplete && cqoWithOperandOverride.machineCode == cqo.machineCode)
 
         // Register-only accumulator XCHG forms preserve 32/64-bit semantics.
         let exchanges = translator.translate(Data([0x91, 0x49, 0x90]))
@@ -741,7 +747,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "23")
+        precondition(X86_64AOTTranslator.translatorVersion == "24")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,

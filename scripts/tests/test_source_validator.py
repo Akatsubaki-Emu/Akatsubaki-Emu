@@ -1031,7 +1031,7 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertTrue(version.isdigit())
         self.assertIn(f"Translator version {version} emits", docs)
         self.assertIn(f"Translator version {version} enforces", docs)
-        self.assertIn("CWDE/CDQE and CDQ/CQO", docs)
+        self.assertIn("CBW/CWDE/CDQE and CWD/CDQ/CQO", docs)
         self.assertIn("register-only MOVZX/MOVSX", docs)
         self.assertIn("MOVSXD", docs)
         self.assertIn("accumulator/register XCHG", docs)
@@ -1056,7 +1056,7 @@ class SourceValidatorTests(unittest.TestCase):
         eligibility = interpreter.split("private func canStartAOTBlock() -> Bool {", 1)[1].split(
             "private func canTranslateRegisterXCHGAtCurrentWindow", 1
         )[0]
-        self.assertIn("case 0x98, 0x99:", eligibility)
+        self.assertIn("case 0x98, 0x99:\n            return true", eligibility)
         self.assertIn("case 0x0F:", translator)
         self.assertIn("case 0xF3:", translator)
         self.assertIn("if instructionWindow[1] == 0x90", eligibility)
