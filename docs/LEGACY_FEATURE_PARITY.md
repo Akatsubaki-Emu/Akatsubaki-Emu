@@ -58,7 +58,7 @@ This document consolidates long-running requests from older Akatsubaki Emu conve
 
 ## Historical verified core progress — 2026-11-27 (superseded by the current snapshot above)
 
-- The x86-64 interpreter implements Linux syscall 158 operations `ARCH_SET_FS`, `ARCH_SET_GS`, `ARCH_GET_FS` and `ARCH_GET_GS`, with FS/GS-based memory operands. This is segment-base support, not a complete PT_TLS/dynamic-linker implementation.
+- The x86-64 interpreter implements Linux syscall 158 operations `ARCH_SET_FS`, `ARCH_SET_GS`, `ARCH_GET_FS` and `ARCH_GET_GS`, with FS/GS-based memory operands. This is segment-base support, not a complete dynamic-linker implementation. The ELF loader separately initializes one static main-executable PT_TLS module with a bounded x86-64 TCB/DTV; dynamic TLS modules and DTV growth remain unsupported.
 - Native C-backed guest memory covers 256 MiB and the 384 MiB `brk`/mmap-hint regression. `brk` growth is bounded by the stack guard, not by the mmap allocation hint. `MAP_FIXED` uses replacement semantics; `MAP_FIXED_NOREPLACE` relies on the native transactional mapper to reject any already-mapped pages.
 - AOT availability is a pure readiness query; first TXM arena preparation is explicit. The 32 MiB TXM executable arena tracks exact allocations and supports coalescing and concurrency tests.
 - The interpreter has register-form x86 `XCHG 0x86/0x87` and, in `30a05994`, atomic memory-form 1/4/8-byte XCHG through mutex-serialized native guest memory, including cross-page operations and permission checks.
