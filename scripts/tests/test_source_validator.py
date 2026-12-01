@@ -1153,8 +1153,10 @@ class SourceValidatorTests(unittest.TestCase):
             "maximumRelativeRelocationCount = 1_048_576",
             "relrTargets.last",
             "relrTargets.append(target)",
-            "func relrContains",
-            "!relrContains(target)",
+            "func relrOverlaps",
+            "!relrOverlaps(target)",
+            "relaTargets.sort()",
+            "next - previous >= 8",
             "relativeRelocationCount += 1",
         ):
             with self.subTest(token=token):
