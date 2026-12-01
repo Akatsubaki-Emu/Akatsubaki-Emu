@@ -830,31 +830,58 @@ final class X86_64Interpreter: GuestCPUBackend {
                     ? UInt64(bitPattern: signed)
                     : UInt64(UInt32(truncatingIfNeeded: signed))
                 registers[decoded.reg] = value
-            case 0x69, 0x6B: // IMUL r32/r64, r/m32/r/m64, immediate
-                guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: opcode == 0x69 ? 4 : 1) else {
+            case 0x69, 0x6B: // IMUL r16/r32/r64, r/m16/r/m32/r/m64, immediate
+                let width64 = rex & 0x08 != 0
+                let width16 = operandSizeOverride && !width64
+                let immediateBytes: UInt8 = opcode == 0x69 ? (width16 ? 2 : 4) : 1
+                guard let modrm = fetchByte(),
+                      let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: immediateBytes) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
-                let width64 = rex & 0x08 != 0
                 let immediate: UInt64
                 if opcode == 0x69 {
-                    guard let raw = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
-                    immediate = width64
-                        ? UInt64(bitPattern: Int64(Int32(bitPattern: raw)))
-                        : UInt64(UInt32(bitPattern: Int32(bitPattern: raw)))
+                    if width16 {
+                        guard let raw = fetchUInt16() else { return instructionFetchFailure(at: instructionAddress) }
+                        immediate = UInt64(raw)
+                    } else {
+                        guard let raw = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
+                        immediate = width64
+                            ? UInt64(bitPattern: Int64(Int32(bitPattern: raw)))
+                            : UInt64(UInt32(bitPattern: Int32(bitPattern: raw)))
+                    }
                 } else {
                     guard let raw = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
-                    immediate = width64
-                        ? UInt64(bitPattern: Int64(Int8(bitPattern: raw)))
-                        : UInt64(UInt32(bitPattern: Int32(Int8(bitPattern: raw))))
+                    if width64 {
+                        immediate = UInt64(bitPattern: Int64(Int8(bitPattern: raw)))
+                    } else if width16 {
+                        immediate = UInt64(UInt16(bitPattern: Int16(Int8(bitPattern: raw))))
+                    } else {
+                        immediate = UInt64(UInt32(bitPattern: Int32(Int8(bitPattern: raw))))
+                    }
                 }
-                guard let source = readOperand(decoded.operand, width64: width64) else {
-                    return .memoryFault(address: operandAddress(decoded.operand))
+                let source: UInt64
+                if width16 {
+                    guard let word = readWordOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    source = UInt64(word)
+                } else {
+                    guard let value = readOperand(decoded.operand, width64: width64) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    source = value
                 }
-                let result = X86_64ALU.multiply(source, immediate, width64: width64, flags: flags)
+                let result = width16
+                    ? X86_64ALU.multiply16(source, immediate, flags: flags)
+                    : X86_64ALU.multiply(source, immediate, width64: width64, flags: flags)
                 flags = result.flags
-                registers[decoded.reg] = width64
-                    ? result.value
-                    : UInt64(UInt32(truncatingIfNeeded: result.value))
+                if width64 {
+                    registers[decoded.reg] = result.value
+                } else if width16 {
+                    registers[decoded.reg] = (registers[decoded.reg] & ~UInt64(0xFFFF)) | (result.value & 0xFFFF)
+                } else {
+                    registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: result.value))
+                }
             case 0x80: // ADD/OR/AND/SUB/XOR/CMP r/m8, imm8
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
@@ -1369,20 +1396,36 @@ final class X86_64Interpreter: GuestCPUBackend {
                     registers[decoded.reg] = width64
                         ? extended
                         : UInt64(UInt32(truncatingIfNeeded: extended))
-                } else if second == 0xAF { // IMUL r32/r64, r/m32/r/m64
+                } else if second == 0xAF { // IMUL r16/r32/r64, r/m16/r/m32/r/m64
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                         return instructionFetchFailure(at: instructionAddress)
                     }
                     let width64 = rex & 0x08 != 0
-                    guard let source = readOperand(decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
+                    let width16 = operandSizeOverride && !width64
+                    let source: UInt64
+                    if width16 {
+                        guard let word = readWordOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        source = UInt64(word)
+                    } else {
+                        guard let value = readOperand(decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        source = value
                     }
-                    let result = X86_64ALU.multiply(registers[decoded.reg], source,
-                                                    width64: width64, flags: flags)
+                    let result = width16
+                        ? X86_64ALU.multiply16(registers[decoded.reg], source, flags: flags)
+                        : X86_64ALU.multiply(registers[decoded.reg], source,
+                                             width64: width64, flags: flags)
                     flags = result.flags
-                    registers[decoded.reg] = width64
-                        ? result.value
-                        : UInt64(UInt32(truncatingIfNeeded: result.value))
+                    if width64 {
+                        registers[decoded.reg] = result.value
+                    } else if width16 {
+                        registers[decoded.reg] = (registers[decoded.reg] & ~UInt64(0xFFFF)) | (result.value & 0xFFFF)
+                    } else {
+                        registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: result.value))
+                    }
                 } else if second == 0x1F {
                     guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                     guard ((modrm >> 3) & 7) == 0 else {
