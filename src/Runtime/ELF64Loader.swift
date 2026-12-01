@@ -236,7 +236,7 @@ final class ELF64Loader {
                 continue
             }
             if type == 0x6474E552 { // PT_GNU_RELRO
-                let (relroEnd, endOverflow) = virtualAddress.addingReportingOverflow(memorySize)
+                let (_, endOverflow) = virtualAddress.addingReportingOverflow(memorySize)
                 guard relroSegment == nil, memorySize > 0, fileSize <= memorySize,
                       fileOffset <= UInt64(data.count),
                       fileSize <= UInt64(data.count) - fileOffset,
@@ -366,7 +366,7 @@ final class ELF64Loader {
         guard segments.contains(where: {
             ($0.flags & 0x1) != 0
                 && loadedEntryPoint >= $0.guestAddress
-                && loadedEntryPoint - $0.guestAddress < $0.fileSize
+                && loadedEntryPoint - $0.guestAddress < $0.memorySize
         }) else { throw LoadError.invalidSegment }
 
         // Start from a clean address space so bytes from a previously loaded image

@@ -244,6 +244,8 @@ struct ELFProgramHeaderTests {
         // x86-64 present pages are readable even when PF_R is clear.
         let (accessImage, accessMemory) = try load(makeELFWithWriteAndExecuteOnlyLoads())
         precondition(accessImage.entryPoint == 0x401000)
+        precondition(accessMemory.readByte(offset: accessImage.entryPoint) == 0,
+                     "The executable PT_LOAD zero-filled tail was not initialised")
         precondition(accessMemory.hasPermission(offset: 0x400200, length: 1, required: 0x1),
                      "PF_W-only PT_LOAD was incorrectly made unreadable")
         precondition(accessMemory.hasPermission(offset: 0x400200, length: 1, required: 0x2))
@@ -258,6 +260,10 @@ struct ELFProgramHeaderTests {
         precondition(valid.entryPoint == 0x400200)
         precondition(validMemory.hasPermission(offset: valid.entryPoint, length: 1, required: 0x5))
         precondition(!validMemory.hasPermission(offset: valid.entryPoint, length: 1, required: 0x2))
+        do {
+            _ = try load(makeELF(loadFlags: 4))
+            preconditionFailure("An entry point in a non-executable PT_LOAD was accepted")
+        } catch ELF64Loader.LoadError.invalidSegment {}
         let (fallback, _) = try load(makeELF(includePHDR: false))
         precondition(fallback.programHeaderAddress == 0x400040)
         do {

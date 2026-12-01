@@ -406,7 +406,7 @@ required = {
         "case 30:",
         "value & 0x4 == 0",
         "The bounded static-PIE loader does not run init/fini arrays.",
-        "loadedEntryPoint - $0.guestAddress < $0.fileSize",
+        "loadedEntryPoint - $0.guestAddress < $0.memorySize",
         "programHeaderAddress",
         "programHeadersNotMapped",
         "fileSize <= UInt64(data.count) - fileOffset",
