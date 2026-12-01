@@ -223,6 +223,66 @@ enum X86_64ALU {
         return Result(value: result, flags: updatedFlags)
     }
 
+
+    static func shift16(_ value: UInt16, count: UInt8, kind: ShiftKind, flags: UInt64) -> Result {
+        let masked = value
+        let amount = Int(count & 0x1F)
+        guard amount != 0 else { return Result(value: UInt64(masked), flags: flags) }
+
+        let result: UInt16
+        let carryOut: Bool?
+        switch kind {
+        case .left:
+            if amount < 16 {
+                carryOut = ((masked >> (16 - amount)) & 1) != 0
+                result = masked << amount
+            } else {
+                carryOut = amount == 16 ? (masked & 1 != 0) : nil
+                result = 0
+            }
+        case .logicalRight:
+            if amount < 16 {
+                carryOut = ((masked >> (amount - 1)) & 1) != 0
+                result = masked >> amount
+            } else {
+                carryOut = amount == 16 ? (masked & 0x8000 != 0) : nil
+                result = 0
+            }
+        case .arithmeticRight:
+            if amount < 16 {
+                carryOut = ((masked >> (amount - 1)) & 1) != 0
+                result = UInt16(bitPattern: Int16(bitPattern: masked) >> amount)
+            } else {
+                let signSet = masked & 0x8000 != 0
+                carryOut = amount == 16 ? signSet : nil
+                result = signSet ? 0xFFFF : 0
+            }
+        }
+
+        var updatedFlags = flags & ~(parity | zero | sign)
+        if let carryOut {
+            updatedFlags &= ~carry
+            if carryOut { updatedFlags |= carry }
+        }
+        if amount == 1 { updatedFlags &= ~overflow }
+        if UInt8(truncatingIfNeeded: result).nonzeroBitCount.isMultiple(of: 2) {
+            updatedFlags |= parity
+        }
+        if result == 0 { updatedFlags |= zero }
+        if result & 0x8000 != 0 { updatedFlags |= sign }
+
+        if amount == 1 {
+            let overflowOut: Bool
+            switch kind {
+            case .left: overflowOut = (result & 0x8000 != 0) != (carryOut ?? false)
+            case .logicalRight: overflowOut = masked & 0x8000 != 0
+            case .arithmeticRight: overflowOut = false
+            }
+            if overflowOut { updatedFlags |= overflow }
+        }
+        return Result(value: UInt64(result), flags: updatedFlags)
+    }
+
     static func condition(_ code: UInt8, flags: UInt64) -> Bool {
         switch code & 0x0F {
         case 0x0: return flags & overflow != 0
