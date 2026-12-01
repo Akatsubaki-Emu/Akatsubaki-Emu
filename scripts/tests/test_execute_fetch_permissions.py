@@ -7,7 +7,10 @@ class ExecutableFetchTests(unittest.TestCase):
         root = pathlib.Path(__file__).parents[2]
         source = (root / "src/Runtime/X86_64Interpreter.swift").read_text(encoding="utf-8")
         self.assertIn("prepareInstructionWindow(at: instructionAddress)", source)
-        self.assertIn("memory.readPrefix(offset: address, into: &instructionWindow)", source)
+        self.assertIn("instructionFetchWindow = [UInt8](repeating: 0, count: 64)", source)
+        self.assertIn("memory.mutationGeneration", source)
+        self.assertIn("maximumLength: instructionFetchWindow.count", source)
+        self.assertIn("into: &instructionFetchWindow", source)
         self.assertIn("private func fetchByte()", source)
         helper = source.split("private func readExecutableInteger", 1)[1].split(
             "private func fetchUInt32", 1
