@@ -641,14 +641,19 @@ struct KenranButoAOTTranslatorTests {
         precondition(inputLimited.guestBytesConsumed == 1)
         precondition(inputLimited.isValid(for: Data([0x90, 0x90])))
 
-        // ENDBR64 must fall back until guest CET policy is explicit.
+        // With CET absent from the guest CPUID profile, ENDBR64 is a NOP.
         let endbr = translator.translate(Data([0xF3, 0x0F, 0x1E, 0xFA]))
-        precondition(endbr.stopReason == .unsupportedInstruction)
-        precondition(endbr.guestBytesConsumed == 0)
-        precondition(endbr.fallbackOpcode == 0xF3)
+        precondition(endbr.stopReason == .endOfInput)
+        precondition(endbr.machineCode == Data([0x1F, 0x20, 0x03, 0xD5]))
+        precondition(endbr.guestBytesConsumed == 4)
+        precondition(endbr.instructionCount == 1)
+        precondition(endbr.fallbackOffset == nil)
+        precondition(endbr.fallbackOpcode == nil)
+
         let malformedEndbr = translator.translate(Data([0xF3, 0x0F, 0x1E, 0xFB]))
         precondition(malformedEndbr.stopReason == .unsupportedInstruction)
         precondition(malformedEndbr.guestBytesConsumed == 0)
+        precondition(malformedEndbr.fallbackOpcode == 0xF3)
 
         // Arithmetic and memory operands stop before the unsupported instruction.
         let unsupportedGuest = Data([0xB8, 1, 0, 0, 0, 0x01, 0xD8])
@@ -686,7 +691,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "20")
+        precondition(X86_64AOTTranslator.translatorVersion == "21")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,
