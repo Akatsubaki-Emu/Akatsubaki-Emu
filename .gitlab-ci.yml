@@ -39,3 +39,11 @@ core-source-and-elf-validation:
     paths:
       - build/hybrid_xchg_smoke.elf
       - build/hybrid_runtime_smoke.elf
+
+swift-runtime-validation:
+  stage: validate
+  image: swift:6.2.4-jammy
+  timeout: 20m
+  script:
+    - swiftc --version
+    - bash scripts/run-swift-runtime-tests.sh
