@@ -1479,11 +1479,17 @@ struct LinuxSyscallDispatcherTests {
         precondition(memory.readUInt64(offset: 0x15D8) == 24)
         precondition(returned(274, [2, 0x15D0, 0x15D8, 0, 0, 0]) == UInt64(bitPattern: Int64(-3)))
         precondition(returned(273, [robustHead, 16, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        let robustNode: UInt64 = 0x1600
+        precondition(memory.writeUInt64(8, offset: robustHead + 8))
+        precondition(memory.writeUInt64(robustHead + 8, offset: robustNode))
+        precondition(memory.writeUInt32(0x8000_0001, offset: robustNode + 8))
+        precondition(memory.writeUInt64(robustNode, offset: robustHead))
         guard case .exited(let exitStatus) = dispatcher.dispatch(
             number: 60, arguments: [7, 0, 0, 0, 0, 0]
         )! else { preconditionFailure("Linux exit did not terminate the guest") }
         precondition(exitStatus == 7)
         precondition(memory.readUInt32(offset: childTIDAddress) == 0)
+        precondition(memory.readUInt32(offset: robustNode + 8) == 0xC000_0000)
         print("Linux sched_yield, set_tid_address, robust-list registration/query and clear-child-tid exit tests passed")
         print("Linux x86-64 brk/mmap/munmap/mprotect/writev/time/random/uname/identity, fstat/newfstatat, symlink confinement, signal metadata and reset tests passed")
     }
