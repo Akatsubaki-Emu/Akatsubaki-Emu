@@ -164,7 +164,7 @@ int main(int argc, char **argv) {
         const char *arguments[] = {"qemu-system-x86_64"};
         assert(!isteam_qemu_validate_library(library, false,
                                              validation_error, (int)sizeof(validation_error)));
-        assert(strstr(validation_error, "TCI runtime must not export isteam_qemu_set_jit_callbacks") != NULL);
+        assert(strstr(validation_error, "TCI runtime must export isteam_qemu_tci_backend_marker") != NULL);
         memset(validation_error, 0, sizeof(validation_error));
         assert(!isteam_qemu_start(1, arguments, library, false,
                                   validation_error, (int)sizeof(validation_error)));
@@ -187,8 +187,12 @@ int main(int argc, char **argv) {
         assert(strstr(mode_error, "QEMU runtime mode mismatch") != NULL);
         assert(!isteam_qemu_is_active());
         assert(dlsym(probe, "isteam_qemu_set_jit_callbacks") == NULL);
+        const char *tci_marker = (const char *)dlsym(probe, "isteam_qemu_tci_backend_marker");
+        assert(tci_marker != NULL);
+        assert(strcmp(tci_marker, "standard-tci") == 0);
     } else {
         assert(read_counter(probe, "fake_qemu_jit_callbacks_installed") == 0);
+        assert(dlsym(probe, "isteam_qemu_tci_backend_marker") == NULL);
     }
 
     char argumentError[512] = {0};
