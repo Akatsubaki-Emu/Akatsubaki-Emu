@@ -479,6 +479,37 @@ final class LinuxSyscallDispatcher {
             return .returned(writeResourceLimit(resource: arg0, at: arg1))
         case 102, 104, 107, 108:
             return .returned(0)
+        case 110: // getppid: the isolated guest process is the namespace's first process.
+            return .returned(0)
+        case 111: // getpgrp
+            return .returned(1)
+        case 115: // getgroups: the diagnostic guest has no supplementary groups.
+            guard Int64(bitPattern: arg0) >= 0 else { return .returned(errno(22)) }
+            return .returned(0)
+        case 118: // getresuid
+            let uidAddresses = [arg0, arg1, arg2].filter { $0 != 0 }
+            guard uidAddresses.allSatisfy({ memory.canWrite(offset: $0, length: 4) }) else {
+                return .returned(errno(14))
+            }
+            for address in uidAddresses {
+                guard memory.writeUInt32(0, offset: address) else { return .returned(errno(14)) }
+            }
+            return .returned(0)
+        case 120: // getresgid
+            let gidAddresses = [arg0, arg1, arg2].filter { $0 != 0 }
+            guard gidAddresses.allSatisfy({ memory.canWrite(offset: $0, length: 4) }) else {
+                return .returned(errno(14))
+            }
+            for address in gidAddresses {
+                guard memory.writeUInt32(0, offset: address) else { return .returned(errno(14)) }
+            }
+            return .returned(0)
+        case 121: // getpgid
+            guard arg0 == 0 || arg0 == 1 else { return .returned(errno(3)) }
+            return .returned(1)
+        case 124: // getsid
+            guard arg0 == 0 || arg0 == 1 else { return .returned(errno(3)) }
+            return .returned(1)
         case 202:
             return .returned(dispatchFutex(address: arg0, operationAndFlags: arg1,
                                            expectedValue: arg2, bitset: arg5))
