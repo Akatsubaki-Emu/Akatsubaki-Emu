@@ -13,6 +13,19 @@ protocol GuestCPUBackend: AnyObject {
     func resume()
 }
 
+/// Linux user-mode process services supplied by the selected x86-64 engine.
+/// Dynamic translators implement this contract instead of being special-cased
+/// as the diagnostic interpreter by GuestMachine.
+protocol GuestLinuxUserModeBackend: GuestCPUBackend {
+    func setInitialFSBase(_ base: UInt64) throws
+    func configureLinuxFileSystem(rootDirectory: URL, workingDirectory: URL) throws
+    func resetLinuxFileSystem()
+    func enqueueStandardInput(_ data: Data) -> Int
+    func closeStandardInput()
+}
+
+extension X86_64Interpreter: GuestLinuxUserModeBackend {}
+
 enum GuestCPUExit: Equatable {
     case instructionLimit
     case halted
@@ -62,13 +75,14 @@ final class GuestMachine {
     private var initialProgramBreak: UInt64?
     private var initialStackBase: UInt64?
     private var initialFSBase: UInt64?
+    private var initialGuestDirectory: URL?
     private let executionLock = NSLock()
     private let activeCPULock = NSLock()
     private var activeCPU: GuestCPUBackend?
     private var pendingStopRequested = false
     private var pendingPauseRequested = false
     private let inputBackendLock = NSLock()
-    private var linuxInputBackend: X86_64Interpreter?
+    private var linuxInputBackend: GuestLinuxUserModeBackend?
 
     private static func alignGuestAddress(_ address: UInt64) throws -> UInt64 {
         let (sum, overflow) = address.addingReportingOverflow(4095)
@@ -218,17 +232,17 @@ final class GuestMachine {
                     try backend.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)
                 }
                 if let initialFSBase {
-                    guard let interpreter = backend as? X86_64Interpreter else {
-                        throw GuestEngineError.invalidState("The selected CPU backend cannot initialize static ELF TLS.")
+                    guard let linuxBackend = backend as? GuestLinuxUserModeBackend else {
+                        throw GuestEngineError.invalidState("The selected CPU backend does not implement the Linux user-mode process contract.")
                     }
-                    try interpreter.setInitialFSBase(initialFSBase)
+                    try linuxBackend.setInitialFSBase(initialFSBase)
                 }
             }
             cpu?.requestStop()
             backend.resume()
             cpu = backend
             inputBackendLock.lock()
-            linuxInputBackend = backend as? X86_64Interpreter
+            linuxInputBackend = backend as? GuestLinuxUserModeBackend
             inputBackendLock.unlock()
             state = .configured
             initializationError = nil
@@ -255,8 +269,12 @@ final class GuestMachine {
                 initialProgramBreak = nil
                 initialStackBase = nil
                 initialFSBase = nil
+                initialGuestDirectory = nil
                 guard configuration.architecture == .x86_64 else {
                     throw GuestEngineError.backendNotInstalled(configuration.architecture)
+                }
+                guard let linuxBackend = cpu as? GuestLinuxUserModeBackend else {
+                    throw GuestEngineError.invalidState("The selected CPU backend does not implement the Linux user-mode process contract.")
                 }
                 try cpu.reset(entryPoint: 0)
                 let image = try ELF64Loader().load(url, into: memory,
@@ -275,25 +293,19 @@ final class GuestMachine {
                 )
                 try cpu.reset(entryPoint: image.entryPoint)
                 try cpu.setInitialStackPointer(stack.stackPointer)
-                if let fsBase = image.initialFSBase {
-                    guard let interpreter = cpu as? X86_64Interpreter else {
-                        throw GuestEngineError.invalidState("The selected CPU backend cannot initialize static ELF TLS.")
-                    }
-                    try interpreter.setInitialFSBase(fsBase)
-                }
+                if let fsBase = image.initialFSBase { try linuxBackend.setInitialFSBase(fsBase) }
                 let programBreak = try Self.alignGuestAddress(image.maximumGuestAddress)
                 try cpu.configureLinuxProcess(programBreak: programBreak, stackBase: stack.stackBase)
-                if let interpreter = cpu as? X86_64Interpreter {
-                    let guestDirectory = workingDirectory ?? url.deletingLastPathComponent()
-                    try interpreter.configureLinuxFileSystem(
-                        rootDirectory: guestDirectory,
-                        workingDirectory: guestDirectory
-                    )
-                }
+                let guestDirectory = workingDirectory ?? url.deletingLastPathComponent()
+                try linuxBackend.configureLinuxFileSystem(
+                    rootDirectory: guestDirectory,
+                    workingDirectory: guestDirectory
+                )
                 initialStackPointer = stack.stackPointer
                 initialProgramBreak = programBreak
                 initialStackBase = stack.stackBase
                 initialFSBase = image.initialFSBase
+                initialGuestDirectory = guestDirectory
                 loadedEntryPoint = image.entryPoint
                 hasLoadedImage = true
                 lastExit = nil
@@ -302,6 +314,7 @@ final class GuestMachine {
             } catch {
                 memory.clear()
                 initialFSBase = nil
+                initialGuestDirectory = nil
                 _ = try? cpu.reset(entryPoint: 0)
                 state = .failed(error.localizedDescription)
                 throw error
@@ -325,10 +338,16 @@ final class GuestMachine {
                 try cpu.reset(entryPoint: entryPoint)
                 if let initialStackPointer { try cpu.setInitialStackPointer(initialStackPointer) }
                 if let initialFSBase {
-                    guard let interpreter = cpu as? X86_64Interpreter else {
-                        throw GuestEngineError.invalidState("The selected CPU backend cannot restore static ELF TLS.")
+                    guard let linuxBackend = cpu as? GuestLinuxUserModeBackend else {
+                        throw GuestEngineError.invalidState("The selected CPU backend does not implement the Linux user-mode process contract.")
                     }
-                    try interpreter.setInitialFSBase(initialFSBase)
+                    try linuxBackend.setInitialFSBase(initialFSBase)
+                }
+                if let initialGuestDirectory, let linuxBackend = cpu as? GuestLinuxUserModeBackend {
+                    try linuxBackend.configureLinuxFileSystem(
+                        rootDirectory: initialGuestDirectory,
+                        workingDirectory: initialGuestDirectory
+                    )
                 }
                 if let initialProgramBreak, let initialStackBase {
                     try cpu.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)
@@ -403,7 +422,7 @@ final class GuestMachine {
         requestStop()
         withExecutionLock {
             cpu?.requestStop()
-            (cpu as? X86_64Interpreter)?.resetLinuxFileSystem()
+            (cpu as? GuestLinuxUserModeBackend)?.resetLinuxFileSystem()
             memory.clear()
             hasLoadedImage = false
             loadedEntryPoint = nil
@@ -411,6 +430,7 @@ final class GuestMachine {
             initialProgramBreak = nil
             initialStackBase = nil
             initialFSBase = nil
+            initialGuestDirectory = nil
             state = .stopped
             lastExit = nil
             clearPendingExecutionRequests()
