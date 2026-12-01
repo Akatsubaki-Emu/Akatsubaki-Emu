@@ -714,7 +714,9 @@ class SourceValidatorTests(unittest.TestCase):
         release_publish = release.split("\n  release:\n", 1)[1]
         validation = (root / ".github" / "workflows" / "validate-ios-build.yml").read_text(encoding="utf-8")
         validation_build = validation.split("\n  build-platform-simulators:\n", 1)[1]
-        for name, job in (("release build", release_build), ("platform validation", validation_build)):
+        core_only = (root / ".github" / "workflows" / "build-core-only-ios.yml").read_text(encoding="utf-8")
+        self.assertNotIn("runs-on: macos-15-intel", core_only)
+        for name, job in (("release build", release_build), ("platform validation", validation_build), ("core-only IPA", core_only)):
             with self.subTest(workflow=name):
                 self.assertIn("runs-on: xcode-27", job)
                 self.assertIn('XCODE_DEVELOPER_DIR="$(xcode-select -p)"', job)
@@ -731,6 +733,7 @@ class SourceValidatorTests(unittest.TestCase):
             root / ".github" / "workflows" / "build-qemu-runtime.yml",
             root / ".github" / "workflows" / "release.yml",
             root / ".github" / "workflows" / "validate-ios-build.yml",
+            root / ".github" / "workflows" / "build-core-only-ios.yml",
         )
         awk_program = 'BEGIN { split(version, p, "[.]"); major = p[1] + 0; minor = p[2] + 0; exit !(major > 27 || (major == 27 && minor >= 1)) }'
         for workflow in workflows:
