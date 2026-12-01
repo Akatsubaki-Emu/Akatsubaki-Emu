@@ -270,6 +270,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                 let wordOperation = (0x90...0x97).contains(opcode)
                     || opcode == 0x87 || opcode == 0x89 || opcode == 0x8B
                     || (0xB8...0xBF).contains(opcode) || opcode == 0xC7
+                    || opcode == 0xF7
                 let accumulatorMoffs = (0xA0...0xA3).contains(opcode)
                 guard opcode == 0x98 || opcode == 0x99 || opcode == 0x0F
                         || byteOperation || wordOperation || accumulatorMoffs else {
@@ -591,43 +592,73 @@ final class X86_64Interpreter: GuestCPUBackend {
                 guard writeByteOperand(UInt8(truncatingIfNeeded: result.value), to: decoded.operand, modrm: modrm, rex: rex) else {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
-            case 0xF7: // TEST, NOT and NEG
+            case 0xF7: // TEST, NOT and NEG r/m16/r/m32/r/m64
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
                 guard group == 0 || group == 2 || group == 3 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
-                guard let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: group == 0 ? 4 : 0) else {
+                let width64 = rex & 0x08 != 0
+                let width16 = operandSizeOverride && !width64
+                let immediateBytes = group == 0 ? (width16 ? 2 : 4) : 0
+                guard let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: immediateBytes) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
-                let width64 = rex & 0x08 != 0
                 switch group {
                 case 0:
-                    guard let raw = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
-                    let immediate = width64
-                        ? UInt64(bitPattern: Int64(Int32(bitPattern: raw)))
-                        : UInt64(raw)
-                    guard let source = readOperand(decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
+                    if width16 {
+                        guard let immediate = fetchUInt16() else {
+                            return instructionFetchFailure(at: instructionAddress)
+                        }
+                        guard let source = readWordOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        flags = X86_64ALU.and16(source, immediate, flags: flags).flags
+                    } else {
+                        guard let raw = fetchUInt32() else { return instructionFetchFailure(at: instructionAddress) }
+                        let immediate = width64
+                            ? UInt64(bitPattern: Int64(Int32(bitPattern: raw)))
+                            : UInt64(raw)
+                        guard let source = readOperand(decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        flags = X86_64ALU.and(source, immediate, width64: width64, flags: flags).flags
                     }
-                    flags = X86_64ALU.and(source, immediate, width64: width64, flags: flags).flags
                 case 2:
-                    guard let source = readOperand(decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
-                    }
-                    let mask = width64 ? UInt64.max : UInt64(UInt32.max)
-                    guard writeOperand((~source) & mask, to: decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
+                    if width16 {
+                        guard let source = readWordOperand(decoded.operand),
+                              writeWordOperand(~source, to: decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                    } else {
+                        guard let source = readOperand(decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        let mask = width64 ? UInt64.max : UInt64(UInt32.max)
+                        guard writeOperand((~source) & mask, to: decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
                     }
                 case 3:
-                    guard let source = readOperand(decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
-                    }
-                    let result = X86_64ALU.subtract(0, source, width64: width64, flags: flags)
-                    flags = result.flags
-                    guard writeOperand(result.value, to: decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
+                    if width16 {
+                        guard let source = readWordOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        let result = X86_64ALU.subtract16(0, source, flags: flags)
+                        flags = result.flags
+                        guard writeWordOperand(UInt16(truncatingIfNeeded: result.value), to: decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                    } else {
+                        guard let source = readOperand(decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        let result = X86_64ALU.subtract(0, source, width64: width64, flags: flags)
+                        flags = result.flags
+                        guard writeOperand(result.value, to: decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
                     }
                 default:
                     rip = instructionAddress
