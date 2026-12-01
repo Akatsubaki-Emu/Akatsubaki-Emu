@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-only
 
 import UIKit
 
@@ -64,9 +64,9 @@ final class LegalNoticesViewController: UITableViewController {
         label.text = """
         Copyright © 2026 Akatsubaki Emu contributors.
 
-        Akatsubaki Emu is licensed under GNU GPL version 3 or (at your option) any later version. You may copy, modify and redistribute this work under those terms. This software is provided without warranty.
+        Project-authored software is licensed under GNU GPL version 2 only, except for separately identified third-party and mixed-provenance files. You may copy, modify and redistribute this work under those terms. This software is provided without warranty.
 
-        Select the project licence below to read the complete terms. Third-party components retain their own licences and notices.
+        The Akatsubaki Emu name and project artwork are reserved and are not licensed under the GPL. Third-party components retain their own licences and notices.
         """
         label.font = .preferredFont(forTextStyle: .footnote)
         label.textColor = .secondaryLabel
@@ -83,11 +83,26 @@ final class LegalNoticesViewController: UITableViewController {
         let bundle = Bundle.main.bundleURL
         appendDocument("Project licence and warranty", path: "Legal/LICENSE", root: bundle)
         appendDocument(
-            "GNU GPL-3.0-or-later",
-            path: "Legal/Licenses/GPL-3.0-or-later.txt",
+            "GNU GPL-2.0-only",
+            path: "Legal/Licenses/GPL-2.0-only.txt",
+            root: bundle
+        )
+        appendDocument(
+            "Reserved project branding and artwork",
+            path: "Legal/Licenses/LicenseRef-AllRightsReserved.txt",
             root: bundle
         )
         appendDocument("Apache-2.0", path: "Legal/Licenses/Apache-2.0.txt", root: bundle)
+        appendDocument(
+            "Corresponding QEMU source archive information",
+            path: "QEMU/Legal/Source/README.md",
+            root: bundle
+        )
+        appendDocument(
+            "Corresponding QEMU source archive manifest",
+            path: "QEMU/Legal/Source/SOURCE-MANIFEST.txt",
+            root: bundle
+        )
         appendDocument("Third-party notices", path: "Legal/THIRD_PARTY_NOTICES.md", root: bundle)
 
         let qemuLegal = bundle.appendingPathComponent("QEMU", isDirectory: true)
