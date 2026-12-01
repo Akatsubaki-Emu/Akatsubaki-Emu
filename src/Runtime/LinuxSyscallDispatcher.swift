@@ -509,7 +509,9 @@ final class LinuxSyscallDispatcher {
         case 334:
             return .returned(errno(38))
         default:
-            return nil
+            // Linux syscall numbers unknown to this bounded dispatcher must
+            // fail with -ENOSYS so libc can probe optional kernel interfaces.
+            return .returned(errno(38))
         }
     }
 
