@@ -483,7 +483,9 @@ struct StaticELFExecutionTests {
     }
 
     static func makePIE(relocationType: UInt32 = 8, includeDependency: Bool = false,
-                        loadAlignment: UInt64 = 4096) -> Data {
+                        loadAlignment: UInt64 = 4096,
+                        textRelocations: Bool = false,
+                        includeFinalizerArray: Bool = false) -> Data {
         var bytes = [UInt8](repeating: 0, count: 4096)
         bytes[0...3] = [0x7F, 0x45, 0x4C, 0x46]
         bytes[4] = 2
@@ -519,7 +521,8 @@ struct StaticELFExecutionTests {
         put64(8, phdr + 48, &bytes)
 
         let dynamic = load + 112
-        let dynamicCount = includeDependency ? 5 : 4
+        let dynamicCount = 4 + (includeDependency ? 1 : 0)
+            + (textRelocations ? 1 : 0) + (includeFinalizerArray ? 1 : 0)
         put32(2, dynamic, &bytes)
         put32(6, dynamic + 4, &bytes)
         put64(0x400, dynamic + 8, &bytes)
@@ -531,7 +534,10 @@ struct StaticELFExecutionTests {
 
         var entries: [(UInt64, UInt64)] = []
         if includeDependency { entries.append((1, 0)) }
-        entries += [(7, 0x500), (8, 24), (9, 24), (0, 0)]
+        entries += [(7, 0x500), (8, 24), (9, 24)]
+        if textRelocations { entries.append((30, 0x4)) } // DT_FLAGS / DF_TEXTREL
+        if includeFinalizerArray { entries.append((28, 8)) } // DT_FINI_ARRAYSZ
+        entries.append((0, 0))
         for (index, entry) in entries.enumerated() {
             put64(entry.0, 0x400 + index * 16, &bytes)
             put64(entry.1, 0x408 + index * 16, &bytes)
@@ -988,6 +994,28 @@ struct StaticELFExecutionTests {
         precondition(failedMemory.readUInt64(offset: 0x400FF8) == 0,
                      "A failed RELR load must clear partially relocated guest memory")
         print("Static PIE RELR direct/bitmap decoding, ordering, overlap, bounds, overflow and transactional cleanup passed")
+    }
+
+    static func testRejectsUnsupportedStaticPIEDynamicMetadata() throws {
+        for (label, image) in [
+            ("DF_TEXTREL", makePIE(textRelocations: true)),
+            ("DT_FINI_ARRAYSZ", makePIE(includeFinalizerArray: true))
+        ] {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString + "-unsupported-pie.elf")
+            try image.write(to: url)
+            let memory = GuestMemory(size: 16 * 1024 * 1024)
+            do {
+                _ = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
+                preconditionFailure("The static PIE loader must reject unsupported metadata: \\(label)")
+            } catch ELF64Loader.LoadError.unsupportedDynamicImage {
+                // Expected: unsupported semantics must not be silently ignored.
+            }
+            precondition(memory.readUInt64(offset: 0x400600) == 0,
+                         "A rejected \\(label) image must not leave partial guest memory")
+            try? FileManager.default.removeItem(at: url)
+        }
+        print("Static PIE rejects DF_TEXTREL and unsupported finalizer-array metadata")
     }
 
     static func testFailedPIERelocationClearsGuestMemory() throws {
@@ -1483,6 +1511,7 @@ struct StaticELFExecutionTests {
         try testDescriptorBoundELFSnapshot()
         try testRejectsNonRegularELFSnapshot()
         try testFailedPIERelocationClearsGuestMemory()
+        try testRejectsUnsupportedStaticPIEDynamicMetadata()
         try testStaticPIERELR()
         if let smokePath = CommandLine.arguments.dropFirst().first {
             try testGeneratedSmokeELF(at: URL(fileURLWithPath: smokePath))
