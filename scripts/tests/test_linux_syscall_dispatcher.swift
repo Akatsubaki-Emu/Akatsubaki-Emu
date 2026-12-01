@@ -1552,6 +1552,65 @@ struct LinuxSyscallDispatcherTests {
         print("Linux rt_sigaction registration, query and unmaskable-signal normalization tests passed")
         print("Linux rt_sigprocmask block/unblock/setmask, rt_sigpending and error-path tests passed")
 
+        // x86-64 sigaltstack uses stack_t { ss_sp, ss_flags, padding, ss_size }.
+        func writeSignalStack(_ address: UInt64, base: UInt64, flags: UInt32, size: UInt64) {
+            precondition(memory.writeUInt64(base, offset: address))
+            precondition(memory.writeUInt64(UInt64(flags), offset: address + 8))
+            precondition(memory.writeUInt64(size, offset: address + 16))
+        }
+        func assertSignalStack(_ address: UInt64, base: UInt64, flags: UInt32, size: UInt64) {
+            precondition(memory.readUInt64(offset: address) == base)
+            precondition(memory.readUInt64(offset: address + 8) == UInt64(flags))
+            precondition(memory.readUInt64(offset: address + 16) == size)
+        }
+
+        writeSignalStack(0x1600, base: 0x9000, flags: 0, size: 4096)
+        precondition(signalResult(131, [0x1600, 0x1640, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1640, base: 0, flags: 2, size: 0)
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0x9000, flags: 0, size: 4096)
+
+        // Linux accepts SS_ONSTACK as an input no-op and reports it only for an active stack.
+        writeSignalStack(0x1600, base: 0xA000, flags: 1, size: 4096)
+        precondition(signalResult(131, [0x1600, 0x16C0, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0xA000, flags: 0, size: 4096)
+
+        // SS_AUTODISARM temporarily disables the stack during a handler and restores it on return.
+        writeSignalStack(0x1600, base: 0xB000, flags: 0x8000_0000, size: 4096)
+        precondition(signalResult(131, [0x1600, 0x16C0, 0, 0, 0, 0]) == 0)
+        dispatcher.beginAlternateSignalStackDelivery()
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0, flags: 2, size: 0)
+        writeSignalStack(0x1600, base: 0xC000, flags: 0, size: 4096)
+        precondition(signalResult(131, [0x1600, 0x16C0, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0xC000, flags: 0, size: 4096)
+        dispatcher.endAlternateSignalStackDelivery()
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0xB000, flags: 0x8000_0000, size: 4096)
+
+        // Normal active stacks cannot be replaced. Disabling ignores the other stack_t fields.
+        writeSignalStack(0x1600, base: 0xD000, flags: 0, size: 4096)
+        precondition(signalResult(131, [0x1600, 0x16C0, 0, 0, 0, 0]) == 0)
+        dispatcher.beginAlternateSignalStackDelivery()
+        precondition(signalResult(131, [0x1600, 0x1680, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-1)))
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0xD000, flags: 1, size: 4096)
+        dispatcher.endAlternateSignalStackDelivery()
+        writeSignalStack(0x1600, base: UInt64.max, flags: 6, size: 1)
+        precondition(signalResult(131, [0x1600, 0x1680, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0, flags: 2, size: 0)
+
+        writeSignalStack(0x1600, base: 0xE000, flags: 4, size: 4096)
+        precondition(signalResult(131, [0x1600, 0, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        writeSignalStack(0x1600, base: 0xE000, flags: 0, size: 2047)
+        precondition(signalResult(131, [0x1600, 0, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-12)))
+        precondition(signalResult(131, [memory.size - 8, 0, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-14)))
+        writeSignalStack(0x1600, base: 0xF000, flags: 0, size: 4096)
+        precondition(signalResult(131, [0x1600, memory.size - 8, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-14)))
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
+        assertSignalStack(0x1680, base: 0, flags: 2, size: 0)
+        print("Linux sigaltstack set/query, SS_ONSTACK, SS_AUTODISARM, active-stack and error-path tests passed")
+
         dispatcher.reset()
         precondition(signalResult(13, [2, 0, 0x1560, 8, 0, 0]) == 0)
         precondition(memory.readUInt64(offset: 0x1560) == 0)
