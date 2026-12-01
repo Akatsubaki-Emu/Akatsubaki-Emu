@@ -53,5 +53,17 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
 
 
 
+    def test_16_bit_imul_forms_are_admitted_by_operand_size_override(self):
+        one_byte_gate = SOURCE.split("let wordOperation = ", 1)[1].split(
+            "let wordALUOperation", 1
+        )[0]
+        self.assertIn("opcode == 0x69", one_byte_gate)
+        self.assertIn("opcode == 0x6B", one_byte_gate)
+
+        two_byte_gate = SOURCE.split("let supports16BitPrefix =", 1)[1].split(
+            "guard supports16BitPrefix", 1
+        )[0]
+        self.assertIn("second == 0xAF", two_byte_gate)
+
 if __name__ == "__main__":
     unittest.main()

@@ -556,7 +556,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         0x80, 0x84, 0x86, 0x88, 0x8A, 0xA8,
                         0xC0, 0xC6, 0xD0, 0xD2, 0xF6, 0xFE].contains(opcode)
                 let wordOperation = (0x90...0x97).contains(opcode)
-                    || opcode == 0x63 || opcode == 0x87 || opcode == 0x89 || opcode == 0x8B
+                    || opcode == 0x63 || opcode == 0x69 || opcode == 0x6B || opcode == 0x87 || opcode == 0x89 || opcode == 0x8B
                     || (0xB8...0xBF).contains(opcode) || opcode == 0xC7
                     || opcode == 0xF7
                 let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x11, 0x13, 0x19, 0x1B, 0x21, 0x23,
@@ -1668,7 +1668,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         second == 0x57 || second == 0x6E || second == 0x6F ||
                         second == 0x70 || second == 0x73 || second == 0x7E || second == 0x7F || second == 0xD7 ||
                         second == 0xA2 ||
-                        second == 0xA3 || second == 0xA4 || second == 0xA5 || second == 0xAB ||
+                        second == 0xA3 || second == 0xA4 || second == 0xA5 || second == 0xAB || second == 0xAF ||
                         second == 0xAC || second == 0xAD ||
                         second == 0xB0 || second == 0xB1 ||
                         second == 0xB3 || second == 0xB6 || second == 0xBA || second == 0xBB || second == 0xBE ||
