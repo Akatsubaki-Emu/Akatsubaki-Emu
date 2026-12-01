@@ -858,7 +858,7 @@ required = {
         'elif [[ "$relative" == qemu-*-softmmu.framework/* || "$relative" == */qemu-*-softmmu.framework/* ]]; then',
         'runtime_relative="Frameworks/$relative"',
         'bash "$SCRIPT_DIR/validate-qemu-runtime.sh" "$OUT/$runtime_relative" tci',
-        "No UTM QEMU TCI dynamic library with lifecycle/shutdown exports and without the StikJIT callback export was found.",
+        "No UTM QEMU TCI dynamic library with lifecycle/shutdown exports, the standard-TCI marker and without the StikJIT callback export was found.",
         "runtime-library-path.txt",
     ],
     "scripts/merge-qemu-runtime-variants.sh": [
@@ -1296,7 +1296,6 @@ required = {
         "git rev-parse --is-shallow-repository",
         "git diff --name-only -z",
         "scripts/tests/*",
-        "scripts/validate-qemu-source.py",
         "build_relevant_change",
     ],
     "scripts/patch_qemu_stikjit_ios.py": [
