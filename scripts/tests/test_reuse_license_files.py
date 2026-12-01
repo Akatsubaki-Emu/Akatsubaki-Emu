@@ -113,7 +113,7 @@ class ReuseLicenseFilesTests(unittest.TestCase):
     def test_gplv3_to_gplv2_relicensing_requires_rights_clearance(self):
         checklist = (ROOT / "docs" / "QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md").read_text(encoding="utf-8")
         self.assertIn("Contributor-rights clearance (maintainer authorization recorded; title verification remains open)", checklist)
-        self.assertIn("GPL-3.0-or-later", checklist)
+        self.assertIn("earlier project records described original project code as GPL-3.0-or-later", checklist)
         self.assertIn("does not transfer contributor copyright", checklist)
 
     def test_all_project_authored_source_docs_and_configuration_are_covered(self):
