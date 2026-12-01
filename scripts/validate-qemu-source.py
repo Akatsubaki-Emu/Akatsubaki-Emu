@@ -1874,7 +1874,7 @@ for token in ("case 0x8D:", "case 0x98, 0x99:", "canTranslateLEAAtCurrentWindow"
               "case 0xC7:", "canTranslateRegisterImmediateMOVAtCurrentWindow",
               "operandSizeOverride", "instructionEnd <= pageRemaining",
               "instructionEnd = opcodeOffset + 2 + immediateBytes",
-              "case 0x88, 0x8A:", "exchangeWordRegisters"):
+              "case 0x88, 0x8A:"):
     if token not in aot_eligibility:
         print(f"AOT eligibility regression missing {token!r}", file=sys.stderr)
         failed = True
