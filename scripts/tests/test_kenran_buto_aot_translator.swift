@@ -655,6 +655,18 @@ struct KenranButoAOTTranslatorTests {
         precondition(malformedEndbr.guestBytesConsumed == 0)
         precondition(malformedEndbr.fallbackOpcode == 0xF3)
 
+        let truncatedEndbr = translator.translate(Data([0xF3, 0x0F, 0x1E]))
+        precondition(truncatedEndbr.stopReason == .truncatedInstruction)
+        precondition(truncatedEndbr.guestBytesConsumed == 0)
+        precondition(truncatedEndbr.fallbackOpcode == 0xF3)
+
+        let inputLimitedEndbr = translator.translate(
+            Data([0xF3, 0x0F, 0x1E, 0xFA]), maximumGuestBytes: 3
+        )
+        precondition(inputLimitedEndbr.stopReason == .inputLimit)
+        precondition(inputLimitedEndbr.guestBytesConsumed == 0)
+        precondition(inputLimitedEndbr.fallbackOffset == 0)
+
         // Arithmetic and memory operands stop before the unsupported instruction.
         let unsupportedGuest = Data([0xB8, 1, 0, 0, 0, 0x01, 0xD8])
         let fallback = translator.translate(unsupportedGuest)
