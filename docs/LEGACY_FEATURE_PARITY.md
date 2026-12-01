@@ -1,14 +1,47 @@
 # Legacy feature parity and remaining Akatsubaki Emu requirements
 
-**Last audited:** 2026-12-01 13:28 UTC  
+**Last audited:** 2026-12-01 13:38 UTC  
 **Canonical repository:** Akatsubaki-Emu/Akatsubaki-Emu  
 **Canonical write target:** GitHub main; GitLab main is a downstream mirror.  
-**Observed GitHub source main:** 5eac4252a78b902a26cc4baccb16f62df41f23e0 (the later acceptance/parity documentation commits do not change runtime source).  
-**Observed GitLab mirror main:** 5eac4252a78b902a26cc4baccb16f62df41f23e0; exact SHA parity with GitHub main was verified after sync run `46656284075`.
+**Observed GitHub source main:** 9ec677313463d2cde5033b733ab479167a554e31.  
+**Observed GitLab mirror main:** 9ec677313463d2cde5033b733ab479167a554e31; exact-head sync run 46658198195 succeeded.
 
 This document consolidates long-running requests from older Akatsubaki Emu conversations. It separates code/UI presence, host/CI verification, IPA availability and physical-device execution. The older 2026-11-27 notes and feature table below are retained as historical context and are superseded by this current snapshot.
 
-## Current mainline snapshot — 2026-12-01 13:24 UTC
+## Current mainline snapshot — 2026-12-01 13:38 UTC
+
+**Overall status: PARTIALLY VERIFIED.** The bounded static ELF interpreter/AOT hybrid and selected x86-64 instruction paths continue to expand. The Linux ABI remains a diagnostic subset; the current-main Swift run, installation-ready IPA and physical iPad execution are still unverified.
+
+### Current verification boundary
+
+- **GitHub main:** 9ec677313463d2cde5033b733ab479167a554e31.
+- **GitHub/GitLab mirror:** exact-head sync run 46658198195 succeeded.
+- **Python/repository validation:** run 46658197948 completed successfully; logs record 610 Python tests passed, plus native guest-memory and QEMU bridge lifecycle/concurrency checks.
+- **Swift guest-runtime:** run 46658197948 job 142680277257 remains QUEUED; this includes the new sigaltstack regression and current no-JIT GuestMachine tests. No Swift pass is claimed.
+- **AOT translator:** run 46658198089 remains QUEUED.
+- **Core-only IPA:** run 46658197975 remains QUEUED; no IPA artifact or signing/install result is verified.
+- **iOS device/platform compile:** run 46658198071 device and simulator jobs remain QUEUED.
+- **Physical device:** no guest execution on the target iPad has been independently verified.
+
+### Newly implemented Linux signal-stack syscall
+
+The x86-64 sigaltstack metadata/state syscall is present, including SS_AUTODISARM restoration hooks. This is only one prerequisite for signal support. Synchronous signal delivery, siginfo_t/ucontext frame construction, rt_sigreturn, default signal actions and pending-signal delivery remain unimplemented. Do not describe signal handling as operational.
+
+### Outstanding first-playable and legacy requirements
+
+1. Obtain exact-head Swift guest-runtime, AOT and Core-only IPA passes; inspect and retain the IPA artifact.
+2. Sign/install the IPA on the physical iPad and run a known-good static ELF through the no-JIT interpreter path.
+3. Verify stdout/stderr, keyboard/stdin round-trip, pause/resume, clean stop, guest-memory cleanup and repeat launch with persistent guest-file state.
+4. Record device model/OS, IPA and guest hashes, logs and repeat-launch evidence.
+5. Complete the QEMU TCI file-level/combined-work licence review before bundling or publishing the full runtime; then boot a known-good Linux image on-device.
+6. Implement synchronous signal delivery, signal frames/rt_sigreturn, dynamic-loader/TLS, thread/clone/futex and socket/epoll paths needed for broader userspace.
+7. Integrate and benchmark FEXCore only after its Darwin allocator, 16-KiB host/4-KiB guest memory adapter, syscall/signal/thread/TLS/futex and dynamic-loader bridges are implemented; benchmark Box64 only if useful.
+8. Verify QEMU display/input on hardware, then implement audio/peripherals/3D. Defer Wine/Proton/Windows/Steam and secondary platforms until first-playable iOS is reliable.
+
+**Status rule:** a syscall number, metadata structure, source-level route, queued workflow or host smoke test is not equivalent to a running guest feature. Mark an item operational only after its complete path is tested on the target device.
+
+---
+## Historical snapshot — 2026-12-01 13:24 UTC
 
 **Overall status: PARTIALLY VERIFIED.** Kenran Butō has a bounded static x86-64 Linux ELF execution path using a small validated ARM64 AOT subset with interpreter fallback. The interpreter now includes selected SSE/SSE2 operations plus CMPXCHG/XADD integer atomics, with no-JIT GuestMachine fixtures. The Linux ABI remains a diagnostic subset, not a general Linux userspace. A current installation-ready IPA and physical iPad guest execution remain unverified.
 
@@ -22,6 +55,7 @@ This document consolidates long-running requests from older Akatsubaki Emu conve
 - **No-JIT GuestMachine regressions:** built-in static ELF fixtures now exercise scalar SSE, packed word shuffles and LOCK CMPXCHG/XADD with the AOT/JIT executor unavailable. The atomic fixture stores result registers and guest memory for assertions. These are host-side tests; they do not establish physical iPad execution.
 - **Native CMPXCHG hardware oracle:** an independent C/Python test covers eight locked/unlocked, read-only/writable, match/mismatch cases on native Linux x86-64. The exact-head Python validation now passes 610 tests after fixing a GCC `-Werror=unused-result` warning in the signal-handler pipe write.
 
+- **Signal syscall metadata:** rt_sigaction, rt_sigprocmask and rt_sigpending remain metadata-only; syscall 131 sigaltstack is now implemented for the x86-64 24-byte stack_t layout. It supports set/query, SS_DISABLE, Linux's SS_ONSTACK input no-op, SS_AUTODISARM save/restore across handler entry/return hooks, MINSIGSTKSZ (2048), and EFAULT/EINVAL/ENOMEM/EPERM paths. The exact-head Swift regression is queued, not yet passed. This does not implement synchronous signal delivery, siginfo/ucontext frame construction, rt_sigreturn, default signal actions or pending-signal queuing; those remain outstanding.
 - **Linux syscall/file I/O:** the sandboxed guest filesystem now covers `openat`, `read`/`write`, `readv`/`writev`, `pread64`/`pwrite64`, `close`, `lseek`, `getdents64`, `stat`/`fstat`/`newfstatat`, `readlinkat`, `access`/`faccessat2`, `getcwd` and `chdir`. The bounded `fcntl` subset includes `F_GETFD`/`F_SETFD`, `F_GETFL`/`F_SETFL`, `F_DUPFD` and `F_DUPFD_CLOEXEC` (regular files; directory duplication and record locks remain unsupported). The bounded `ioctl` subset includes `TIOCGWINSZ`, `TIOCSWINSZ`, `FIONREAD` and `TCGETS`/`TCSETS`. Descriptor validation precedes guest pointer reads, and file reads restore offsets if guest-memory delivery fails. This remains a diagnostic subset, not a complete Linux ABI.
 - **Canonical smoke guest:** the Core-Only workflow builds and packages a self-creating file-I/O ELF that creates/truncates `sample.txt`, writes a marker, reopens/reads it and writes the contents to stdout. The workflow's standalone Swift test targets now include `LinuxGuestFileSystem.swift`.
 - **Supplemental O_APPEND guest:** a separate static ELF artifact exercises create/write, reopen with `O_APPEND`, seek to zero, append, read and stdout. It is host-verified only; see the message-board artifact record. No Akatsubaki or iPad execution is claimed.
