@@ -86,28 +86,38 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         )
 
     def test_only_release_publication_is_serialized(self):
-        release = (ROOT / ".github/workflows/release.yml").read_text()
-        qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text()
-        platform = (ROOT / ".github/workflows/validate-ios-build.yml").read_text()
+        release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
+        platform = (ROOT / ".github/workflows/validate-ios-build.yml").read_text(encoding="utf-8")
+        lines = release.splitlines()
+
+        def job_section(name):
+            heading = f"  {name}:"
+            start = lines.index(heading)
+            next_jobs = [
+                index for index, line in enumerate(lines)
+                if index > start
+                and line.startswith("  ")
+                and not line.startswith("    ")
+                and not line.lstrip().startswith("#")
+                and line.rstrip().endswith(":")
+            ]
+            end = min(next_jobs) if next_jobs else len(lines)
+            return "\n".join(lines[start:end])
 
         # Expensive QEMU builds and independent platform builds must remain
         # concurrent; only the mutating rolling-release publisher is serialized.
-        self.assertNotIn("\nconcurrency:\n", release)
+        jobs_index = lines.index("jobs:")
+        self.assertNotIn("concurrency:", "\n".join(lines[:jobs_index]))
         self.assertNotIn("concurrency:", qemu)
         self.assertNotIn("concurrency:", platform)
 
-        qemu_job = release.split("\n  qemu-runtime:\n", 1)[1].split(
-            "\n  check-platform-build-freshness:\n", 1
-        )[0]
-        build_job = release.split("\n  build:\n", 1)[1].split(
-            "\n  release:\n", 1
-        )[0]
-        release_job = release.split("\n  release:\n", 1)[1].split(
-            "\n  enforce-no-skipped-jobs:\n", 1
-        )[0]
+        qemu_job = job_section("qemu-runtime")
+        build_job = job_section("build")
+        release_job = job_section("release")
         self.assertNotIn("concurrency:", qemu_job)
         self.assertNotIn("concurrency:", build_job)
-        self.assertIn("    concurrency:\n", release_job)
+        self.assertIn("concurrency:", release_job)
         self.assertIn("group: isteam-release-publish-${{ matrix.channel }}", release_job)
         self.assertIn("cancel-in-progress: false", release_job)
 
