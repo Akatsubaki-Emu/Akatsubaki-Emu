@@ -198,10 +198,10 @@ static int run_dirty_case(const char *name, int locked, int execute_instruction)
     munmap((void *)destination, (size_t)page_size);
     close(fd);
     if (correct) {
-        printf("PASS %s: shared-file dirty state=%d\\n", name, dirty);
+        printf("PASS %s: shared-file dirty state=%d\n", name, dirty);
         return 0;
     }
-    fprintf(stderr, "FAIL %s: sync=%d stat=%d dirty=%d expected=%d accumulator=%u memory=%u\\n",
+    fprintf(stderr, "FAIL %s: sync=%d stat=%d dirty=%d expected=%d accumulator=%u memory=%u\n",
         name, sync_ok, stat_ok, dirty, expected_dirty, accumulator, observed_memory);
     return 1;
 }
