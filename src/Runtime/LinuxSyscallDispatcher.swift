@@ -7,6 +7,15 @@ final class LinuxSyscallDispatcher {
         case paused
     }
 
+    private struct PendingSleep {
+        let syscallNumber: UInt64
+        let clock: UInt64
+        let flags: UInt64
+        let requestAddress: UInt64
+        let remainingAddress: UInt64
+        var deadline: TimeInterval
+    }
+
     private let memory: GuestMemory
     private let log: EmulationLog
     private let fileSystem: LinuxGuestFileSystem
@@ -24,6 +33,11 @@ final class LinuxSyscallDispatcher {
     private var standardInputClosed = false
     private var standardInputInterrupted = false
     private var standardInputPauseRequested = false
+    private var sleepInterrupted = false
+    private var sleepStopPending = false
+    private var sleepPauseRequested = false
+    private var sleepPauseStartedAt: TimeInterval?
+    private var pendingSleep: PendingSleep?
     private var signalActions: [UInt64: Data] = [:]
     private var blockedSignalMask: UInt64 = 0
     private var clearChildTIDAddress: UInt64 = 0
@@ -122,6 +136,11 @@ final class LinuxSyscallDispatcher {
         standardInputClosed = false
         standardInputInterrupted = false
         standardInputPauseRequested = false
+        sleepInterrupted = false
+        sleepStopPending = false
+        sleepPauseRequested = false
+        sleepPauseStartedAt = nil
+        pendingSleep = nil
         terminalWindowSize = Data([24, 0, 80, 0, 0, 0, 0, 0])
         terminalAttributes = Self.defaultLinuxTermios
         standardInputCondition.broadcast()
@@ -208,6 +227,10 @@ final class LinuxSyscallDispatcher {
         standardInputCondition.lock()
         standardInputInterrupted = true
         standardInputPauseRequested = false
+        sleepInterrupted = true
+        sleepStopPending = pendingSleep != nil
+        sleepPauseRequested = false
+        sleepPauseStartedAt = nil
         standardInputCondition.broadcast()
         standardInputCondition.unlock()
     }
@@ -217,6 +240,10 @@ final class LinuxSyscallDispatcher {
         standardInputCondition.lock()
         if !standardInputInterrupted {
             standardInputPauseRequested = true
+            sleepPauseRequested = true
+            if pendingSleep != nil && sleepPauseStartedAt == nil {
+                sleepPauseStartedAt = ProcessInfo.processInfo.systemUptime
+            }
         }
         standardInputCondition.broadcast()
         standardInputCondition.unlock()
@@ -225,6 +252,12 @@ final class LinuxSyscallDispatcher {
     func clearStandardInputPause() {
         standardInputCondition.lock()
         standardInputPauseRequested = false
+        sleepPauseRequested = false
+        if let pauseStartedAt = sleepPauseStartedAt, var pending = pendingSleep {
+            pending.deadline += max(0, ProcessInfo.processInfo.systemUptime - pauseStartedAt)
+            pendingSleep = pending
+        }
+        sleepPauseStartedAt = nil
         standardInputCondition.broadcast()
         standardInputCondition.unlock()
     }
@@ -232,6 +265,7 @@ final class LinuxSyscallDispatcher {
     func clearStandardInputInterrupt() {
         standardInputCondition.lock()
         standardInputInterrupted = false
+        sleepInterrupted = false
         standardInputCondition.unlock()
     }
 
@@ -521,8 +555,12 @@ final class LinuxSyscallDispatcher {
             return .returned(UInt64(bitPattern: result))
         case 218: // set_tid_address
             return .returned(setClearChildTID(address: arg0))
+        case 35: // nanosleep
+            return dispatchNanosleep(request: arg0, remaining: arg1)
         case 228:
             return .returned(writeTimespec(clock: arg0, at: arg1))
+        case 230: // clock_nanosleep
+            return dispatchClockNanosleep(clock: arg0, flags: arg1, request: arg2, remaining: arg3)
         case 231, 60:
             return .exited(terminateGuest(status: Int32(arg0 & 0xFF)))
         case 273: // set_robust_list
@@ -1326,13 +1364,154 @@ final class LinuxSyscallDispatcher {
         return memory.write(data, offset: address) ? length : errno(14)
     }
 
-    private func writeTimespec(clock: UInt64, at address: UInt64) -> UInt64 {
-        let interval: TimeInterval
-        switch clock {
-        case 0: interval = Date().timeIntervalSince1970
-        case 1: interval = ProcessInfo.processInfo.systemUptime
-        default: return errno(22)
+
+    private func dispatchNanosleep(request: UInt64, remaining: UInt64) -> Outcome {
+        dispatchSleep(syscallNumber: 35, clock: 1, flags: 0,
+                      requestAddress: request, remainingAddress: remaining)
+    }
+
+    private func dispatchClockNanosleep(
+        clock: UInt64, flags: UInt64, request: UInt64, remaining: UInt64
+    ) -> Outcome {
+        guard (clock == 0 || clock == 1), flags & ~UInt64(1) == 0 else {
+            return .returned(errno(22))
         }
+        return dispatchSleep(syscallNumber: 230, clock: clock, flags: flags,
+                             requestAddress: request, remainingAddress: remaining)
+    }
+
+    /// Retains a sleep deadline across host pause/resume because the interpreter
+    /// re-executes the syscall instruction after an Outcome.paused side exit.
+    private func dispatchSleep(
+        syscallNumber: UInt64, clock: UInt64, flags: UInt64,
+        requestAddress: UInt64, remainingAddress: UInt64
+    ) -> Outcome {
+        guard let initialClock = clockNow(clock) else { return .returned(errno(22)) }
+        standardInputCondition.lock()
+        defer { standardInputCondition.unlock() }
+
+        if sleepStopPending || sleepInterrupted {
+            let interruptedSleep = pendingSleep
+            let remainingTime = interruptedSleep.map {
+                max(0, $0.deadline - (clockNow($0.clock) ?? initialClock))
+            } ?? 0
+            let shouldWriteRemaining = interruptedSleep.map {
+                $0.remainingAddress != 0 && $0.flags & 1 == 0
+            } ?? false
+            let remainingPointer = interruptedSleep?.remainingAddress ?? remainingAddress
+            pendingSleep = nil
+            sleepStopPending = false
+            sleepInterrupted = false
+            sleepPauseStartedAt = nil
+            if shouldWriteRemaining && !writeRemainingTimespec(remainingTime, at: remainingPointer) {
+                return .returned(errno(14))
+            }
+            return .returned(errno(4))
+        }
+
+        let matchesPending = pendingSleep.map {
+            $0.syscallNumber == syscallNumber
+                && $0.clock == clock
+                && $0.flags == flags
+                && $0.requestAddress == requestAddress
+                && $0.remainingAddress == remainingAddress
+        } ?? false
+
+        let deadline: TimeInterval
+        if matchesPending, let pending = pendingSleep {
+            deadline = pending.deadline
+        } else {
+            pendingSleep = nil
+            sleepPauseStartedAt = nil
+            guard let request = readTimespec(at: requestAddress) else {
+                return .returned(errno(14))
+            }
+            guard request.seconds >= 0, request.nanoseconds >= 0,
+                  request.nanoseconds < 1_000_000_000 else {
+                return .returned(errno(22))
+            }
+            let requestedInterval = TimeInterval(request.seconds)
+                + TimeInterval(request.nanoseconds) / 1_000_000_000
+            deadline = flags & 1 != 0 ? requestedInterval : initialClock + requestedInterval
+            pendingSleep = PendingSleep(
+                syscallNumber: syscallNumber,
+                clock: clock,
+                flags: flags,
+                requestAddress: requestAddress,
+                remainingAddress: remainingAddress,
+                deadline: deadline
+            )
+        }
+
+        if sleepPauseRequested && sleepPauseStartedAt == nil {
+            sleepPauseStartedAt = ProcessInfo.processInfo.systemUptime
+        }
+
+        while true {
+            if sleepStopPending || sleepInterrupted {
+                let remainingTime = max(0, deadline - (clockNow(clock) ?? initialClock))
+                let shouldWriteRemaining = remainingAddress != 0 && flags & 1 == 0
+                pendingSleep = nil
+                sleepStopPending = false
+                sleepInterrupted = false
+                sleepPauseStartedAt = nil
+                if shouldWriteRemaining && !writeRemainingTimespec(remainingTime, at: remainingAddress) {
+                    return .returned(errno(14))
+                }
+                return .returned(errno(4))
+            }
+
+            guard let currentClock = clockNow(clock) else {
+                pendingSleep = nil
+                sleepPauseStartedAt = nil
+                return .returned(errno(22))
+            }
+            let remainingTime = deadline - currentClock
+            if remainingTime <= 0 {
+                pendingSleep = nil
+                sleepPauseStartedAt = nil
+                return .returned(0)
+            }
+            if sleepPauseRequested {
+                if sleepPauseStartedAt == nil {
+                    sleepPauseStartedAt = ProcessInfo.processInfo.systemUptime
+                }
+                return .paused
+            }
+            _ = standardInputCondition.wait(
+                until: Date(timeIntervalSinceNow: min(remainingTime, 1.0))
+            )
+        }
+    }
+
+    private func readTimespec(at address: UInt64) -> (seconds: Int64, nanoseconds: Int64)? {
+        guard let data = memory.read(offset: address, length: 16) else { return nil }
+        return (
+            Int64(bitPattern: readLittleEndianUInt64(data, at: 0)),
+            Int64(bitPattern: readLittleEndianUInt64(data, at: 8))
+        )
+    }
+
+    private func writeRemainingTimespec(_ remaining: TimeInterval, at address: UInt64) -> Bool {
+        let normalized = max(0, remaining)
+        let wholeSeconds = floor(normalized)
+        let seconds = UInt64(wholeSeconds)
+        let nanoseconds = UInt64(max(
+            0, min(999_999_999, (normalized - wholeSeconds) * 1_000_000_000)
+        ))
+        return memory.writeUInt64Pair(seconds, nanoseconds, offset: address)
+    }
+
+    private func clockNow(_ clock: UInt64) -> TimeInterval? {
+        switch clock {
+        case 0: return Date().timeIntervalSince1970
+        case 1: return ProcessInfo.processInfo.systemUptime
+        default: return nil
+        }
+    }
+
+    private func writeTimespec(clock: UInt64, at address: UInt64) -> UInt64 {
+        guard let interval = clockNow(clock) else { return errno(22) }
         let seconds = UInt64(max(0, interval))
         let nanoseconds = min(UInt64(999_999_999), UInt64(max(0, (interval - floor(interval)) * 1_000_000_000)))
         return memory.writeUInt64Pair(seconds, nanoseconds, offset: address) ? 0 : errno(14)
