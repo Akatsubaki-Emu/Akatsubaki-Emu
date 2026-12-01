@@ -4310,7 +4310,7 @@ struct InterpreterTests {
 
         let sse2UnpackLeft = Data((0..<16).map { UInt8(0x10 + $0) })
         let sse2UnpackRight = Data((0..<16).map { UInt8(0x80 + $0) })
-        func runSSE2UnpackQword(_ opcode: UInt8, memorySource: Bool) throws {
+        func runSSE2Unpack(_ opcode: UInt8, memorySource: Bool) throws {
             let memory = GuestMemory(size: 0x8000)
             precondition(memory.write(sse2UnpackLeft, offset: 0x2000))
             precondition(memory.write(sse2UnpackRight, offset: 0x2010))
@@ -4330,15 +4330,30 @@ struct InterpreterTests {
             let exit = try interpreter.run(maxInstructions: 32)
             precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
             precondition(interpreter.conditionFlags == 0x2)
-            let expected = opcode == 0x6C
-                ? Data(sse2UnpackLeft.prefix(8) + sse2UnpackRight.prefix(8))
-                : Data(sse2UnpackLeft.suffix(8) + sse2UnpackRight.suffix(8))
-            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: expected))
+
+            let elementBytes: Int
+            switch opcode {
+            case 0x60, 0x68: elementBytes = 1
+            case 0x61, 0x69: elementBytes = 2
+            case 0x62, 0x6A: elementBytes = 4
+            default: elementBytes = 8
+            }
+            let laneCount = 16 / elementBytes
+            let halfLaneCount = laneCount / 2
+            let usesHighHalf = [0x68, 0x69, 0x6A, 0x6D].contains(opcode)
+            var expected: [UInt8] = []
+            for lane in 0..<halfLaneCount {
+                let sourceLane = (usesHighHalf ? halfLaneCount : 0) + lane
+                let start = sourceLane * elementBytes
+                expected.append(contentsOf: sse2UnpackLeft[start..<(start + elementBytes)])
+                expected.append(contentsOf: sse2UnpackRight[start..<(start + elementBytes)])
+            }
+            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: Data(expected)))
         }
 
-        for opcode: UInt8 in [0x6C, 0x6D] {
-            try runSSE2UnpackQword(opcode, memorySource: false)
-            try runSSE2UnpackQword(opcode, memorySource: true)
+        for opcode: UInt8 in [0x60, 0x61, 0x62, 0x68, 0x69, 0x6A, 0x6C, 0x6D] {
+            try runSSE2Unpack(opcode, memorySource: false)
+            try runSSE2Unpack(opcode, memorySource: true)
         }
 
         let movsdRegisterMemory = GuestMemory(size: 0x8000)
@@ -4492,6 +4507,6 @@ struct InterpreterTests {
         ])
         precondition(unsupportedMovsdStoreExit == .unsupportedInstruction(address: 0))
 
-        print("x86-64 interpreter register, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PUNPCKQDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        print("x86-64 interpreter register, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
