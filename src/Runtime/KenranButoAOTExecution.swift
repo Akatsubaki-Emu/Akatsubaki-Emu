@@ -95,8 +95,11 @@ final class KenranButoAOTExecutor: KenranButoAOTExecuting {
                 var state=KenranButoAOTGuestState()
                 guard iSteamAOTGuestStateInitialize(&state,gpr,rip,rflags,fsBase,gsBase,cb,UInt64(budget)) else{return nil}
                 guard block.invoke(&state) else {
+                    // The C invoke gate returns false only before calling the
+                    // generated entry point (for example, JIT revocation).
+                    // No guest instruction ran, so the interpreter may safely retry.
                     for index in rb.indices { rb[index]=originalRegisters[index] }
-                    return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
+                    return nil
                 }
                 guard iSteamAOTGuestStateIsValid(&state),
                       state.abi_version==KENRAN_BUTO_AOT_ABI_VERSION,
