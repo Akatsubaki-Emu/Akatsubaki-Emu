@@ -35,7 +35,7 @@ permissions:
 jobs:
   build-core-only-ios:
     name: Build unsigned iOS IPA without QEMU
-    runs-on: macos-15-intel
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - name: Require main branch
@@ -59,43 +59,23 @@ jobs:
             exit 1
           fi
 
-      - name: Select installed Xcode 26 toolchain
+      - name: Select Xcode
         shell: bash
         run: |
           set -euo pipefail
-          XCODE_APP=""
-          for candidate in \
-            /Applications/Xcode_26.3.app \
-            /Applications/Xcode_26.2.app \
-            /Applications/Xcode_26.1.1.app \
-            /Applications/Xcode_26.0.1.app; do
-            if [[ -d "$candidate" ]]; then
-              XCODE_APP="$candidate"
-              break
-            fi
-          done
-          if [[ -z "$XCODE_APP" ]]; then
-            echo "Xcode 26.x was not found on the macos-15-intel runner." >&2
-            find /Applications -maxdepth 1 -name 'Xcode*.app' -print >&2
+          XCODE_DEVELOPER_DIR="$(xcode-select -p)"
+          if [ ! -d "$XCODE_DEVELOPER_DIR" ]; then
+            echo "The xcode-27 runner has no active Xcode developer directory." >&2
             exit 1
           fi
-          sudo xcode-select --switch "$XCODE_APP"
-          echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
-          xcode-select -p
-          xcodebuild -version
-
-      - name: Verify Xcode 26+ and report toolchain
-        shell: bash
-        run: |
-          set -euo pipefail
           XCODE_VERSION="$(xcodebuild -version | awk '/^Xcode / {print $2}')"
-          XCODE_MAJOR="${XCODE_VERSION%%.*}"
-          if (( XCODE_MAJOR < 26 )); then
-            echo "Xcode 26.0 or newer is required; found $XCODE_VERSION." >&2
+          if ! awk -v version="$XCODE_VERSION" 'BEGIN { split(version, p, "[.]"); major = p[1] + 0; minor = p[2] + 0; exit !(major > 27 || (major == 27 && minor >= 1)) }'; then
+            echo "Expected Xcode 27.1 or later on the xcode-27 runner, selected $XCODE_VERSION." >&2
             exit 1
           fi
+          echo "Using Xcode $XCODE_VERSION at $XCODE_DEVELOPER_DIR"
           xcodebuild -version
-          swift --version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Install XcodeGen
         run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
