@@ -160,10 +160,35 @@ struct NativeGuestMachineSmoke {
                      "Replacement Linux backend did not receive the guest working directory")
         precondition(machine.state == .configured,
                      "GuestMachine did not return to configured state after backend replacement")
+
+        _ = try machine.runBatch(maxInstructions: 1)
+        let rejectedReplacement = RecordingLinuxBackend()
+        do {
+            try machine.installCPUBackend(rejectedReplacement)
+            preconditionFailure("GuestMachine replaced a backend after guest execution had started")
+        } catch GuestEngineError.invalidState(let detail) {
+            precondition(detail.contains("after execution starts"),
+                         "Backend replacement returned an unrelated invalid-state error")
+        } catch {
+            throw error
+        }
+        precondition(rejectedReplacement.resetEntryPoint == nil,
+                     "Rejected backend replacement was partially initialized")
+        let continuedExit = try machine.runBatch(maxInstructions: 1)
+        precondition(continuedExit == .instructionLimit,
+                     "The original backend was not preserved after rejecting a late replacement")
+
+        try machine.reset(entryPoint: image.entryPoint)
+        let resetReplacement = RecordingLinuxBackend()
+        try machine.installCPUBackend(resetReplacement)
+        precondition(resetReplacement.resetEntryPoint == image.entryPoint,
+                     "Explicit guest reset did not re-enable safe backend replacement")
+        precondition(resetReplacement.rootDirectory?.standardizedFileURL == directory.standardizedFileURL,
+                     "Backend replacement after reset did not restore the guest filesystem")
         machine.stop()
-        precondition(replacement.fileSystemResetCount == 1,
+        precondition(resetReplacement.fileSystemResetCount == 1,
                      "GuestMachine did not release the replacement backend's filesystem state")
-        print("GuestMachine backend replacement restored ELF entry, stack, memory bounds and sandbox filesystem")
+        print("GuestMachine restored Linux process context and rejected backend swaps after execution until reset")
     }
 
     private static func testBuiltInLinuxRuntimeSelfTest() throws {
