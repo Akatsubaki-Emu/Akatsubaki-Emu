@@ -391,6 +391,7 @@ extension GuestMemory {
 }
 
 final class HostDeviceBridge {
+    static let shared = HostDeviceBridge()
     struct DeviceInfo {}
     func deviceInfo() -> DeviceInfo { DeviceInfo() }
     func readSharedFile(relativePath: String) throws -> Data { Data() }
