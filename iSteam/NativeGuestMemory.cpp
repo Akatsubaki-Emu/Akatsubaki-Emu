@@ -556,6 +556,7 @@ bool isteam_guest_memory_zero(ISteamGuestMemory *memory, uint64_t offset, uint64
                     else std::fill_n(page->bytes.data() + pageOffset, amount, uint8_t{0});
                 }
             }
+            memory->mutationGeneration.fetch_add(1, std::memory_order_release);
             return true;
         }
         if (rangePageCount > static_cast<uint64_t>(memory->pages.size())) {

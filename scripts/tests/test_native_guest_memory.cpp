@@ -529,6 +529,8 @@ int main() {
     ISteamGuestMemory *generationMemory = isteam_guest_memory_create(pageSize * 2);
     assert(generationMemory != nullptr);
     uint64_t generation = isteam_guest_memory_generation(generationMemory);
+    assert(isteam_guest_memory_zero(generationMemory, 0, 0));
+    assert(isteam_guest_memory_generation(generationMemory) == generation);
     uint8_t generationByte = 0xA5;
     assert(isteam_guest_memory_write(generationMemory, 0, &generationByte, 1));
     uint64_t nextGeneration = isteam_guest_memory_generation(generationMemory);
@@ -566,6 +568,21 @@ int main() {
     isteam_guest_memory_clear(generationMemory);
     assert(isteam_guest_memory_generation(generationMemory) > generation);
     isteam_guest_memory_destroy(generationMemory);
+
+    // Large memories use sparse backing; zeroing must invalidate translations there too.
+    ISteamGuestMemory *sparseGenerationMemory =
+        isteam_guest_memory_create((1ULL << 30) + pageSize);
+    assert(sparseGenerationMemory != nullptr);
+    uint64_t sparseGeneration = isteam_guest_memory_generation(sparseGenerationMemory);
+    uint8_t sparseGenerationByte = 0x5A;
+    assert(isteam_guest_memory_write(
+        sparseGenerationMemory, pageSize * 2, &sparseGenerationByte, 1));
+    uint64_t sparseAfterWrite =
+        isteam_guest_memory_generation(sparseGenerationMemory);
+    assert(sparseAfterWrite > sparseGeneration);
+    assert(isteam_guest_memory_zero(sparseGenerationMemory, pageSize * 2, 1));
+    assert(isteam_guest_memory_generation(sparseGenerationMemory) > sparseAfterWrite);
+    isteam_guest_memory_destroy(sparseGenerationMemory);
 
     ISteamGuestMemory *breakGenerationMemory = isteam_guest_memory_create(pageSize);
     assert(breakGenerationMemory != nullptr);
