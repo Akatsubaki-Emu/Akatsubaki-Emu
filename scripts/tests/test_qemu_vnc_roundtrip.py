@@ -145,6 +145,22 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "build-ubuntu-guest-repeat.yml").read_text(encoding="utf-8")
         self.assertNotIn("concurrency:", workflow)
 
+    def test_repeat_boot_workflow_rehashes_artifact_after_metadata_changes(self):
+        workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "build-ubuntu-guest-repeat.yml").read_text(encoding="utf-8")
+        step = workflow.split(
+            "- name: Verify three repeat boots and persistent guest state", 1
+        )[1].split("- name: Upload repeat-boot diagnostic captures on failure", 1)[0]
+        toolchain_copy = step.index('cp "$RUNNER_TEMP/host-toolchain.txt"')
+        readme_append = step.index('>> "$RUNNER_TEMP/akatsubaki-ubuntu-repeat/README.txt"')
+        manifest = step.index("find . -maxdepth 1 -type f ! -name SHA256SUMS -print0")
+        verification = step.index("sha256sum --check SHA256SUMS")
+        self.assertLess(toolchain_copy, readme_append)
+        self.assertLess(readme_append, manifest)
+        self.assertLess(manifest, verification)
+        self.assertIn("xargs -0 sha256sum > SHA256SUMS", step)
+        self.assertNotIn("sha256sum host-toolchain.txt >> SHA256SUMS", step)
+
+
     def test_shell_ready_precedes_keyboard_marker_without_shell_command_or_ctrl_d(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
         main = source[source.index("def main() -> int:"):]

@@ -61,7 +61,9 @@ jobs:
           cp "$RUNNER_TEMP/host-toolchain.txt" "$RUNNER_TEMP/akatsubaki-ubuntu-repeat/host-toolchain.txt"
           printf '\nHost runner and QEMU toolchain details: host-toolchain.txt\n' >> "$RUNNER_TEMP/akatsubaki-ubuntu-repeat/README.txt"
           cd "$RUNNER_TEMP/akatsubaki-ubuntu-repeat"
-          sha256sum host-toolchain.txt >> SHA256SUMS
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 \
+            | sort -z \
+            | xargs -0 sha256sum > SHA256SUMS
           sha256sum --check SHA256SUMS
           qemu-img check ubuntu-24.04-akatsubaki-x86_64.qcow2
           grep -Fq 'AKATSUBAKI_GUEST_BOOT_OK count=1' repeat-boot-1-serial.log
