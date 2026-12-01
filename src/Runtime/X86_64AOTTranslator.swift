@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "26"
+    static let translatorVersion = "27"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -135,7 +135,7 @@ struct X86_64AOTTranslator {
                 && !(0xB0...0xB7).contains(opcode) && !(0xB8...0xBF).contains(opcode)
                 && opcode != 0x86 && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
                 && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B
-                && opcode != 0x98 && opcode != 0x99 && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7
+                && opcode != 0x63 && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7
                 && opcode != 0x98 && opcode != 0x99 {
                 return fallback(output, consumed: start, instructions: instructions,
                                 reason: .unsupportedInstruction, opcode: bytes[start])
@@ -603,12 +603,9 @@ struct X86_64AOTTranslator {
                 }
 
             case 0x63:
-                // MOVSXD r64,r/m32 is safe for register operands: SBFM
-                // sign-extends the low 32 bits without changing guest flags.
-                guard (rex & 0x08) != 0 else {
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .unsupportedInstruction, opcode: bytes[start])
-                }
+                // MOVSXD register forms are flag-neutral at all operand widths:
+                // 16-bit preserves upper bits, 32-bit zero-extends, and REX.W
+                // sign-extends the low 32 bits to 64.
                 guard cursor < bytes.count else {
                     if bytes.count < guestCodeCount {
                         return result(output, consumed: start, instructions: instructions,
@@ -625,8 +622,15 @@ struct X86_64AOTTranslator {
                 }
                 let destination = Int((modRM >> 3) & 0x07) | ((rex & 0x04) != 0 ? 8 : 0)
                 let source = Int(modRM & 0x07) | ((rex & 0x01) != 0 ? 8 : 0)
-                words.append(Self.extendRegister(source, to: destination, sourceBits: 32,
-                                                 sourceLSB: 0, is64Bit: true, signExtend: true))
+                let is64Bit = (rex & 0x08) != 0
+                if is64Bit {
+                    words.append(Self.extendRegister(source, to: destination, sourceBits: 32,
+                                                     sourceLSB: 0, is64Bit: true, signExtend: true))
+                } else if operandSizeOverride {
+                    words.append(Self.insertWord(from: source, into: destination))
+                } else {
+                    words.append(Self.moveRegister(source, to: destination, is64Bit: false))
+                }
 
             case 0x0F:
                 // BSWAP and register-only MOVZX/MOVSX forms preserve x86 flags.
