@@ -414,7 +414,7 @@ final class ELF64Loader {
                 throw LoadError.memoryMappingFailed
             }
             var permissions: UInt8 = 0
-            if segment.flags & 0x4 != 0 { permissions |= 0x1 } // PF_R
+            if segment.flags & 0x7 != 0 { permissions |= 0x1 } // x86 present pages are readable
             if segment.flags & 0x2 != 0 { permissions |= 0x2 } // PF_W
             if segment.flags & 0x1 != 0 { permissions |= 0x4 } // PF_X
             guard memory.map(offset: pageStart, length: pageEnd - pageStart,
