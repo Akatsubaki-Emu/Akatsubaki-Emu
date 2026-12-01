@@ -68,6 +68,13 @@ write_files:
           printf 'AKATSUBAKI_VNC_KEYBOARD_OK count=%s\n' "$count" | sudo -n tee /dev/ttyS0 >/dev/null
         fi
       fi
+  - path: /etc/systemd/system/getty@tty1.service.d/override.conf
+    owner: root:root
+    permissions: '0644'
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=-/sbin/agetty --autologin emu --noclear %I $TERM
 bootcmd:
   - |
     set -eu
@@ -85,7 +92,8 @@ bootcmd:
     printf '%s\n' "$count" > "$state_file"
     printf 'AKATSUBAKI_GUEST_BOOT_OK count=%s\n' "$count" > /dev/ttyS0 || true
 runcmd:
-  # write_files runs before runcmd; restart tty1 so autologin sources the new profile.
+  # Install the repeat-only autologin override after the login profile is ready.
+  - [systemctl, daemon-reload]
   - [systemctl, restart, getty@tty1.service]
 USERDATA
 python3 - "$user_data" <<'PY'
