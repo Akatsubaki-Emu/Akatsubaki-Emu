@@ -2224,7 +2224,7 @@ struct InterpreterTests {
             let wordMemoryExchangeBaselineExit = try wordMemoryExchangeBaseline.run(maxInstructions: 8)
             let wordMemoryExchangeHybridExit = try wordMemoryExchangeHybrid.run(maxInstructions: 8)
             precondition(wordMemoryExchangeHybridExit == wordMemoryExchangeBaselineExit)
-            precondition(wordMemoryExchangeHybridExit == .unsupportedInstruction(address: 0x1016))
+            precondition(wordMemoryExchangeHybridExit == .unsupportedInstruction(address: 0x1017))
             precondition(wordMemoryExchangeHybrid.registerValue(0) == 0x2000)
             precondition(wordMemoryExchangeHybrid.registerValue(1) == 0x5678)
             precondition(wordMemoryExchangeMemory.readUInt16(offset: 0x2000) == 0x1234)
