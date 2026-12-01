@@ -65,8 +65,6 @@ on:
       - ".github/workflows/validate-kenran-buto-aot.yml"
       - "docs/FEXCORE_IOS_PORT_AUDIT.md"
       - "docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md"
-      - "iSteam/JITCoordinator.swift"
-      - "scripts/tests/test_ios_jit_memory_contract.py"
       - "scripts/tests/test_jit_protocol.py"
       - "scripts/tests/test_jit_coordinator.py"
   pull_request:
@@ -132,8 +130,6 @@ on:
       - ".github/workflows/validate-kenran-buto-aot.yml"
       - "docs/FEXCORE_IOS_PORT_AUDIT.md"
       - "docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md"
-      - "iSteam/JITCoordinator.swift"
-      - "scripts/tests/test_ios_jit_memory_contract.py"
       - "scripts/tests/test_jit_protocol.py"
       - "scripts/tests/test_jit_coordinator.py"
   workflow_dispatch:
