@@ -1562,7 +1562,8 @@ final class X86_64Interpreter: GuestCPUBackend {
                         }
                     }
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
-                    [0xD4, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE].contains(second) {
+                    (second == 0xD4 || second == 0xF8 || second == 0xF9 || second == 0xFA ||
+                     second == 0xFB || second == 0xFC || second == 0xFD || second == 0xFE) {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                         return instructionFetchFailure(at: instructionAddress)
                     }
