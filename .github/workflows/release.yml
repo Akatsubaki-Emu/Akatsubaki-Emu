@@ -367,10 +367,6 @@ jobs:
     needs: [validate-release-channel, check-push-freshness, qemu-runtime, check-platform-build-freshness, build]
     # Run the publisher job on every workflow invocation, but fail closed before publishing.
     if: ${{ always() }}
-    concurrency:
-      # Keep QEMU and platform builds parallel; serialize only updates to a shared release tag.
-      group: isteam-release-publish-${{ matrix.channel }}
-      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
