@@ -4,8 +4,8 @@
 
 ## Project licensing and branding
 
-- Eligible Akatsubaki-authored source files in `iSteam/`, `src/`, `tvOSApp/`, `scripts/` and `docs/` are declared under **GNU GPL-2.0-only**, as inventoried in `.reuse/dep5`.
-- **Contributor-rights clearance (not yet verified):** earlier project records described original project code as GPL-3.0-or-later. Changing contributor grants to GPL-2.0-only requires documented copyright ownership or permission from every relevant rights holder. Repository administration or ownership alone does not transfer contributor copyright. Do not describe the downgrade as legally cleared until the permission record exists.
+- Eligible project-authored source, build/test scripts, CI workflows, project configuration and documentation throughout the repository are declared under **GNU GPL-2.0-only**, as inventoried in `.reuse/dep5`; third-party and reserved-brand files retain their separately recorded terms.
+- **Contributor-rights clearance (maintainer authorization recorded; title verification remains open):** the maintainer authorized relicensing eligible Akatsubaki-authored material to GPL-2.0-only on 2026-12-01. The 300 most recent GitHub commits inspected identify `xthrx-chu` as the recorded commit author, but commit metadata does not prove copyright ownership of every file or rule out imported material. Confirm provenance and rights for every original file and any external contributions before claiming complete legal clearance. Repository administration alone does not transfer contributor copyright.
 - Third-party and mixed-provenance files retain their own licence expressions and notices. Do not relicense upstream code by changing a repository-wide declaration.
 - The `Akatsubaki Emu` name and project artwork in `Icons/` and `screenshots/` are `LicenseRef-AllRightsReserved`, separate from the software GPL.
 - GPL-2.0-only does not prohibit charging for copies or commercial distribution. It requires distributors to preserve recipients' GPL rights and satisfy applicable corresponding-source and notice obligations. Brand restrictions are separate and do not remove GPL rights to redistribute modified software under another name.
@@ -15,8 +15,8 @@
 - UTM build input: UTM 5.0.9, commit `3d4b8d8cb1ce93a8b1a9610695c12487685f0c15`, repository-level Apache-2.0.
 - QEMU source selected by that UTM revision: QEMU 10.0.12-utm, `https://github.com/utmapp/qemu/releases/download/v10.0.12-utm/qemu-10.0.12-utm.tar.xz`.
 - QEMU's project-level licence is GPL version 2, but its source tree contains file-level exceptions and other licences. The root README is not a substitute for inspecting the exact source files and linked objects used by both JIT and standard-TCI builds.
-- `iSteam/QEMUNativeBridge.c` currently records UTM-derived lifecycle/launcher material and is declared `Apache-2.0 AND GPL-2.0-only` in `.reuse/dep5`. Apache-2.0 is incompatible with GPL-2.0-only for a combined derivative work. This bridge remains a **distribution blocker** until independently reimplemented without copied UTM expression or the relevant rights holders grant suitable permission. A dynamic framework boundary does not resolve this issue.
-- The QEMU runtime publication and combined-IPA gates must remain closed while this bridge or any other incompatible dependency remains in the distribution.
+- `iSteam/QEMUNativeBridge.c` has been replaced with an independently authored adapter and is now declared GPL-2.0-only; its replacement source contains no UTM or Apache-2.0 implementation material. This resolves the previously identified bridge-file provenance issue at source level, subject to review of the replacement diff and test evidence. It does not clear UTM-origin build scripts/patches, linked dependencies or the final QEMU runtime.
+- Keep QEMU runtime publication and combined-IPA gates closed until contributor rights, UTM-origin inputs, the exact JIT/TCI linked dependency closure, corresponding-source obligations and the combined distribution model have passed qualified review.
 
 ## Dependency and linked-object audit
 
@@ -44,7 +44,7 @@ The release workflow must verify the required files in the final IPA after packa
 ## Specific compatibility questions for qualified review
 
 1. Does the exact QEMU JIT/TCI source and linked-object closure permit distribution of the combined application under GPL-2.0-only?
-2. Has all UTM-derived Apache-2.0 code been removed from the combined GPL-2.0-only work, or has explicit compatible permission been obtained?
+2. Do any UTM-origin build scripts, patches, compiled objects, frameworks or dependencies contribute Apache-2.0 material to the distributed combined work, and if so, is there a compatible permission or distribution architecture?
 3. Are every dependency, firmware image and data file covered by a compatible licence and complete notice?
 4. Are the exact corresponding sources, local patches, build scripts and installation instructions supplied as required for the distributed binaries?
 5. Does the final iOS/tvOS distribution model satisfy all applicable GPL, LGPL, code-signing and platform terms?

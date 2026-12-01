@@ -22,7 +22,7 @@
   </p>
 </div>
 
-> **Copyright (c) 2026 Akatsubaki-Emu Contributors.** Project-authored software in `iSteam/`, `src/`, `tvOSApp/`, `scripts/` and `docs/` is licensed under **GNU GPL-2.0-only**, subject to the mixed-provenance exception recorded in `.reuse/dep5`.
+> **Copyright (c) 2026 Akatsubaki-Emu Contributors.** Project-authored software, build/test code, CI workflows, project configuration and documentation throughout this repository are licensed under **GNU GPL-2.0-only**, except for third-party and reserved-brand files classified separately in `.reuse/dep5`.
 >
 > **Branding is reserved.** The “Akatsubaki Emu” name and the logos, icons, screenshots and artwork in `Icons/` and `screenshots/` are **All Rights Reserved** and are not licensed under the GPL. Forks may modify and redistribute the GPL software, but must use a different name and their own branding unless written permission is granted.
 >
@@ -192,7 +192,7 @@ Translated READMEs: [繁體中文（香港粵語）](README.zh-HK.md) · [日本
 Akatsubaki Emu uses, builds against, or studies several independent open-source projects. The table distinguishes code actually used from reference-only projects. Upstream licences and copyright notices remain with their respective projects; none of these attributions grants permission to relicense upstream code.
 
 - **[QEMU](https://www.qemu.org/)** — full-system emulator used by the separate iOS runtime integration. QEMU's project-level licence is GPL version 2, with file-level SPDX notices and permissively licensed TCG components. The exact JIT/TCI linked-object and dependency closure must still pass the distribution audit.
-- **[UTM](https://github.com/utmapp/UTM)** — pinned build system and QEMU integration source. UTM's repository-level licence is Apache-2.0. The existing native bridge explicitly contains UTM-derived material; its Apache-2.0 provenance is retained in `.reuse/dep5` and is a blocker for a GPL-2.0-only combined app until replaced or separately cleared.
+- **[UTM](https://github.com/utmapp/UTM)** — pinned build system and QEMU integration source. UTM's repository-level licence is Apache-2.0 and remains applicable to UTM-authored build inputs and patches. The app-side `QEMUNativeBridge.c` has been replaced with an independently authored Akatsubaki adapter and is classified GPL-2.0-only; this does not clear UTM-origin patches, linked dependencies or the final QEMU runtime for distribution.
 - **[FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX)** — upstream FEXCore is MIT-licensed. It is built and evaluated as a separate iOS SDK input, but is **not integrated as an Akatsubaki runtime backend** and no FEX engine source is vendored into the app. Third-party modifications in other FEX forks retain their own licences and are not assumed to be MIT.
 - **[Box64](https://github.com/ptitSeb/box64)** — upstream Box64 is MIT-licensed. It is an architectural/runtime reference; no Box64 engine source is copied into this repository or shipped as an enabled backend. Akatsubaki's bridge interfaces are project-authored.
 - **[DroidDeck](https://github.com/Droid-Deck/DroidDeck)** — the linked upstream repository's current LICENSE is **GPL-3.0-only**, not Apache-2.0. It is used as a feature and architecture reference only; no DroidDeck source code is copied or integrated into Akatsubaki Emu.

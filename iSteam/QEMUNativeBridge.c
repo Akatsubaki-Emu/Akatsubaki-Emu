@@ -33,9 +33,7 @@ typedef void (*qemu_init_fn)(int, char **);
 typedef int (*qemu_main_loop_fn)(void);
 typedef void (*qemu_cleanup_fn)(int);
 typedef void (*qemu_shutdown_request_fn)(int);
-typedef void (*qemu_set_jit_callbacks_fn)(bool (*)(void),
-                                          void *(*)(void *, size_t),
-                                          void (*)(void));
+typedef void (*qemu_set_jit_callbacks_fn)(bool (*)(void), void *(*)(void *, size_t), void (*)(void));
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static void *g_library = NULL;

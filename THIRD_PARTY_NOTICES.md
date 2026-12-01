@@ -15,7 +15,7 @@ This document distinguishes upstream code used in the build from projects consul
 - Pinned build input: UTM 5.0.9, commit `3d4b8d8cb1ce93a8b1a9610695c12487685f0c15`
 - UTM's repository-level licence is Apache-2.0. This licence applies to UTM-authored material covered by that project licence; it does not relicense QEMU or UTM's separately licensed dependencies.
 - The UTM iOS archives are intermediate build inputs. Akatsubaki extracts the QEMU runtime framework, required dependency frameworks and firmware/data; it does not bundle UTM's Swift UI wrapper.
-- **Outstanding incompatibility:** `iSteam/QEMUNativeBridge.c` explicitly records that it adapts UTM lifecycle/launcher material. Its file-level provenance is therefore `Apache-2.0 AND GPL-2.0-only` in `.reuse/dep5`. Apache-2.0 is not compatible with GPL-2.0-only for a combined derivative work. The bridge must be replaced with independently authored code or the necessary upstream permission obtained before distributing an app that combines it with GPL-2.0-only code. Merely loading QEMU dynamically does not resolve this issue.
+- The app-side `iSteam/QEMUNativeBridge.c` has been replaced with an independently authored adapter based on the exported QEMU lifecycle ABI and Akatsubaki's own C interface. The replacement contains no UTM source and is classified GPL-2.0-only in `.reuse/dep5`. This statement is limited to that bridge file: UTM build scripts, patch inputs, submodules and linked dependencies retain their own licences and must be audited separately. A clean bridge does not itself establish compatibility of the final QEMU runtime or combined app.
 - Copyright attribution for the referenced UTM source: Copyright © 2020–2022 osy and UTM contributors. Apache-2.0 text is included in `LICENSES/Apache-2.0.txt`.
 
 ## Reference-only projects — no upstream source copied
@@ -51,7 +51,7 @@ Every distribution of GPL-2.0-only object code or executables must comply with G
 - **No source, no distribution:** Do not distribute a patched QEMU binary unless its exact corresponding source archive and manifest are supplied with that binary distribution, or the distributor has provided a compliant Section 3(b) written offer.
 - **Section 3(b) written offer:** A distributor choosing the written-offer alternative must provide an offer valid for at least three years, extended to any third party, to supply the complete corresponding source under GPL terms for no more than the physical cost of source distribution. The release-specific offer and fulfilment contact must accompany that binary distribution. This general repository notice is not itself a substitute for the distributor's required written offer.
 
-The source packaging workflow is configured but has not yet generated a real UTM-derived archive in this validation run. A source archive does not by itself resolve the mixed-provenance native bridge or the complete dependency/link-closure review.
+The source packaging workflow is configured but has not yet generated a verified release archive in this validation run. A source archive does not by itself resolve the remaining UTM-origin build/patch inputs, exact dependency/link closure or combined-work review.
 
 ## Project licence and brand assets
 
