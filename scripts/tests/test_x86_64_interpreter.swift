@@ -796,7 +796,10 @@ struct InterpreterTests {
         let decliningAOTExit = try decliningAOTInterpreter.run(maxInstructions: 8)
         precondition(decliningAOTExit == .unsupportedInstruction(address: 11))
         precondition(decliningAOT.executeCalls == 1)
-        precondition(decliningAOTMemory.readPrefixCalls == 5)
+        precondition(
+            decliningAOTMemory.readPrefixCalls == 1,
+            "sequential guest instructions must reuse the cached executable prefix; reads=\(decliningAOTMemory.readPrefixCalls)"
+        )
         precondition(decliningAOTInterpreter.registerValue(0) == 42)
         precondition(decliningAOTInterpreter.registerValue(3) == 7)
         precondition(decliningAOTInterpreter.instructionCount == 3)
