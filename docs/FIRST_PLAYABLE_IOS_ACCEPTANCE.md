@@ -1,3 +1,51 @@
+# Current snapshot — 2026-12-01 13:30 UTC
+
+**Status: PARTIALLY VERIFIED.** The no-JIT static-ELF path, selected SSE2 interpreter coverage, packed compare GuestMachine fixture, CMPXCHG/XADD and memory-fault precision work are implemented at source level. No current IPA or physical iPad guest execution is verified.
+
+## Canonical source and validation
+
+- Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu).
+- Observed GitHub main: `08acb88c1b4ae5ba10eb5206bccce07195d48f08`; GitLab mirror main matched exactly. Sync run `46656745832` SUCCESS.
+- Current-head repository validation: `46656745887`, QUEUED.
+- Current-head Kenran Butō AOT validation: `46656745994`, QUEUED.
+- Core-only unsigned IPA build: `46656679841`, QUEUED on app-source commit `9bd5182c`; subsequent `08acb88c` is an AOT translator test-only change.
+- Platform compile validation: `46656679919`, QUEUED on `9bd5182c`.
+- Full release workflow: `46656680155`, QUEUED on `9bd5182c`; QEMU/UTM distribution remains gated by the separate GPL-2.0-only compatibility review.
+- The latest successful repository Python suite ran **610 tests, OK** on `5eac4252`, including the native x86-64 CMPXCHG oracle. That result predates the current BSWAP AOT test commit; current-head validation is queued.
+- GitHub-hosted `xcode-27` is a valid runner image. The macOS jobs are waiting for runner capacity; this is not evidence of an invalid runner label.
+
+## Kenran Butō execution path
+
+- The first-playable route is static x86-64 Linux ELF through `ELF64Loader`, `GuestMachine`, the Linux syscall subset, native guest memory and the x86-64 interpreter.
+- The ARM64 AOT translator remains deliberately narrower than the interpreter. Unsupported instructions fall back to the interpreter; AOT is optional and must not be required for a guest to start.
+- AOT BSWAP now ignores the legacy 66 operand-size prefix while REX.W alone selects 64-bit width. Regression cases cover 32-bit and 64-bit BSWAP encodings with 66.
+- The interpreter supports CMPXCHG and XADD for 8/16/32/64-bit operands. Memory-form CMPXCHG performs a destination write cycle on both comparison outcomes: writable mismatch writes the old value back and updates the accumulator; read-only mismatch faults without committing registers or flags. The native x86-64 oracle covers 11 cases.
+- Centralized memory-fault exits restore guest RIP to the faulting instruction. Read-only RMW, unmapped data-read and page-boundary instruction-fetch regressions cover precise fault state.
+- The read-only RMW regression table contains 34 cases, including direct 32-bit NEG/INC/DEC/SHL/ADD/BTS/BTR/BTC/SHLD/SHRD forms. Exact-head Swift execution remains queued.
+- The no-JIT GuestMachine static ELF fixture now executes 24 packed SSE2 operations, including logical, arithmetic, shuffle, unpack and PCMPEQ/PCMPGT operations. The test checks all 24 result slots, output marker, zero native AOT invocations with JIT unavailable and guest-page cleanup. Exact-head Swift/AOT execution remains queued.
+- CPUID intentionally does not advertise SSE2 because the interpreter currently implements a selected subset, not the complete SSE2 instruction set.
+
+## iOS readiness boundary
+
+- The required stock-iOS route is the interpreter with JIT unavailable. The StikDebug/LocalDevVPN acceleration route is optional and is not a prerequisite for the first playable.
+- The app source contains the Import Game / Executable → My Games → Console route through `GameLauncher`, `LinuxELFRuntime` and `GuestMachine`, including stdout/stderr, stdin, pause, resume and stop.
+- The Core-only IPA and platform device build have not yet produced a verified artifact in this run set. No signed install or physical iPad execution is claimed.
+- FEXCore has a verified iOS ARM64 static-library build but is not linked as an operational app backend. Box64 is not packaged as a verified runtime. Wine/Proton, Windows PE execution, general dynamic Linux loading, full guest signals/thread lifecycle, broad networking, general 3D graphics/audio and broad input remain incomplete.
+- QEMU/UTM full-system execution and distribution remain behind the separate licensing gate. A TCI-only review does not clear the complete QEMU runtime distribution.
+
+## First-playable acceptance gates
+
+1. Produce and inspect a reproducible current Core-only iOS IPA.
+2. Sign and install it on the physical iPad through the supported sideloading route.
+3. Import and run a known-good static ELF with JIT unavailable; capture expected stdout and guest exit status.
+4. Verify stdin round-trip, pause/resume, stop, memory cleanup and repeated launches.
+5. Verify persistent guest-file state across launches without re-importing.
+6. Record device model, iPadOS version, IPA SHA-256, guest SHA-256, logs and independent evidence.
+
+**Host-side GuestMachine tests, native x86-64 oracle runs, source-level JIT integration, queued CI and simulator builds do not establish physical iOS guest execution.**
+
+---
+
 # Current snapshot — 2026-12-01 13:25 UTC
 
 **Status: PARTIALLY VERIFIED.** The core now has interpreter CMPXCHG/XADD support across 8/16/32/64-bit operands, Intel-correct memory writeback on failed CMPXCHG, selected SSE2 packed operations and no-JIT GuestMachine static-ELF fixtures. There is still no verified current IPA or physical iPad guest execution.
