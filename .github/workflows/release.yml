@@ -445,6 +445,29 @@ jobs:
           name: AkatsubakiEmu-iOS-${{ matrix.channel }}
           path: build
 
+      - name: Download QEMU corresponding source archive
+        if: steps.freshness.outputs.publish == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: AkatsubakiEmu-qemu-corresponding-source-${{ github.sha }}
+          path: build/qemu-corresponding-source
+
+      - name: Verify QEMU source archive matches the IPA copy
+        if: steps.freshness.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_DIR="build/qemu-corresponding-source"
+          IPA_SOURCE="$SOURCE_DIR/embedded"
+          mkdir -p "$IPA_SOURCE"
+          unzip -p build/iSteam-ios.ipa Payload/iSteam.app/QEMU/Legal/Source/qemu-10.0.12-utm-patched-source.tar.gz > "$IPA_SOURCE/qemu-10.0.12-utm-patched-source.tar.gz"
+          unzip -p build/iSteam-ios.ipa Payload/iSteam.app/QEMU/Legal/Source/README.md > "$IPA_SOURCE/README.md"
+          unzip -p build/iSteam-ios.ipa Payload/iSteam.app/QEMU/Legal/Source/SOURCE-MANIFEST.txt > "$IPA_SOURCE/SOURCE-MANIFEST.txt"
+          cmp -s "$SOURCE_DIR/qemu-10.0.12-utm-patched-source.tar.gz" "$IPA_SOURCE/qemu-10.0.12-utm-patched-source.tar.gz"
+          cmp -s "$SOURCE_DIR/README.md" "$IPA_SOURCE/README.md"
+          cmp -s "$SOURCE_DIR/SOURCE-MANIFEST.txt" "$IPA_SOURCE/SOURCE-MANIFEST.txt"
+          echo "Verified the release source archive is byte-identical to the copy embedded in the QEMU-enabled IPA."
+
       - name: Download tvOS build
         if: steps.freshness.outputs.publish == 'true'
         uses: actions/download-artifact@v8
@@ -517,6 +540,9 @@ jobs:
             build/iSteam-tvOS.ipa.sha256
             build/iSteam-visionOS.ipa
             build/iSteam-visionOS.ipa.sha256
+            build/qemu-corresponding-source/qemu-10.0.12-utm-patched-source.tar.gz
+            build/qemu-corresponding-source/README.md
+            build/qemu-corresponding-source/SOURCE-MANIFEST.txt
           body: |
             Akatsubaki Emu ${{ matrix.channel }} build ${{ steps.meta.outputs.version }}.
 
@@ -524,6 +550,7 @@ jobs:
             - **iOS:** `iSteam-ios.ipa`
             - **tvOS:** `iSteam-tvOS.ipa`
             - **visionOS:** `iSteam-visionOS.ipa`
+            - **QEMU source:** `qemu-10.0.12-utm-patched-source.tar.gz` with README and SHA-256 manifest.
 
             These are unsigned prototype builds. Sign them with a compatible signer before installing.
 

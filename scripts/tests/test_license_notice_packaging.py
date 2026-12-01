@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors
 # SPDX-License-Identifier: GPL-2.0-only
 
+import hashlib
 import shutil
 import subprocess
 import tempfile
@@ -11,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "package-license-notices.sh"
 RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
+VERIFIER = ROOT / "scripts" / "verify-ipa-legal-notices.sh"
 
 
 class LicenseNoticePackagingTests(unittest.TestCase):
@@ -76,6 +78,8 @@ class LicenseNoticePackagingTests(unittest.TestCase):
                 (legal / "THIRD_PARTY_NOTICES.md").read_bytes(),
                 (root / "THIRD_PARTY_NOTICES.md").read_bytes(),
             )
+            verified = subprocess.run(["bash", str(VERIFIER), str(app)], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(verified.returncode, 0, verified.stderr)
 
     def test_qemu_app_fails_closed_without_audited_upstream_license_bundle(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -104,15 +108,29 @@ class LicenseNoticePackagingTests(unittest.TestCase):
             (legal / "spdx-summary.txt").write_text("1 MIT\n", encoding="utf-8")
             (legal / "gpl2-distribution-policy.json").write_text('{"compatible": true, "findings": []}\n', encoding="utf-8")
             (third_party / "LICENSE").write_text("Example upstream licence text\n", encoding="utf-8")
-            (source / "qemu-10.0.12-utm-patched-source.tar.gz").write_bytes(b"test archive")
+            archive_name = "qemu-10.0.12-utm-patched-source.tar.gz"
+            archive = source / archive_name
+            archive.write_bytes(b"test archive")
+            archive_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
             (source / "README.md").write_text("Exact corresponding source archive fixture\n", encoding="utf-8")
-            (source / "SOURCE-MANIFEST.txt").write_text("SHA256 fixture\n", encoding="utf-8")
+            (source / "SOURCE-MANIFEST.txt").write_text(
+                f"Archive: {archive_name}\n{archive_hash}  {archive_name}\n",
+                encoding="utf-8",
+            )
 
             result = self.run_packager(app, root)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((app / "Legal" / "Licenses" / "GPL-2.0-only.txt").is_file())
             self.assertTrue((app / "QEMU" / "Legal" / "ThirdParty" / "example" / "LICENSE").is_file())
-            self.assertTrue((app / "QEMU" / "Legal" / "Source" / "qemu-10.0.12-utm-patched-source.tar.gz").is_file())
+            self.assertTrue((app / "QEMU" / "Legal" / "Source" / archive_name).is_file())
+            verified = subprocess.run(["bash", str(VERIFIER), str(app)], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(verified.returncode, 0, verified.stderr)
+            (app / "QEMU" / "Legal" / "Source" / "SOURCE-MANIFEST.txt").write_text(
+                "0" * 64 + f"  {archive_name}\n", encoding="utf-8"
+            )
+            rejected = subprocess.run(["bash", str(VERIFIER), str(app)], cwd=ROOT, capture_output=True, text=True)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("SHA-256", rejected.stderr)
 
     def test_interactive_targets_expose_appropriate_legal_notices(self):
         settings = (ROOT / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
@@ -136,6 +154,10 @@ class LicenseNoticePackagingTests(unittest.TestCase):
         self.assertIn("'LICENSES/**'", workflow)
         self.assertEqual(
             workflow.count('bash scripts/package-license-notices.sh "$APP"'),
+            4,
+        )
+        self.assertEqual(
+            workflow.count('bash scripts/verify-ipa-legal-notices.sh "$APP"'),
             4,
         )
 

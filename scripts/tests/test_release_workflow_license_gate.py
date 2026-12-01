@@ -96,6 +96,10 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             workflow.count('bash scripts/verify-ipa-legal-notices.sh "$APP"'),
             4,
         )
+        self.assertIn("Download QEMU corresponding source archive", workflow)
+        self.assertIn("Verify QEMU source archive matches the IPA copy", workflow)
+        self.assertIn("build/qemu-corresponding-source/qemu-10.0.12-utm-patched-source.tar.gz", workflow)
+        self.assertIn("build/qemu-corresponding-source/SOURCE-MANIFEST.txt", workflow)
 
     def test_gpl2_project_notices_and_exact_qemu_source_are_required_in_the_app(self):
         license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
