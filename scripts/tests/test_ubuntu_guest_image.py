@@ -26,12 +26,14 @@ class UbuntuGuestImageContractTests(unittest.TestCase):
         self.assertFalse(emu["lock_passwd"])
         self.assertIn("NOPASSWD", emu["sudo"])
 
-    def test_seed_is_a_cidata_vfat_disk_with_an_interactive_demo_user(self):
+    def test_seed_is_a_cidata_vfat_disk_with_demo_user_and_normal_login_prompt(self):
         script = (ROOT / "scripts" / "build_ubuntu_guest_image.sh").read_text(encoding="utf-8")
         self.assertIn("mkfs.vfat -n CIDATA", script)
         self.assertIn("mcopy -i \"$seed_image\"", script)
         self.assertIn("name: emu", script)
-        self.assertIn("agetty --autologin emu", script)
+        self.assertNotIn("agetty --autologin emu", script)
+        self.assertNotIn("getty@tty1.service.d/override.conf", script)
+        self.assertIn("KENRAN_BUTO_UBUNTU_BOOT_OK", script)
         self.assertIn("ssh_pwauth: false", script)
 
     def test_boot_smoke_uses_the_app_q35_ahci_two_disk_topology(self):
