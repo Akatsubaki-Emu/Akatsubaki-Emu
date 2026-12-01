@@ -39,27 +39,13 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
             self.assertTrue(MODULE.wait_for_serial_marker(serial_log, "AKATSUBAKI_VNC_READY count=2"))
             self.assertFalse(MODULE.wait_for_serial_marker(serial_log, "AKATSUBAKI_VNC_READY count=3", timeout=0.01))
 
-    def test_wait_for_serial_marker_count_requires_post_restart_profile(self):
-        with tempfile.TemporaryDirectory() as directory:
-            serial_log = Path(directory) / "serial.log"
-            marker = "AKATSUBAKI_VNC_READY count=2"
-            serial_log.write_text(f"{marker}\\n")
-            self.assertFalse(
-                MODULE.wait_for_serial_marker_count(serial_log, marker, 2, timeout=0.01)
-            )
-            serial_log.write_text(f"{marker}\\n{marker}\\n")
-            self.assertTrue(
-                MODULE.wait_for_serial_marker_count(serial_log, marker, 2, timeout=0.01)
-            )
-
-    def test_vnc_verifier_waits_for_second_profile_before_releasing_shell(self):
+    def test_vnc_verifier_waits_for_single_profile_before_releasing_shell(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
-        self.assertIn(
-            "wait_for_serial_marker_count(serial_log, ready_marker, 2, timeout=120)",
-            source,
-        )
+        ready_gate = "wait_for_serial_marker(serial_log, ready_marker, timeout=120)"
+        self.assertIn(ready_gate, source)
+        self.assertNotIn("wait_for_serial_marker_count", source)
         self.assertLess(
-            source.index("wait_for_serial_marker_count(serial_log, ready_marker, 2, timeout=120)"),
+            source.index(ready_gate),
             source.index("release_login_shell(connection, serial_log, expected_count)"),
         )
 
@@ -113,12 +99,18 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertLess(bootcmd.index('> "$state_file"'), bootcmd.index("AKATSUBAKI_GUEST_BOOT_OK"))
         self.assertNotIn("/proc/sys/kernel/random/boot_id", profile)
 
-    def test_repeat_boot_restarts_autologin_getty_after_writing_profile(self):
+    def test_repeat_boot_installs_autologin_only_after_profile_is_ready(self):
         profile = REPEAT_BOOT_SCRIPT.index("path: /home/emu/.bash_profile")
+        override = REPEAT_BOOT_SCRIPT.index(
+            "path: /etc/systemd/system/getty@tty1.service.d/override.conf"
+        )
         runcmd = REPEAT_BOOT_SCRIPT.index("runcmd:")
+        daemon_reload = REPEAT_BOOT_SCRIPT.index("[systemctl, daemon-reload]")
         restart = REPEAT_BOOT_SCRIPT.index("[systemctl, restart, getty@tty1.service]")
-        self.assertLess(profile, runcmd)
-        self.assertLess(runcmd, restart)
+        self.assertLess(profile, override)
+        self.assertLess(override, runcmd)
+        self.assertLess(runcmd, daemon_reload)
+        self.assertLess(daemon_reload, restart)
 
     def test_shell_ready_token_avoids_guest_keymap_shifted_symbols(self):
         token = MODULE.SHELL_READY_TOKEN
