@@ -1573,6 +1573,7 @@ struct LinuxSyscallDispatcherTests {
         // Linux accepts SS_ONSTACK as an input no-op and reports it only for an active stack.
         writeSignalStack(0x1600, base: 0xA000, flags: 1, size: 4096)
         precondition(signalResult(131, [0x1600, 0x16C0, 0, 0, 0, 0]) == 0)
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
         assertSignalStack(0x1680, base: 0xA000, flags: 0, size: 4096)
 
         // SS_AUTODISARM temporarily disables the stack during a handler and restores it on return.
@@ -1583,6 +1584,7 @@ struct LinuxSyscallDispatcherTests {
         assertSignalStack(0x1680, base: 0, flags: 2, size: 0)
         writeSignalStack(0x1600, base: 0xC000, flags: 0, size: 4096)
         precondition(signalResult(131, [0x1600, 0x16C0, 0, 0, 0, 0]) == 0)
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
         assertSignalStack(0x1680, base: 0xC000, flags: 0, size: 4096)
         dispatcher.endAlternateSignalStackDelivery()
         precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
@@ -1597,7 +1599,8 @@ struct LinuxSyscallDispatcherTests {
         assertSignalStack(0x1680, base: 0xD000, flags: 1, size: 4096)
         dispatcher.endAlternateSignalStackDelivery()
         writeSignalStack(0x1600, base: UInt64.max, flags: 6, size: 1)
-        precondition(signalResult(131, [0x1600, 0x1680, 0, 0, 0, 0]) == 0)
+        precondition(signalResult(131, [0x1600, 0x16C0, 0, 0, 0, 0]) == 0)
+        precondition(signalResult(131, [0, 0x1680, 0, 0, 0, 0]) == 0)
         assertSignalStack(0x1680, base: 0, flags: 2, size: 0)
 
         writeSignalStack(0x1600, base: 0xE000, flags: 4, size: 4096)
