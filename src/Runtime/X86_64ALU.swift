@@ -348,7 +348,7 @@ enum X86_64ALU {
 
         var updatedFlags = flags & ~carry
         if carryOut { updatedFlags |= carry }
-        if effectiveCount == 1 {
+        if maskedCount == 1 {
             updatedFlags &= ~overflow
             let overflowOut: Bool
             switch kind {
