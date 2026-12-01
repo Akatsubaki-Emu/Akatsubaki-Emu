@@ -54,6 +54,9 @@ symbols="$(nm -gU "$library")"
 required_symbols=(qemu_init qemu_main_loop qemu_cleanup qemu_system_shutdown_request)
 if [[ "$mode" == "jit" ]]; then
   required_symbols+=(isteam_qemu_set_jit_callbacks)
+else
+  # The app's dlopen probe also checks that this exported string is exactly "standard-tci".
+  required_symbols+=(isteam_qemu_tci_backend_marker)
 fi
 for symbol in "${required_symbols[@]}"; do
   if ! grep -Eq "[[:space:]][A-Za-z][[:space:]]_?${symbol}$" <<<"$symbols"; then
