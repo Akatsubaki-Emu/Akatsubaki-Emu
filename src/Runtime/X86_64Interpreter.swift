@@ -1666,7 +1666,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         ? destination.addPacked(source, elementWidth: elementWidth)
                         : destination.subtractPacked(source, elementWidth: elementWidth)
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
-                    ([0x60, 0x61, 0x62, 0x68, 0x69, 0x6A, 0x6C, 0x6D].contains(second)) {
+                    ((second >= 0x60 && second <= 0x62) || (second >= 0x68 && second <= 0x6A) || second == 0x6C || second == 0x6D) {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                         return instructionFetchFailure(at: instructionAddress)
                     }
@@ -1680,7 +1680,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                     case 0x62, 0x6A: elementWidth = 32
                     default: elementWidth = 64
                     }
-                    let usesHighHalf = [0x68, 0x69, 0x6A, 0x6D].contains(second)
+                    let usesHighHalf = (second >= 0x68 && second <= 0x6A) || second == 0x6D
                     xmmRegisters[decoded.reg] = xmmRegisters[decoded.reg].unpack(
                         source,
                         elementWidth: elementWidth,
