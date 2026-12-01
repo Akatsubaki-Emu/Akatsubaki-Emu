@@ -77,7 +77,7 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
             ],
         )
 
-    def test_guest_login_profile_acknowledges_shell_and_keyboard_tokens(self):
+    def test_guest_login_profile_returns_to_shell_after_shell_ready_marker(self):
         profile = REPEAT_BOOT_SCRIPT.split("path: /home/emu/.bash_profile", 1)[1].split(
             "runcmd:", 1
         )[0]
@@ -86,18 +86,13 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         received = profile.index("AKATSUBAKI_VNC_INPUT=%s")
         token_check = profile.index('if [ "$marker" = "akatsubaki-vnc-shell-ready" ]; then')
         shell_ready = profile.index("AKATSUBAKI_VNC_SHELL_READY")
-        keyboard_read = profile.index("IFS= read -r keyboard_marker")
-        keyboard_input = profile.index("AKATSUBAKI_VNC_KEYBOARD_INPUT=%s")
-        keyboard_check = profile.index('if [ "$keyboard_marker" = "akatsubaki-vnc-key-ok" ]; then')
-        keyboard_ok = profile.index("AKATSUBAKI_VNC_KEYBOARD_OK")
         self.assertLess(ready, read)
         self.assertLess(read, received)
         self.assertLess(received, token_check)
         self.assertLess(token_check, shell_ready)
-        self.assertLess(shell_ready, keyboard_read)
-        self.assertLess(keyboard_read, keyboard_input)
-        self.assertLess(keyboard_input, keyboard_check)
-        self.assertLess(keyboard_check, keyboard_ok)
+        self.assertNotIn("IFS= read -r keyboard_marker", profile)
+        self.assertNotIn("AKATSUBAKI_VNC_KEYBOARD_INPUT", profile)
+        self.assertNotIn("AKATSUBAKI_VNC_KEYBOARD_OK", profile)
 
     def test_boot_counter_is_persisted_by_bootcmd_and_read_in_login_profile(self):
         profile = REPEAT_BOOT_SCRIPT.split("path: /home/emu/.bash_profile", 1)[1].split(
