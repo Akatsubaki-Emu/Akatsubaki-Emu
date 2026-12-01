@@ -30,7 +30,8 @@ static void segv_handler(int signal_number, siginfo_t *info, void *context) {
         .accumulator = 0,
         .memory = 0,
     };
-    (void)write(result_fd, &result, sizeof(result));
+    const ssize_t written = write(result_fd, &result, sizeof(result));
+    if (written != (ssize_t)sizeof(result)) _exit(92);
     _exit(128 + signal_number);
 }
 
