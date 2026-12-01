@@ -71,7 +71,9 @@ class GitHubActionsOwnershipTests(unittest.TestCase):
         workflow = (self.ROOT / ".github" / "workflows" / "validate-repository.yml").read_text(encoding="utf-8")
         required = (
             "swift-runtime-tests:",
+            "swift-native-memory-integration:",
             "test_static_elf_execution.swift",
+            "test_guest_memory_native_integration.swift",
             "python -m unittest discover -s scripts/tests -p 'test_*.py'",
             "test-native-guest-memory",
             "test-qemu-native-bridge",
@@ -79,6 +81,17 @@ class GitHubActionsOwnershipTests(unittest.TestCase):
         for contract in required:
             with self.subTest(contract=contract):
                 self.assertIn(contract, workflow)
+
+        swift_runtime = workflow.split("  swift-runtime-tests:", 1)[1].split(
+            "  swift-native-memory-integration:", 1
+        )[0]
+        native_memory = workflow.split("  swift-native-memory-integration:", 1)[1].split(
+            "  enforce-no-skipped-jobs:", 1
+        )[0]
+        self.assertIn("runs-on: ubuntu-24.04", swift_runtime)
+        self.assertIn("runs-on: macos-26", native_memory)
+        enforce = workflow.split("  enforce-no-skipped-jobs:", 1)[1]
+        self.assertIn("swift-native-memory-integration", enforce)
 
     def test_validation_runs_for_pushes_and_pull_requests(self):
         workflow = (self.ROOT / ".github" / "workflows" / "validate-repository.yml").read_text(encoding="utf-8")
