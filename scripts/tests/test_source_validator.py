@@ -80,9 +80,16 @@ class SourceValidatorTests(unittest.TestCase):
         ):
             with self.subTest(token=token):
                 self.assertIn(token, interpreter)
+        self.assertIn("protocol GuestCPUBackend: AnyObject", machine)
+        self.assertIn("func requestPause()", machine)
+        self.assertIn("enum GuestCPUExit: Equatable", machine)
         self.assertIn("case divideError(address: UInt64)", machine)
+        self.assertIn("enum GuestEngineError: LocalizedError", machine)
         self.assertIn("case .unsupportedInstruction, .memoryFault, .divideError, .backendUnavailable:", machine)
-        self.assertIn("case divideError(address: UInt64)", static_fixture)
+        self.assertNotIn("protocol GuestCPUBackend", static_fixture)
+        self.assertNotIn("enum GuestCPUExit", static_fixture)
+        self.assertNotIn("enum GuestEngineError", static_fixture)
+        self.assertIn("enum GuestMemoryTransactionResult: Int32", static_fixture)
         for token in (
             "let (div8, div8Exit)",
             "let (idiv8, idiv8Exit)",
