@@ -63,6 +63,18 @@ class QEMUNativeBridgeJITValidationTests(unittest.TestCase):
         self.assertIn("isteam_jit_detach_callback = detach;", patcher)
         self.assertIn('__attribute__((visibility("default")))', patcher)
 
+
+    def test_standalone_runtime_validator_requires_standard_tci_marker(self):
+        root = Path(__file__).resolve().parents[2]
+        validator = (root / "scripts" / "validate-qemu-runtime.sh").read_text(encoding="utf-8")
+        self.assertIn('if [[ "$mode" == "jit" ]]; then', validator)
+        self.assertIn("required_symbols+=(isteam_qemu_set_jit_callbacks)", validator)
+        self.assertIn('required_symbols+=(isteam_qemu_tci_backend_marker)', validator)
+        self.assertIn('if [[ "$mode" == "tci" ]] && grep -Eq', validator)
+        self.assertIn("isteam_qemu_set_jit_callbacks$", validator)
+        self.assertIn('exactly "standard-tci"', validator)
+
+
     def test_qemu_runtime_mode_selection_does_not_request_jit_for_tci(self):
         root = Path(__file__).resolve().parents[2]
         status = (root / "src" / "QEMU" / "QEMURuntimeStatus.swift").read_text(encoding="utf-8")
