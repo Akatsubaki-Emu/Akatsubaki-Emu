@@ -7,7 +7,8 @@ class X86InstructionWindowCursorTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         interpreter = (root / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
         self.assertIn("instructionWindow = [UInt8](repeating: 0, count: 15)", interpreter)
-        self.assertIn("instructionFetchWindow = [UInt8](repeating: 0, count: 64)", interpreter)
+        self.assertIn("instructionFetchWindow = [UInt8](repeating: 0, count: 240)", interpreter)
+        self.assertIn("maximumInterpreterFetchWindowLength = 64", interpreter)
         self.assertIn("instructionWindowCursor = 0", interpreter)
         self.assertIn("instructionLengthExceeded = true", interpreter)
 

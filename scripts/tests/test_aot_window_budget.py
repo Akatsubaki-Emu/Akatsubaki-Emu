@@ -14,15 +14,30 @@ class AOTWindowBudgetTests(unittest.TestCase):
         self.assertIn("private static let maximumAOTInstructionBatch = 16", source)
         self.assertIn("private static let maximumX86InstructionLength = 15", source)
         self.assertIn(
-            "private var aotInstructionWindow = [UInt8](repeating: 0, count: 240)",
+            "private var instructionFetchWindow = [UInt8](repeating: 0, count: 240)",
             source,
         )
+        self.assertIn(
+            "private static let maximumInterpreterFetchWindowLength = 64",
+            source,
+        )
+        self.assertNotIn("aotInstructionWindow", source)
         fetch = source.split("let maximumAOTBytes = min(", 1)[1].split(
-            "let aotWindowLength", 1
+            "let fetchWindowLimit", 1
         )[0]
         self.assertIn("aotPageRemaining", fetch)
         self.assertIn("budget * Self.maximumX86InstructionLength", fetch)
-        self.assertIn("maximumLength: maximumAOTBytes", source)
+        self.assertIn(
+            "prepareInstructionWindow(at: instructionAddress, maximumLength: fetchWindowLimit)",
+            source,
+        )
+        self.assertIn("maximumLength: fetchLimit", source)
+        self.assertIn("let aotWindowLength = min(maximumAOTBytes, availableAOTBytes)", source)
+        self.assertIn(
+            "guestCode: Data(instructionFetchWindow[aotWindowOffset..<aotWindowEnd])",
+            source,
+        )
+        self.assertEqual(source.count("memory.readPrefix("), 1)
         self.assertEqual(16 * 15, 240)
 
     def test_aot_eligibility_and_fetch_both_enforce_page_boundary(self) -> None:

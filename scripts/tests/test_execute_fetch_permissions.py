@@ -6,10 +6,14 @@ class ExecutableFetchTests(unittest.TestCase):
     def test_instruction_window_and_wide_fallbacks_require_execute_permission(self):
         root = pathlib.Path(__file__).parents[2]
         source = (root / "src/Runtime/X86_64Interpreter.swift").read_text(encoding="utf-8")
-        self.assertIn("prepareInstructionWindow(at: instructionAddress)", source)
-        self.assertIn("instructionFetchWindow = [UInt8](repeating: 0, count: 64)", source)
+        self.assertIn(
+            "prepareInstructionWindow(at: instructionAddress, maximumLength: fetchWindowLimit)",
+            source,
+        )
+        self.assertIn("instructionFetchWindow = [UInt8](repeating: 0, count: 240)", source)
+        self.assertIn("maximumInterpreterFetchWindowLength = 64", source)
         self.assertIn("memory.mutationGeneration", source)
-        self.assertIn("maximumLength: instructionFetchWindow.count", source)
+        self.assertIn("maximumLength: fetchLimit", source)
         self.assertIn("into: &instructionFetchWindow", source)
         self.assertIn("private func fetchByte()", source)
         helper = source.split("private func readExecutableInteger", 1)[1].split(
