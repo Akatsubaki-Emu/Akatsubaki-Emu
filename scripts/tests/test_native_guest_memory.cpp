@@ -525,5 +525,60 @@ int main() {
     assert(isteam_guest_memory_allocated_pages(memory) == 0);
     isteam_guest_memory_destroy(memory);
     assert(isteam_guest_memory_read(nullptr, 0, nullptr, 0) == false);
+    // Executable instruction caches observe every byte or permission mutation.
+    ISteamGuestMemory *generationMemory = isteam_guest_memory_create(pageSize * 2);
+    assert(generationMemory != nullptr);
+    uint64_t generation = isteam_guest_memory_generation(generationMemory);
+    uint8_t generationByte = 0xA5;
+    assert(isteam_guest_memory_write(generationMemory, 0, &generationByte, 1));
+    uint64_t nextGeneration = isteam_guest_memory_generation(generationMemory);
+    assert(nextGeneration > generation);
+    generation = nextGeneration;
+    assert(isteam_guest_memory_exchange(generationMemory, 0, &generationByte, 1));
+    nextGeneration = isteam_guest_memory_generation(generationMemory);
+    assert(nextGeneration > generation);
+    generation = nextGeneration;
+    assert(isteam_guest_memory_zero(generationMemory, 0, 1));
+    nextGeneration = isteam_guest_memory_generation(generationMemory);
+    assert(nextGeneration > generation);
+    generation = nextGeneration;
+    assert(isteam_guest_memory_begin_mapping(generationMemory));
+    nextGeneration = isteam_guest_memory_generation(generationMemory);
+    assert(nextGeneration > generation);
+    generation = nextGeneration;
+    assert(isteam_guest_memory_map(generationMemory, 0, pageSize, 7, false));
+    nextGeneration = isteam_guest_memory_generation(generationMemory);
+    assert(nextGeneration > generation);
+    generation = nextGeneration;
+    assert(isteam_guest_memory_protect(generationMemory, 0, pageSize, 5));
+    nextGeneration = isteam_guest_memory_generation(generationMemory);
+    assert(nextGeneration > generation);
+    generation = nextGeneration;
+    assert(isteam_guest_memory_unmap(generationMemory, 0, pageSize));
+    nextGeneration = isteam_guest_memory_generation(generationMemory);
+    assert(nextGeneration > generation);
+    generation = nextGeneration;
+    assert(isteam_guest_memory_map_transaction(generationMemory, 0, pageSize, 7, false)
+           == ISTEAM_GUEST_MEMORY_TRANSACTION_SUCCESS);
+    nextGeneration = isteam_guest_memory_generation(generationMemory);
+    assert(nextGeneration > generation);
+    generation = nextGeneration;
+    isteam_guest_memory_clear(generationMemory);
+    assert(isteam_guest_memory_generation(generationMemory) > generation);
+    isteam_guest_memory_destroy(generationMemory);
+
+    ISteamGuestMemory *breakGenerationMemory = isteam_guest_memory_create(pageSize);
+    assert(breakGenerationMemory != nullptr);
+    assert(isteam_guest_memory_write(breakGenerationMemory, 0, &generationByte, 1));
+    generation = isteam_guest_memory_generation(breakGenerationMemory);
+    assert(isteam_guest_memory_resize_break(breakGenerationMemory, 0, 16)
+           == ISTEAM_GUEST_MEMORY_TRANSACTION_SUCCESS);
+    nextGeneration = isteam_guest_memory_generation(breakGenerationMemory);
+    assert(nextGeneration > generation);
+    assert(isteam_guest_memory_resize_break(breakGenerationMemory, 16, 8)
+           == ISTEAM_GUEST_MEMORY_TRANSACTION_SUCCESS);
+    assert(isteam_guest_memory_generation(breakGenerationMemory) > nextGeneration);
+    isteam_guest_memory_destroy(breakGenerationMemory);
+
     return 0;
 }
