@@ -813,6 +813,10 @@ struct X86_64AOTTranslator {
                 if bytes[cursor] == 0x90 {
                     cursor += 1
                 } else {
+                    guard bytes[cursor] == 0x0F else {
+                        return fallback(output, consumed: start, instructions: instructions,
+                                        reason: .unsupportedInstruction, opcode: bytes[start])
+                    }
                     guard cursor + 3 <= bytes.count else {
                         if bytes.count < guestCodeCount {
                             return result(output, consumed: start, instructions: instructions,
