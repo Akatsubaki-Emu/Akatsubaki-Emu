@@ -473,6 +473,109 @@ struct NativeGuestMachineSmoke {
         print("GuestMachine verified MOVSS/MOVSD register merges, memory-load zeroing and exact-width stores")
     }
 
+
+    private static func testBuiltInPackedSSE2Fallback() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KenranButoPackedSSE2Fallback-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let executable = directory.appendingPathComponent("kenran-buto-packed-sse2-fallback.elf")
+        try LinuxRuntimeSmokeGuest.makePackedSSE2FallbackELF().write(to: executable, options: .atomic)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: 0o755)],
+            ofItemAtPath: executable.path
+        )
+
+        let capture = LogCapture()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .emulationLogDidWrite,
+            object: EmulationLog.shared,
+            queue: nil
+        ) { notification in
+            if let message = notification.userInfo?["message"] as? String {
+                capture.append(message)
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let noJIT = NoJITFallbackAOTExecutor()
+        let machine = GuestMachine(
+            configuration: VMConfiguration(architecture: .x86_64, memoryMB: 256),
+            memorySize: UInt64(64 * 1024 * 1024),
+            aotExecutor: noJIT
+        )
+        precondition(machine.memory.isAvailable, "Packed SSE2 GuestMachine memory initialization failed")
+        let image = try machine.loadELFImage(
+            at: executable,
+            arguments: [executable.lastPathComponent],
+            environment: ["PATH": "/bin"],
+            workingDirectory: directory
+        )
+        precondition(image.entryPoint == 0x400200, "Packed SSE2 guest entry point changed")
+        let exit = try runToExit(machine)
+        precondition(exit == .exited(0), "Packed SSE2 interpreter guest did not exit successfully")
+        try capture.waitForMarker("KENRAN_BUTO_PACKED_SSE2_OK", timeout: 5)
+        precondition(
+            capture.guestStdout() == LinuxRuntimeSmokeGuest.packedSSE2FallbackOutputText,
+            "Packed SSE2 guest output did not match its marker"
+        )
+        precondition(noJIT.availabilityChecks > 0,
+                     "Packed SSE2 GuestMachine did not check AOT availability")
+        precondition(noJIT.executeAttempts == 0,
+                     "Packed SSE2 GuestMachine attempted native execution without JIT")
+
+        let left = (0..<16).map { UInt8(0xF0 + $0) }
+        let right: [UInt8] = [
+            0x0F, 0x1E, 0x2D, 0x3C, 0x4B, 0x5A, 0x69, 0x78,
+            0x87, 0x96, 0xA5, 0xB4, 0xC3, 0xD2, 0xE1, 0xF0
+        ]
+        func packed(_ lhs: [UInt8], _ rhs: [UInt8], laneBytes: Int, subtract: Bool) -> [UInt8] {
+            var result = [UInt8](repeating: 0, count: 16)
+            let mask = laneBytes == 8 ? UInt64.max : (UInt64(1) << (laneBytes * 8)) - 1
+            for start in stride(from: 0, to: 16, by: laneBytes) {
+                var lhsLane: UInt64 = 0
+                var rhsLane: UInt64 = 0
+                for byte in 0..<laneBytes {
+                    lhsLane |= UInt64(lhs[start + byte]) << (byte * 8)
+                    rhsLane |= UInt64(rhs[start + byte]) << (byte * 8)
+                }
+                let arithmetic = subtract ? lhsLane &- rhsLane : lhsLane &+ rhsLane
+                let value = arithmetic & mask
+                for byte in 0..<laneBytes {
+                    result[start + byte] = UInt8(truncatingIfNeeded: value >> (byte * 8))
+                }
+            }
+            return result
+        }
+
+        let expected: [[UInt8]] = [
+            zip(left, right).map { $0 & $1 }, // PAND
+            zip(left, right).map { (~$0) & $1 }, // PANDN
+            zip(left, right).map { $0 | $1 }, // POR
+            packed(left, right, laneBytes: 8, subtract: false), // PADDQ
+            packed(left, right, laneBytes: 1, subtract: true), // PSUBB
+            packed(left, right, laneBytes: 2, subtract: false), // PADDW memory source
+            packed(left, right, laneBytes: 4, subtract: true), // PSUBD memory source
+            Array(right[12..<16]) + Array(right[8..<12]) +
+                Array(right[4..<8]) + Array(right[0..<4]), // PSHUFD 0x1B
+            Array(left[0..<8]) + Array(right[0..<8]), // PUNPCKLQDQ
+            Array(left[8..<16]) + Array(right[8..<16]) // PUNPCKHQDQ
+        ]
+        for (index, bytes) in expected.enumerated() {
+            let offset = UInt64(0x401020 + index * 0x10)
+            precondition(
+                machine.memory.read(offset: offset, length: 16) == Data(bytes),
+                "Packed SSE2 GuestMachine result \(index) did not match the expected 128-bit value"
+            )
+        }
+
+        machine.stop()
+        precondition(machine.memory.allocatedPageCount == 0,
+                     "Packed SSE2 GuestMachine stop did not release guest pages")
+        print("GuestMachine verified packed SSE2 logical, arithmetic, shuffle and unpack operations with JIT unavailable")
+    }
+
     static func main() throws {
         guard CommandLine.arguments.count == 4 else {
             throw NSError(domain: "NativeGuestMachineSmoke", code: 1,
@@ -858,5 +961,6 @@ struct NativeGuestMachineSmoke {
         try testBuiltInLinuxRuntimeSelfTest()
         try testBuiltInSSE2HybridFallback()
         try testBuiltInScalarSSEFallback()
+        try testBuiltInPackedSSE2Fallback()
     }
 }
