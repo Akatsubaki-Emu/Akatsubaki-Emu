@@ -1665,8 +1665,16 @@ final class X86_64Interpreter: GuestCPUBackend {
                   cursor + 2 <= pageRemaining else { return false }
             let secondOpcode = instructionWindow[cursor + 1]
             if operandSizeOverride && rex & 0x08 == 0
-                && secondOpcode != 0xB6 && secondOpcode != 0xBE { return false }
+                && secondOpcode != 0x1F && secondOpcode != 0xB6 && secondOpcode != 0xBE { return false }
             switch secondOpcode {
+            case 0x1F:
+                // Multi-byte NOP is flag-neutral and never evaluates its effective
+                // address; validate the /0 extension before offering it to AOT.
+                guard cursor + 3 <= 15,
+                      cursor + 3 <= instructionWindowLength,
+                      cursor + 3 <= pageRemaining else { return false }
+                let modRM = instructionWindow[cursor + 2]
+                return ((modRM >> 3) & 0x07) == 0 && (rex & 0x04) == 0
             case 0xC8...0xCF:
                 return true
             case 0xB6, 0xB7, 0xBE, 0xBF:
