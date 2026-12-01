@@ -1148,6 +1148,12 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn("iSteamAOTExecutableMemoryIsAvailable()", provider)
         invoke = provider.split("bool iSteamAOTExecutableMemoryInvoke", 1)[1].split("void iSteamAOTExecutableMemoryDestroy", 1)[0]
         self.assertIn("iSteamAOTExecutableMemoryIsAvailable()", invoke)
+        self.assertLess(invoke.index("iSteamAOTExecutableMemoryIsAvailable()"), invoke.index("entry(s)"))
+        preflight_failure = executor.split("guard block.invoke(&state) else {", 1)[1].split("}", 1)[0]
+        self.assertIn("return nil", preflight_failure)
+        self.assertNotIn("exitReason: .invalidState", preflight_failure)
+        post_invoke_validation = executor.split("guard iSteamAOTGuestStateIsValid(&state)", 1)[1]
+        self.assertIn("exitReason: .invalidState", post_invoke_validation)
         self.assertIn("private static let maximumAOTInstructionBatch = 16", interpreter)
         self.assertIn("private static let maximumX86InstructionLength = 15", interpreter)
         self.assertIn("let budget = Int(min(remaining, UInt64(Self.maximumAOTInstructionBatch)))", interpreter)
