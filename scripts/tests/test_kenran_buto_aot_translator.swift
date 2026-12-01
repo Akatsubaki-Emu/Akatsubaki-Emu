@@ -612,6 +612,28 @@ struct KenranButoAOTTranslatorTests {
         let bswapTruncated = translator.translate(Data([0x0F]))
         precondition(bswapTruncated.stopReason == .truncatedInstruction && bswapTruncated.guestBytesConsumed == 0)
 
+        // Multi-byte NOP consumes ModRM, SIB and displacement bytes without
+        // evaluating the memory operand or changing guest state.
+        for bytes in [
+            [UInt8]([0x0F, 0x1F, 0xC0]),
+            [UInt8]([0x66, 0x0F, 0x1F, 0xC0]),
+            [UInt8]([0x0F, 0x1F, 0x44, 0x00, 0x00]),
+            [UInt8]([0x0F, 0x1F, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00]),
+            [UInt8]([0x0F, 0x1F, 0x05, 0x00, 0x00, 0x00, 0x00]),
+            [UInt8]([0x48, 0x0F, 0x1F, 0x44, 0x24, 0x08])
+        ] {
+            let nop = translator.translate(Data(bytes))
+            precondition(nop.isComplete && nop.guestBytesConsumed == bytes.count)
+            precondition(nop.instructionCount == 1)
+            precondition(nop.machineCode == Data([0x1F, 0x20, 0x03, 0xD5]))
+        }
+        let malformedMultiByteNop = translator.translate(Data([0x0F, 0x1F, 0xC8]))
+        precondition(malformedMultiByteNop.stopReason == .unsupportedInstruction)
+        precondition(malformedMultiByteNop.guestBytesConsumed == 0)
+        let truncatedMultiByteNop = translator.translate(Data([0x0F, 0x1F, 0x84, 0x00, 0x01]))
+        precondition(truncatedMultiByteNop.stopReason == .truncatedInstruction)
+        precondition(truncatedMultiByteNop.guestBytesConsumed == 0)
+
         // MOVZX/SX can follow an eligible block-start MOV in one translated block.
         let movThenExtend = translator.translate(Data([0xB8, 1, 0, 0, 0, 0x0F, 0xB6, 0xC0, 0x0F, 0x0B]))
         precondition(movThenExtend.stopReason == .unsupportedInstruction)
@@ -719,7 +741,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "22")
+        precondition(X86_64AOTTranslator.translatorVersion == "23")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,
