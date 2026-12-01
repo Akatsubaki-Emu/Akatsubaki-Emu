@@ -1572,10 +1572,12 @@ final class X86_64Interpreter: GuestCPUBackend {
         // is deliberately bounded to the page containing its entry RIP.
         let pageRemaining = 4096 - Int(rip & 0xFFF)
         if instructionWindowLength > 0, instructionWindow[0] == 0xF3 {
+            guard instructionWindowLength >= 2, pageRemaining >= 2 else { return false }
+            if instructionWindow[1] == 0x90 { return true } // PAUSE
             guard instructionWindowLength >= 4, pageRemaining >= 4 else { return false }
             return instructionWindow[1] == 0x0F
                 && instructionWindow[2] == 0x1E
-                && instructionWindow[3] == 0xFA
+                && instructionWindow[3] == 0xFA // ENDBR64
         }
         var cursor = 0
         var operandSizeOverride = false
