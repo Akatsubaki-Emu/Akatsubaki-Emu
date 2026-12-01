@@ -2,7 +2,7 @@
 
 > [English project README](README.md) · [日本語ガイド](README_JP.md) · [自動選擇語言的官方網站](https://akatsubaki-emu.github.io/?region=auto)
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](https://spdx.org/licenses/GPL-3.0-or-later.html)
+[![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](https://spdx.org/licenses/GPL-2.0-only.html)
 [![Stars](https://img.shields.io/github/stars/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/stargazers)
 [![Forks](https://img.shields.io/github/forks/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/forks)
 [![Issues](https://img.shields.io/github/issues/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
@@ -104,4 +104,4 @@ Akatsubaki Emu 仍在積極開發，屬於實驗性軟件，可能不穩定、�
 
 ## 授權
 
-Akatsubaki Emu 由專案作者編寫的檔案採用 GPL-3.0-or-later；第三方元件仍受其各自授權條款約束。詳情請參閱 [LICENSE](LICENSE)、[REUSE/DEP5](.reuse/dep5) 及 [第三方聲明](THIRD_PARTY_NOTICES.md)。
+Akatsubaki Emu 的專案原創軟件採用 GPL-2.0-only，混合來源檔案及第三方元件則按各自授權條款處理。Akatsubaki Emu 名稱、標誌、圖示、截圖及 artwork 保留所有權利，並不包含在 GPL 授權內。詳情請參閱 [LICENSE](LICENSE)、[REUSE/DEP5](.reuse/dep5) 及 [第三方聲明](THIRD_PARTY_NOTICES.md)。
