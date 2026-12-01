@@ -32,6 +32,13 @@ class ReuseLicenseFilesTests(unittest.TestCase):
         )
         self.assertEqual(missing, [], f"Missing REUSE license texts: {missing}")
 
+    def test_root_license_contains_the_unmodified_gplv2_text(self):
+        root_license = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        gplv2 = (LICENSES / "GPL-2.0-only.txt").read_text(encoding="utf-8")
+        self.assertIn(gplv2, root_license)
+        self.assertIn("Copyright (c) 2026 Akatsubaki-Emu Contributors.", root_license)
+        self.assertIn("All rights are reserved", root_license)
+
     def test_project_authored_groups_use_gpl_2_only(self):
         dep5 = DEP5.read_text(encoding="utf-8")
         project_groups = dep5.split("# Mixed-provenance bridge:", 1)[0]
