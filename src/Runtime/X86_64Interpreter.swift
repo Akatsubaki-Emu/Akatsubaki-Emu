@@ -1782,13 +1782,14 @@ final class X86_64Interpreter: GuestCPUBackend {
                           let amount = fetchByte() else {
                         return instructionFetchFailure(at: instructionAddress)
                     }
-                    guard decoded.reg == 3 || decoded.reg == 7,
+                    let opcodeExtension = (modrm >> 3) & 0x07
+                    guard opcodeExtension == 3 || opcodeExtension == 7,
                           case let .register(destinationIndex) = decoded.operand else {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
                     }
                     let destination = xmmRegisters[destinationIndex]
-                    xmmRegisters[destinationIndex] = decoded.reg == 7
+                    xmmRegisters[destinationIndex] = opcodeExtension == 7
                         ? destination.shiftBytesLeft(amount)
                         : destination.shiftBytesRight(amount)
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix && second == 0xD7 {
