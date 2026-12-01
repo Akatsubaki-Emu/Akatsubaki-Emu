@@ -38,6 +38,8 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn('bash scripts/validate-core-only-ipa.sh dist-core-only/Akatsubaki-Emu-CoreOnly-iOS.ipa "${{ steps.release-meta.outputs.version }}" "$GITHUB_RUN_NUMBER"', workflow)
         self.assertIn('echo "Marketing version: ${{ steps.release-meta.outputs.version }}"', workflow)
         self.assertIn("scripts/validate-core-only-ipa.sh", workflow)
+        self.assertIn('bash scripts/package-license-notices.sh "$APP_PATH"', workflow)
+        self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"', workflow)
         self.assertLess(workflow.index("Prepare diagnostic release metadata"), workflow.index("Build iOS device app without code signing"))
         ipa_checksum = 'shasum -a 256 "$DIST/Akatsubaki-Emu-CoreOnly-iOS.ipa" > "$DIST/Akatsubaki-Emu-CoreOnly-iOS.ipa.sha256"'
         self.assertIn(ipa_checksum, workflow)
@@ -63,6 +65,14 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertLess(
             workflow.index("xcodegen generate --spec project.yml"),
             workflow.index("Build iOS device app without code signing"),
+        )
+        self.assertLess(
+            workflow.index('bash scripts/package-license-notices.sh "$APP_PATH"'),
+            workflow.index("Package unsigned QEMU-free IPA"),
+        )
+        self.assertLess(
+            workflow.index('bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"'),
+            workflow.index("Package unsigned QEMU-free IPA"),
         )
         self.assertIn("scripts/build_hybrid_xchg_smoke_elf.py", workflow)
         self.assertIn('cp "$RUNNER_TEMP/hybrid_xchg_smoke.elf" "$DIST/hybrid_xchg_smoke.elf"', workflow)
@@ -128,6 +138,12 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
             "'scripts/tests/test_hybrid_fileio_smoke_elf.py'",
             "'scripts/tests/test_core_only_workflow.py'",
             "'scripts/tests/test_build_freshness.py'",
+            "'LICENSE'",
+            "'LICENSES/**'",
+            "'THIRD_PARTY_NOTICES.md'",
+            "'.reuse/dep5'",
+            "'scripts/package-license-notices.sh'",
+            "'scripts/verify-ipa-legal-notices.sh'",
             "'scripts/tests/test_native_guest_machine_smoke.swift'",
             "'scripts/tests/test_linux_elf_runtime_initialization.py'",
             "'scripts/tests/test_ios_jit_memory_contract.py'",
