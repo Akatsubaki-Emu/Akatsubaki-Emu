@@ -45,6 +45,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Reject stale Core-Only build before expensive work
+        shell: bash
+        run: bash scripts/check-build-freshness.sh "$GITHUB_SHA" core-only
+
       - name: Select installed Xcode 26 toolchain
         shell: bash
         run: |
