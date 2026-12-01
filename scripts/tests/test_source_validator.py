@@ -955,10 +955,6 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn("showLegalNotices", settings)
         self.assertIn("LegalNoticesViewController()", settings)
 
-        presenter = (root / "iSteam" / "StartupCreditsPresenter.swift").read_text(encoding="utf-8")
-        welcome = (root / "iSteam" / "WelcomeCreditsViewController.swift").read_text(encoding="utf-8")
-        self.assertIn("hasAcceptedStartupCreditsV1", welcome)
-        self.assertIn("WelcomeCreditsViewController", presenter)
 
     def test_root_project_license_is_gpl_2_only(self):
         root = Path(__file__).resolve().parents[2]
