@@ -913,8 +913,8 @@ class SourceValidatorTests(unittest.TestCase):
             with self.subTest(removed=removed):
                 self.assertNotIn(removed, settings)
                 self.assertNotIn(removed, project)
-        self.assertIn("#if os(iOS)\\n        return 13\\n#else\\n        return 11\\n#endif", settings)
-        self.assertIn("#if os(iOS)\\n        case 12: return AkatsubakiAppIcon.allCases.count\\n#endif", settings)
+        self.assertIn("#if os(iOS)\n        return 13\n#else\n        return 11\n#endif", settings)
+        self.assertIn("#if os(iOS)\n        case 12: return AkatsubakiAppIcon.allCases.count\n#endif", settings)
         for preserved in ("JITCoordinator.swift", "JIT26Protocol.c",
                           "JIT26Protocol.h", "LocalDevVPNCallback.swift",
                           "universal.js"):
