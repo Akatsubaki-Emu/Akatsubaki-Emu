@@ -205,15 +205,13 @@ def main() -> int:
         width, height = perform_handshake(connection)
         if not wait_for_serial_marker(serial_log, ready_marker, timeout=120):
             tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
-            raise RuntimeError(f"Guest did not publish its VNC-ready marker {ready_marker!r}.\\n{tail}")
+            raise RuntimeError(f"Guest did not publish its VNC-ready marker {ready_marker!r}.\n{tail}")
         time.sleep(1)
         framebuffer, width, height = receive_visible_frame(connection, width, height)
         output_ppm.parent.mkdir(parents=True, exist_ok=True)
         output_ppm.write_bytes(framebuffer_to_ppm(framebuffer, width, height))
         print(f"VNC framebuffer verified: {width}x{height}, screenshot={output_ppm}")
 
-        # Give getty@tty1 time to finish autologin before sending a shell command.
-        time.sleep(8)
         connection.sendall(text_key_events("sudo tee /dev/ttyS0\n"))
         time.sleep(1)
         connection.sendall(text_key_events(f"{KEY_MARKER.lower()}\n"))

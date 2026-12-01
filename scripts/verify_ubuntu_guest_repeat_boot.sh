@@ -56,7 +56,7 @@ write_files:
       #!/bin/sh
       sleep 2
       count="$(cat /var/lib/akatsubaki/boot-count 2>/dev/null || echo 0)"
-      printf 'AKATSUBAKI_VNC_READY count=%s\\n' "$count" > /dev/ttyS0
+      printf 'AKATSUBAKI_VNC_READY count=%s\n' "$count" > /dev/ttyS0
   - path: /etc/systemd/system/akatsubaki-vnc-ready.service
     owner: root:root
     permissions: '0644'
