@@ -77,6 +77,29 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertLess(workflow.index("Check whether this build is still current before publishing"), workflow.index("Publish Core-Only iOS diagnostic prerelease"))
         self.assertNotIn("gh release create", workflow)
 
+    def test_stale_builds_fail_before_expensive_work_and_publication(self):
+        workflow = WORKFLOW.read_text()
+        prebuild = workflow.split(
+            "      - name: Reject stale Core-Only build before expensive work", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn(
+            'build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA" core-only)"',
+            prebuild,
+        )
+        self.assertIn('if [[ "$build_current" != "true" ]]', prebuild)
+        self.assertIn("exit 1", prebuild)
+
+        prepublish = workflow.split(
+            "      - name: Check whether this build is still current before publishing", 1
+        )[1].split("\n      - name:", 1)[0]
+        self.assertIn(
+            'build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA" core-only)"',
+            prepublish,
+        )
+        self.assertIn('echo "build=$build_current" >> "$GITHUB_OUTPUT"', prepublish)
+        self.assertIn('if [[ "$build_current" != "true" ]]', prepublish)
+        self.assertIn("exit 1", prepublish)
+
     def test_push_trigger_is_limited_to_app_and_shipped_smoke_inputs(self):
         workflow = WORKFLOW.read_text()
         push_paths = workflow.split("  push:", 1)[1].split("  workflow_dispatch:", 1)[0]
