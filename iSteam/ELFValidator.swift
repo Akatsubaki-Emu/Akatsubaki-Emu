@@ -26,7 +26,7 @@ enum ELFValidator {
     static let maximumFileSize = 512 * 1024 * 1024
     private static let maximumDynamicSectionSize: UInt64 = 16 * 1024 * 1024
     // Keep this set aligned with ELF64Loader's deliberately supported static-PIE tags.
-    private static let unsupportedDynamicTags: Set<UInt64> = [1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 32, 33]
+    private static let unsupportedDynamicTags: Set<UInt64> = [1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 28, 32, 33]
 
     private static func u16(_ data: Data, at offset: Int) -> UInt16? {
         guard offset >= 0, offset <= data.count, data.count - offset >= 2 else { return nil }
