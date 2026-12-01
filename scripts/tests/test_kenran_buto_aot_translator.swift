@@ -102,6 +102,40 @@ struct KenranButoAOTTranslatorTests {
         precondition(movByteThenUnsupported.instructionCount == 1)
         precondition(movByteThenUnsupported.fallbackOpcode == 0x0F)
 
+        // Register-only byte MOV supports low/high byte registers and REX extensions.
+        let movALFromBL = translator.translate(Data([0x8A, 0xC3]))
+        precondition(movALFromBL.isComplete && movALFromBL.instructionCount == 1)
+        precondition(word(movALFromBL.machineCode, 0) == 0xD3401E70) // UBFM X16, X3, #0, #7
+        precondition(word(movALFromBL.machineCode, 1) == 0xB3401E00) // BFI X0, X16, #0, #8
+
+        let movAHFromBH = translator.translate(Data([0x8A, 0xE7]))
+        precondition(movAHFromBH.isComplete && movAHFromBH.guestBytesConsumed == 2)
+        precondition(word(movAHFromBH.machineCode, 0) == 0xD3483C70) // UBFM X16, X3, #8, #15
+        precondition(word(movAHFromBH.machineCode, 1) == 0xB3781E00) // BFI X0, X16, #8, #8
+
+        let movBLFromAH = translator.translate(Data([0x88, 0xE3]))
+        precondition(movBLFromAH.isComplete && movBLFromAH.instructionCount == 1)
+        precondition(word(movBLFromAH.machineCode, 0) == 0xD3483C10) // UBFM X16, X0, #8, #15
+        precondition(word(movBLFromAH.machineCode, 1) == 0xB3401E03) // BFI X3, X16, #0, #8
+
+        let movSPLFromR12B = translator.translate(Data([0x41, 0x8A, 0xE4]))
+        precondition(movSPLFromR12B.isComplete && movSPLFromR12B.guestBytesConsumed == 3)
+        precondition(word(movSPLFromR12B.machineCode, 0) == 0xD3401D90) // UBFM X16, X12, #0, #7
+        precondition(word(movSPLFromR12B.machineCode, 1) == 0xB3401E04) // BFI X4, X16, #0, #8
+
+        let movR12BFromAL = translator.translate(Data([0x44, 0x8A, 0xE0]))
+        precondition(movR12BFromAL.isComplete && movR12BFromAL.guestBytesConsumed == 3)
+        precondition(word(movR12BFromAL.machineCode, 0) == 0xD3401E10) // UBFM X16, X0, #0, #7
+        precondition(word(movR12BFromAL.machineCode, 1) == 0xB3401E0C) // BFI X12, X16, #0, #8
+
+        let movByteMemory = translator.translate(Data([0x8A, 0x00]))
+        precondition(movByteMemory.stopReason == .unsupportedInstruction)
+        precondition(movByteMemory.guestBytesConsumed == 0 && movByteMemory.fallbackOpcode == 0x8A)
+
+        let movByteTruncatedModRM = translator.translate(Data([0x8A]))
+        precondition(movByteTruncatedModRM.stopReason == .truncatedInstruction)
+        precondition(movByteTruncatedModRM.guestBytesConsumed == 0)
+
         // C7 /0 register-only immediates preserve x86 MOV width semantics.
         let movImmediate32 = translator.translate(Data([0xC7, 0xC0, 0x78, 0x56, 0x34, 0x12]))
         precondition(movImmediate32.isComplete && movImmediate32.guestBytesConsumed == 6)
@@ -418,7 +452,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "12")
+        precondition(X86_64AOTTranslator.translatorVersion == "13")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,
