@@ -340,6 +340,14 @@ final class EmulationLog {
 @main
 struct InterpreterTests {
     static func main() throws {
+        func runDivision(_ bytes: [UInt8]) throws -> (X86_64Interpreter, GuestCPUExit) {
+            let memory = GuestMemory(size: 256)
+            precondition(memory.write(Data(bytes), offset: 0))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0)
+            let exit = try interpreter.run(maxInstructions: 64)
+            return (interpreter, exit)
+        }
         // A JIT-unavailable device must stay on the interpreter without building
         // or copying the 4 KiB AOT window for each instruction.
         let noJITMemory = GuestMemory(size: 64)
@@ -1188,6 +1196,91 @@ struct InterpreterTests {
         precondition(mul64Exit == .unsupportedInstruction(address: 23))
         precondition(mul64.registerValue(0) == 0xFFFF_FFFF_FFFF_FFFE && mul64.registerValue(2) == 1)
         precondition(mul64.conditionFlags & X86_64ALU.carry != 0 && mul64.conditionFlags & X86_64ALU.overflow != 0)
+
+        // DIV/IDIV use the implicit AX, DX:AX, EDX:EAX and RDX:RAX dividends.
+        let (div8, div8Exit) = try runDivision([
+            0x66, 0xB8, 0xFF, 0x00, 0xB3, 0x02, 0xF6, 0xF3, 0x0F, 0x0B
+        ])
+        precondition(div8Exit == .unsupportedInstruction(address: 8))
+        precondition(div8.registerValue(0)! & 0xFFFF == 0x017F, "DIV r/m8 must return quotient in AL and remainder in AH")
+
+        let (idiv8, idiv8Exit) = try runDivision([
+            0x66, 0xB8, 0xF1, 0xFF, 0xB3, 0x02, 0xF6, 0xFB, 0x0F, 0x0B
+        ])
+        precondition(idiv8Exit == .unsupportedInstruction(address: 8))
+        precondition(idiv8.registerValue(0)! & 0xFFFF == 0xFFF9, "IDIV r/m8 must truncate quotient and remainder toward zero")
+
+        let (div16, div16Exit) = try runDivision([
+            0x66, 0xB8, 0x10, 0x00, 0x66, 0xBA, 0x00, 0x00,
+            0x66, 0xBB, 0x03, 0x00, 0x66, 0xF7, 0xF3, 0x0F, 0x0B
+        ])
+        precondition(div16Exit == .unsupportedInstruction(address: 15))
+        precondition(div16.registerValue(0)! & 0xFFFF == 5 && div16.registerValue(2)! & 0xFFFF == 1)
+
+        let (idiv16, idiv16Exit) = try runDivision([
+            0x66, 0xB8, 0x9C, 0xFF, 0x66, 0xBA, 0xFF, 0xFF,
+            0x66, 0xBB, 0x07, 0x00, 0x66, 0xF7, 0xFB, 0x0F, 0x0B
+        ])
+        precondition(idiv16Exit == .unsupportedInstruction(address: 15))
+        precondition(idiv16.registerValue(0)! & 0xFFFF == 0xFFF2 && idiv16.registerValue(2)! & 0xFFFF == 0xFFFE)
+
+        let (div32, div32Exit) = try runDivision([
+            0xB8, 0x10, 0x00, 0x00, 0x00, 0xBA, 0x00, 0x00, 0x00, 0x00,
+            0xBB, 0x03, 0x00, 0x00, 0x00, 0xF7, 0xF3, 0x0F, 0x0B
+        ])
+        precondition(div32Exit == .unsupportedInstruction(address: 17))
+        precondition(div32.registerValue(0) == 5 && div32.registerValue(2) == 1)
+
+        let (idiv32, idiv32Exit) = try runDivision([
+            0xB8, 0x9C, 0xFF, 0xFF, 0xFF, 0xBA, 0xFF, 0xFF, 0xFF, 0xFF,
+            0xBB, 0x07, 0x00, 0x00, 0x00, 0xF7, 0xFB, 0x0F, 0x0B
+        ])
+        precondition(idiv32Exit == .unsupportedInstruction(address: 17))
+        precondition(div32.registerValue(0) == 5 && div32.registerValue(2) == 1)
+        precondition(idiv32.registerValue(0) == 0xFFFF_FFF2 && idiv32.registerValue(2) == 0xFFFF_FFFE)
+
+        let (div64, div64Exit) = try runDivision([
+            0x48, 0xB8, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xBA, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xBB, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xF7, 0xF3, 0x0F, 0x0B
+        ])
+        precondition(div64Exit == .unsupportedInstruction(address: 33))
+        precondition(div64.registerValue(0) == 6_148_914_691_236_517_205 && div64.registerValue(2) == 2)
+
+        let (idiv64, idiv64Exit) = try runDivision([
+            0x48, 0xB8, 0xF1, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x48, 0xBA, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x48, 0xBB, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xF7, 0xFB, 0x0F, 0x0B
+        ])
+        precondition(idiv64Exit == .unsupportedInstruction(address: 33))
+        precondition(idiv64.registerValue(0) == 0xFFFF_FFFF_FFFF_FFF9 && idiv64.registerValue(2) == UInt64.max)
+
+        let (divideByZero, divideByZeroExit) = try runDivision([
+            0x66, 0xB8, 0x10, 0x00, 0xB3, 0x00, 0xF6, 0xF3
+        ])
+        precondition(divideByZeroExit == .divideError(address: 6))
+        precondition(divideByZero.registerValue(0)! & 0xFFFF == 0x0010,
+                     "A divide-by-zero fault must not partially update AX")
+
+        let (quotientOverflow, quotientOverflowExit) = try runDivision([
+            0x66, 0xB8, 0x00, 0x01, 0xB3, 0x01, 0xF6, 0xF3
+        ])
+        precondition(quotientOverflowExit == .divideError(address: 6))
+        precondition(quotientOverflow.registerValue(0)! & 0xFFFF == 0x0100,
+                     "An overflowing quotient must not partially update AX")
+
+        let (signed64Overflow, signed64OverflowExit) = try runDivision([
+            0x48, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80,
+            0x48, 0xBA, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x48, 0xBB, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x48, 0xF7, 0xFB
+        ])
+        precondition(signed64OverflowExit == .divideError(address: 30))
+        precondition(signed64Overflow.registerValue(0) == 0x8000_0000_0000_0000
+                     && signed64Overflow.registerValue(2) == UInt64.max,
+                     "IDIV quotient overflow must leave the dividend registers unchanged")
 
         let movExtendMemory = GuestMemory(size: 128)
         let movExtendProgram: [UInt8] = [
