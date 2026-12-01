@@ -438,15 +438,18 @@ final class ELF64Loader {
             // revoke writes to live data before the declared RELRO interval.
             // Keep the leading-slack optimization only when no writable segment
             // contributes bytes to that prefix.
-            let hasWritablePrefix = biasedStart > firstPage && segments.contains { segment in
-                guard segment.flags & 0x2 != 0, segment.guestAddress < biasedStart else {
+            let hasWritableOrExecutablePrefix = biasedStart > firstPage && segments.contains { segment in
+                // A whole-page RELRO protection must not revoke writes to live
+                // data or execution from code before the declared RELRO start.
+                guard segment.flags & (0x2 | 0x1) != 0,
+                      segment.guestAddress < biasedStart else {
                     return false
                 }
                 let (segmentEnd, overflow) = segment.guestAddress.addingReportingOverflow(segment.memorySize)
                 return !overflow && segmentEnd > firstPage
             }
             let protectionStart: UInt64
-            if hasWritablePrefix {
+            if hasWritableOrExecutablePrefix {
                 let (nextPage, overflow) = firstPage.addingReportingOverflow(Self.pageSize)
                 guard !overflow else { throw LoadError.invalidSegment }
                 protectionStart = nextPage
