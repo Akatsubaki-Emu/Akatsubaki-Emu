@@ -1488,6 +1488,37 @@ struct LinuxSyscallDispatcherTests {
         precondition(memory.readUInt64(offset: 0x15D8) == 24)
         precondition(returned(274, [2, 0x15D0, 0x15D8, 0, 0, 0]) == UInt64(bitPattern: Int64(-3)))
         precondition(returned(273, [robustHead, 16, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+
+        precondition(returned(110, [0, 0, 0, 0, 0, 0]) == 0) // getppid
+        precondition(returned(111, [0, 0, 0, 0, 0, 0]) == 1) // getpgrp
+        precondition(returned(115, [0, 0, 0, 0, 0, 0]) == 0) // getgroups(size: 0)
+        precondition(returned(115, [4, memory.size - 1, 0, 0, 0, 0]) == 0)
+        precondition(returned(115, [UInt64(bitPattern: Int64(-1)), 0, 0, 0, 0, 0])
+                     == UInt64(bitPattern: Int64(-22)))
+
+        let identityAddresses: [UInt64] = [0x1620, 0x1624, 0x1628]
+        for address in identityAddresses {
+            precondition(memory.writeUInt32(0xFFFF_FFFF, offset: address))
+        }
+        precondition(returned(118, [identityAddresses[0], identityAddresses[1], identityAddresses[2], 0, 0, 0]) == 0)
+        precondition(returned(120, [identityAddresses[0], identityAddresses[1], identityAddresses[2], 0, 0, 0]) == 0)
+        for address in identityAddresses {
+            precondition(memory.readUInt32(offset: address) == 0)
+        }
+        precondition(returned(118, [0, identityAddresses[1], identityAddresses[2], 0, 0, 0]) == 0)
+        precondition(returned(120, [identityAddresses[0], 0, identityAddresses[2], 0, 0, 0]) == 0)
+        precondition(returned(118, [memory.size - 2, identityAddresses[1], identityAddresses[2], 0, 0, 0])
+                     == UInt64(bitPattern: Int64(-14)))
+        precondition(returned(120, [identityAddresses[0], identityAddresses[1], memory.size - 2, 0, 0, 0])
+                     == UInt64(bitPattern: Int64(-14)))
+        precondition(returned(121, [0, 0, 0, 0, 0, 0]) == 1) // getpgid(0)
+        precondition(returned(121, [1, 0, 0, 0, 0, 0]) == 1) // getpgid(1)
+        precondition(returned(121, [2, 0, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-3)))
+        precondition(returned(124, [0, 0, 0, 0, 0, 0]) == 1) // getsid(0)
+        precondition(returned(124, [1, 0, 0, 0, 0, 0]) == 1) // getsid(1)
+        precondition(returned(124, [2, 0, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-3)))
+        print("Linux getppid/getpgrp/getgroups/getresuid/getresgid/getpgid/getsid identity and copyout error tests passed")
+
         let robustNode: UInt64 = 0x1600
         precondition(memory.writeUInt64(8, offset: robustHead + 8))
         precondition(memory.writeUInt64(robustHead + 8, offset: robustNode))
