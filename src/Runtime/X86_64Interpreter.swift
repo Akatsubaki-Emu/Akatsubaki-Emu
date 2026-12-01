@@ -53,6 +53,37 @@ struct X86_64SIMD128: Equatable {
     func or(_ other: X86_64SIMD128) -> X86_64SIMD128 {
         X86_64SIMD128(low: low | other.low, high: high | other.high)
     }
+
+    private func packedArithmetic(_ other: X86_64SIMD128, elementWidth: Int, subtract: Bool) -> X86_64SIMD128 {
+        let laneCount = 128 / elementWidth
+        let mask = elementWidth == 64 ? UInt64.max : (UInt64(1) << elementWidth) - 1
+        var resultLow: UInt64 = 0
+        var resultHigh: UInt64 = 0
+        for lane in 0..<laneCount {
+            let bitOffset = lane * elementWidth
+            let wordIndex = bitOffset / 64
+            let shift = bitOffset % 64
+            let lhsWord = wordIndex == 0 ? low : high
+            let rhsWord = wordIndex == 0 ? other.low : other.high
+            let lhs = (lhsWord >> shift) & mask
+            let rhs = (rhsWord >> shift) & mask
+            let value = (subtract ? lhs &- rhs : lhs &+ rhs) & mask
+            if wordIndex == 0 {
+                resultLow |= value << shift
+            } else {
+                resultHigh |= value << shift
+            }
+        }
+        return X86_64SIMD128(low: resultLow, high: resultHigh)
+    }
+
+    func addPacked(_ other: X86_64SIMD128, elementWidth: Int) -> X86_64SIMD128 {
+        packedArithmetic(other, elementWidth: elementWidth, subtract: false)
+    }
+
+    func subtractPacked(_ other: X86_64SIMD128, elementWidth: Int) -> X86_64SIMD128 {
+        packedArithmetic(other, elementWidth: elementWidth, subtract: true)
+    }
 }
 
 final class X86_64Interpreter: GuestCPUBackend {
@@ -1439,7 +1470,9 @@ final class X86_64Interpreter: GuestCPUBackend {
                         second == 0xB3 || second == 0xB6 || second == 0xBA || second == 0xBB || second == 0xBE ||
                         second == 0xBC || second == 0xBD ||
                          second == 0xC0 || second == 0xC1 ||
-                        second == 0xDB || second == 0xDF || second == 0xEB || second == 0xEF ||
+                        second == 0xD4 || second == 0xDB || second == 0xDF || second == 0xEB ||
+                        second == 0xEF || second == 0xF8 || second == 0xF9 || second == 0xFA || second == 0xFB ||
+                        second == 0xFC || second == 0xFD || second == 0xFE ||
                         (second >= 0x80 && second <= 0x8F) ||
                         (second >= 0xC8 && second <= 0xCF)
                     guard supports16BitPrefix else {
@@ -1528,6 +1561,30 @@ final class X86_64Interpreter: GuestCPUBackend {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
                     }
+                } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
+                    [0xD4, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE].contains(second) {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard let source = readSIMDOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    let elementWidth: Int
+                    let isAddition: Bool
+                    switch second {
+                    case 0xFC: elementWidth = 8; isAddition = true
+                    case 0xFD: elementWidth = 16; isAddition = true
+                    case 0xFE: elementWidth = 32; isAddition = true
+                    case 0xD4: elementWidth = 64; isAddition = true
+                    case 0xF8: elementWidth = 8; isAddition = false
+                    case 0xF9: elementWidth = 16; isAddition = false
+                    case 0xFA: elementWidth = 32; isAddition = false
+                    default: elementWidth = 64; isAddition = false
+                    }
+                    let destination = xmmRegisters[decoded.reg]
+                    xmmRegisters[decoded.reg] = isAddition
+                        ? destination.addPacked(source, elementWidth: elementWidth)
+                        : destination.subtractPacked(source, elementWidth: elementWidth)
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
                     (second == 0xDB || second == 0xDF || second == 0xEB) {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
