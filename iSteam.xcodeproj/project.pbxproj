@@ -22,6 +22,13 @@
  B00000000000000000000016 /* StartupCreditsPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000046 /* StartupCreditsPresenter.swift */; };
  B00000000000000000000014 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000044 /* LICENSE */; };
  B00000000000000000000015 /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000045 /* THIRD_PARTY_NOTICES.md */; };
+ B00000000000000000000017 /* tvOS AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000047 /* AppDelegate.swift */; };
+ B00000000000000000000018 /* LegalNoticesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000048 /* LegalNoticesViewController.swift */; };
+ B00000000000000000000019 /* WelcomeCreditsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000030 /* WelcomeCreditsViewController.swift */; };
+ B00000000000000000000020 /* LicensesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000031 /* LicensesViewController.swift */; };
+ B00000000000000000000021 /* StartupCreditsPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000046 /* StartupCreditsPresenter.swift */; };
+ B00000000000000000000022 /* LICENSE in tvOS Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000044 /* LICENSE */; };
+ B00000000000000000000023 /* THIRD_PARTY_NOTICES.md in tvOS Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000045 /* THIRD_PARTY_NOTICES.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -47,32 +54,40 @@
  F00000000000000000000044 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
  F00000000000000000000045 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = text; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
  F00000000000000000000046 /* StartupCreditsPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupCreditsPresenter.swift; sourceTree = "<group>"; };
+ F00000000000000000000047 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+ F00000000000000000000048 /* LegalNoticesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegalNoticesViewController.swift; sourceTree = "<group>"; };
+ F00000000000000000000049 /* iSteamTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iSteamTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
  F00000000000000000000030 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+ F00000000000000000000052 /* tvOS Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
- F00000000000000000000031 = {isa = PBXGroup; children = (F00000000000000000000032,F00000000000000000000033,F00000000000000000000044,F00000000000000000000045); sourceTree = "<group>"; };
- F00000000000000000000032 = {isa = PBXGroup; children = (F00000000000000000000001,F00000000000000000000002,F00000000000000000000003,F00000000000000000000004,F00000000000000000000005,F00000000000000000000006,F00000000000000000000007,F00000000000000000000008,F00000000000000000000009,F00000000000000000000010,F00000000000000000000011,F00000000000000000000030,F00000000000000000000031,F00000000000000000000046,F00000000000000000000024,F00000000000000000000025,F00000000000000000000026,F00000000000000000000027,F00000000000000000000028); name = iSteam; path = iSteam; sourceTree = "<group>"; };
- F00000000000000000000033 = {isa = PBXGroup; children = (F00000000000000000000029); name = Products; sourceTree = "<group>"; };
+ F00000000000000000000031 = {isa = PBXGroup; children = (F00000000000000000000032,F00000000000000000000033,F00000000000000000000044,F00000000000000000000045,F00000000000000000000057); sourceTree = "<group>"; };
+ F00000000000000000000032 = {isa = PBXGroup; children = (F00000000000000000000001,F00000000000000000000002,F00000000000000000000003,F00000000000000000000004,F00000000000000000000005,F00000000000000000000006,F00000000000000000000007,F00000000000000000000008,F00000000000000000000009,F00000000000000000000010,F00000000000000000000011,F00000000000000000000030,F00000000000000000000031,F00000000000000000000046,F00000000000000000000048,F00000000000000000000024,F00000000000000000000025,F00000000000000000000026,F00000000000000000000027,F00000000000000000000028); name = iSteam; path = iSteam; sourceTree = "<group>"; };
+ F00000000000000000000033 = {isa = PBXGroup; children = (F00000000000000000000029,F00000000000000000000049); name = Products; sourceTree = "<group>"; };
+ F00000000000000000000057 = {isa = PBXGroup; children = (F00000000000000000000047); name = tvOSApp; path = tvOSApp; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
  F00000000000000000000034 = {isa = PBXNativeTarget; buildConfigurationList = F00000000000000000000035; buildPhases = (F00000000000000000000036,F00000000000000000000030,F00000000000000000000037); buildRules = (); dependencies = (); name = iSteam; productName = iSteam; productReference = F00000000000000000000029; productType = "com.apple.product-type.application"; };
+ F00000000000000000000050 /* iSteamTV */ = {isa = PBXNativeTarget; buildConfigurationList = F00000000000000000000054; buildPhases = (F00000000000000000000051,F00000000000000000000052,F00000000000000000000053); buildRules = (); dependencies = (); name = iSteamTV; productName = iSteamTV; productReference = F00000000000000000000049; productType = "com.apple.product-type.application"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
- F00000000000000000000038 = {isa = PBXProject; attributes = {LastUpgradeCheck = 2600;}; buildConfigurationList = F00000000000000000000039; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; mainGroup = F00000000000000000000031; productRefGroup = F00000000000000000000033; projectDirPath = ""; projectRoot = ""; targets = (F00000000000000000000034); };
+ F00000000000000000000038 = {isa = PBXProject; attributes = {LastUpgradeCheck = 2600;}; buildConfigurationList = F00000000000000000000039; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; mainGroup = F00000000000000000000031; productRefGroup = F00000000000000000000033; projectDirPath = ""; projectRoot = ""; targets = (F00000000000000000000034,F00000000000000000000050); };
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
  F00000000000000000000037 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B00000000000000000000014,B00000000000000000000015); runOnlyForDeploymentPostprocessing = 0; };
+ F00000000000000000000053 /* tvOS Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (B00000000000000000000022,B00000000000000000000023); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
  F00000000000000000000036 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B00000000000000000000001,B00000000000000000000002,B00000000000000000000003,B00000000000000000000004,B00000000000000000000005,B00000000000000000000006,B00000000000000000000007,B00000000000000000000008,B00000000000000000000009,B00000000000000000000010,B00000000000000000000011,B00000000000000000000012,B00000000000000000000013,B00000000000000000000016); runOnlyForDeploymentPostprocessing = 0; };
+ F00000000000000000000051 /* tvOS Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B00000000000000000000017,B00000000000000000000018,B00000000000000000000019,B00000000000000000000020,B00000000000000000000021); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -125,11 +140,48 @@
  name = Release; };
  F00000000000000000000042 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = iphoneos; SWIFT_VERSION = 5.9; IPHONEOS_DEPLOYMENT_TARGET = 16.0;}; name = Debug; };
  F00000000000000000000043 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = iphoneos; SWIFT_VERSION = 5.9; IPHONEOS_DEPLOYMENT_TARGET = 16.0;}; name = Release; };
+ F00000000000000000000055 /* tvOS Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+  ALWAYS_SEARCH_USER_PATHS = NO;
+  CODE_SIGN_STYLE = Manual;
+  CODE_SIGNING_ALLOWED = YES;
+  CODE_SIGNING_REQUIRED = NO;
+  CURRENT_PROJECT_VERSION = 2;
+  ENABLE_BITCODE = NO;
+  INFOPLIST_FILE = iSteam/Info-tvOS.plist;
+  LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+  PRODUCT_BUNDLE_IDENTIFIER = com.xthrx.isteam.tvos;
+  PRODUCT_NAME = iSteamTV;
+  SDKROOT = appletvos;
+  SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+  SWIFT_VERSION = 5.9;
+  TARGETED_DEVICE_FAMILY = 3;
+  TVOS_DEPLOYMENT_TARGET = 17.0;
+ };
+ name = Debug; };
+ F00000000000000000000056 /* tvOS Release */ = {isa = XCBuildConfiguration; buildSettings = {
+  ALWAYS_SEARCH_USER_PATHS = NO;
+  CODE_SIGN_STYLE = Manual;
+  CODE_SIGNING_ALLOWED = YES;
+  CODE_SIGNING_REQUIRED = NO;
+  CURRENT_PROJECT_VERSION = 2;
+  ENABLE_BITCODE = NO;
+  INFOPLIST_FILE = iSteam/Info-tvOS.plist;
+  LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+  PRODUCT_BUNDLE_IDENTIFIER = com.xthrx.isteam.tvos;
+  PRODUCT_NAME = iSteamTV;
+  SDKROOT = appletvos;
+  SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+  SWIFT_VERSION = 5.9;
+  TARGETED_DEVICE_FAMILY = 3;
+  TVOS_DEPLOYMENT_TARGET = 17.0;
+ };
+ name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
  F00000000000000000000035 = {isa = XCConfigurationList; buildConfigurations = (F00000000000000000000040,F00000000000000000000041); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
  F00000000000000000000039 = {isa = XCConfigurationList; buildConfigurations = (F00000000000000000000042,F00000000000000000000043); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+ F00000000000000000000054 /* tvOS Configuration List */ = {isa = XCConfigurationList; buildConfigurations = (F00000000000000000000055,F00000000000000000000056); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
  };
  rootObject = F00000000000000000000038;

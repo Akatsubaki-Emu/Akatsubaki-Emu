@@ -25,7 +25,7 @@ class BundledCreditsAndStartupTests(unittest.TestCase):
 
     def test_legacy_xcodeproj_resources_and_sources(self):
         project = (ROOT / "iSteam.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
-        for token in ("LICENSE", "THIRD_PARTY_NOTICES.md", "WelcomeCreditsViewController.swift", "LicensesViewController.swift", "StartupCreditsPresenter.swift"):
+        for token in ("LICENSE", "THIRD_PARTY_NOTICES.md", "WelcomeCreditsViewController.swift", "LicensesViewController.swift", "StartupCreditsPresenter.swift", "iSteamTV", "SDKROOT = appletvos", "tvOS Resources"):
             self.assertIn(token, project)
 
     def test_notices_exclude_stale_sideproject_attributions(self):
