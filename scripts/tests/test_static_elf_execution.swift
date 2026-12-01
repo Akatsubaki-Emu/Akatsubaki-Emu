@@ -1153,11 +1153,6 @@ struct StaticELFExecutionTests {
             0xBE, 0x00, 0x09, 0x40, 0x00,
             0x0F, 0x05,
             0x49, 0x89, 0xC4,
-            0xB8, 0x9E, 0x00, 0x00, 0x00,
-            0xBF, 0x02, 0x10, 0x00, 0x00,
-            0xBE, 0x10, 0x08, 0x40, 0x00,
-            0x0F, 0x05,
-            0x49, 0x89, 0xC5,
             0x64, 0x48, 0x8B, 0x04, 0x25,
             0xF0, 0xFF, 0xFF, 0xFF,
             0x64, 0x48, 0x8B, 0x1C, 0x25,
@@ -1191,30 +1186,47 @@ struct StaticELFExecutionTests {
         precondition(memory.read(offset: 0x400800, length: 16)
                      == Data([1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0, 0]),
                      "PT_LOAD must zero-fill the PT_TLS BSS tail")
+        guard let initialFSBase = image.initialFSBase else {
+            preconditionFailure("The static PT_TLS image did not receive an initial x86-64 thread pointer")
+        }
+        precondition(initialFSBase >= 16 && initialFSBase < memory.size,
+                     "The initial FS base must leave room for its TLS block and remain mapped")
+        precondition(memory.read(offset: initialFSBase - 16, length: 16)
+                     == Data([1, 2, 3, 4, 5, 6, 7, 8, 0, 0, 0, 0, 0, 0, 0, 0]),
+                     "The allocated TLS block must contain its template and zero-filled BSS")
+        precondition(memory.readUInt64(offset: initialFSBase) == initialFSBase,
+                     "The TCB self pointer must equal the initial FS base")
+        guard let dtv = memory.readUInt64(offset: initialFSBase + 8) else {
+            preconditionFailure("The TCB must contain a readable DTV pointer")
+        }
+        precondition(dtv == initialFSBase + 0x100, "The TCB must point at the allocated DTV")
+        precondition(memory.readUInt64(offset: dtv - 8) == 2, "The DTV length must include module zero and one")
+        precondition(memory.readUInt64(offset: dtv) == 1, "The DTV generation must be initialized")
+        precondition(memory.readUInt64(offset: dtv + 8) == initialFSBase - 16,
+                     "The DTV main-module entry must point to the static TLS block")
         let interpreter = X86_64Interpreter(memory: memory)
         try interpreter.reset(entryPoint: image.entryPoint)
+        try interpreter.setInitialFSBase(initialFSBase)
         let exit = try interpreter.run(maxInstructions: 16)
-        precondition(exit == .halted, "Guest-owned ARCH_SET_FS TLS smoke did not halt")
-        precondition(memory.readUInt64(offset: 0x400900) == 0,
-                     "ARCH_GET_FS must observe the kernel-style zero initial FS base")
+        precondition(exit == .halted, "The guest did not execute with the loader-provided initial TLS")
+        precondition(memory.readUInt64(offset: 0x400900) == initialFSBase,
+                     "ARCH_GET_FS must observe the loader-provided initial FS base")
         precondition(interpreter.registerValue(12) == 0,
                      "ARCH_GET_FS must return success for the mapped guest output pointer")
-        precondition(interpreter.registerValue(13) == 0,
-                     "ARCH_SET_FS must return success for the guest TLS base")
         precondition(interpreter.registerValue(0) == 0x0807060504030201,
-                     "Guest FS-relative load did not read the PT_TLS template")
+                     "Guest FS-relative load did not read the allocated PT_TLS template")
         precondition(interpreter.registerValue(3) == 0,
                      "Guest FS-relative load did not read zero-filled PT_TLS BSS")
         try interpreter.reset(entryPoint: image.entryPoint)
+        try interpreter.setInitialFSBase(initialFSBase)
         let secondExit = try interpreter.run(maxInstructions: 16)
-        precondition(secondExit == .halted, "Repeated guest-owned TLS startup did not halt")
-        precondition(memory.readUInt64(offset: 0x400900) == 0,
-                     "A repeat launch must reset FS base before guest libc startup")
+        precondition(secondExit == .halted, "Repeated initial TLS startup did not halt")
+        precondition(memory.readUInt64(offset: 0x400900) == initialFSBase,
+                     "A repeat launch must restore the loader-provided FS base")
         precondition(interpreter.registerValue(12) == 0)
-        precondition(interpreter.registerValue(13) == 0)
         precondition(interpreter.registerValue(0) == 0x0807060504030201)
         precondition(interpreter.registerValue(3) == 0)
-        print("Static ELF PT_TLS template/BSS mapping and repeat guest-owned ARCH_SET_FS smoke passed")
+        print("Static ELF PT_TLS allocation, TCB/DTV, initial FS, template/BSS and repeat startup passed")
     }
 
 
@@ -1246,6 +1258,14 @@ struct StaticELFExecutionTests {
         }
         precondition(initialFSBase & 0xF == 0 && initialFSBase < machine.memory.size,
                      "The initial FS base must be aligned and inside guest memory")
+        precondition(machine.memory.readUInt64(offset: initialFSBase) == initialFSBase,
+                     "GuestMachine must preserve the initial TCB self pointer")
+        guard let dtv = machine.memory.readUInt64(offset: initialFSBase + 8) else {
+            preconditionFailure("GuestMachine must preserve the initial DTV pointer")
+        }
+        precondition(dtv == initialFSBase + 0x100)
+        precondition(machine.memory.readUInt64(offset: dtv + 8) == initialFSBase - 16,
+                     "GuestMachine must preserve the initial static TLS module mapping")
         let exit = try machine.runBatch(maxInstructions: 32)
         precondition(exit == .halted, "GuestMachine did not execute the static TLS ELF to HLT")
         precondition(machine.memory.readUInt64(offset: 0x400900) == initialFSBase,
