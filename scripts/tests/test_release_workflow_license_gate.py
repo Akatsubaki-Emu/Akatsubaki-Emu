@@ -121,6 +121,13 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("group: isteam-release-publish-${{ matrix.channel }}", release_job)
         self.assertIn("cancel-in-progress: false", release_job)
 
+    def test_repository_validator_preserves_release_matrix_expression_literally(self):
+        validator = (ROOT / ".github/workflows/validate-repository.yml").read_text()
+        self.assertIn(
+            'release_group = "group: isteam-release-publish-" + chr(36) + "{{ matrix.channel }}"',
+            validator,
+        )
+
     def test_real_build_failures_and_skipped_jobs_remain_fatal(self):
         workflow = WORKFLOW.read_text()
         self.assertIn('if [ "$result" != "success" ]; then', workflow)
