@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "24"
+    static let translatorVersion = "25"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -436,9 +436,9 @@ struct X86_64AOTTranslator {
                 }
 
             case 0x8D:
-                // LEA computes an effective address but does not access guest
-                // memory or modify flags. RIP-relative and oversized combined
-                // displacements deliberately side-exit to the interpreter.
+                // LEA computes an effective address without accessing guest memory or flags.
+                // Large signed disp32 values are materialized in reserved x16; RIP-relative
+                // forms require the guest RIP supplied by the block entry.
                 guard cursor < bytes.count else {
                     if bytes.count < guestCodeCount {
                         return result(output, consumed: start, instructions: instructions,
@@ -543,34 +543,29 @@ struct X86_64AOTTranslator {
                     let value = is64Bit ? target : UInt64(UInt32(truncatingIfNeeded: target))
                     words = Self.moveImmediate(value, to: destination, is64Bit: is64Bit)
                 } else {
-                let displacementMagnitude = displacement < 0 ? -displacement : displacement
-                if baseRegister != nil || indexRegister != nil {
-                    guard displacementMagnitude <= 4095 else {
-                        return fallback(output, consumed: start, instructions: instructions,
-                                        reason: .unsupportedInstruction, opcode: bytes[start])
-                    }
-                }
-
                 if let base = baseRegister, let index = indexRegister {
                     words.append(Self.addShiftedRegister(base, index, scale: scale,
                                                          to: destination, is64Bit: is64Bit))
                     if displacement != 0 {
-                        words.append(Self.addImmediate(destination, displacement: displacement,
-                                                       to: destination, is64Bit: is64Bit))
+                        words.append(contentsOf: Self.addDisplacement(
+                            displacement, from: destination, to: destination, is64Bit: is64Bit
+                        ))
                     }
                 } else if let base = baseRegister {
                     if displacement == 0 {
                         words.append(Self.moveRegister(base, to: destination, is64Bit: is64Bit))
                     } else {
-                        words.append(Self.addImmediate(base, displacement: displacement,
-                                                       to: destination, is64Bit: is64Bit))
+                        words.append(contentsOf: Self.addDisplacement(
+                            displacement, from: base, to: destination, is64Bit: is64Bit
+                        ))
                     }
                 } else if let index = indexRegister {
                     words.append(Self.addShiftedRegister(31, index, scale: scale,
                                                          to: destination, is64Bit: is64Bit))
                     if displacement != 0 {
-                        words.append(Self.addImmediate(destination, displacement: displacement,
-                                                       to: destination, is64Bit: is64Bit))
+                        words.append(contentsOf: Self.addDisplacement(
+                            displacement, from: destination, to: destination, is64Bit: is64Bit
+                        ))
                     }
                 } else {
                     // A no-base/no-index SIB form is a sign-extended disp32.
@@ -890,6 +885,16 @@ struct X86_64AOTTranslator {
             }
             count += 1
         }
+        mutating func append(contentsOf other: EncodedWords) {
+            if other.count > 0 { append(other.first) }
+            if other.count > 1 { append(other.second) }
+            if other.count > 2 { append(other.third) }
+            if other.count > 3 { append(other.fourth) }
+            if other.count > 4 { append(other.fifth) }
+            if other.count > 5 { append(other.sixth) }
+            if other.count > 6 { append(other.seventh) }
+            if other.count > 7 { append(other.eighth) }
+        }
     }
 
     private func append(_ word: UInt32, to output: inout [UInt32]) {
@@ -984,6 +989,27 @@ struct X86_64AOTTranslator {
             opcode = displacement < 0 ? 0x51000000 : 0x11000000
         }
         return opcode | (magnitude << 10) | (UInt32(source) << 5) | UInt32(destination)
+    }
+
+    /// Adds a signed guest displacement without changing flags. Large constants
+    /// use reserved x16 so LEA remains a single bounded AOT instruction.
+    private static func addDisplacement(_ displacement: Int64, from source: Int,
+                                        to destination: Int, is64Bit: Bool) -> EncodedWords {
+        var words = EncodedWords()
+        let magnitude = displacement < 0 ? -displacement : displacement
+        if magnitude <= 4095 {
+            words.append(addImmediate(source, displacement: displacement,
+                                      to: destination, is64Bit: is64Bit))
+        } else {
+            if source != destination {
+                words.append(moveRegister(source, to: destination, is64Bit: is64Bit))
+            }
+            words.append(contentsOf: moveImmediate(UInt64(bitPattern: displacement),
+                                                   to: 16, is64Bit: is64Bit))
+            words.append(addShiftedRegister(destination, 16, scale: 0,
+                                            to: destination, is64Bit: is64Bit))
+        }
+        return words
     }
 
     /// MVN is the flag-neutral ORN alias with the zero register as its first operand.
