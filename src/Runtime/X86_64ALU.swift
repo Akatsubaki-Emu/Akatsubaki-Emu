@@ -259,6 +259,11 @@ enum X86_64ALU {
         case right
     }
 
+    enum CarryRotateKind {
+        case left
+        case right
+    }
+
     private static func rotateBits(_ value: UInt64, count: UInt8, kind: RotateKind,
                                      bitCount: Int, countMask: UInt8, flags: UInt64) -> Result {
         let maskedCount = Int(count & countMask)
@@ -315,6 +320,65 @@ enum X86_64ALU {
                         flags: UInt64) -> Result {
         rotateBits(UInt64(value), count: count, kind: kind, bitCount: 8,
                    countMask: 0x1F, flags: flags)
+    }
+
+    private static func rotateThroughCarryBits(_ value: UInt64, count: UInt8,
+                                                 kind: CarryRotateKind, bitCount: Int,
+                                                 countMask: UInt8, flags: UInt64) -> Result {
+        let maskedCount = Int(count & countMask)
+        let effectiveCount = maskedCount % (bitCount + 1)
+        guard effectiveCount != 0 else { return Result(value: value, flags: flags) }
+
+        let mask = bitCount == 64 ? UInt64.max : (UInt64(1) << bitCount) - 1
+        let signBit = UInt64(1) << (bitCount - 1)
+        var rotated = value & mask
+        var carryOut = flags & carry != 0
+        for _ in 0..<effectiveCount {
+            switch kind {
+            case .left:
+                let nextCarry = rotated & signBit != 0
+                rotated = ((rotated << 1) & mask) | (carryOut ? 1 : 0)
+                carryOut = nextCarry
+            case .right:
+                let nextCarry = rotated & 1 != 0
+                rotated = (rotated >> 1) | (carryOut ? signBit : 0)
+                carryOut = nextCarry
+            }
+        }
+
+        var updatedFlags = flags & ~carry
+        if carryOut { updatedFlags |= carry }
+        if effectiveCount == 1 {
+            updatedFlags &= ~overflow
+            let overflowOut: Bool
+            switch kind {
+            case .left: overflowOut = (rotated & signBit != 0) != carryOut
+            case .right:
+                overflowOut = (rotated & signBit != 0)
+                    != (rotated & (signBit >> 1) != 0)
+            }
+            if overflowOut { updatedFlags |= overflow }
+        }
+        return Result(value: rotated, flags: updatedFlags)
+    }
+
+    static func rotateThroughCarry(_ value: UInt64, count: UInt8, kind: CarryRotateKind,
+                                   width64: Bool, flags: UInt64) -> Result {
+        rotateThroughCarryBits(value, count: count, kind: kind,
+                               bitCount: width64 ? 64 : 32,
+                               countMask: width64 ? 0x3F : 0x1F, flags: flags)
+    }
+
+    static func rotateThroughCarry16(_ value: UInt16, count: UInt8, kind: CarryRotateKind,
+                                     flags: UInt64) -> Result {
+        rotateThroughCarryBits(UInt64(value), count: count, kind: kind,
+                               bitCount: 16, countMask: 0x1F, flags: flags)
+    }
+
+    static func rotateThroughCarry8(_ value: UInt8, count: UInt8, kind: CarryRotateKind,
+                                    flags: UInt64) -> Result {
+        rotateThroughCarryBits(UInt64(value), count: count, kind: kind,
+                               bitCount: 8, countMask: 0x1F, flags: flags)
     }
 
     static func shift(_ value: UInt64, count: UInt8, kind: ShiftKind,
