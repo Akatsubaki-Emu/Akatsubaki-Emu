@@ -6,13 +6,26 @@
   <p>
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases">Downloads</a> ·
     <a href="https://akatsubaki-emu.github.io/docs/">Documentation</a> ·
-    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues & feedback</a>
+    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues & feedback</a> ·
+    <a href="https://akatsubaki-emu.github.io/?region=auto">Regional website</a>
   </p>
   <p>
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml"><img src="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg" alt="Build and release workflow"></a>
     <a href="https://spdx.org/licenses/GPL-3.0-or-later.html"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg" alt="GPL-3.0-or-later"></a>
   </p>
 </div>
+
+[![Stars](https://img.shields.io/github/stars/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/stargazers)
+[![Forks](https://img.shields.io/github/forks/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/forks)
+[![Open issues](https://img.shields.io/github/issues/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
+[![Contributors](https://img.shields.io/github/contributors/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/graphs/contributors)
+[![Last commit](https://img.shields.io/github/last-commit/Akatsubaki-Emu/Akatsubaki-Emu/main)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
+[![Monthly commits](https://img.shields.io/github/commit-activity/m/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
+[![Latest release](https://img.shields.io/github/v/release/Akatsubaki-Emu/Akatsubaki-Emu?display_name=tag)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
+
+![Repository activity overview](docs/metrics-overview.svg)
+
+<sub>Repository metrics describe GitHub activity only. They are not emulator compatibility, performance, or physical-device test measurements.</sub>
 
 > [!WARNING]
 > **Akatsubaki Emu is experimental and is not yet a ready-to-use PC emulator.** Current builds are development previews. Installing the app does not mean that a Windows game, Linux application or complete guest operating system can run. Back up important data before testing and do not use experimental builds as the only copy of any data.
@@ -161,7 +174,7 @@ For reproducible hosted builds, use the repository's [GitHub Actions workflows](
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 - [Contributing guide](CONTRIBUTING.md)
 
-Regional guides: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md)
+Regional guides: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md). The [official website](https://akatsubaki-emu.github.io/?region=auto) selects a regional presentation using browser language preferences; GitHub displays this universal English README.
 
 ## Contributing
 
@@ -188,14 +201,14 @@ The entries below distinguish research and reference projects from code that is 
 - [FEX-Emu](https://github.com/FEX-Emu/FEX) — x86/x86-64-to-ARM64 Linux user-mode translation research. It is a porting candidate, not a currently operational iOS backend.
 - [Box64](https://github.com/ptitSeb/box64) — x86-64 user-mode emulation research and an alternative backend candidate. Its iOS host integration is not currently verified.
 - [a32rt](https://github.com/zw3rk/a32rt) — ARM32-to-AArch64 translation and portable interpreter research. Its upstream scope is ARM32 guests, not x86-64; no iOS host adapter is currently accepted.
-- [Wine](https://github.com/winehq/wine) and [Proton](https://github.com/ValveSoftware/Proton) — Windows user-mode compatibility and game-runtime references. Neither is currently integrated as a working Akatsubaki Windows stack.
+- [Wine](https://github.com/wine-mirror/wine) and [Proton](https://github.com/ValveSoftware/Proton) — Windows user-mode compatibility and game-runtime references. Neither is currently integrated as a working Akatsubaki Windows stack.
 
 ### Apple-platform and installation ecosystem
 
 - [LiveContainer](https://github.com/LiveContainer/LiveContainer) and [LiveExec32](https://github.com/LiveContainer/LiveExec32) — iOS app-container and executable-loading research references.
 - [SideStore](https://github.com/SideStore/SideStore) — open-source iOS installation and signing ecosystem.
 - [AltStore](https://github.com/AltStore/AltStore) — app distribution/source ecosystem used by compatible installers.
-- StikDebug and LocalDevVPN — references for optional developer/JIT workflows on supported iOS configurations. JIT is not a requirement for the diagnostic interpreter path.
+- [StikDebug](https://github.com/StikDebug/StikDebug) and the associated LocalDevVPN workflow — references for optional developer/JIT workflows on supported iOS configurations. JIT is not a requirement for the diagnostic interpreter path.
 
 ### Interface and feature-port inspiration
 
