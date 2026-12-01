@@ -4627,6 +4627,66 @@ struct InterpreterTests {
             try runSSE2PackedCompare(opcode, memorySource: true)
         }
 
+        let sse2ByteShiftSource = Data((0..<16).map { UInt8(0x10 + $0) })
+        func runSSE2ByteShift(_ left: Bool, amount: UInt8) throws {
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(sse2ByteShiftSource, offset: 0x2000))
+            let modrm: UInt8 = left ? 0xF8 : 0xD8
+            let program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x06,
+                0x66, 0x0F, 0x73, modrm, amount,
+                0x0F, 0x0B
+            ]
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+            let shift = Int(amount)
+            let expected: [UInt8]
+            if shift >= 16 {
+                expected = [UInt8](repeating: 0, count: 16)
+            } else if left {
+                expected = [UInt8](repeating: 0, count: shift) + Array(sse2ByteShiftSource.prefix(16 - shift))
+            } else {
+                expected = Array(sse2ByteShiftSource.suffix(16 - shift)) + [UInt8](repeating: 0, count: shift)
+            }
+            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: Data(expected)))
+        }
+
+        for amount: UInt8 in [0, 1, 7, 8, 15, 16, 255] {
+            try runSSE2ByteShift(true, amount: amount)
+            try runSSE2ByteShift(false, amount: amount)
+        }
+
+        func runSSE2PMOVMSKB() throws {
+            let source = Data([
+                0x80, 0x00, 0xFF, 0x7F, 0x80, 0x81, 0x01, 0x00,
+                0x7F, 0xFF, 0x80, 0x01, 0x02, 0xFE, 0x40, 0xC0
+            ])
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(source, offset: 0x2000))
+            let program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x0E,
+                0x66, 0x0F, 0xD7, 0xC1,
+                0x0F, 0x0B
+            ]
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+            let expected = source.enumerated().reduce(UInt32(0)) { partial, item in
+                (item.element & 0x80) != 0 ? partial | (UInt32(1) << item.offset) : partial
+            }
+            precondition(interpreter.registerValue(0) == UInt64(expected))
+        }
+        try runSSE2PMOVMSKB()
+
         // PSHUFD selects each destination dword from any source dword via imm8.
         let sse2ShuffleSource = Data((0..<16).map { UInt8($0 + 0x10) })
         func runSSE2ShuffleDwords(_ control: UInt8, memorySource: Bool) throws {
@@ -5171,6 +5231,6 @@ struct InterpreterTests {
         precondition(xaddAliasExit == .halted)
         precondition(xaddAlias.registerValue(0) == 10)
 
-        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/packed compare/PSHUFD/PSHUFLW/PSHUFHW/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/packed compare/PMOVMSKB/PSLLDQ/PSRLDQ/PSHUFD/PSHUFLW/PSHUFHW/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
