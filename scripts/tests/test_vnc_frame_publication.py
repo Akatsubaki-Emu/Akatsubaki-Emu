@@ -28,7 +28,7 @@ class VNCFramebufferPublicationTests(unittest.TestCase):
         repeat = (root / "scripts" / "verify_ubuntu_guest_repeat_boot.sh").read_text(encoding="utf-8")
         self.assertIn("FramebufferUpdateRequest", script)
         self.assertIn("framebuffer_has_visible_pixels", script)
-        self.assertIn("AKATSUBAKI_VNC_KEY_OK", script)
+        self.assertIn("AKATSUBAKI-VNC-KEY-OK", script)
         self.assertIn("AKATSUBAKI_VNC_READY count=", script)
         self.assertIn("EXPECTED_BOOT_COUNT", script)
         self.assertIn("KEYSYM_CTRL", script)
