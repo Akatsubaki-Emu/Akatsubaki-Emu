@@ -8,6 +8,7 @@ The current translator emits only operations whose semantics are fully modelled:
 
 - NOP
 - MOV r8, imm8 (B0–B7), including AH/CH/DH/BH without REX and REX.B-extended low-byte registers
+- Register-only MOV r/m16,r16 and MOV r16,r/m16 (89/8B with 66), plus MOV r16,imm16 (B8–BF) and C7 /0; upper 48 destination bits are preserved
 - Register-only MOV r/m8,r8 and MOV r8,r/m8 (88/8A), including AH/CH/DH/BH selection without REX, REX.R/REX.B extensions, and preservation of untouched destination bits
 - MOV r32/r64, imm32/imm64
 - register-only MOV r/m32/r/m64, r32/r64 and the reverse direction
@@ -22,7 +23,7 @@ The current translator emits only operations whose semantics are fully modelled:
 - Register-only XCHG r/m32,r/m64 (0x87 with ModRM mod=3), including REX.R/REX.B extensions
 - BSWAP r32/r64 (0F C8–CF), including REX.B-extended registers; emitted as AArch64 REV W/X
 
-The translator stops before the first unsupported instruction and reports the exact guest-byte offset. Version 11 added MOV r8, imm8 (B0-B7), including AH/CH/DH/BH selection without REX and REX.B-extended low-byte registers; the ARM64 BFI sequence preserves all bits outside the selected byte. Version 13 adds register-only byte MOV (88/8A), using UBFM to select the source byte and BFI to preserve all destination bits outside the written byte. Memory forms continue to side-exit. Version 12 adds BSWAP (0F C8–CF), mapped to AArch64 REV W/X with REX.B register extension. Version 10 added CWDE/CDQE and CDQ/CQO; 16-bit CBW/CWD forms remain interpreter-only. It does not currently emit guest memory accesses, arithmetic, branches, syscalls, privileged instructions, or SIMD. RIP-relative LEA uses the guest block RIP and signed disp32; address-size/segment overrides, memory-form XCHG, and base/index LEA displacements outside the bounded immediate subset still side-exit to the interpreter. Arithmetic flags therefore remain unchanged by translated blocks. ENDBR64 remains an interpreter side-exit until guest CET policy is explicitly implemented.
+The translator stops before the first unsupported instruction and reports the exact guest-byte offset. Version 11 added MOV r8, imm8 (B0-B7), including AH/CH/DH/BH selection without REX and REX.B-extended low-byte registers; the ARM64 BFI sequence preserves all bits outside the selected byte. Version 14 adds register-only 16-bit MOV (66-prefixed 89/8B, B8–BF and C7 /0), preserving upper 48 destination bits with BFI; unsupported 16-bit opcodes and memory operands still side-exit. Version 13 adds register-only byte MOV (88/8A), using UBFM to select the source byte and BFI to preserve all destination bits outside the written byte. Memory forms continue to side-exit. Version 12 adds BSWAP (0F C8–CF), mapped to AArch64 REV W/X with REX.B register extension. Version 10 added CWDE/CDQE and CDQ/CQO; 16-bit CBW/CWD forms remain interpreter-only. It does not currently emit guest memory accesses, arithmetic, branches, syscalls, privileged instructions, or SIMD. RIP-relative LEA uses the guest block RIP and signed disp32; address-size/segment overrides, memory-form XCHG, and base/index LEA displacements outside the bounded immediate subset still side-exit to the interpreter. Arithmetic flags therefore remain unchanged by translated blocks. ENDBR64 remains an interpreter side-exit until guest CET policy is explicitly implemented.
 
 ## ABI layout
 
@@ -102,7 +103,7 @@ AOT is injected only at the Linux ELF launch boundary. Other guest-machine users
 
 ## Cache and resource limits
 
-The translation identity includes guest-code SHA-256, guest ABI, guest block RIP, translator version (currently 13), host architecture, CPU features, ABI version, and the instruction/input/output budgets. Cached artifacts are structurally validated and compared with a canonical translation before reuse. Cache I/O failure is an optimization miss, not an execution failure.
+The translation identity includes guest-code SHA-256, guest ABI, guest block RIP, translator version (currently 14), host architecture, CPU features, ABI version, and the instruction/input/output budgets. Cached artifacts are structurally validated and compared with a canonical translation before reuse. Cache I/O failure is an optimization miss, not an execution failure.
 
 The executor is capped at 64 executable blocks and 16 MiB of page-rounded executable mappings. Translation is capped at 4,096 instructions, 65,536 guest bytes, and 1 MiB of emitted code. The interpreter currently supplies at most one 4 KiB guest page to a block.
 
