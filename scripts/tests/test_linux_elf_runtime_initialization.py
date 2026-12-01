@@ -21,7 +21,11 @@ class LinuxELFRuntimeInitializationTests(unittest.TestCase):
         self.assertIn("rootDirectory: initialGuestDirectory", replacement)
         self.assertIn("workingDirectory: initialGuestDirectory", replacement)
         self.assertNotIn("currentCPU.reset", replacement)
-        self.assertNotIn("cpu?.requestStop()", replacement.split("backend.resume()", 1)[0])
+        prepared = replacement.index("linuxBackend.configureLinuxFileSystem(")
+        stop_old_backend = replacement.index("cpu?.requestStop()")
+        resume_new_backend = replacement.index("backend.resume()")
+        self.assertLess(prepared, stop_old_backend)
+        self.assertLess(stop_old_backend, resume_new_backend)
 
     def test_guest_machine_retains_typed_initialization_errors(self):
         source = (ROOT / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
