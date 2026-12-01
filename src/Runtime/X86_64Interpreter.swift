@@ -1357,6 +1357,11 @@ final class X86_64Interpreter: GuestCPUBackend {
         // is deliberately bounded to the page containing its entry RIP.
         let pageRemaining = 4096 - Int(rip & 0xFFF)
         var cursor = 0
+        var operandSizeOverride = false
+        if cursor < min(instructionWindowLength, pageRemaining), instructionWindow[cursor] == 0x66 {
+            operandSizeOverride = true
+            cursor += 1
+        }
         var rex: UInt8 = 0
         while cursor < min(instructionWindowLength, pageRemaining),
               (0x40...0x4F).contains(instructionWindow[cursor]) {
@@ -1369,7 +1374,7 @@ final class X86_64Interpreter: GuestCPUBackend {
         case 0x90...0x97:
             return true
         case 0x98, 0x99:
-            return true
+            return !operandSizeOverride
         case 0x87:
             guard cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
@@ -1381,7 +1386,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                 && instructionEnd <= instructionWindowLength
                 && instructionEnd <= pageRemaining
         case 0xB8...0xBF:
-            let immediateBytes = rex & 0x08 != 0 ? 8 : 4
+            let immediateBytes = rex & 0x08 != 0 ? 8 : (operandSizeOverride ? 2 : 4)
             let instructionEnd = cursor + 1 + immediateBytes
             return instructionEnd <= 15
                 && instructionEnd <= instructionWindowLength
@@ -1391,20 +1396,22 @@ final class X86_64Interpreter: GuestCPUBackend {
                   cursor + 2 <= pageRemaining else { return false }
             return instructionWindow[cursor + 1] >> 6 == 0b11
         case 0xC7:
-            return canTranslateRegisterImmediateMOVAtCurrentWindow(opcodeOffset: cursor, rex: rex)
+            return canTranslateRegisterImmediateMOVAtCurrentWindow(opcodeOffset: cursor, rex: rex,
+                                                                    operandSizeOverride: operandSizeOverride)
         case 0xC6:
             return canTranslateRegisterImmediateByteMOVAtCurrentWindow(opcodeOffset: cursor, rex: rex)
         case 0x8D:
-            return canTranslateLEAAtCurrentWindow(opcodeOffset: cursor, rex: rex)
+            return !operandSizeOverride && canTranslateLEAAtCurrentWindow(opcodeOffset: cursor, rex: rex)
         case 0x63:
             // MOVSXD is translated only for REX.W register-to-register forms.
-            guard rex & 0x08 != 0,
+            guard !operandSizeOverride, rex & 0x08 != 0,
                   cursor + 2 <= 15,
                   cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
             return canTranslateRegisterExtensionAtCurrentWindow(modRMOffset: cursor + 1)
         case 0x0F:
-            guard cursor + 2 <= 15,
+            guard !operandSizeOverride,
+                  cursor + 2 <= 15,
                   cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
             switch instructionWindow[cursor + 1] {
@@ -1452,12 +1459,16 @@ final class X86_64Interpreter: GuestCPUBackend {
 
     /// C7 /0 is AOT-eligible only for a complete register-immediate form.
     /// Memory destinations, other group extensions and REX.R forms side-exit.
-    private func canTranslateRegisterImmediateMOVAtCurrentWindow(opcodeOffset: Int, rex: UInt8) -> Bool {
+    private func canTranslateRegisterImmediateMOVAtCurrentWindow(
+        opcodeOffset: Int, rex: UInt8, operandSizeOverride: Bool
+    ) -> Bool {
         let modRMOffset = opcodeOffset + 1
         let pageRemaining = 4096 - Int(rip & 0xFFF)
-        guard opcodeOffset + 6 <= 15,
-              opcodeOffset + 6 <= instructionWindowLength,
-              opcodeOffset + 6 <= pageRemaining,
+        let immediateBytes = rex & 0x08 != 0 ? 4 : (operandSizeOverride ? 2 : 4)
+        let instructionEnd = opcodeOffset + 2 + immediateBytes
+        guard instructionEnd <= 15,
+              instructionEnd <= instructionWindowLength,
+              instructionEnd <= pageRemaining,
               modRMOffset < instructionWindowLength else { return false }
         let modRM = instructionWindow[modRMOffset]
         return modRM >> 6 == 0b11
