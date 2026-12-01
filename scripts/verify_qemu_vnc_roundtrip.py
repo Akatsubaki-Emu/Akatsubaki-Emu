@@ -188,17 +188,25 @@ def wait_for_serial_marker(serial_log: Path, marker: str, timeout: float = 20.0)
 
 
 def main() -> int:
-    if len(sys.argv) != 4:
-        print("Usage: verify_qemu_vnc_roundtrip.py VNC_SOCKET SERIAL_LOG OUTPUT_PPM", file=sys.stderr)
+    if len(sys.argv) != 5:
+        print("Usage: verify_qemu_vnc_roundtrip.py VNC_SOCKET SERIAL_LOG OUTPUT_PPM EXPECTED_BOOT_COUNT", file=sys.stderr)
         return 2
     vnc_socket = Path(sys.argv[1])
     serial_log = Path(sys.argv[2])
     output_ppm = Path(sys.argv[3])
+    expected_count = sys.argv[4]
+    if not expected_count.isdigit():
+        raise ValueError("EXPECTED_BOOT_COUNT must be a positive integer")
+    ready_marker = f"AKATSUBAKI_VNC_READY count={expected_count}"
 
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
         connection.settimeout(10)
         connection.connect(str(vnc_socket))
         width, height = perform_handshake(connection)
+        if not wait_for_serial_marker(serial_log, ready_marker, timeout=120):
+            tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
+            raise RuntimeError(f"Guest did not publish its VNC-ready marker {ready_marker!r}.\\n{tail}")
+        time.sleep(1)
         framebuffer, width, height = receive_visible_frame(connection, width, height)
         output_ppm.parent.mkdir(parents=True, exist_ok=True)
         output_ppm.write_bytes(framebuffer_to_ppm(framebuffer, width, height))

@@ -1,4 +1,5 @@
 import importlib.util
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -16,6 +17,13 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertEqual(packets[:8], bytes((4, 1, 0, 0, 0, 0, 0, ord("a"))))
         self.assertEqual(packets[8:16], bytes((4, 0, 0, 0, 0, 0, 0, ord("a"))))
         self.assertEqual(packets[16:24], bytes((4, 1, 0, 0, 0, 0, 0xFF, 0x0D)))
+
+    def test_vnc_ready_marker_is_required_for_the_expected_boot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            serial_log = Path(directory) / "serial.log"
+            serial_log.write_text("boot\\nAKATSUBAKI_VNC_READY count=2\\n")
+            self.assertTrue(MODULE.wait_for_serial_marker(serial_log, "AKATSUBAKI_VNC_READY count=2"))
+            self.assertFalse(MODULE.wait_for_serial_marker(serial_log, "AKATSUBAKI_VNC_READY count=3", timeout=0.01))
 
     def test_control_d_releases_both_keys_in_order(self):
         packets = MODULE.control_d_events()

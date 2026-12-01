@@ -48,6 +48,33 @@ instance_id="akatsubaki-repeat-boot-$(date -u +%Y%m%dT%H%M%SZ)"
 cat > "$user_data" <<'USERDATA'
 #cloud-config
 users: []
+write_files:
+  - path: /usr/local/sbin/akatsubaki-vnc-ready
+    owner: root:root
+    permissions: '0755'
+    content: |
+      #!/bin/sh
+      sleep 2
+      count="$(cat /var/lib/akatsubaki/boot-count 2>/dev/null || echo 0)"
+      printf 'AKATSUBAKI_VNC_READY count=%s\\n' "$count" > /dev/ttyS0
+  - path: /etc/systemd/system/akatsubaki-vnc-ready.service
+    owner: root:root
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Akatsubaki guest VNC console readiness marker
+      Wants=getty@tty1.service
+      After=getty@tty1.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/akatsubaki-vnc-ready
+
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, --now, akatsubaki-vnc-ready.service]
 bootcmd:
   - |
     set -eu
@@ -130,7 +157,7 @@ boot_repeat_guest() {
   }
 
   python3 scripts/verify_qemu_vnc_roundtrip.py \
-    "$vnc_sock" "$serial_log" "$output_dir/repeat-boot-$expected_count-vnc.ppm"
+    "$vnc_sock" "$serial_log" "$output_dir/repeat-boot-$expected_count-vnc.ppm" "$expected_count"
 
   python3 - "$qmp_sock" <<'PY'
 import json
@@ -198,7 +225,8 @@ Akatsubaki Emu — Ubuntu 24.04 x86-64 repeat-boot guest
 Files
 - ubuntu-24.04-akatsubaki-x86_64.qcow2: bootable Ubuntu 24.04 amd64 system disk, verified across three boots with persistent guest state.
 - cloud-init-seed-cidata.img: CIDATA VFAT seed disk containing an every-boot counter. Attach it as the secondary disk.
-- repeat-boot-1-vnc.ppm, repeat-boot-2-vnc.ppm, repeat-boot-3-vnc.ppm: captured guest-console frames from the three boots.
+- repeat-boot-1-vnc.ppm, repeat-boot-2-vnc.ppm, repeat-boot-3-vnc.ppm: captured guest-console frames after the VNC-ready marker.
+- repeat-boot-1-vnc-after-input.ppm, repeat-boot-2-vnc-after-input.ppm, repeat-boot-3-vnc-after-input.ppm: captured frames after keyboard input.
 
 Guest account
 - Username: emu
@@ -212,7 +240,7 @@ README
 
 (
   cd "$output_dir"
-  sha256sum ubuntu-24.04-akatsubaki-x86_64.qcow2 cloud-init-seed-cidata.img README.txt repeat-boot-1-serial.log repeat-boot-2-serial.log repeat-boot-3-serial.log repeat-boot-1-vnc.ppm repeat-boot-2-vnc.ppm repeat-boot-3-vnc.ppm disk-image-info.json > SHA256SUMS
+  sha256sum ubuntu-24.04-akatsubaki-x86_64.qcow2 cloud-init-seed-cidata.img README.txt repeat-boot-1-serial.log repeat-boot-2-serial.log repeat-boot-3-serial.log repeat-boot-1-vnc.ppm repeat-boot-1-vnc-after-input.ppm repeat-boot-2-vnc.ppm repeat-boot-2-vnc-after-input.ppm repeat-boot-3-vnc.ppm repeat-boot-3-vnc-after-input.ppm disk-image-info.json > SHA256SUMS
 )
 
 printf 'Repeat-boot and persistent-state verification passed.\n'

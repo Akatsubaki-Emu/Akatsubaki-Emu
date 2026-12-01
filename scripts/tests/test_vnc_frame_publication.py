@@ -29,6 +29,8 @@ class VNCFramebufferPublicationTests(unittest.TestCase):
         self.assertIn("FramebufferUpdateRequest", script)
         self.assertIn("framebuffer_has_visible_pixels", script)
         self.assertIn("AKATSUBAKI_VNC_KEY_OK", script)
+        self.assertIn("AKATSUBAKI_VNC_READY count=", script)
+        self.assertIn("EXPECTED_BOOT_COUNT", script)
         self.assertIn("KEYSYM_CTRL", script)
         self.assertIn("sudo tee /dev/ttyS0", script)
         self.assertIn("verify_qemu_vnc_roundtrip.py", repeat)
