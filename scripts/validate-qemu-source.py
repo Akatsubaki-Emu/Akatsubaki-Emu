@@ -1872,7 +1872,9 @@ for token in ("#if KENRAN_BUTO_AOT_TESTS", "iSteamAOTGuestMemoryRead",
 aot_eligibility = x86_interpreter[x86_interpreter.index("private func canStartAOTBlock"):x86_interpreter.index("private func prepareInstructionWindow")]
 for token in ("case 0x8D:", "case 0x98, 0x99:", "canTranslateLEAAtCurrentWindow",
               "case 0xC7:", "canTranslateRegisterImmediateMOVAtCurrentWindow",
-              "opcodeOffset + 6 <= pageRemaining"):
+              "operandSizeOverride", "instructionEnd <= pageRemaining",
+              "instructionEnd = opcodeOffset + 2 + immediateBytes",
+              "case 0x88, 0x8A:", "exchangeWordRegisters"):
     if token not in aot_eligibility:
         print(f"AOT eligibility regression missing {token!r}", file=sys.stderr)
         failed = True
@@ -1886,7 +1888,7 @@ for token in ("hasBase = false", "AOT execution passes the guest block RIP to th
         failed = True
 
 xchg_register_translator = Path("src/Runtime/X86_64AOTTranslator.swift").read_text(encoding="utf-8")
-for token in (translator_version_declaration, "case 0x87:", "case 0x90...0x97:", "exchangeRegisters", "0xCA000000", "0x4A000000"):
+for token in (translator_version_declaration, "case 0x87:", "case 0x90...0x97:", "exchangeRegisters", "exchangeWordRegisters", "0xCA000000", "0x4A000000"):
     if token not in xchg_register_translator:
         print(f"XCHG register translator contract missing {token!r}", file=sys.stderr)
         failed = True
@@ -1896,7 +1898,8 @@ for token in ("case 0x87:", "canTranslateRegisterXCHGAtCurrentWindow"):
         print(f"XCHG register block-entry contract missing {token!r}", file=sys.stderr)
         failed = True
 xchg_register_translator_tests = Path("scripts/tests/test_kenran_buto_aot_translator.swift").read_text(encoding="utf-8")
-for token in ("xchg64", "xchg32", "xchgExtended", "xchgSameRegister", "xchgMemory", "xchgTruncated"):
+for token in ("xchg64", "xchg32", "xchgExtended", "xchgSameRegister", "xchgMemory", "xchgTruncated",
+              "xchgAXBX", "xchgAXCXAccumulator", "xchgAXSelf", "xchgWordMemory"):
     if token not in xchg_register_translator_tests:
         print(f"XCHG register translator test missing {token!r}", file=sys.stderr)
         failed = True
