@@ -147,9 +147,10 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
 
     def test_shell_ready_precedes_keyboard_marker_without_shell_command_or_ctrl_d(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
+        main = source[source.index("def main() -> int:"):]
         self.assertLess(
-            source.index("release_login_shell(connection, serial_log, expected_count)"),
-            source.index("send_keyboard_marker(connection, serial_log, expected_count)"),
+            main.index("release_login_shell(connection, serial_log, expected_count)"),
+            main.index("send_keyboard_marker(connection, serial_log, expected_count)"),
         )
         self.assertIn('text_key_events(f"{KEYBOARD_TOKEN}\\n")', source)
         self.assertIn('f"{KEYBOARD_MARKER} count={expected_count}"', source)
@@ -158,10 +159,11 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
 
     def test_keyboard_marker_is_verified_before_framebuffer_delta_is_checked(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
-        marker_check = source.index("send_keyboard_marker(connection, serial_log, expected_count)")
-        after_frame = source.index("after_frame, after_width, after_height", marker_check)
+        main = source[source.index("def main() -> int:"):]
+        marker_check = main.index("send_keyboard_marker(connection, serial_log, expected_count)")
+        after_frame = main.index("after_frame, after_width, after_height", marker_check)
         self.assertLess(marker_check, after_frame)
-        self.assertIn("initial_framebuffer=framebuffer", source)
+        self.assertIn("initial_framebuffer=framebuffer", main)
 
     def test_incremental_frame_update_preserves_previous_pixels(self):
         width, height = 2, 2
