@@ -900,94 +900,104 @@ final class X86_64Interpreter: GuestCPUBackend {
                 ) else {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
-            case 0xC1, 0xD1, 0xD3: // SHL, SHR and SAR
+            case 0xC0, 0xC1, 0xD0, 0xD1, 0xD2, 0xD3: // ROL/ROR/RCL/RCR/SHL/SHR/SAR
+                let byteWidth = opcode == 0xC0 || opcode == 0xD0 || opcode == 0xD2
+                let hasImmediate = opcode == 0xC0 || opcode == 0xC1
                 guard let modrm = fetchByte(),
-                      let decoded = decodeRM(
-                        modrm, rex: rex,
-                        trailingImmediateBytes: opcode == 0xC1 ? 1 : 0
-                      ) else {
+                      let decoded = decodeRM(modrm, rex: rex,
+                                             trailingImmediateBytes: hasImmediate ? 1 : 0) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
                 let group = (modrm >> 3) & 7
-                guard group != 6 else {
+                var rotateKind: X86_64ALU.RotateKind?
+                var carryRotateKind: X86_64ALU.CarryRotateKind?
+                var shiftKind: X86_64ALU.ShiftKind?
+                switch group {
+                case 0: rotateKind = .left
+                case 1: rotateKind = .right
+                case 2: carryRotateKind = .left
+                case 3: carryRotateKind = .right
+                case 4, 6: shiftKind = .left // SAL is an alias for SHL.
+                case 5: shiftKind = .logicalRight
+                case 7: shiftKind = .arithmeticRight
+                default:
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
                 let count: UInt8
-                switch opcode {
-                case 0xC1:
+                if hasImmediate {
                     guard let immediate = fetchByte() else {
                         return instructionFetchFailure(at: instructionAddress)
                     }
                     count = immediate
-                case 0xD1:
+                } else if opcode == 0xD0 || opcode == 0xD1 {
                     count = 1
-                default:
+                } else {
                     count = UInt8(truncatingIfNeeded: registers[1])
                 }
-                let width64 = rex & 0x08 != 0
-                let width16 = operandSizeOverride && !width64
-                let width = width64 ? 64 : (width16 ? 16 : 32)
-                let maskedCount = count & (width64 ? 0x3F : 0x1F)
-                let effectiveCount: UInt8
-                switch group {
-                case 0, 1: effectiveCount = maskedCount % UInt8(width)
-                case 2, 3: effectiveCount = maskedCount % UInt8(width + 1)
-                default: effectiveCount = maskedCount
-                }
-                if effectiveCount == 0 { break }
-
-                let source: UInt64
-                if width16 {
-                    guard let word = readWordOperand(decoded.operand) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
-                    }
-                    source = UInt64(word)
-                } else {
-                    guard let value = readOperand(decoded.operand, width64: width64) else {
-                        return .memoryFault(address: operandAddress(decoded.operand))
-                    }
-                    source = value
-                }
-
+                let width64 = !byteWidth && rex & 0x08 != 0
+                let width16 = !byteWidth && operandSizeOverride && !width64
                 let result: X86_64ALU.Result
-                switch group {
-                case 0:
-                    result = width16
-                        ? X86_64ALU.rotate16(UInt16(truncatingIfNeeded: source), count: count, kind: .left, flags: flags)
-                        : X86_64ALU.rotate(source, count: count, kind: .left, width64: width64, flags: flags)
-                case 1:
-                    result = width16
-                        ? X86_64ALU.rotate16(UInt16(truncatingIfNeeded: source), count: count, kind: .right, flags: flags)
-                        : X86_64ALU.rotate(source, count: count, kind: .right, width64: width64, flags: flags)
-                case 2:
-                    result = width16
-                        ? X86_64ALU.rotateThroughCarry16(UInt16(truncatingIfNeeded: source), count: count, kind: .left, flags: flags)
-                        : X86_64ALU.rotateThroughCarry(source, count: count, kind: .left, width64: width64, flags: flags)
-                case 3:
-                    result = width16
-                        ? X86_64ALU.rotateThroughCarry16(UInt16(truncatingIfNeeded: source), count: count, kind: .right, flags: flags)
-                        : X86_64ALU.rotateThroughCarry(source, count: count, kind: .right, width64: width64, flags: flags)
-                case 4:
-                    result = width16
-                        ? X86_64ALU.shift16(UInt16(truncatingIfNeeded: source), count: count, kind: .left, flags: flags)
-                        : X86_64ALU.shift(source, count: count, kind: .left, width64: width64, flags: flags)
-                case 5:
-                    result = width16
-                        ? X86_64ALU.shift16(UInt16(truncatingIfNeeded: source), count: count, kind: .logicalRight, flags: flags)
-                        : X86_64ALU.shift(source, count: count, kind: .logicalRight, width64: width64, flags: flags)
-                case 7:
-                    result = width16
-                        ? X86_64ALU.shift16(UInt16(truncatingIfNeeded: source), count: count, kind: .arithmeticRight, flags: flags)
-                        : X86_64ALU.shift(source, count: count, kind: .arithmeticRight, width64: width64, flags: flags)
-                default:
-                    rip = instructionAddress
-                    return .unsupportedInstruction(address: instructionAddress)
+                if byteWidth {
+                    guard let source = readByteOperand(decoded.operand, modrm: modrm, rex: rex) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    if let rotateKind {
+                        result = X86_64ALU.rotate8(source, count: count, kind: rotateKind, flags: flags)
+                    } else if let carryRotateKind {
+                        result = X86_64ALU.rotateThroughCarry8(source, count: count,
+                                                               kind: carryRotateKind, flags: flags)
+                    } else if let shiftKind {
+                        result = X86_64ALU.shift8(source, count: count, kind: shiftKind, flags: flags)
+                    } else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                } else if width16 {
+                    guard let source = readWordOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    if let rotateKind {
+                        result = X86_64ALU.rotate16(source, count: count, kind: rotateKind, flags: flags)
+                    } else if let carryRotateKind {
+                        result = X86_64ALU.rotateThroughCarry16(source, count: count,
+                                                                kind: carryRotateKind, flags: flags)
+                    } else if let shiftKind {
+                        result = X86_64ALU.shift16(source, count: count, kind: shiftKind, flags: flags)
+                    } else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                } else {
+                    guard let source = readOperand(decoded.operand, width64: width64) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    if let rotateKind {
+                        result = X86_64ALU.rotate(source, count: count, kind: rotateKind,
+                                                  width64: width64, flags: flags)
+                    } else if let carryRotateKind {
+                        result = X86_64ALU.rotateThroughCarry(source, count: count,
+                                                              kind: carryRotateKind,
+                                                              width64: width64, flags: flags)
+                    } else if let shiftKind {
+                        result = X86_64ALU.shift(source, count: count, kind: shiftKind,
+                                                 width64: width64, flags: flags)
+                    } else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
                 }
                 flags = result.flags
-                let writeSucceeded = width16
-                    ? writeWordOperand(UInt16(truncatingIfNeeded: result.value), to: decoded.operand)
-                    : writeOperand(result.value, to: decoded.operand, width64: width64)
+                let writeSucceeded: Bool
+                if byteWidth {
+                    writeSucceeded = writeByteOperand(UInt8(truncatingIfNeeded: result.value),
+                                                       to: decoded.operand, modrm: modrm, rex: rex)
+                } else if width16 {
+                    writeSucceeded = writeWordOperand(UInt16(truncatingIfNeeded: result.value),
+                                                       to: decoded.operand)
+                } else {
+                    writeSucceeded = writeOperand(result.value, to: decoded.operand, width64: width64)
+                }
                 guard writeSucceeded else {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
