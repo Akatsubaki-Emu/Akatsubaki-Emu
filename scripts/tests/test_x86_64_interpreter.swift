@@ -4354,6 +4354,54 @@ struct InterpreterTests {
             try runSSE2ShuffleDwords(control, memorySource: true)
         }
 
+        let sse2ShuffleWordsDestination = Data((0..<16).map { UInt8(0x20 + $0) })
+        let sse2ShuffleWordsSource = Data((0..<16).map { UInt8(0xA0 + $0) })
+        func runSSE2ShuffleWords(_ prefix: UInt8, control: UInt8, memorySource: Bool) throws {
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(sse2ShuffleWordsDestination, offset: 0x2000))
+            precondition(memory.write(sse2ShuffleWordsSource, offset: 0x2010))
+            var program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x06
+            ]
+            if !memorySource {
+                program.append(contentsOf: [0xF3, 0x0F, 0x6F, 0x0F])
+            }
+            program.append(contentsOf: [prefix, 0x0F, 0x70, memorySource ? 0x07 : 0xC1, control])
+            program.append(contentsOf: [0x0F, 0x0B])
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+
+            let usesHighHalf = prefix == 0xF3
+            let sourceHalf = usesHighHalf
+                ? Array(sse2ShuffleWordsSource.suffix(8))
+                : Array(sse2ShuffleWordsSource.prefix(8))
+            let sourceWords = (0..<4).map { lane in
+                Array(sourceHalf[(lane * 2)..<(lane * 2 + 2)])
+            }
+            let shuffled = (0..<4).flatMap { destinationLane in
+                let sourceLane = Int((control >> (destinationLane * 2)) & 0x03)
+                return sourceWords[sourceLane]
+            }
+            let preserved = usesHighHalf
+                ? Array(sse2ShuffleWordsDestination.prefix(8))
+                : Array(sse2ShuffleWordsDestination.suffix(8))
+            let expected = usesHighHalf ? preserved + shuffled : shuffled + preserved
+            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: Data(expected)))
+        }
+
+        for prefix: UInt8 in [0xF2, 0xF3] {
+            for control: UInt8 in [0x1B, 0xE4, 0x00, 0xFF] {
+                try runSSE2ShuffleWords(prefix, control: control, memorySource: false)
+                try runSSE2ShuffleWords(prefix, control: control, memorySource: true)
+            }
+        }
+
         let sse2UnpackLeft = Data((0..<16).map { UInt8(0x10 + $0) })
         let sse2UnpackRight = Data((0..<16).map { UInt8(0x80 + $0) })
         func runSSE2Unpack(_ opcode: UInt8, memorySource: Bool) throws {
@@ -4767,6 +4815,6 @@ struct InterpreterTests {
         precondition(xaddAliasExit == .halted)
         precondition(xaddAlias.registerValue(0) == 10)
 
-        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PSHUFLW/PSHUFHW/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
