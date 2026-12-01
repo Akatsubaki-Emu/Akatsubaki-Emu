@@ -118,12 +118,12 @@ final class LibraryViewController: UIViewController, UIDocumentPickerDelegate {
             self?.runLinuxRuntimeSelfTest()
         })
         stack.addArrangedSubview(makeButton(
-            "Run SSE2 Interpreter Fallback Test",
-            detail: "Execute a built-in SSE2 ELF through Kenran Butō's interpreter fallback",
+            "Run Packed SSE2 Execution Smoke Test",
+            detail: "Execute 27 packed-SSE2 operations through the no-JIT interpreter; automated GuestMachine tests verify every result slot",
             symbol: "cpu",
             primary: false
         ) { [weak self] in
-            self?.runSSE2RuntimeSelfTest()
+            self?.runPackedSSE2RuntimeSmokeTest()
         })
         stack.addArrangedSubview(makeButton("Steam Store", detail: "Browse the official Steam Store", symbol: "cart", primary: false) { [weak self] in self?.openSteamStore() })
         stack.addArrangedSubview(makeButton("Import Custom OS", detail: "Choose an OS image or disk file", symbol: "externaldrive.badge.plus", primary: false) { [weak self] in self?.importOperatingSystem() })
@@ -166,29 +166,29 @@ final class LibraryViewController: UIViewController, UIDocumentPickerDelegate {
         }
     }
 
-    private func runSSE2RuntimeSelfTest() {
+    private func runPackedSSE2RuntimeSmokeTest() {
         do {
             let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("AkatsubakiEmuSSE2SelfTest-\(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent("AkatsubakiEmuPackedSSE2SmokeTest-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let executable = directory.appendingPathComponent("kenran-buto-sse2-fallback.elf")
-            try LinuxRuntimeSmokeGuest.makeSSE2FallbackELF().write(to: executable, options: .atomic)
+            let executable = directory.appendingPathComponent("kenran-buto-packed-sse2-smoke.elf")
+            try LinuxRuntimeSmokeGuest.makePackedSSE2FallbackELF().write(to: executable, options: .atomic)
             try FileManager.default.setAttributes(
                 [.posixPermissions: NSNumber(value: 0o755)],
                 ofItemAtPath: executable.path
             )
             let game = GameEntry(
-                name: "Kenran Butō SSE2 Interpreter Fallback Self-Test",
+                name: "Kenran Butō 27-Operation Packed SSE2 Execution Smoke Test",
                 executablePath: executable.path,
                 workingDirectory: directory.path
             )
             guard let navigationController else {
-                showMessage("SSE2 self-test unavailable", "The launch screen is not attached to a navigation controller.")
+                showMessage("Packed SSE2 smoke test unavailable", "The launch screen is not attached to a navigation controller.")
                 return
             }
             navigationController.pushViewController(ConsoleViewController(game: game), animated: true)
         } catch {
-            showMessage("SSE2 self-test failed", error.localizedDescription)
+            showMessage("Packed SSE2 smoke test failed", error.localizedDescription)
         }
     }
 

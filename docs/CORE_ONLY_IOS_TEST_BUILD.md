@@ -75,3 +75,8 @@ The Swift interpreter test prequeues input and verifies the bytes in guest stack
 The fourth guest, \`hybrid_fileio_smoke.elf\`, creates \`/sample.txt\` in the imported game's per-game sandbox on its first launch with \`openat(AT_FDCWD, ..., O_WRONLY|O_CREAT|O_EXCL, 0644)\`, writes \`KENRAN_BUTO_FILE_IO_OK\`, and prints \`KENRAN_BUTO_FILE_IO_CREATED\`. On a later launch it observes \`-EEXIST\`, reopens the same file read-only, reads the original bytes to stdout and prints \`KENRAN_BUTO_FILE_IO_PERSISTED\`. This is a direct persistent-sandbox check rather than a same-process readback only.
 
 On a physical iPad, import \`hybrid_fileio_smoke.elf\` once through **Import Game / Executable**, then launch the same Library entry twice. The first launch should print \`KENRAN_BUTO_FILE_IO_CREATED\`; the second should print \`KENRAN_BUTO_FILE_IO_OK\` and \`KENRAN_BUTO_FILE_IO_PERSISTED\`. Do not remove and re-import the game between runs, because that creates a new sandbox. This tests persistence across separate GuestMachine launches.
+
+
+## Packed SSE2 on-device execution smoke test
+
+The Library screen exposes **Run Packed SSE2 Execution Smoke Test**. It creates the current 27-operation static ELF and launches it through the no-JIT GuestMachine interpreter. Success output `KENRAN_BUTO_PACKED_SSE2_OK` plus exit status 0 confirms instruction execution completed; the automated `testBuiltInPackedSSE2Fallback` regression separately checks all 27 result slots. This on-device smoke test alone does not prove vector correctness or graphical rendering.
