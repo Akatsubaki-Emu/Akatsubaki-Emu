@@ -4661,6 +4661,26 @@ struct InterpreterTests {
             try runSSE2ByteShift(false, amount: amount)
         }
 
+        func runSSE2ByteShiftREXExtension() throws {
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(sse2ByteShiftSource, offset: 0x2000))
+            let program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x44, 0x0F, 0x6F, 0x06,
+                0x66, 0x4D, 0x0F, 0x73, 0xF8, 0x03,
+                0x0F, 0x0B
+            ]
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+            let expected = [UInt8](repeating: 0, count: 3) + Array(sse2ByteShiftSource.prefix(13))
+            precondition(interpreter.xmmRegisterValue(8) == X86_64SIMD128(data: Data(expected)))
+        }
+        try runSSE2ByteShiftREXExtension()
+
         func runSSE2PMOVMSKB() throws {
             let source = Data([
                 0x80, 0x00, 0xFF, 0x7F, 0x80, 0x81, 0x01, 0x00,
