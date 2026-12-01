@@ -4420,6 +4420,81 @@ struct InterpreterTests {
             try runSSE2PackedArithmetic(opcode, memorySource: true)
         }
 
+        func runSSE2PackedCompare(_ opcode: UInt8, memorySource: Bool) throws {
+            let elementBytes = (opcode == 0x64 || opcode == 0x74) ? 1 :
+                ((opcode == 0x65 || opcode == 0x75) ? 2 : 4)
+            let leftValues: [UInt64]
+            let rightValues: [UInt64]
+            switch elementBytes {
+            case 1:
+                leftValues = [0xFF, 0x80, 0x7F, 0x00, 0x01, 0xFE, 0x80, 0x7E,
+                              0x7F, 0x81, 0x00, 0xFF, 0x55, 0xAA, 0x12, 0x34]
+                rightValues = [0x01, 0x7F, 0x80, 0x00, 0x01, 0xFF, 0x7F, 0x7E,
+                               0x80, 0x80, 0x01, 0xFE, 0x55, 0xAB, 0x12, 0x35]
+            case 2:
+                leftValues = [0xFFFF, 0x8000, 0x7FFF, 0x0000, 0x0001, 0xFFFE, 0x8001, 0x7FFE]
+                rightValues = [0x0001, 0x7FFF, 0x8000, 0x0000, 0x0001, 0xFFFF, 0x8000, 0x7FFF]
+            default:
+                leftValues = [0xFFFFFFFF, 0x80000000, 0x7FFFFFFF, 0x00000000]
+                rightValues = [0x00000001, 0x7FFFFFFF, 0x80000000, 0x00000000]
+            }
+            func makeVector(_ values: [UInt64]) -> Data {
+                Data(values.flatMap { value in
+                    (0..<elementBytes).map { byte in UInt8(truncatingIfNeeded: value >> (byte * 8)) }
+                })
+            }
+            let left = makeVector(leftValues)
+            let right = makeVector(rightValues)
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(left, offset: 0x2000))
+            precondition(memory.write(right, offset: 0x2010))
+            var program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x06
+            ]
+            if !memorySource {
+                program.append(contentsOf: [0xF3, 0x0F, 0x6F, 0x0F])
+            }
+            program.append(contentsOf: [0x66, 0x0F, opcode, memorySource ? 0x07 : 0xC1])
+            program.append(contentsOf: [0x0F, 0x0B])
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+
+            func laneValue(_ data: Data, index: Int) -> UInt64 {
+                (0..<elementBytes).reduce(UInt64(0)) { partial, byte in
+                    partial | (UInt64(data[index * elementBytes + byte]) << (byte * 8))
+                }
+            }
+            func signedLane(_ value: UInt64) -> Int64 {
+                switch elementBytes {
+                case 1: return Int64(Int8(bitPattern: UInt8(truncatingIfNeeded: value)))
+                case 2: return Int64(Int16(bitPattern: UInt16(truncatingIfNeeded: value)))
+                default: return Int64(Int32(bitPattern: UInt32(truncatingIfNeeded: value)))
+                }
+            }
+            let greaterThan = opcode >= 0x64 && opcode <= 0x66
+            var expected: [UInt8] = []
+            for lane in 0..<(16 / elementBytes) {
+                let leftValue = laneValue(left, index: lane)
+                let rightValue = laneValue(right, index: lane)
+                let matches = greaterThan
+                    ? signedLane(leftValue) > signedLane(rightValue)
+                    : leftValue == rightValue
+                expected.append(contentsOf: Array(repeating: matches ? 0xFF : 0x00, count: elementBytes))
+            }
+            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: Data(expected)))
+        }
+
+        for opcode: UInt8 in [0x64, 0x65, 0x66, 0x74, 0x75, 0x76] {
+            try runSSE2PackedCompare(opcode, memorySource: false)
+            try runSSE2PackedCompare(opcode, memorySource: true)
+        }
+
         // PSHUFD selects each destination dword from any source dword via imm8.
         let sse2ShuffleSource = Data((0..<16).map { UInt8($0 + 0x10) })
         func runSSE2ShuffleDwords(_ control: UInt8, memorySource: Bool) throws {
@@ -4964,6 +5039,6 @@ struct InterpreterTests {
         precondition(xaddAliasExit == .halted)
         precondition(xaddAlias.registerValue(0) == 10)
 
-        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PSHUFLW/PSHUFHW/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/packed compare/PSHUFD/PSHUFLW/PSHUFHW/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
