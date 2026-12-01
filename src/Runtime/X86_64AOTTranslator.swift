@@ -135,7 +135,7 @@ struct X86_64AOTTranslator {
                 && !(0xB0...0xB7).contains(opcode) && !(0xB8...0xBF).contains(opcode)
                 && opcode != 0x86 && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
                 && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B
-                && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7 {
+                && opcode != 0x98 && opcode != 0x99 && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7 {
                 return fallback(output, consumed: start, instructions: instructions,
                                 reason: .unsupportedInstruction, opcode: bytes[start])
             }
