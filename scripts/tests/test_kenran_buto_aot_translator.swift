@@ -505,6 +505,20 @@ struct KenranButoAOTTranslatorTests {
         // Without REX, rm=4 is AH. Any REX prefix selects SPL instead.
         let movzxHighByte = translator.translate(Data([0x0F, 0xB6, 0xC4]))
         precondition(movzxHighByte.isComplete && word(movzxHighByte.machineCode, 0) == 0x53083C00)
+        let movzxWordHighByte = translator.translate(Data([0x66, 0x0F, 0xB6, 0xC4]))
+        precondition(movzxWordHighByte.isComplete && movzxWordHighByte.guestBytesConsumed == 4)
+        precondition(word(movzxWordHighByte.machineCode, 0) == 0xD3483C10) // UBFM X16, X0, #8, #15
+        precondition(word(movzxWordHighByte.machineCode, 1) == 0xB3403E00) // BFI X0, X16, #0, #16
+        let movsxWordHighByte = translator.translate(Data([0x66, 0x0F, 0xBE, 0xC4]))
+        precondition(movsxWordHighByte.isComplete && movsxWordHighByte.guestBytesConsumed == 4)
+        precondition(word(movsxWordHighByte.machineCode, 0) == 0x93483C10) // SBFM X16, X0, #8, #15
+        precondition(word(movsxWordHighByte.machineCode, 1) == 0xB3403E00)
+        let movzxWordREXW = translator.translate(Data([0x66, 0x48, 0x0F, 0xB6, 0xC4]))
+        precondition(movzxWordREXW.isComplete && word(movzxWordREXW.machineCode, 0) == 0xD3401C80)
+        let movzxWordMemory = translator.translate(Data([0x66, 0x0F, 0xB6, 0x00]))
+        precondition(movzxWordMemory.stopReason == .unsupportedInstruction)
+        let movzxWordFromWord = translator.translate(Data([0x66, 0x0F, 0xB7, 0xC0]))
+        precondition(movzxWordFromWord.stopReason == .unsupportedInstruction)
         let movsxHighByte = translator.translate(Data([0x0F, 0xBE, 0xC4]))
         precondition(movsxHighByte.isComplete && word(movsxHighByte.machineCode, 0) == 0x13083C00)
         let movzxREXByte = translator.translate(Data([0x40, 0x0F, 0xB6, 0xC4]))
