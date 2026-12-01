@@ -59,8 +59,8 @@ write_files:
       count="$(cat /var/lib/akatsubaki/boot-count 2>/dev/null || echo 0)"
       printf 'AKATSUBAKI_VNC_READY count=%s\\n' "$count" | sudo -n tee /dev/ttyS0 >/dev/null
       IFS= read -r marker
-      if [ "$marker" = "akatsubaki_vnc_key_ok" ]; then
-        printf '%s\\n' "$marker" | sudo -n tee /dev/ttyS0 >/dev/null
+      if [ "$marker" = "akatsubaki_vnc_shell_ready" ]; then
+        printf 'AKATSUBAKI_VNC_SHELL_READY count=%s\\n' "$count" | sudo -n tee /dev/ttyS0 >/dev/null
       fi
 bootcmd:
   - |

@@ -13,6 +13,8 @@ KEYSYM_RETURN = 0xFF0D
 KEYSYM_CTRL = 0xFFE3
 KEYSYM_D = ord("d")
 KEY_MARKER = "AKATSUBAKI_VNC_KEY_OK"
+SHELL_READY_TOKEN = "akatsubaki_vnc_shell_ready"
+SHELL_READY_MARKER = "AKATSUBAKI_VNC_SHELL_READY"
 MAX_FRAMEBUFFER_BYTES = 64 * 1024 * 1024
 
 
@@ -187,6 +189,15 @@ def wait_for_serial_marker(serial_log: Path, marker: str, timeout: float = 20.0)
     return serial_log.exists() and marker in serial_log.read_text(errors="replace")
 
 
+def release_login_shell(connection: socket.socket, serial_log: Path, expected_count: str) -> None:
+    """Release the cloud-init login-shell gate and wait until the prompt can accept commands."""
+    connection.sendall(text_key_events(f"{SHELL_READY_TOKEN}\n"))
+    marker = f"{SHELL_READY_MARKER} count={expected_count}"
+    if not wait_for_serial_marker(serial_log, marker, timeout=20):
+        tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
+        raise RuntimeError(f"Guest login shell did not acknowledge readiness marker {marker!r}.\n{tail}")
+
+
 def main() -> int:
     if len(sys.argv) != 5:
         print("Usage: verify_qemu_vnc_roundtrip.py VNC_SOCKET SERIAL_LOG OUTPUT_PPM EXPECTED_BOOT_COUNT", file=sys.stderr)
@@ -206,6 +217,7 @@ def main() -> int:
         if not wait_for_serial_marker(serial_log, ready_marker, timeout=120):
             tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
             raise RuntimeError(f"Guest did not publish its VNC-ready marker {ready_marker!r}.\n{tail}")
+        release_login_shell(connection, serial_log, expected_count)
         time.sleep(1)
         framebuffer, width, height = receive_visible_frame(connection, width, height)
         output_ppm.parent.mkdir(parents=True, exist_ok=True)

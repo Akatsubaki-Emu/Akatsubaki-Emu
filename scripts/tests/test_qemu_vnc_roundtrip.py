@@ -1,9 +1,11 @@
 import importlib.util
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+REPEAT_BOOT_SCRIPT = (ROOT / "scripts" / "verify_ubuntu_guest_repeat_boot.sh").read_text(encoding="utf-8")
 SPEC = importlib.util.spec_from_file_location("verify_qemu_vnc_roundtrip", ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py")
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
@@ -24,6 +26,46 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
             serial_log.write_text("boot\\nAKATSUBAKI_VNC_READY count=2\\n")
             self.assertTrue(MODULE.wait_for_serial_marker(serial_log, "AKATSUBAKI_VNC_READY count=2"))
             self.assertFalse(MODULE.wait_for_serial_marker(serial_log, "AKATSUBAKI_VNC_READY count=3", timeout=0.01))
+
+    def test_login_shell_handshake_is_acknowledged_before_commands(self):
+        class FakeConnection:
+            def __init__(self):
+                self.sent = []
+
+            def sendall(self, data):
+                self.sent.append(data)
+
+        connection = FakeConnection()
+        serial_log = Path("serial.log")
+        with patch.object(MODULE, "wait_for_serial_marker", return_value=True) as wait:
+            MODULE.release_login_shell(connection, serial_log, "2")
+
+        self.assertEqual(
+            connection.sent,
+            [MODULE.text_key_events(f"{MODULE.SHELL_READY_TOKEN}\n")],
+        )
+        wait.assert_called_once_with(
+            serial_log, "AKATSUBAKI_VNC_SHELL_READY count=2", timeout=20
+        )
+
+    def test_guest_login_profile_acknowledges_shell_ready_after_consuming_token(self):
+        profile = REPEAT_BOOT_SCRIPT.split("path: /home/emu/.bash_profile", 1)[1].split(
+            "bootcmd:", 1
+        )[0]
+        ready = profile.index("AKATSUBAKI_VNC_READY")
+        read = profile.index("IFS= read -r marker")
+        token_check = profile.index('if [ "$marker" = "akatsubaki_vnc_shell_ready" ]; then')
+        shell_ready = profile.index("AKATSUBAKI_VNC_SHELL_READY")
+        self.assertLess(ready, read)
+        self.assertLess(read, token_check)
+        self.assertLess(token_check, shell_ready)
+
+    def test_shell_ready_handshake_precedes_terminal_command(self):
+        source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
+        self.assertLess(
+            source.index("release_login_shell(connection, serial_log, expected_count)"),
+            source.index('connection.sendall(text_key_events("sudo tee /dev/ttyS0\\n"))'),
+        )
 
     def test_control_d_releases_both_keys_in_order(self):
         packets = MODULE.control_d_events()
