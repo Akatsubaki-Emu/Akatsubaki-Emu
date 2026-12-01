@@ -79,6 +79,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"', core_only)
 
     def test_qemu_release_requires_gpl2_policy_and_corresponding_source(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
         qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text()
         package = (ROOT / "scripts/package-license-notices.sh").read_text()
         legal_view = (ROOT / "iSteam/LegalNoticesViewController.swift").read_text()
