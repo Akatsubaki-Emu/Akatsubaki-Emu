@@ -70,6 +70,13 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertLess(read, token_check)
         self.assertLess(token_check, shell_ready)
 
+    def test_repeat_boot_restarts_autologin_getty_after_writing_profile(self):
+        profile = REPEAT_BOOT_SCRIPT.index("path: /home/emu/.bash_profile")
+        runcmd = REPEAT_BOOT_SCRIPT.index("runcmd:")
+        restart = REPEAT_BOOT_SCRIPT.index("[systemctl, restart, getty@tty1.service]")
+        self.assertLess(profile, runcmd)
+        self.assertLess(runcmd, restart)
+
     def test_shell_ready_handshake_precedes_terminal_command(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
         self.assertLess(
