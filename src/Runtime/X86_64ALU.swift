@@ -72,6 +72,82 @@ enum X86_64ALU {
             auxiliary: auxiliary, overflow: overflowOut, previous: flags))
     }
 
+    static func addWithCarry(_ lhs: UInt64, _ rhs: UInt64, width64: Bool,
+                              carryIn: Bool, flags: UInt64) -> Result {
+        let mask = width64 ? UInt64.max : UInt64(UInt32.max)
+        let signBit: UInt64 = width64 ? (UInt64(1) << 63) : (UInt64(1) << 31)
+        let a = lhs & mask
+        let b = rhs & mask
+        let carryValue: UInt64 = carryIn ? 1 : 0
+        let (partial, carryOut1) = a.addingReportingOverflow(b)
+        let (sum, carryOut2) = partial.addingReportingOverflow(carryValue)
+        let value = sum & mask
+        let carryOut = width64 ? (carryOut1 || carryOut2) : (sum > UInt64(UInt32.max))
+        let overflowOut = ((~(a ^ b) & (a ^ value)) & signBit) != 0
+        let auxiliary = ((a ^ b ^ value) & 0x10) != 0
+        return Result(value: value, flags: makeFlags(value, width64: width64, carry: carryOut,
+            auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
+    static func addWithCarry16(_ lhs: UInt16, _ rhs: UInt16, carryIn: Bool,
+                               flags: UInt64) -> Result {
+        let wide = UInt32(lhs) + UInt32(rhs) + (carryIn ? 1 : 0)
+        let value = UInt16(truncatingIfNeeded: wide)
+        let carryOut = wide > 0xFFFF
+        let overflowOut = ((~(lhs ^ rhs) & (lhs ^ value)) & 0x8000) != 0
+        let auxiliary = ((lhs ^ rhs ^ value) & 0x10) != 0
+        return Result(value: UInt64(value), flags: makeFlags16(value, carry: carryOut,
+            auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
+    static func addWithCarry8(_ lhs: UInt8, _ rhs: UInt8, carryIn: Bool,
+                              flags: UInt64) -> Result {
+        let wide = UInt16(lhs) + UInt16(rhs) + (carryIn ? 1 : 0)
+        let value = UInt8(truncatingIfNeeded: wide)
+        let carryOut = wide > 0xFF
+        let overflowOut = ((~(lhs ^ rhs) & (lhs ^ value)) & 0x80) != 0
+        let auxiliary = ((lhs ^ rhs ^ value) & 0x10) != 0
+        return Result(value: UInt64(value), flags: makeFlags8(value, carry: carryOut,
+            auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
+    static func subtractWithBorrow(_ lhs: UInt64, _ rhs: UInt64, width64: Bool,
+                                   borrowIn: Bool, flags: UInt64) -> Result {
+        let mask = width64 ? UInt64.max : UInt64(UInt32.max)
+        let signBit: UInt64 = width64 ? (UInt64(1) << 63) : (UInt64(1) << 31)
+        let a = lhs & mask
+        let b = rhs & mask
+        let borrowValue: UInt64 = borrowIn ? 1 : 0
+        let (partial, borrowOut1) = a.subtractingReportingOverflow(b)
+        let (difference, borrowOut2) = partial.subtractingReportingOverflow(borrowValue)
+        let value = difference & mask
+        let borrowOut = width64 ? (borrowOut1 || borrowOut2) : (a < b || (borrowIn && a == b))
+        let overflowOut = (((a ^ b) & (a ^ value)) & signBit) != 0
+        let auxiliary = ((a ^ b ^ value) & 0x10) != 0
+        return Result(value: value, flags: makeFlags(value, width64: width64, carry: borrowOut,
+            auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
+    static func subtractWithBorrow16(_ lhs: UInt16, _ rhs: UInt16, borrowIn: Bool,
+                                     flags: UInt64) -> Result {
+        let value = lhs &- rhs &- (borrowIn ? 1 : 0)
+        let borrowOut = lhs < rhs || (borrowIn && lhs == rhs)
+        let overflowOut = (((lhs ^ rhs) & (lhs ^ value)) & 0x8000) != 0
+        let auxiliary = ((lhs ^ rhs ^ value) & 0x10) != 0
+        return Result(value: UInt64(value), flags: makeFlags16(value, carry: borrowOut,
+            auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
+    static func subtractWithBorrow8(_ lhs: UInt8, _ rhs: UInt8, borrowIn: Bool,
+                                    flags: UInt64) -> Result {
+        let value = lhs &- rhs &- (borrowIn ? 1 : 0)
+        let borrowOut = lhs < rhs || (borrowIn && lhs == rhs)
+        let overflowOut = (((lhs ^ rhs) & (lhs ^ value)) & 0x80) != 0
+        let auxiliary = ((lhs ^ rhs ^ value) & 0x10) != 0
+        return Result(value: UInt64(value), flags: makeFlags8(value, carry: borrowOut,
+            auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
     static func or16(_ lhs: UInt16, _ rhs: UInt16, flags: UInt64) -> Result {
         let value = lhs | rhs
         return Result(value: UInt64(value), flags: makeFlags16(value, carry: false,
