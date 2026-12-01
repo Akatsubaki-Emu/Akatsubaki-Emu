@@ -714,6 +714,13 @@ struct LinuxSyscallDispatcherTests {
         precondition(memory.readUInt64(offset: 0x1200) != nil)
         precondition(memory.readUInt64(offset: 0x1208)! < 1_000_000)
 
+        // Linux copies the legacy timezone structure to user memory and must reject read-only output pages.
+        precondition(memory.mapTransaction(offset: 0x2000, length: 4096,
+                                            permissions: 0x1, replaceExisting: false) == .success)
+        let readOnlyTimezone = dispatcher.dispatch(number: 96, arguments: [0x1200, 0x2000, 0, 0, 0, 0])!
+        guard case .returned(let readOnlyTimezoneValue) = readOnlyTimezone else { preconditionFailure() }
+        precondition(readOnlyTimezoneValue == UInt64(bitPattern: Int64(-14)))
+
         let unameBufferResult = dispatcher.dispatch(
             number: 9, arguments: [0, 0x1000, 3, 0x22, UInt64.max, 0]
         )!
