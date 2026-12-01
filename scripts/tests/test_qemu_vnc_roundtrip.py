@@ -92,6 +92,10 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertIn("shell-handshake-failure.ppm", source)
         self.assertIn("receive_visible_frame(", source)
 
+    def test_repeat_boot_workflow_does_not_cancel_queued_runs(self):
+        workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "build-ubuntu-guest-repeat.yml").read_text(encoding="utf-8")
+        self.assertNotIn("\\nconcurrency:\\n", workflow)
+
     def test_shell_ready_handshake_precedes_terminal_command(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
         self.assertLess(
