@@ -1312,7 +1312,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                         (second >= 0x40 && second <= 0x4F) ||
                         (second >= 0x90 && second <= 0x9F) ||
                         second == 0x1F || second == 0xA2 ||
+                        second == 0xA4 || second == 0xA5 ||
+                        second == 0xAC || second == 0xAD ||
+                        second == 0xB0 || second == 0xB1 ||
                         second == 0xB6 || second == 0xBE ||
+                        second == 0xC0 || second == 0xC1 ||
                         (second >= 0x80 && second <= 0x8F) ||
                         (second >= 0xC8 && second <= 0xCF)
                     guard supports16BitPrefix else {
@@ -1400,6 +1404,72 @@ final class X86_64Interpreter: GuestCPUBackend {
                     registers[3] = UInt64(ebx)
                     registers[1] = UInt64(ecx)
                     registers[2] = UInt64(edx)
+                } else if second == 0xA4 || second == 0xA5 ||
+                          second == 0xAC || second == 0xAD {
+                    let immediateCount = second == 0xA4 || second == 0xAC
+                    guard let modrm = fetchByte(),
+                          let decoded = decodeRM(
+                            modrm, rex: rex,
+                            trailingImmediateBytes: immediateCount ? 1 : 0
+                          ) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    let width64 = rex & 0x08 != 0
+                    let width16 = operandSizeOverride && !width64
+                    let width = width64 ? 64 : (width16 ? 16 : 32)
+                    let count: UInt8
+                    if immediateCount {
+                        guard let immediate = fetchByte() else {
+                            return instructionFetchFailure(at: instructionAddress)
+                        }
+                        count = immediate
+                    } else {
+                        count = UInt8(truncatingIfNeeded: registers[1])
+                    }
+
+                    let rawSource = registers[decoded.reg]
+                    let source: UInt64
+                    if width64 {
+                        source = rawSource
+                    } else if width16 {
+                        source = rawSource & 0xFFFF
+                    } else {
+                        source = UInt64(UInt32(truncatingIfNeeded: rawSource))
+                    }
+
+                    let destination: UInt64?
+                    if width64 {
+                        destination = readOperand(decoded.operand, width64: true)
+                    } else if width16 {
+                        destination = readWordOperand(decoded.operand).map { UInt64($0) }
+                    } else {
+                        destination = readOperand(decoded.operand, width64: false)
+                    }
+                    guard let destination else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+
+                    let kind: X86_64ALU.DoubleShiftKind =
+                        (second == 0xA4 || second == 0xA5) ? .left : .right
+                    let result = X86_64ALU.doubleShift(
+                        destination, source: source, count: count,
+                        width: width, kind: kind, flags: flags
+                    )
+                    flags = result.flags
+
+                    let writeSucceeded: Bool
+                    if width64 {
+                        writeSucceeded = writeOperand(result.value, to: decoded.operand, width64: true)
+                    } else if width16 {
+                        writeSucceeded = writeWordOperand(
+                            UInt16(truncatingIfNeeded: result.value), to: decoded.operand
+                        )
+                    } else {
+                        writeSucceeded = writeOperand(result.value, to: decoded.operand, width64: false)
+                    }
+                    guard writeSucceeded else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
                 } else if second >= 0x40 && second <= 0x4F {
                     // CMOVcc reads its source even when the condition is false; a
                     // memory source may still fault. Honour 16/32/64-bit operand sizes.
