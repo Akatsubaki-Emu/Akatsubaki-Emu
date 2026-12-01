@@ -1849,8 +1849,15 @@ struct InterpreterTests {
                 0x66, 0x0F, 0xB1, 0x0F,
                 0x0F, 0x0B
             ]
+            precondition(memory.mapTransaction(
+                offset: 0, length: 0x1000, permissions: 7, replaceExisting: false
+            ) == .success)
+            precondition(memory.mapTransaction(
+                offset: 0x4000, length: 0x1000, permissions: 3, replaceExisting: false
+            ) == .success)
             precondition(memory.write(Data(program), offset: 0))
             precondition(memory.write(Data([0x07, 0x00]), offset: 0x4000))
+            precondition(memory.protect(offset: 0, length: 0x1000, permissions: 0x05))
             precondition(memory.protect(offset: 0x4000, length: 0x1000, permissions: 0x01))
             let interpreter = X86_64Interpreter(memory: memory)
             try interpreter.reset(entryPoint: 0)
