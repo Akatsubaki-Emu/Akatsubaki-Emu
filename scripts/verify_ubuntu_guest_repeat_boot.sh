@@ -77,12 +77,22 @@ bootcmd:
       ''|*[!0-9]*) count=0 ;;
     esac
     count=$((count + 1))
-    printf '%s\\n' "$count" > "$state_file"
-    printf 'AKATSUBAKI_GUEST_BOOT_OK count=%s\\n' "$count" > /dev/ttyS0 || true
+    printf '%s\n' "$count" > "$state_file"
+    printf 'AKATSUBAKI_GUEST_BOOT_OK count=%s\n' "$count" > /dev/ttyS0 || true
 runcmd:
   # write_files runs before runcmd; restart tty1 so autologin sources the new profile.
   - [systemctl, restart, getty@tty1.service]
 USERDATA
+python3 - "$user_data" <<'PY'
+from pathlib import Path
+import sys
+
+cloud_init = Path(sys.argv[1]).read_text(encoding="utf-8")
+if any("printf" in line and "\\\\n" in line for line in cloud_init.splitlines()):
+    raise SystemExit("cloud-init contains a double-escaped newline; persistent state would be corrupted")
+if "printf '%s\\n' \"$count\" > \"$state_file\"" not in cloud_init:
+    raise SystemExit("cloud-init boot counter must be written as a newline-terminated integer")
+PY
 cat > "$meta_data" <<METADATA
 instance-id: $instance_id
 local-hostname: akatsubaki-guest
