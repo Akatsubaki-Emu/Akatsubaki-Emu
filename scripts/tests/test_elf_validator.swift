@@ -28,6 +28,7 @@ struct ELFValidatorTests {
     }
 
     static func makeImage(fileType: UInt16 = 3, includeNeeded: Bool = false,
+                          includeFiniArraySize: Bool = false,
                           includeInterpreter: Bool = false) -> Data {
         var bytes = [UInt8](repeating: 0, count: 4096)
         bytes[0...6] = [0x7F, 0x45, 0x4C, 0x46, 2, 1, 1]
@@ -39,7 +40,7 @@ struct ELFValidatorTests {
         put16(64, 52, &bytes)
         put16(56, 54, &bytes)
         let hasDynamicSegment = fileType == 3
-        let dynamicEntries: [(UInt64, UInt64)] = (includeNeeded ? [(1, 0)] : []) + [(7, 0x500), (8, 24), (9, 24), (0, 0)]
+        let dynamicEntries: [(UInt64, UInt64)] = (includeNeeded ? [(1, 0)] : []) + (includeFiniArraySize ? [(28, 0)] : []) + [(7, 0x500), (8, 24), (9, 24), (0, 0)]
         let count = UInt16((hasDynamicSegment ? 3 : 2) + (includeInterpreter ? 1 : 0))
         put16(count, 56, &bytes)
 
@@ -130,6 +131,7 @@ struct ELFValidatorTests {
         try check(makeImage(fileType: 2), expected: .accepted, label: "static ET_EXEC")
         try check(makeImage(), expected: .accepted, label: "self-contained static PIE")
         try check(makeImage(includeNeeded: true), expected: .unsupportedDynamicImage, label: "DT_NEEDED image")
+        try check(makeImage(includeFiniArraySize: true), expected: .unsupportedDynamicImage, label: "DT_FINI_ARRAYSZ image")
         try check(makeImage(includeInterpreter: true), expected: .unsupportedDynamicImage, label: "PT_INTERP image")
         try check(makeMalformedProgramHeaderTable(), expected: .invalidProgramHeaderTable, label: "truncated program-header table")
         print("ELF validator static-only, dynamic-link rejection and malformed-header tests passed")
