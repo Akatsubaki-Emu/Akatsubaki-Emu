@@ -134,6 +134,9 @@ final class ELF64Loader {
         // replacement between metadata lookup and Data(contentsOf:) must not swap
         // the executable after validation has begun.
         let data = try OpenedFileSnapshot(url: url).read()
+        func traceInvalidSegment(_ detail: String) {
+            FileHandle.standardError.write(Data("ELF64Loader invalidSegment: \\(detail)\\n".utf8))
+        }
 
         guard data.count >= 64, data[0] == 0x7F, data[1] == 0x45,
               data[2] == 0x4C, data[3] == 0x46 else { throw LoadError.invalidMagic }
@@ -252,7 +255,10 @@ final class ELF64Loader {
             }
             guard type == 1 else { continue }
             guard memorySize > 0, fileSize <= memorySize, fileOffset <= UInt64(data.count),
-                  fileSize <= UInt64(data.count) - fileOffset else { throw LoadError.invalidSegment }
+                  fileSize <= UInt64(data.count) - fileOffset else {
+                traceInvalidSegment("PT_LOAD[\\(index)] sizes offset=\\(fileOffset) filesz=\\(fileSize) memsz=\\(memorySize)")
+                throw LoadError.invalidSegment
+            }
             if phoff >= fileOffset {
                 let offsetInSegment = phoff - fileOffset
                 if offsetInSegment <= fileSize && programHeaderTableSize <= fileSize - offsetInSegment {
@@ -272,12 +278,19 @@ final class ELF64Loader {
                   total <= UInt64.max - memorySize else {
                 throw LoadError.segmentOutsideGuestMemory
             }
-            guard let alignment = u64(data, base + 48),
-                  alignment <= 1 || (
-                    alignment & (alignment - 1) == 0
-                    && virtualAddress % alignment == fileOffset % alignment
-                    && loadBias % alignment == 0
-                  ) else { throw LoadError.invalidSegment }
+            guard let alignment = u64(data, base + 48) else {
+                traceInvalidSegment("PT_LOAD[\\(index)] missing alignment field")
+                throw LoadError.invalidSegment
+            }
+            let alignmentValid = alignment <= 1 || (
+                alignment & (alignment - 1) == 0
+                && virtualAddress % alignment == fileOffset % alignment
+                && loadBias % alignment == 0
+            )
+            guard alignmentValid else {
+                traceInvalidSegment("PT_LOAD[\\(index)] alignment=\\(alignment) vaddr=0x\\(String(virtualAddress, radix: 16)) offset=0x\\(String(fileOffset, radix: 16)) bias=0x\\(String(loadBias, radix: 16))")
+                throw LoadError.invalidSegment
+            }
             rawLoadSegments.append((virtualAddress: virtualAddress, fileOffset: fileOffset,
                                     fileSize: fileSize, memorySize: memorySize))
             let segment = Segment(guestAddress: loadAddress, fileSize: fileSize,
@@ -358,16 +371,21 @@ final class ELF64Loader {
         for pair in zip(orderedSegments, orderedSegments.dropFirst()) {
             guard pair.0.memorySize <= UInt64.max - pair.0.guestAddress,
                   pair.0.guestAddress + pair.0.memorySize <= pair.1.guestAddress else {
+                traceInvalidSegment("overlap first=0x\\(String(pair.0.guestAddress, radix: 16))+0x\\(String(pair.0.memorySize, radix: 16)) second=0x\\(String(pair.1.guestAddress, radix: 16))")
                 throw LoadError.invalidSegment
             }
         }
         // The entry point must land inside a loadable executable segment.
         // Merely being within a writable/data PT_LOAD region is not sufficient.
-        guard segments.contains(where: {
+        let entryIsExecutable = segments.contains(where: {
             ($0.flags & 0x1) != 0
                 && loadedEntryPoint >= $0.guestAddress
                 && loadedEntryPoint - $0.guestAddress < $0.memorySize
-        }) else { throw LoadError.invalidSegment }
+        })
+        guard entryIsExecutable else {
+            traceInvalidSegment("entry=0x\\(String(loadedEntryPoint, radix: 16)) segments=\\(segments.map { "[0x\\(String($0.guestAddress, radix: 16)),size=0x\\(String($0.memorySize, radix: 16)),flags=0x\\(String($0.flags, radix: 16))]" }.joined(separator: ","))")
+            throw LoadError.invalidSegment
+        }
 
         // Start from a clean address space so bytes from a previously loaded image
         // cannot survive outside the new PT_LOAD ranges. Newly allocated native
