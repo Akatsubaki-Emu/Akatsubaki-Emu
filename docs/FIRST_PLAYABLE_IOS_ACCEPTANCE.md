@@ -1,3 +1,50 @@
+# Current snapshot — 2026-12-01 12:05 UTC
+
+**Status: PARTIALLY VERIFIED — the static-ELF no-JIT bring-up path is implemented and expanded; no physical-iPad guest execution or current-main IPA is verified.**
+
+## Canonical repository and CI state
+
+- Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu)
+- GitHub `main`: `aee49efdea7b52d2f63655368276feb374e5b9e2`.
+- GitHub-to-GitLab sync for this exact commit: run [46637257954](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257954), completed successfully.
+- Current Core-only iOS IPA: run [46637257894](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257894), QUEUED on current main. No current-main IPA artifact exists yet.
+- Current Kenran Butō AOT validation: run [46637257979](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257979), QUEUED.
+- Current repository validation: run [46637257999](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257999), QUEUED.
+- Current platform compile validation: run [46637257871](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257871), QUEUED.
+- Current Build & Release: run [46637258037](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637258037), QUEUED.
+- Ubuntu repeat-boot verification run [46636889150](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46636889150) is still checking repeated boots and persistent guest state; its base guest image build passed. A previous host-only run [46632238536](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46632238536) passed three boots, persistent boot counter 1→2→3 and VNC keyboard round-trips. Its artifact `15480756596` (1.96 GB, SHA-256 `7523c1f0…be89513`) is recorded as available until 2026-12-15; this is a host QEMU guest image, not an iOS app or device test.
+
+## Kenran Butō implementation added since the 10:58 snapshot
+
+- **Scalar bit scans:** `BSF`/`BSR` now execute in the interpreter for 16/32/64-bit operands, including 16-bit override, REX register extension and zero-source ZF behavior. Regression programs cover the width and zero cases.
+- **Bit test/modify:** `BT`, `BTS`, `BTR`, and `BTC` register-offset and immediate forms execute for 16/32/64-bit operands. Memory bit offsets use signed register offsets with correct floor-division address adjustment; immediate offsets are unsigned; register destinations mask the bit index. CF and 16-bit destination semantics are covered. LOCK-prefixed two-byte bit operations remain unsupported.
+- **SSE2 interpreter subset:** XMM state and selected vector moves/XOR operations are present. The built-in smoke ELF exercises `PXOR` and `MOVDQU`, stores a zeroed 128-bit vector and prints `KENRAN_BUTO_SSE2_FALLBACK_OK\n`.
+- **Hybrid fallback regression:** commit `deb366d3` added a test where AOT executes a scalar `MOV RAX, imm64` prefix, side-exits at unsupported `MOVDQU`, and the interpreter completes the vector load, `PXOR`, and vector store. The subsequent `aee49ef` fix corrected the built-in smoke guest's newline and AOT-entry assumptions; its native GuestMachine smoke asserts AOT is not offered the unsupported SSE2 instructions and is consulted again at the following scalar instruction.
+- **AOT and scalar execution coverage:** current main also includes the AOT v25/ARM64 encoding and signed-LEA work, byte operations and shifts, group-2 rotate/shift support, zero-count memory RMW permission semantics, and RCL/RCR overflow-flag correction. These are bounded implementations, not a claim of complete x86-64 coverage.
+- **Guest-memory coherence:** commit `b9db0882` fixed dense-backed `isteam_guest_memory_zero` returning without incrementing `mutationGeneration`. Dense, sparse and zero-length regression cases were added. Native guest-memory, QEMU bridge concurrency/lifecycle, source-validator and workflow-contract steps passed in repository validation runs [46636024246](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46636024246) and [46636081689](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46636081689). The separate Swift guest-runtime regression jobs were still queued at the last inspection; do not infer that the current-main full test suite passed.
+
+## Current iOS execution boundary
+
+- The app already has one persistent **Import Game / Executable → My Games → Console** path. Linux ELF entries are validated and launched by `GameLauncher` through `LinuxELFRuntime` and `GuestMachine`; stdout/stderr, standard input, pause, resume and stop are connected. The built-in Linux and SSE2 self-tests use this same console path.
+- The accepted first-playable guest format remains the bounded static x86-64 ELF subset: static `ET_EXEC` and supported self-contained static PIE. The loader does not yet provide `PT_INTERP`, `DT_NEEDED`, general shared-library loading, dynamic TLS modules or a general Linux dynamic linker.
+- The interpreter is the required JIT-free fallback. Kenran Butō AOT is optional and may execute only when the current iOS executable-memory provider is available. No guest execution may depend on JIT entitlement, StikDebug or LocalDevVPN being present.
+- The diagnostic syscall ABI remains incomplete for general software: signal delivery/frames, broad clone/thread lifecycle, blocking futexes, robust mutexes, general dynamic TLS, sockets/networking and many Linux syscalls remain outstanding.
+- FEXCore's pinned iOS ARM64 static archives were built previously, but FEXCore is not linked or operational as an app backend. Box64's bridge exists, but no verified Box64 runtime is packaged or enabled. Wine/Proton, Windows PE execution and DirectX/Vulkan/Metal translation remain unavailable.
+- The current console is text-oriented. Graphics, audio and broader interactive input are not verified. QEMU full-system distribution remains gated by the separate GPL-2.0-only compatibility review; the core-only IPA deliberately avoids bundling that runtime.
+
+## Remaining first-playable acceptance gates
+
+1. Complete and retain a reproducible current-main Core-only iOS IPA build.
+2. Sign/install that IPA on the physical iPad using the user's available sideloading route.
+3. Import a known-good static ELF once, launch it without relying on JIT, and verify the expected stdout marker.
+4. Verify keyboard/stdin round-trip, pause/resume, clean stop and memory cleanup.
+5. Launch the same Library entry again and verify the persistent guest-file marker without re-importing it.
+6. Record device model, OS, IPA hash, guest hash, logs and repeat-launch evidence. Only then claim physical-device execution and begin device-side performance measurements.
+
+**Current status remains PARTIALLY VERIFIED.** Host tests, static ELF construction and queued iOS packaging do not establish that a guest has run on a physical iPad.
+
+---
+
 # Current snapshot — 2026-12-01 10:58 UTC
 
 **Status: PARTIALLY VERIFIED — no physical-iPad execution is claimed.**
