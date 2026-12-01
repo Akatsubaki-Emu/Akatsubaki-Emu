@@ -292,16 +292,17 @@ struct KenranButoAOTTranslatorTests {
         precondition(word(movAXC7Immediate.machineCode, 0) == 0xD28ACF10) // MOVZ X16, #0x5678
         precondition(word(movAXC7Immediate.machineCode, 1) == 0xB3403E00)
 
-        // REX.W takes precedence over 66; memory forms and non-MOV word ops side-exit.
+        // REX.W takes precedence over 66; memory forms side-exit, while register-only word XCHG is supported.
         let movRAXFromRBXWith66 = translator.translate(Data([0x66, 0x48, 0x89, 0xD8]))
         precondition(movRAXFromRBXWith66.isComplete && movRAXFromRBXWith66.guestBytesConsumed == 4)
         precondition(word(movRAXFromRBXWith66.machineCode, 0) == 0xAA0303E0)
         let movWordMemory = translator.translate(Data([0x66, 0x89, 0x18]))
         precondition(movWordMemory.stopReason == .unsupportedInstruction)
         precondition(movWordMemory.guestBytesConsumed == 0)
-        let xchgWordUnsupported = translator.translate(Data([0x66, 0x87, 0xC0]))
-        precondition(xchgWordUnsupported.stopReason == .unsupportedInstruction)
-        precondition(xchgWordUnsupported.guestBytesConsumed == 0)
+        let xchgWordSelf = translator.translate(Data([0x66, 0x87, 0xC0]))
+        precondition(xchgWordSelf.isComplete && xchgWordSelf.guestBytesConsumed == 3)
+        precondition(xchgWordSelf.instructionCount == 1)
+        precondition(word(xchgWordSelf.machineCode, 0) == 0xB3403C00) // BFI X0, X0, #0, #16
         let movWordImmediateTruncated = translator.translate(Data([0x66, 0xB8, 0x34]))
         precondition(movWordImmediateTruncated.stopReason == .truncatedInstruction)
         precondition(movWordImmediateTruncated.guestBytesConsumed == 0)
