@@ -1,0 +1,10 @@
+SPDX-License-Identifier: LicenseRef-AllRightsReserved
+SPDX-FileCopyrightText: 2026 Akatsubaki-Emu Contributors
+
+Copyright (c) 2026 Akatsubaki-Emu Contributors. All rights reserved.
+
+This notice applies to the "Akatsubaki Emu" name and project branding, including logos, icons, screenshots and artwork in the Icons/ and screenshots/ directories.
+
+No permission is granted to use, reproduce, adapt, publish, distribute, sublicense or commercially exploit these brand assets, or to use the Akatsubaki Emu name or confusingly similar branding to identify a modified or derivative product. All such rights are reserved. Written permission from the rights holder is required for use beyond any rights that cannot lawfully be restricted.
+
+This notice applies only to the identified brand assets and marks. It does not limit the rights granted under the GNU GPL to modify and redistribute the separately licensed software, provided the redistributed software does not use the reserved name or brand assets without permission.
