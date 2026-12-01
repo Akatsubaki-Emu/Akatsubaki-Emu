@@ -7,7 +7,8 @@
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases">Downloads</a> ·
     <a href="https://akatsubaki-emu.github.io/docs/">Documentation</a> ·
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues</a> ·
-    <a href="CONTRIBUTING.md">Contributing</a>
+    <a href="CONTRIBUTING.md">Contributing</a> ·
+    <a href="https://akatsubaki-emu.github.io/?region=auto">Regional website</a>
   </p>
   <p>
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml"><img src="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg" alt="Build and release"></a>
@@ -15,6 +16,18 @@
     <a href="https://spdx.org/licenses/GPL-3.0-or-later.html"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg" alt="GPL-3.0-or-later"></a>
   </p>
 </div>
+
+[![Stars](https://img.shields.io/github/stars/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/stargazers)
+[![Forks](https://img.shields.io/github/forks/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/forks)
+[![Open issues](https://img.shields.io/github/issues/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
+[![Contributors](https://img.shields.io/github/contributors/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/graphs/contributors)
+[![Last commit](https://img.shields.io/github/last-commit/Akatsubaki-Emu/Akatsubaki-Emu/main)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
+[![Monthly commits](https://img.shields.io/github/commit-activity/m/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
+[![Latest release](https://img.shields.io/github/v/release/Akatsubaki-Emu/Akatsubaki-Emu?display_name=tag)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
+
+![Repository activity overview](docs/metrics-overview.svg)
+
+<sub>Repository activity is not a measure of emulator compatibility, performance or physical-device test coverage.</sub>
 
 > [!WARNING]
 > **Akatsubaki Emu is experimental and is not ready to run PC games.** The current iOS execution work is a bounded diagnostic bring-up path, not general Windows or Linux compatibility. A successful build, installation, file import or host-side test does not prove that guest software runs on an iPhone or iPad. Do not use development builds with important data.
@@ -149,7 +162,7 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 - [Contributing](CONTRIBUTING.md)
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 
-Regional READMEs: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md)
+Regional READMEs: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md). The [official website](https://akatsubaki-emu.github.io/?region=auto) selects a regional presentation using browser language preferences; GitHub displays this universal English README.
 
 ## Credits and upstream projects
 
