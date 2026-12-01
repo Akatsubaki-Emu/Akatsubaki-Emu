@@ -507,6 +507,22 @@ struct KenranButoAOTTranslatorTests {
         precondition(nop.isComplete && nop.instructionCount == 1)
         precondition(word(nop.machineCode, 0) == 0xD503201F)
 
+        // PAUSE is a flag-neutral spin-wait hint and lowers to AArch64 NOP.
+        let pause = translator.translate(Data([0xF3, 0x90]))
+        precondition(pause.isComplete && pause.guestBytesConsumed == 2 && pause.instructionCount == 1)
+        precondition(word(pause.machineCode, 0) == 0xD503201F)
+        let pauseThenMove = translator.translate(Data([0xF3, 0x90, 0xB8, 0x2A, 0, 0, 0]))
+        precondition(pauseThenMove.isComplete && pauseThenMove.guestBytesConsumed == 7)
+        precondition(pauseThenMove.instructionCount == 2 && pauseThenMove.machineCode.count == 8)
+        precondition(word(pauseThenMove.machineCode, 0) == 0xD503201F)
+        precondition(word(pauseThenMove.machineCode, 1) == 0x52800540) // MOVZ W0, #42
+        let pauseTruncated = translator.translate(Data([0xF3]))
+        precondition(pauseTruncated.stopReason == .truncatedInstruction)
+        precondition(pauseTruncated.guestBytesConsumed == 0)
+        let otherF3 = translator.translate(Data([0xF3, 0x91]))
+        precondition(otherF3.stopReason == .unsupportedInstruction)
+        precondition(otherF3.guestBytesConsumed == 0 && otherF3.fallbackOpcode == 0xF3)
+
         let xchg64 = translator.translate(Data([0x48, 0x87, 0xD8]))
         precondition(xchg64.isComplete && xchg64.guestBytesConsumed == 3 && xchg64.instructionCount == 1)
         precondition(word(xchg64.machineCode, 0) == 0xCA030000)
