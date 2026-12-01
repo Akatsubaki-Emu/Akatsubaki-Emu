@@ -96,16 +96,20 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertLess(received, token_check)
         self.assertLess(token_check, shell_ready)
 
-    def test_boot_counter_uses_persistent_kernel_boot_id_in_login_profile(self):
+    def test_boot_counter_is_persisted_by_bootcmd_and_read_in_login_profile(self):
         profile = REPEAT_BOOT_SCRIPT.split("path: /home/emu/.bash_profile", 1)[1].split(
-            "runcmd:", 1
+            "bootcmd:", 1
         )[0]
-        self.assertIn("cat /proc/sys/kernel/random/boot_id", profile)
-        self.assertIn('if [ "$previous_boot_id" != "$boot_id" ]; then', profile)
-        self.assertIn('printf \'%s %s\\n\' "$boot_id" "$count" > "$state_file.tmp"', profile)
-        self.assertIn('mv "$state_file.tmp" "$state_file"', profile)
-        self.assertLess(profile.index("AKATSUBAKI_GUEST_BOOT_OK"), profile.index("AKATSUBAKI_VNC_READY"))
-        self.assertNotIn("bootcmd:", REPEAT_BOOT_SCRIPT)
+        bootcmd = REPEAT_BOOT_SCRIPT.split("bootcmd:", 1)[1].split("runcmd:", 1)[0]
+        self.assertIn("cat /var/lib/akatsubaki/boot-count", profile)
+        self.assertIn("AKATSUBAKI_VNC_READY count=%s", profile)
+        self.assertIn('state_file="$state_dir/boot-count"', bootcmd)
+        self.assertIn("count=$((count + 1))", bootcmd)
+        self.assertIn('> "$state_file"', bootcmd)
+        self.assertIn("AKATSUBAKI_GUEST_BOOT_OK count=%s", bootcmd)
+        self.assertLess(bootcmd.index("count=$((count + 1))"), bootcmd.index('> "$state_file"'))
+        self.assertLess(bootcmd.index('> "$state_file"'), bootcmd.index("AKATSUBAKI_GUEST_BOOT_OK"))
+        self.assertNotIn("/proc/sys/kernel/random/boot_id", profile)
 
     def test_repeat_boot_restarts_autologin_getty_after_writing_profile(self):
         profile = REPEAT_BOOT_SCRIPT.index("path: /home/emu/.bash_profile")
