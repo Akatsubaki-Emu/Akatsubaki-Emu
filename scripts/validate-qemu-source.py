@@ -2249,9 +2249,20 @@ for token in ("testSignExtensionInstructions", "0x66, 0x48, 0x01, 0xC8", "REX.W 
     if token not in sign_extension_tests:
         print(f"Sign-extension interpreter regression missing {token!r}", file=sys.stderr)
         failed = True
-for token in ("operandSizeOverride && (rex & 0x08) == 0", "let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x11, 0x13, 0x19, 0x1B, 0x21, 0x23,", "let immediateBytes: UInt8 = opcode == 0x81 ? (width16 ? 2 : 4) : 1", "case 0x98:", "case 0x99:"):
+for token in ("operandSizeOverride && (rex & 0x08) == 0", "let immediateBytes: UInt8 = opcode == 0x81 ? (width16 ? 2 : 4) : 1", "case 0x98:", "case 0x99:",
+              "case 0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x35, 0x3D:",
+              "UInt64(bitPattern: Int64(Int32(bitPattern: immediate)))"):
     if token not in xchg_interpreter_source:
         print(f"Effective operand-size override contract missing {token!r}", file=sys.stderr)
+        failed = True
+word_alu_gate = xchg_interpreter_source.split("let wordALUOperation = ", 1)[1].split(
+    "let wordUnaryOperation", 1
+)[0]
+for opcode in ("0x01", "0x03", "0x05", "0x09", "0x0B", "0x0D", "0x11", "0x13", "0x15",
+               "0x19", "0x1B", "0x1D", "0x21", "0x23", "0x25", "0x29", "0x2B", "0x2D",
+               "0x31", "0x33", "0x35", "0x39", "0x3B", "0x3D", "0x81", "0x83", "0x85"):
+    if opcode not in word_alu_gate:
+        print(f"Effective operand-size override gate missing {opcode}", file=sys.stderr)
         failed = True
 xchg_translator_tests = Path("scripts/tests/test_kenran_buto_aot_translator.swift").read_text(encoding="utf-8")
 xchg_interpreter_tests = Path("scripts/tests/test_x86_64_interpreter.swift").read_text(encoding="utf-8")
