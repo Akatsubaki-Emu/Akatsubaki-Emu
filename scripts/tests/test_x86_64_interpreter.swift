@@ -1838,6 +1838,45 @@ struct InterpreterTests {
         precondition(cmpxchg16.registerValue(3) == 7)
         precondition(cmpxchg16.conditionFlags & X86_64ALU.zero != 0)
 
+        // CMPXCHG does not write its memory destination when AX != destination.
+        // A read-only destination is therefore valid for the failed-comparison path.
+        func runReadOnlyCMPXCHG(accumulator: UInt8) throws -> (GuestMemory, X86_64Interpreter, GuestCPUExit) {
+            let memory = GuestMemory(size: 0x8000)
+            let program: [UInt8] = [
+                0x48, 0xBF, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xB8, accumulator, 0x00, 0x00, 0x00,
+                0xB9, 0x09, 0x00, 0x00, 0x00,
+                0x66, 0x0F, 0xB1, 0x0F,
+                0x0F, 0x0B
+            ]
+            precondition(memory.write(Data(program), offset: 0))
+            precondition(memory.write(Data([0x07, 0x00]), offset: 0x4000))
+            precondition(memory.protect(offset: 0x4000, length: 0x1000, permissions: 0x01))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0)
+            let exit = try interpreter.run(maxInstructions: 8)
+            return (memory, interpreter, exit)
+        }
+
+        let (cmpxchgReadOnlyMismatchMemory, cmpxchgReadOnlyMismatchInterpreter, cmpxchgReadOnlyMismatchExit) =
+            try runReadOnlyCMPXCHG(accumulator: 0x05)
+        precondition(cmpxchgReadOnlyMismatchExit == .unsupportedInstruction(address: 24))
+        precondition(cmpxchgReadOnlyMismatchMemory.readByte(offset: 0x4000) == 0x07)
+        precondition(cmpxchgReadOnlyMismatchInterpreter.registerValue(0) == 0x07)
+        precondition(cmpxchgReadOnlyMismatchInterpreter.registerValue(1) == 0x09)
+        precondition(cmpxchgReadOnlyMismatchInterpreter.conditionFlags & X86_64ALU.carry != 0)
+        precondition(cmpxchgReadOnlyMismatchInterpreter.conditionFlags & X86_64ALU.zero == 0)
+
+        // Equality requires a write; a write-protection fault must leave registers,
+        // flags and guest memory unchanged.
+        let (cmpxchgReadOnlyMatchMemory, cmpxchgReadOnlyMatchInterpreter, cmpxchgReadOnlyMatchExit) =
+            try runReadOnlyCMPXCHG(accumulator: 0x07)
+        precondition(cmpxchgReadOnlyMatchExit == .memoryFault(address: 0x4000))
+        precondition(cmpxchgReadOnlyMatchMemory.readByte(offset: 0x4000) == 0x07)
+        precondition(cmpxchgReadOnlyMatchInterpreter.registerValue(0) == 0x07)
+        precondition(cmpxchgReadOnlyMatchInterpreter.registerValue(1) == 0x09)
+        precondition(cmpxchgReadOnlyMatchInterpreter.conditionFlags == 0x2)
+
         let (shld32, shld32Exit) = try runProgram([
             0xB8, 0x78, 0x56, 0x34, 0x12,
             0xB9, 0xF0, 0xDE, 0xBC, 0x9A,

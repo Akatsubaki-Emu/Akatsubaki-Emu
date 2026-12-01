@@ -1749,10 +1749,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
                     }
-                    if case .memory(let address) = decoded.operand,
-                       !memory.canWrite(offset: address, length: width) {
-                        return .memoryFault(address: address)
-                    }
                     guard let destination = readSizedOperand(decoded.operand, width: width, rex: rex) else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
@@ -1771,6 +1767,12 @@ final class X86_64Interpreter: GuestCPUBackend {
                             comparisonFlags = X86_64ALU.subtract(accumulator, destination, width64: true, flags: flags).flags
                         }
                         if accumulator == destination {
+                            // CMPXCHG only writes the destination on equality. A failed
+                            // comparison against readable, read-only memory is not a fault.
+                            if case .memory(let address) = decoded.operand,
+                               !memory.canWrite(offset: address, length: width) {
+                                return .memoryFault(address: address)
+                            }
                             guard writeSizedOperand(source, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
                                 return .memoryFault(address: operandAddress(decoded.operand))
                             }
@@ -1779,6 +1781,12 @@ final class X86_64Interpreter: GuestCPUBackend {
                         }
                         flags = comparisonFlags
                     } else {
+                        // XADD always writes its destination, so reject read-only memory
+                        // before committing either the source register or arithmetic flags.
+                        if case .memory(let address) = decoded.operand,
+                           !memory.canWrite(offset: address, length: width) {
+                            return .memoryFault(address: address)
+                        }
                         var resultValue: UInt64 = 0
                         var resultFlags = flags
                         switch width {
