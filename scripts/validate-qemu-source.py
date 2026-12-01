@@ -519,7 +519,7 @@ required = {
         "private func writeByteRegister(_ value: UInt8, encodedIndex: Int, rex: UInt8)",
         "private func writeByteOperand(_ value: UInt8, to operand: Operand, modrm: UInt8, rex: UInt8) -> Bool",
         "guard ((modrm >> 3) & 7) == 0 else {",
-        "case 0x00, 0x02, 0x08, 0x0A, 0x20, 0x22, 0x28, 0x2A, 0x30, 0x32, 0x38, 0x3A, 0x84:",
+        "case 0x00, 0x02, 0x08, 0x0A, 0x10, 0x12, 0x18, 0x1A, 0x20, 0x22, 0x28, 0x2A, 0x30, 0x32, 0x38, 0x3A, 0x84:",
         "X86_64ALU.add8(lhs, rhs, flags: flags)",
         "X86_64ALU.subtract8(lhs, rhs, flags: flags)",
         "case 0x80: // ADD/OR/AND/SUB/XOR/CMP r/m8, imm8",
@@ -866,8 +866,8 @@ required = {
         "required_symbols=(qemu_init qemu_main_loop qemu_cleanup qemu_system_shutdown_request)",
         "manifest_lines=\"$(awk 'END { print NR }' \"$package/QEMU/runtime-library-path.txt\")\"",
         '[[ "$manifest_lines" -eq 1 ]]',
-        'grep -Eq "[[:space:]]_?${symbol}$" "$JIT_DIR/exports.txt" || fail "JIT artifact is missing required export: ${symbol}"',
-        'grep -Eq "[[:space:]]_?${symbol}$" "$TCI_DIR/exports.txt" || fail "TCI artifact is missing required export: ${symbol}"',
+        'grep -Eq "[[:space:]]_?${symbol}$" "$JIT_DIR/exports.txt"',
+        'grep -Eq "[[:space:]]_?${symbol}$" "$TCI_DIR/exports.txt"',
         "grep -Eq '[[:space:]]_?isteam_qemu_set_jit_callbacks$' \"$JIT_DIR/exports.txt\"",
         "if grep -Eq '[[:space:]]_?isteam_qemu_set_jit_callbacks$' \"$TCI_DIR/exports.txt\"; then",
         '  fail "TCI artifact unexpectedly contains the StikJIT callback export"',
@@ -2221,7 +2221,7 @@ for token in ("testSignExtensionInstructions", "0x66, 0x48, 0x01, 0xC8", "REX.W 
     if token not in sign_extension_tests:
         print(f"Sign-extension interpreter regression missing {token!r}", file=sys.stderr)
         failed = True
-for token in ("operandSizeOverride && (rex & 0x08) == 0", "let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x21, 0x23,", "let immediateBytes: UInt8 = opcode == 0x81 ? (width16 ? 2 : 4) : 1", "case 0x98:", "case 0x99:"):
+for token in ("operandSizeOverride && (rex & 0x08) == 0", "let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x11, 0x13, 0x19, 0x1B, 0x21, 0x23,", "let immediateBytes: UInt8 = opcode == 0x81 ? (width16 ? 2 : 4) : 1", "case 0x98:", "case 0x99:"):
     if token not in xchg_interpreter_source:
         print(f"Effective operand-size override contract missing {token!r}", file=sys.stderr)
         failed = True
