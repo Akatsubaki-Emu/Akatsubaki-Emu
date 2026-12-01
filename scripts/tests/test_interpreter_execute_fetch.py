@@ -91,7 +91,11 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
     def test_group2_zero_effective_count_preserves_memory_writeback(self):
         self.assertNotIn("if maskedCount == 0 || carryRotateHasZeroEffectiveCount", SOURCE)
         self.assertNotIn("does not access or write its operand", SOURCE)
-        self.assertIn("memory operands still require the architectural read-modify-write access", SOURCE)
+        normalized_source = " ".join(SOURCE.split())
+        self.assertIn(
+            "Zero-effective counts preserve ALU value/flags, but memory operands still require the architectural read-modify-write access.",
+            normalized_source,
+        )
         self.assertIn("writeByteOperand(UInt8(truncatingIfNeeded: result.value)", SOURCE)
         self.assertIn("writeWordOperand(UInt16(truncatingIfNeeded: result.value)", SOURCE)
         self.assertIn("writeOperand(result.value, decoded.operand, width64: width64)", SOURCE)
