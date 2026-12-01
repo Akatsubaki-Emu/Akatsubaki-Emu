@@ -2270,6 +2270,44 @@ struct InterpreterTests {
             precondition(wordMemoryExchangeHybrid.registerValue(1) == 0x5678)
             precondition(wordMemoryExchangeMemory.readUInt16(offset: 0x2000) == 0x1234)
 
+            // Operand-size MOVZX/MOVSX keeps the destination's upper 48 bits intact.
+            let wordExtendFirstProgram = Data([0x66, 0x0F, 0xB6, 0xC4, 0x0F, 0x0B])
+            let wordExtendFirstMemory = GuestMemory(size: 8192)
+            precondition(wordExtendFirstMemory.write(wordExtendFirstProgram, offset: 0x1000))
+            let blocksBeforeWordExtendFirst = executor.blocksExecuted
+            let wordExtendFirstBaseline = X86_64Interpreter(memory: wordExtendFirstMemory)
+            let wordExtendFirstHybrid = X86_64Interpreter(memory: wordExtendFirstMemory, aotExecutor: executor)
+            try wordExtendFirstBaseline.reset(entryPoint: 0x1000)
+            try wordExtendFirstHybrid.reset(entryPoint: 0x1000)
+            let wordExtendFirstBaselineExit = try wordExtendFirstBaseline.run(maxInstructions: 4)
+            let wordExtendFirstHybridExit = try wordExtendFirstHybrid.run(maxInstructions: 4)
+            precondition(wordExtendFirstHybridExit == wordExtendFirstBaselineExit)
+            precondition(wordExtendFirstHybridExit == .unsupportedInstruction(address: 0x1004))
+            precondition(executor.blocksExecuted == blocksBeforeWordExtendFirst + 1)
+
+            let wordExtendProgram = Data([
+                0x48, 0xB8, 0x77, 0x88, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+                0x48, 0xBB, 0x34, 0x12, 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA,
+                0x66, 0x0F, 0xB6, 0xDC,
+                0x66, 0x0F, 0xBE, 0xDC,
+                0x0F, 0x0B
+            ])
+            let wordExtendMemory = GuestMemory(size: 8192)
+            precondition(wordExtendMemory.write(wordExtendProgram, offset: 0x1000))
+            let wordExtendBaseline = X86_64Interpreter(memory: wordExtendMemory)
+            let wordExtendHybrid = X86_64Interpreter(memory: wordExtendMemory, aotExecutor: executor)
+            try wordExtendBaseline.reset(entryPoint: 0x1000)
+            try wordExtendHybrid.reset(entryPoint: 0x1000)
+            let wordExtendBaselineExit = try wordExtendBaseline.run(maxInstructions: 8)
+            let wordExtendHybridExit = try wordExtendHybrid.run(maxInstructions: 8)
+            precondition(wordExtendHybridExit == wordExtendBaselineExit)
+            precondition(wordExtendHybridExit == .unsupportedInstruction(address: 0x101C))
+            precondition(wordExtendHybrid.registerValue(0) == 0x1122334455668877)
+            precondition(wordExtendHybrid.registerValue(3) == 0xAABBCCDDEEFF_FF88)
+            for index in 0..<16 {
+                precondition(wordExtendHybrid.registerValue(index) == wordExtendBaseline.registerValue(index))
+            }
+
             // AOT must preserve both upper 48-bit halves across 16-bit MOV/XCHG.
             let wordProgram = Data([
                 0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
