@@ -478,7 +478,10 @@ struct InterpreterTests {
             ([0x48, 0x0F, 0xBE, 0xC0, 0x0F, 0x0B], 4), // MOVSX RAX, AL
             ([0x48, 0x0F, 0xBF, 0xC0, 0x0F, 0x0B], 4), // MOVSX RAX, AX
             ([0x0F, 0xC8, 0x0F, 0x0B], 2), // BSWAP EAX
-            ([0x49, 0x0F, 0xC9, 0x0F, 0x0B], 3) // BSWAP R9
+            ([0x49, 0x0F, 0xC9, 0x0F, 0x0B], 3), // BSWAP R9
+            ([0xF6, 0xD0, 0x0F, 0x0B], 2), // NOT AL
+            ([0x66, 0xF7, 0xD0, 0x0F, 0x0B], 3), // NOT AX
+            ([0x49, 0xF7, 0xD1, 0x0F, 0x0B], 3) // NOT R9
         ]
         for (program, sideExitAddress) in extensionStartPrograms {
             let extensionMemory = GuestMemory(size: 64)
@@ -496,6 +499,44 @@ struct InterpreterTests {
             precondition(extensionAOT.lastGuestCodeWindowLength <= extensionAOT.lastInstructionBudget * 15)
             precondition(extensionInterpreter.instructionCount == 1)
         }
+
+        // F6/F7 /2 register forms must be admitted at block entry on every host,
+        // even when the native ARM64 AOT executor is represented by this test double.
+        let notStartPrograms: [([UInt8], Int, UInt64)] = [
+            ([0xF6, 0xD0, 0xCC], 0, 0xFF),                 // NOT AL
+            ([0xF6, 0xD4, 0xCC], 0, 0xFF00),               // NOT AH
+            ([0x40, 0xF6, 0xD4, 0xCC], 4, 0xFF),           // NOT SPL
+            ([0x66, 0xF7, 0xD0, 0xCC], 0, 0xFFFF),         // NOT AX
+            ([0xF7, 0xD0, 0xCC], 0, 0xFFFF_FFFF),          // NOT EAX
+            ([0x49, 0xF7, 0xD1, 0xCC], 9, UInt64.max)      // NOT R9
+        ]
+        for (program, register, expectedValue) in notStartPrograms {
+            let memory = GuestMemory(size: 64)
+            precondition(memory.write(Data(program), offset: 0))
+            let aot = TestAOTExecutor(isAvailable: true)
+            let interpreter = X86_64Interpreter(memory: memory, aotExecutor: aot)
+            try interpreter.reset(entryPoint: 0)
+            let exit = try interpreter.run(maxInstructions: 2)
+            precondition(exit == .unsupportedInstruction(address: UInt64(program.count - 1)))
+            precondition(aot.executeCalls == 1)
+            precondition(aot.refreshCalls == 1)
+            precondition(aot.lastGuestCodeWindowLength == 30)
+            precondition(interpreter.registerValue(register) == expectedValue)
+            precondition(interpreter.instructionCount == 1)
+        }
+
+        // Memory-destination NOT stays on the interpreter path and is never offered to AOT.
+        let notMemoryStartMemory = GuestMemory(size: 0x2000)
+        precondition(notMemoryStartMemory.write(Data([0xF7, 0x10, 0xCC]), offset: 0x1000))
+        let notMemoryStartAOT = TestAOTExecutor(isAvailable: true)
+        let notMemoryStartInterpreter = X86_64Interpreter(
+            memory: notMemoryStartMemory, aotExecutor: notMemoryStartAOT
+        )
+        try notMemoryStartInterpreter.reset(entryPoint: 0x1000)
+        let notMemoryStartExit = try notMemoryStartInterpreter.run(maxInstructions: 2)
+        precondition(notMemoryStartExit == .unsupportedInstruction(address: 0x1002))
+        precondition(notMemoryStartAOT.executeCalls == 0)
+        precondition(notMemoryStartMemory.readUInt32(offset: 0) == 0xFFFF_FFFF)
 
         // Unsupported translator forms must stay on the architectural interpreter.
         let interpreterOnlyStartPrograms: [([UInt8], UInt64)] = [
