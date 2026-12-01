@@ -14,6 +14,12 @@ static atomic_int shutdown_cause = -1;
 static atomic_int shutdown_count = 0;
 static atomic_int stop_requested = 0;
 
+#ifdef FAKE_QEMU_NO_JIT_CALLBACK
+// The TCI test library must advertise the same no-JIT backend identity
+// required by QEMUNativeBridge before the runtime is accepted.
+const char isteam_qemu_tci_backend_marker[] = "standard-tci";
+#endif
+
 #ifndef FAKE_QEMU_NO_JIT_CALLBACK
 static atomic_int jit_callbacks_installed = 0;
 void isteam_qemu_set_jit_callbacks(bool (*ready)(void), void *(*prepare)(void *, size_t), void (*detach)(void)) {
