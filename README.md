@@ -197,7 +197,7 @@ Akatsubaki Emu uses, builds against, or studies several independent open-source 
 - **[MeloNX](https://github.com/emuPlace/MeloNX)** — conceptual and architectural reference only. **Zero MeloNX source code is copied or integrated.**
 - **[a32rt](https://github.com/zw3rk/a32rt)** — Apache-2.0 ARM32 runtime candidate/reference; no upstream source is currently imported or integrated.
 - **[Wine](https://github.com/wine-mirror/wine)** and **[Proton](https://github.com/ValveSoftware/Proton)** — Windows API and game-runtime research references only; neither is an integrated working Windows stack.
-- **StikDebug** and **LocalDevVPN** — external JIT activation integrations. The JIT coordinator and callback implementation remain in this repository; the developer-provided StikDebug script retains its upstream provenance. These tools are not bundled and do not make JIT universally available.
+- **StikDebug** (AGPL-3.0-only) and **StikJIT** (MPL-2.0) — external JIT tools, not bundled implementations. Akatsubaki retains its own JIT coordinator, protocol glue and LocalDevVPN callback; no StikDebug or StikJIT implementation source is copied. The repository's one-line `iSteam/universal.js` pointer is not the external upstream script.
 - **The Akatsubaki Emu team** - maintainers and contributors of Akatsubaki Emu
 
 These acknowledgements do not imply endorsement, affiliation, redistribution of upstream source, or an operational backend unless explicitly stated above. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for exact pinned revisions and licence boundaries.

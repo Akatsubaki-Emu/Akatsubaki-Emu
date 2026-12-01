@@ -30,9 +30,15 @@ This document distinguishes upstream code used in the build from projects consul
 | [Wine](https://github.com/wine-mirror/wine) | LGPL family; check per-file | Windows compatibility research only; not integrated. |
 | [Proton](https://github.com/ValveSoftware/Proton) | Mixed; check submodules and components | Game-runtime research only; not integrated. |
 
-## JIT activation references
+## JIT activation references — external tools, no implementation source copied
 
-StikDebug and LocalDevVPN are external developer/JIT activation tools. Akatsubaki retains its own JIT coordinator, protocol glue and callback handling. The developer-provided `universal.js` remains attributed to its upstream distribution. These tools are not bundled with the application and do not grant universal JIT capability. Preserve their own notices and terms when redistributing or modifying their material.
+- [StikDebug](https://github.com/StikDebug/StikDebug) — AGPL-3.0-only upstream tool; external and not bundled. No StikDebug implementation source is copied into Akatsubaki Emu.
+- [StikJIT](https://github.com/StikDebug/StikJIT) — MPL-2.0 upstream framework/tool; external and not bundled. No StikJIT implementation source is copied into Akatsubaki Emu.
+- LocalDevVPN is an external VPN/helper integration; it is not bundled and no upstream implementation source is copied.
+- The repository's `iSteam/universal.js` is a one-line integration pointer. The actual developer-provided upstream script is external and is not included in the app.
+- `JITCoordinator.swift`, `JIT26Protocol.c/.h` and `LocalDevVPNCallback.swift` are Akatsubaki-authored integration glue, not copied StikDebug or StikJIT implementation code.
+
+Preserve each external project's own notices and terms if its software is separately redistributed.
 
 ## Project licence and brand assets
 
