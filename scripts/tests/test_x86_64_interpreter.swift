@@ -1867,12 +1867,12 @@ struct InterpreterTests {
 
         let (cmpxchgReadOnlyMismatchMemory, cmpxchgReadOnlyMismatchInterpreter, cmpxchgReadOnlyMismatchExit) =
             try runReadOnlyCMPXCHG(accumulator: 0x05)
-        precondition(cmpxchgReadOnlyMismatchExit == .unsupportedInstruction(address: 24))
+        // CMPXCHG performs a destination write cycle even when comparison fails.
+        precondition(cmpxchgReadOnlyMismatchExit == .memoryFault(address: 0x4000))
         precondition(cmpxchgReadOnlyMismatchMemory.readByte(offset: 0x4000) == 0x07)
-        precondition(cmpxchgReadOnlyMismatchInterpreter.registerValue(0) == 0x07)
+        precondition(cmpxchgReadOnlyMismatchInterpreter.registerValue(0) == 0x05)
         precondition(cmpxchgReadOnlyMismatchInterpreter.registerValue(1) == 0x09)
-        precondition(cmpxchgReadOnlyMismatchInterpreter.conditionFlags & X86_64ALU.carry != 0)
-        precondition(cmpxchgReadOnlyMismatchInterpreter.conditionFlags & X86_64ALU.zero == 0)
+        precondition(cmpxchgReadOnlyMismatchInterpreter.conditionFlags == 0x2)
 
         // Equality requires a write; a write-protection fault must leave registers,
         // flags and guest memory unchanged.
