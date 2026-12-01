@@ -1561,6 +1561,172 @@ struct InterpreterTests {
         precondition(shiftCLExit == .unsupportedInstruction(address: 12))
         precondition(shiftCL.registerValue(0) == 4)
 
+        let (shl8Immediate, shl8ImmediateExit) = try runProgram([
+            0xB8, 0x80, 0x00, 0x00, 0x00,
+            0xD0, 0xE0,
+            0x0F, 0x0B
+        ])
+        precondition(shl8ImmediateExit == .unsupportedInstruction(address: 7))
+        precondition(shl8Immediate.registerValue(0) == 0)
+        precondition(shl8Immediate.conditionFlags & X86_64ALU.carry != 0)
+        precondition(shl8Immediate.conditionFlags & X86_64ALU.overflow != 0)
+        precondition(shl8Immediate.conditionFlags & X86_64ALU.zero != 0)
+        precondition(shl8Immediate.conditionFlags & X86_64ALU.parity != 0)
+
+        let (shr8One, shr8OneExit) = try runProgram([
+            0xB8, 0x81, 0x00, 0x00, 0x00,
+            0xD0, 0xE8,
+            0x0F, 0x0B
+        ])
+        precondition(shr8OneExit == .unsupportedInstruction(address: 7))
+        precondition(shr8One.registerValue(0) == 0x40)
+        precondition(shr8One.conditionFlags & X86_64ALU.carry != 0)
+        precondition(shr8One.conditionFlags & X86_64ALU.overflow != 0)
+
+        let (sar8CL, sar8CLExit) = try runProgram([
+            0xB8, 0x80, 0x00, 0x00, 0x00,
+            0xB9, 0x02, 0x00, 0x00, 0x00,
+            0xD2, 0xF8,
+            0x0F, 0x0B
+        ])
+        precondition(sar8CLExit == .unsupportedInstruction(address: 12))
+        precondition(sar8CL.registerValue(0) == 0xE0)
+        precondition(sar8CL.conditionFlags & X86_64ALU.sign != 0)
+
+        let (rol8, rol8Exit) = try runProgram([
+            0xB8, 0x81, 0x00, 0x00, 0x00,
+            0xD0, 0xC0,
+            0x0F, 0x0B
+        ])
+        precondition(rol8Exit == .unsupportedInstruction(address: 7))
+        precondition(rol8.registerValue(0) == 3)
+        precondition(rol8.conditionFlags & X86_64ALU.carry != 0)
+        precondition(rol8.conditionFlags & X86_64ALU.overflow != 0)
+
+        let (ror8, ror8Exit) = try runProgram([
+            0xB8, 0x01, 0x00, 0x00, 0x00,
+            0xD0, 0xC8,
+            0x0F, 0x0B
+        ])
+        precondition(ror8Exit == .unsupportedInstruction(address: 7))
+        precondition(ror8.registerValue(0) == 0x80)
+        precondition(ror8.conditionFlags & X86_64ALU.carry != 0)
+
+        let (rcl8, rcl8Exit) = try runProgram([
+            0xB8, 0xFF, 0x00, 0x00, 0x00,
+            0x04, 0x01,
+            0xD0, 0xD0,
+            0x0F, 0x0B
+        ])
+        precondition(rcl8Exit == .unsupportedInstruction(address: 9))
+        precondition(rcl8.registerValue(0) == 1)
+        precondition(rcl8.conditionFlags & X86_64ALU.carry == 0)
+
+        let (rcr8, rcr8Exit) = try runProgram([
+            0xB8, 0xFF, 0x00, 0x00, 0x00,
+            0x04, 0x01,
+            0xD0, 0xD8,
+            0x0F, 0x0B
+        ])
+        precondition(rcr8Exit == .unsupportedInstruction(address: 9))
+        precondition(rcr8.registerValue(0) == 0x80)
+        precondition(rcr8.conditionFlags & X86_64ALU.carry == 0)
+
+        let (ror16, ror16Exit) = try runProgram([
+            0xB8, 0x01, 0x80, 0x00, 0x00,
+            0x66, 0xD1, 0xC8,
+            0x0F, 0x0B
+        ])
+        precondition(ror16Exit == .unsupportedInstruction(address: 8))
+        precondition(ror16.registerValue(0) == 0xC000)
+        precondition(ror16.conditionFlags & X86_64ALU.carry != 0)
+
+        let (rol32, rol32Exit) = try runProgram([
+            0xB8, 0x01, 0x00, 0x00, 0x80,
+            0xD1, 0xC0,
+            0x0F, 0x0B
+        ])
+        precondition(rol32Exit == .unsupportedInstruction(address: 7))
+        precondition(rol32.registerValue(0) == 3)
+        precondition(rol32.conditionFlags & X86_64ALU.carry != 0)
+
+        let (rol64, rol64Exit) = try runProgram([
+            0x48, 0xB8, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80,
+            0x48, 0xD1, 0xC0,
+            0x0F, 0x0B
+        ])
+        precondition(rol64Exit == .unsupportedInstruction(address: 13))
+        precondition(rol64.registerValue(0) == 3)
+        precondition(rol64.conditionFlags & X86_64ALU.carry != 0)
+
+        let (shl8With66, shl8With66Exit) = try runProgram([
+            0xB8, 0x80, 0x00, 0x00, 0x00,
+            0x66, 0xD0, 0xE0,
+            0x0F, 0x0B
+        ])
+        precondition(shl8With66Exit == .unsupportedInstruction(address: 8))
+        precondition(shl8With66.registerValue(0) == 0)
+
+        let (shlAH, shlAHExit) = try runProgram([
+            0xB8, 0x00, 0x80, 0x00, 0x00,
+            0xD0, 0xE4,
+            0x0F, 0x0B
+        ])
+        precondition(shlAHExit == .unsupportedInstruction(address: 7))
+        precondition(shlAH.registerValue(0) == 0)
+
+        let (shlSPL, shlSPLExit) = try runProgram([
+            0x40, 0xB4, 0x80,
+            0x40, 0xD0, 0xE4,
+            0x0F, 0x0B
+        ])
+        precondition(shlSPLExit == .unsupportedInstruction(address: 6))
+        precondition(shlSPL.registerValue(4) & 0xFF == 0)
+
+        let shl8Memory = GuestMemory(size: 128)
+        precondition(shl8Memory.write(Data([
+            0xBF, 0x40, 0x00, 0x00, 0x00,
+            0xC0, 0x27, 0x01,
+            0x0F, 0x0B
+        ]), offset: 0))
+        precondition(shl8Memory.write(Data([0x81]), offset: 0x40))
+        let shl8MemoryInterpreter = X86_64Interpreter(memory: shl8Memory)
+        try shl8MemoryInterpreter.reset(entryPoint: 0)
+        let shl8MemoryGeneration = shl8Memory.mutationGeneration
+        let shl8MemoryExit = try shl8MemoryInterpreter.run(maxInstructions: 3)
+        precondition(shl8MemoryExit == .unsupportedInstruction(address: 8))
+        precondition(shl8Memory.readByte(offset: 0x40) == 0x02)
+        precondition(shl8Memory.mutationGeneration == shl8MemoryGeneration + 1)
+
+        func verifyGroup2ZeroCountMemory(_ modrm: UInt8, count: UInt8) throws {
+            let memory = GuestMemory(size: 128)
+            precondition(memory.write(Data([
+                0xBF, 0x40, 0x00, 0x00, 0x00,
+                0xC0, modrm, count,
+                0x0F, 0x0B
+            ]), offset: 0))
+            precondition(memory.write(Data([0x81]), offset: 0x40))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0)
+            let generation = memory.mutationGeneration
+            let exit = try interpreter.run(maxInstructions: 3)
+            precondition(exit == .unsupportedInstruction(address: 8))
+            precondition(memory.readByte(offset: 0x40) == 0x81)
+            precondition(memory.mutationGeneration == generation)
+        }
+        try verifyGroup2ZeroCountMemory(0x27, count: 0x20) // SHL count masked to zero
+        try verifyGroup2ZeroCountMemory(0x07, count: 0x08) // ROL by operand width
+        try verifyGroup2ZeroCountMemory(0x17, count: 0x09) // RCL by operand width plus carry
+
+        let overwidthShift8 = X86_64ALU.shift8(
+            0x80, count: 9, kind: .arithmeticRight,
+            flags: X86_64ALU.carry | X86_64ALU.overflow | X86_64ALU.auxiliaryCarry
+        )
+        precondition(overwidthShift8.value == 0xFF)
+        precondition(overwidthShift8.flags & X86_64ALU.carry != 0)
+        precondition(overwidthShift8.flags & X86_64ALU.overflow != 0)
+        precondition(overwidthShift8.flags & X86_64ALU.auxiliaryCarry != 0)
+
         let (xadd16, xadd16Exit) = try runProgram([
             0xB8, 0x01, 0x00, 0xCD, 0xAB,
             0xB9, 0x02, 0x00, 0x00, 0x00,
