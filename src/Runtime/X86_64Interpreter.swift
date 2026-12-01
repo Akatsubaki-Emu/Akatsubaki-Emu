@@ -2775,9 +2775,9 @@ final class X86_64Interpreter: GuestCPUBackend {
         case 0x8D:
             return !operandSizeOverride && canTranslateLEAAtCurrentWindow(opcodeOffset: cursor, rex: rex)
         case 0x63:
-            // MOVSXD is translated only for REX.W register-to-register forms.
-            guard !operandSizeOverride, rex & 0x08 != 0,
-                  cursor + 2 <= 15,
+            // All register-only MOVSXD widths are flag-neutral; REX.W takes
+            // precedence over 0x66 just as it does in the translator.
+            guard cursor + 2 <= 15,
                   cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
             return canTranslateRegisterExtensionAtCurrentWindow(modRMOffset: cursor + 1)
