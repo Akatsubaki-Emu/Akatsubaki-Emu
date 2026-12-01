@@ -1884,6 +1884,109 @@ struct InterpreterTests {
         precondition(cmpxchgReadOnlyMatchInterpreter.registerValue(1) == 0x09)
         precondition(cmpxchgReadOnlyMatchInterpreter.conditionFlags == 0x2)
 
+
+        // All read-modify-write instructions must defer architectural flag changes
+        // until their memory write succeeds. A read-only destination faults after
+        // the read, but must retain the original operand, mutation generation and flags.
+        func runReadOnlyRMW(_ program: [UInt8]) throws
+            -> (GuestMemory, X86_64Interpreter, GuestCPUExit, UInt64) {
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.mapTransaction(
+                offset: 0, length: 0x1000, permissions: 7, replaceExisting: false
+            ) == .success)
+            precondition(memory.mapTransaction(
+                offset: 0x4000, length: 0x1000, permissions: 3, replaceExisting: false
+            ) == .success)
+            precondition(memory.write(Data(program), offset: 0))
+            precondition(memory.write(Data([0x05, 0, 0, 0, 0, 0, 0, 0]), offset: 0x4000))
+            precondition(memory.protect(offset: 0, length: 0x1000, permissions: 0x05))
+            precondition(memory.protect(offset: 0x4000, length: 0x1000, permissions: 0x01))
+            let generation = memory.mutationGeneration
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0)
+            let exit = try interpreter.run(maxInstructions: 16)
+            return (memory, interpreter, exit, generation)
+        }
+
+        func assertReadOnlyRMWFaultPreserves(
+            _ name: String,
+            program: [UInt8],
+            flagMask: UInt64,
+            expectedFlags: UInt64
+        ) throws {
+            let (memory, interpreter, exit, generation) = try runReadOnlyRMW(program)
+            precondition(exit == .memoryFault(address: 0x4000),
+                         "\(name) did not report the read-only destination fault")
+            precondition(memory.readUInt64(offset: 0x4000) == 5,
+                         "\(name) modified the read-only destination")
+            precondition(memory.mutationGeneration == generation,
+                         "\(name) changed guest memory before the fault")
+            precondition(interpreter.conditionFlags & flagMask == expectedFlags,
+                         "\(name) committed EFLAGS before its memory write succeeded")
+        }
+
+        let readOnlyRDI: [UInt8] = [
+            0x48, 0xBF, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        ]
+        let setZeroFlag: [UInt8] = [0x31, 0xC0] // xor eax, eax
+        let clearCarryFlag: [UInt8] = [0xF8] // clc
+        let setCarryFlag: [UInt8] = [0xF9] // stc
+        let setRCXToOne: [UInt8] = [0xB9, 0x01, 0x00, 0x00, 0x00]
+        let setCLToOne: [UInt8] = [0xB1, 0x01]
+        let ud2: [UInt8] = [0x0F, 0x0B]
+        let zeroMask = X86_64ALU.zero
+        let carryMask = X86_64ALU.carry
+
+        let readOnlyRMWCases: [(String, [UInt8], UInt64, UInt64)] = [
+            ("NEG r/m8", clearCarryFlag + readOnlyRDI + [0xF6, 0x1F] + ud2,
+             carryMask, 0),
+            ("NEG r/m16", clearCarryFlag + readOnlyRDI + [0x66, 0xF7, 0x1F] + ud2,
+             carryMask, 0),
+            ("NEG r/m64", clearCarryFlag + readOnlyRDI + [0x48, 0xF7, 0x1F] + ud2,
+             carryMask, 0),
+            ("INC r/m8", setZeroFlag + readOnlyRDI + [0xFE, 0x07] + ud2,
+             zeroMask, zeroMask),
+            ("INC r/m16", setZeroFlag + readOnlyRDI + [0x66, 0xFF, 0x07] + ud2,
+             zeroMask, zeroMask),
+            ("INC r/m64", setZeroFlag + readOnlyRDI + [0x48, 0xFF, 0x07] + ud2,
+             zeroMask, zeroMask),
+            ("DEC r/m64", setZeroFlag + readOnlyRDI + [0x48, 0xFF, 0x0F] + ud2,
+             zeroMask, zeroMask),
+            ("SHL r/m8", setZeroFlag + readOnlyRDI + [0xD0, 0x27] + ud2,
+             zeroMask, zeroMask),
+            ("SHL r/m16", setZeroFlag + readOnlyRDI + [0x66, 0xD1, 0x27] + ud2,
+             zeroMask, zeroMask),
+            ("SHL r/m64", setZeroFlag + readOnlyRDI + [0x48, 0xD1, 0x27] + ud2,
+             zeroMask, zeroMask),
+            ("ADD r/m8, imm8", setZeroFlag + readOnlyRDI + [0x80, 0x07, 0x01] + ud2,
+             zeroMask, zeroMask),
+            ("ADD r/m16, imm8", setZeroFlag + readOnlyRDI + [0x66, 0x83, 0x07, 0x01] + ud2,
+             zeroMask, zeroMask),
+            ("ADD r/m64, imm8", setZeroFlag + readOnlyRDI + [0x48, 0x83, 0x07, 0x01] + ud2,
+             zeroMask, zeroMask),
+            ("ADD r/m8, r8", setZeroFlag + readOnlyRDI + setCLToOne + [0x00, 0x0F] + ud2,
+             zeroMask, zeroMask),
+            ("ADD r/m16, r16", setZeroFlag + readOnlyRDI + setRCXToOne + [0x66, 0x01, 0x0F] + ud2,
+             zeroMask, zeroMask),
+            ("ADD r/m64, r64", setZeroFlag + readOnlyRDI + setRCXToOne + [0x48, 0x01, 0x0F] + ud2,
+             zeroMask, zeroMask),
+            ("BTS r/m64, r64", setCarryFlag + readOnlyRDI + setRCXToOne
+                + [0x48, 0x0F, 0xAB, 0x0F] + ud2, carryMask, carryMask),
+            ("BTR r/m64, r64", setCarryFlag + readOnlyRDI + setRCXToOne
+                + [0x48, 0x0F, 0xB3, 0x0F] + ud2, carryMask, carryMask),
+            ("BTC r/m64, r64", setCarryFlag + readOnlyRDI + setRCXToOne
+                + [0x48, 0x0F, 0xBB, 0x0F] + ud2, carryMask, carryMask),
+            ("SHLD r/m64, r64, imm8", setZeroFlag + readOnlyRDI + setRCXToOne
+                + [0x48, 0x0F, 0xA4, 0x0F, 0x01] + ud2, zeroMask, zeroMask),
+            ("SHRD r/m64, r64, imm8", setZeroFlag + readOnlyRDI + setRCXToOne
+                + [0x48, 0x0F, 0xAC, 0x0F, 0x01] + ud2, zeroMask, zeroMask)
+        ]
+        for (name, program, flagMask, expectedFlags) in readOnlyRMWCases {
+            try assertReadOnlyRMWFaultPreserves(
+                name, program: program, flagMask: flagMask, expectedFlags: expectedFlags
+            )
+        }
+
         let (shld32, shld32Exit) = try runProgram([
             0xB8, 0x78, 0x56, 0x34, 0x12,
             0xB9, 0xF0, 0xDE, 0xBC, 0x9A,
