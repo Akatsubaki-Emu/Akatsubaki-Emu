@@ -351,6 +351,40 @@ struct InterpreterTests {
         precondition(readyAOT.refreshCalls == 1)
         precondition(unsupportedStartMemory.readPrefixCalls == 1)
 
+        // Multi-byte NOP is supported by the translator, so valid encodings must
+        // also be eligible when they begin an AOT block.
+        let multiByteNopStartPrograms: [[UInt8]] = [
+            [0x0F, 0x1F, 0xC0, 0xCC],
+            [0x66, 0x0F, 0x1F, 0xC0, 0xCC],
+            [0x0F, 0x1F, 0x44, 0x00, 0x00, 0xCC],
+            [0x48, 0x0F, 0x1F, 0x44, 0x24, 0x08, 0xCC]
+        ]
+        for program in multiByteNopStartPrograms {
+            let memory = GuestMemory(size: 64)
+            precondition(memory.write(Data(program), offset: 0))
+            let aot = TestAOTExecutor(isAvailable: true)
+            let interpreter = X86_64Interpreter(memory: memory, aotExecutor: aot)
+            try interpreter.reset(entryPoint: 0)
+            let exit = try interpreter.run(maxInstructions: 2)
+            precondition(exit == .unsupportedInstruction(address: UInt64(program.count - 1)))
+            precondition(aot.executeCalls == 1)
+            precondition(aot.refreshCalls == 1)
+            precondition(interpreter.instructionCount == 1)
+        }
+
+        // Non-/0 and REX.R multi-byte NOP forms stay on the interpreter path.
+        for program: [UInt8] in [
+            [0x0F, 0x1F, 0xC8, 0xCC],
+            [0x44, 0x0F, 0x1F, 0xC0, 0xCC]
+        ] {
+            let memory = GuestMemory(size: 64)
+            precondition(memory.write(Data(program), offset: 0))
+            let aot = TestAOTExecutor(isAvailable: true)
+            let interpreter = X86_64Interpreter(memory: memory, aotExecutor: aot)
+            try interpreter.reset(entryPoint: 0)
+            _ = try interpreter.run(maxInstructions: 2)
+            precondition(aot.executeCalls == 0)
+        }
 
         // Byte-immediate MOV forms are eligible at AOT block entry, including
         // legacy high-byte registers and REX-selected low-byte registers.
