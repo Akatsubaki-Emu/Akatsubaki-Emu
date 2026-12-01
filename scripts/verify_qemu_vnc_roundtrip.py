@@ -72,6 +72,8 @@ def framebuffer_to_ppm(framebuffer: bytes, width: int, height: int) -> bytes:
 
 
 def send_update_request(connection: socket.socket, width: int, height: int) -> None:
+    # RFB FramebufferUpdateRequest is exactly 10 bytes: type, incremental,
+    # x, y, width and height, all rectangle coordinates in network byte order.
     connection.sendall(bytes((3, 0)) + struct.pack(">HHHH", 0, 0, width, height))
 
 

@@ -198,6 +198,7 @@ Akatsubaki Emu — Ubuntu 24.04 x86-64 repeat-boot guest
 Files
 - ubuntu-24.04-akatsubaki-x86_64.qcow2: bootable Ubuntu 24.04 amd64 system disk, verified across three boots with persistent guest state.
 - cloud-init-seed-cidata.img: CIDATA VFAT seed disk containing an every-boot counter. Attach it as the secondary disk.
+- repeat-boot-1-vnc.ppm, repeat-boot-2-vnc.ppm, repeat-boot-3-vnc.ppm: captured guest-console frames from the three boots.
 
 Guest account
 - Username: emu
