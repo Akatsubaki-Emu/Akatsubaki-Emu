@@ -1480,6 +1480,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         (second >= 0x40 && second <= 0x4F) ||
                         (second >= 0x90 && second <= 0x9F) ||
                         second == 0x10 || second == 0x11 ||
+                        second == 0x6C || second == 0x6D ||
                         second == 0x1F || second == 0x28 || second == 0x29 ||
                         second == 0x57 || second == 0x6E || second == 0x6F ||
                         second == 0x70 || second == 0x7E || second == 0x7F ||
@@ -1606,6 +1607,18 @@ final class X86_64Interpreter: GuestCPUBackend {
                     xmmRegisters[decoded.reg] = isAddition
                         ? destination.addPacked(source, elementWidth: elementWidth)
                         : destination.subtractPacked(source, elementWidth: elementWidth)
+                } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
+                    (second == 0x6C || second == 0x6D) {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard let source = readSIMDOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    let destination = xmmRegisters[decoded.reg]
+                    xmmRegisters[decoded.reg] = second == 0x6C
+                        ? X86_64SIMD128(low: destination.low, high: source.low) // PUNPCKLQDQ
+                        : X86_64SIMD128(low: destination.high, high: source.high) // PUNPCKHQDQ
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
                     (second == 0xDB || second == 0xDF || second == 0xEB) {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
