@@ -8,6 +8,59 @@ struct LinuxAlternateSignalStackSnapshot {
 }
 
 final class LinuxSyscallDispatcher {
+    private struct AlternateSignalStackState {
+        struct Snapshot {
+            let base: UInt64
+            let size: UInt64
+            let flags: UInt32
+        }
+
+        var base: UInt64 = 0
+        var size: UInt64 = 0
+        var flags: UInt32 = 2 // SS_DISABLE
+        var activeDepth = 0
+        var autodisarmedPrevious: Snapshot?
+
+        static let disabled = AlternateSignalStackState()
+
+        var reported: (base: UInt64, size: UInt64, flags: UInt32) {
+            if flags & 2 != 0 {
+                return (0, 0, 2)
+            }
+            if activeDepth > 0 && autodisarmedPrevious == nil {
+                return (base, size, 1) // SS_ONSTACK
+            }
+            return (base, size, flags)
+        }
+
+        mutating func beginDelivery() {
+            if activeDepth == 0 && flags & 2 == 0 && flags & 0x8000_0000 != 0 {
+                autodisarmedPrevious = Snapshot(base: base, size: size, flags: flags)
+                base = 0
+                size = 0
+                flags = 2
+            }
+            activeDepth += 1
+        }
+
+        mutating func endDelivery() {
+            guard activeDepth > 0 else { return }
+            activeDepth -= 1
+            if activeDepth == 0, let previous = autodisarmedPrevious {
+                base = previous.base
+                size = previous.size
+                flags = previous.flags
+                autodisarmedPrevious = nil
+            }
+        }
+
+        mutating func replace(base: UInt64, size: UInt64, flags: UInt32) {
+            self.base = base
+            self.size = size
+            self.flags = flags
+        }
+    }
+
     enum Outcome {
         case returned(UInt64)
         case exited(Int32)
