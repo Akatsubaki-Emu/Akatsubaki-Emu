@@ -129,8 +129,19 @@ def perform_handshake(connection: socket.socket) -> tuple[int, int]:
     return width, height
 
 
-def receive_visible_frame(connection: socket.socket, width: int, height: int) -> tuple[bytes, int, int]:
-    framebuffer = bytearray(width * height * 4)
+def receive_visible_frame(
+    connection: socket.socket,
+    width: int,
+    height: int,
+    initial_framebuffer: bytes | bytearray | None = None,
+) -> tuple[bytes, int, int]:
+    expected_size = width * height * 4
+    if initial_framebuffer is None:
+        framebuffer = bytearray(expected_size)
+    else:
+        if len(initial_framebuffer) != expected_size:
+            raise ValueError("Initial framebuffer size does not match the negotiated dimensions")
+        framebuffer = bytearray(initial_framebuffer)
     deadline = time.monotonic() + 25
     send_update_request(connection, width, height)
 
@@ -274,20 +285,34 @@ def main() -> int:
         output_ppm.write_bytes(framebuffer_to_ppm(framebuffer, width, height))
         print(f"VNC framebuffer verified: {width}x{height}, screenshot={output_ppm}")
 
-        connection.sendall(text_key_events("sudo tee /dev/ttyS0\n"))
-        time.sleep(1)
+        connection.sendall(text_key_events("sudo -n tee /dev/ttyS0\n"))
+        time.sleep(2)
         connection.sendall(text_key_events(f"{KEY_MARKER.lower()}\n"))
-        time.sleep(0.25)
+        if not wait_for_serial_marker(serial_log, KEY_MARKER.lower(), timeout=20):
+            diagnostic_path = output_ppm.with_name(output_ppm.stem + "-keyboard-failure.ppm")
+            try:
+                diagnostic_frame, diagnostic_width, diagnostic_height = receive_visible_frame(
+                    connection, width, height, initial_framebuffer=framebuffer
+                )
+                diagnostic_path.write_bytes(
+                    framebuffer_to_ppm(diagnostic_frame, diagnostic_width, diagnostic_height)
+                )
+            except Exception:
+                diagnostic_path = None
+            tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
+            raise RuntimeError(
+                "VNC keyboard marker did not reach serial output; "
+                f"diagnostic screenshot={diagnostic_path!s}.\n{tail}"
+            )
         connection.sendall(control_d_events())
         time.sleep(0.5)
-        after_frame, after_width, after_height = receive_visible_frame(connection, width, height)
+        after_frame, after_width, after_height = receive_visible_frame(
+            connection, width, height, initial_framebuffer=framebuffer
+        )
         after_path = output_ppm.with_name(output_ppm.stem + "-after-input.ppm")
         after_path.write_bytes(framebuffer_to_ppm(after_frame, after_width, after_height))
         changed = changed_pixel_count(framebuffer, after_frame)
         print(f"VNC keyboard screen delta: {changed} changed pixels, screenshot={after_path}")
-        if not wait_for_serial_marker(serial_log, KEY_MARKER.lower()):
-            tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
-            raise RuntimeError(f"VNC keyboard marker did not reach serial output; framebuffer changed pixels={changed}.\n{tail}")
         print("VNC keyboard round-trip verified through sudo tee /dev/ttyS0.")
     return 0
 
