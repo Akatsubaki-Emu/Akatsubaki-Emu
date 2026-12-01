@@ -66,6 +66,37 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn("includeTextRelocations: true", import_fixture)
 
 
+    def test_interpreter_division_covers_all_widths_and_divide_error(self):
+        root = Path(__file__).resolve().parents[2]
+        interpreter = (root / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
+        machine = (root / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
+        fixture = (root / "scripts" / "tests" / "test_x86_64_interpreter.swift").read_text(encoding="utf-8")
+        for token in (
+            "executeOneOperandDivision",
+            "case 6, 7:",
+            "dividingFullWidth",
+            "return .divideError(address: instructionAddress)",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, interpreter)
+        self.assertIn("case divideError(address: UInt64)", machine)
+        self.assertIn("case .unsupportedInstruction, .memoryFault, .divideError, .backendUnavailable:", machine)
+        for token in (
+            "let (div8, div8Exit)",
+            "let (idiv8, idiv8Exit)",
+            "let (div16, div16Exit)",
+            "let (idiv16, idiv16Exit)",
+            "let (div32, div32Exit)",
+            "let (idiv32, idiv32Exit)",
+            "let (div64, div64Exit)",
+            "let (idiv64, idiv64Exit)",
+            ".divideError(address: 6)",
+            ".divideError(address: 30)",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, fixture)
+
+
     def test_gitlab_validation_pipeline_builds_both_static_elf_guests(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".gitlab-ci.yml").read_text(encoding="utf-8")
