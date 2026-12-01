@@ -61,6 +61,7 @@ final class GuestMachine {
     private var initialStackPointer: UInt64?
     private var initialProgramBreak: UInt64?
     private var initialStackBase: UInt64?
+    private var initialFSBase: UInt64?
     private let executionLock = NSLock()
     private let activeCPULock = NSLock()
     private var activeCPU: GuestCPUBackend?
@@ -216,6 +217,12 @@ final class GuestMachine {
                 if let initialProgramBreak, let initialStackBase {
                     try backend.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)
                 }
+                if let initialFSBase {
+                    guard let interpreter = backend as? X86_64Interpreter else {
+                        throw GuestEngineError.invalidState("The selected CPU backend cannot initialize static ELF TLS.")
+                    }
+                    try interpreter.setInitialFSBase(initialFSBase)
+                }
             }
             cpu?.requestStop()
             backend.resume()
@@ -247,6 +254,7 @@ final class GuestMachine {
                 initialStackPointer = nil
                 initialProgramBreak = nil
                 initialStackBase = nil
+                initialFSBase = nil
                 guard configuration.architecture == .x86_64 else {
                     throw GuestEngineError.backendNotInstalled(configuration.architecture)
                 }
@@ -267,6 +275,12 @@ final class GuestMachine {
                 )
                 try cpu.reset(entryPoint: image.entryPoint)
                 try cpu.setInitialStackPointer(stack.stackPointer)
+                if let fsBase = image.initialFSBase {
+                    guard let interpreter = cpu as? X86_64Interpreter else {
+                        throw GuestEngineError.invalidState("The selected CPU backend cannot initialize static ELF TLS.")
+                    }
+                    try interpreter.setInitialFSBase(fsBase)
+                }
                 let programBreak = try Self.alignGuestAddress(image.maximumGuestAddress)
                 try cpu.configureLinuxProcess(programBreak: programBreak, stackBase: stack.stackBase)
                 if let interpreter = cpu as? X86_64Interpreter {
@@ -279,6 +293,7 @@ final class GuestMachine {
                 initialStackPointer = stack.stackPointer
                 initialProgramBreak = programBreak
                 initialStackBase = stack.stackBase
+                initialFSBase = image.initialFSBase
                 loadedEntryPoint = image.entryPoint
                 hasLoadedImage = true
                 lastExit = nil
@@ -286,6 +301,7 @@ final class GuestMachine {
                 return image
             } catch {
                 memory.clear()
+                initialFSBase = nil
                 _ = try? cpu.reset(entryPoint: 0)
                 state = .failed(error.localizedDescription)
                 throw error
@@ -308,6 +324,12 @@ final class GuestMachine {
             do {
                 try cpu.reset(entryPoint: entryPoint)
                 if let initialStackPointer { try cpu.setInitialStackPointer(initialStackPointer) }
+                if let initialFSBase {
+                    guard let interpreter = cpu as? X86_64Interpreter else {
+                        throw GuestEngineError.invalidState("The selected CPU backend cannot restore static ELF TLS.")
+                    }
+                    try interpreter.setInitialFSBase(initialFSBase)
+                }
                 if let initialProgramBreak, let initialStackBase {
                     try cpu.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)
                 }
@@ -388,6 +410,7 @@ final class GuestMachine {
             initialStackPointer = nil
             initialProgramBreak = nil
             initialStackBase = nil
+            initialFSBase = nil
             state = .stopped
             lastExit = nil
             clearPendingExecutionRequests()
