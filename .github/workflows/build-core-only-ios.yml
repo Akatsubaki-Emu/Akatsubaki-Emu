@@ -25,6 +25,7 @@ on:
       - 'scripts/tests/test_ios_jit_memory_contract.py'
       - 'scripts/tests/test_core_only_workflow.py'
       - 'scripts/tests/test_build_freshness.py'
+      - 'scripts/tests/test_source_validator.py'
       - 'scripts/tests/test_hybrid_xchg_smoke_elf.py'
       - 'scripts/tests/test_hybrid_runtime_smoke_elf.py'
       - 'scripts/tests/test_hybrid_stdin_smoke_elf.py'
