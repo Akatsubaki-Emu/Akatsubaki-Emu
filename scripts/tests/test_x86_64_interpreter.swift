@@ -1979,7 +1979,12 @@ struct InterpreterTests {
             0x66, 0xD2, 0x20,
             0x0F, 0x0B
         ]
-        precondition(zeroCountReadOnlyMemory.map(offset: 0, length: 0x8000, permissions: 0x07))
+        precondition(zeroCountReadOnlyMemory.mapTransaction(
+            offset: 0,
+            length: 0x8000,
+            permissions: 0x07,
+            replaceExisting: false
+        ) == .success)
         precondition(zeroCountReadOnlyMemory.write(Data(zeroCountReadOnlyProgram), offset: 0))
         precondition(zeroCountReadOnlyMemory.writeByte(0x81, offset: 0x4000))
         precondition(zeroCountReadOnlyMemory.protect(offset: 0x4000, length: 0x1000, permissions: 0x01))
