@@ -1381,6 +1381,84 @@ struct LinuxSyscallDispatcherTests {
         guard case .returned(let closeDirectoryValue) = closeDirectoryFD else { preconditionFailure() }
         precondition(closeDirectoryValue == 0)
 
-        print("Linux x86-64 brk/mmap/munmap/mprotect/writev/time/random/uname/identity, fstat/newfstatat, symlink confinement and reset tests passed")
+
+        // Signal metadata is sufficient for single-thread libc startup; delivery is not implemented.
+        func signalResult(_ number: UInt64, _ arguments: [UInt64]) -> UInt64 {
+            guard case .returned(let value) = dispatcher.dispatch(number: number, arguments: arguments)! else {
+                preconditionFailure("signal metadata syscall unexpectedly changed guest process state")
+            }
+            return value
+        }
+
+        let actionAddress: UInt64 = 0x1400
+        let oldActionAddress: UInt64 = 0x1440
+        let queriedActionAddress: UInt64 = 0x1480
+        let requestedActionMask = (UInt64(1) << 1) | (UInt64(1) << 8) | (UInt64(1) << 18)
+        precondition(memory.writeUInt64(0x1234_5678, offset: actionAddress))
+        precondition(memory.writeUInt64(0x0400_0000, offset: actionAddress + 8))
+        precondition(memory.writeUInt64(0x8765_4321, offset: actionAddress + 16))
+        precondition(memory.writeUInt64(requestedActionMask, offset: actionAddress + 24))
+        precondition(signalResult(13, [2, actionAddress, oldActionAddress, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: oldActionAddress) == 0)
+        precondition(memory.readUInt64(offset: oldActionAddress + 8) == 0)
+        precondition(memory.readUInt64(offset: oldActionAddress + 16) == 0)
+        precondition(memory.readUInt64(offset: oldActionAddress + 24) == 0)
+        precondition(signalResult(13, [2, 0, queriedActionAddress, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: queriedActionAddress) == 0x1234_5678)
+        precondition(memory.readUInt64(offset: queriedActionAddress + 8) == 0x0400_0000)
+        precondition(memory.readUInt64(offset: queriedActionAddress + 16) == 0x8765_4321)
+        precondition(memory.readUInt64(offset: queriedActionAddress + 24) == (UInt64(1) << 1))
+        precondition(signalResult(13, [0, 0, 0, 8, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        precondition(signalResult(13, [9, 0, 0, 8, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        precondition(signalResult(13, [19, 0, 0, 8, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        precondition(signalResult(13, [65, 0, 0, 8, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        precondition(signalResult(13, [2, 0, 0, 16, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        precondition(signalResult(13, [3, memory.size - 16, 0, 8, 0, 0]) == UInt64(bitPattern: Int64(-14)))
+        precondition(signalResult(13, [3, actionAddress, memory.size - 16, 8, 0, 0]) == UInt64(bitPattern: Int64(-14)))
+        precondition(signalResult(13, [3, 0, queriedActionAddress, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: queriedActionAddress) == 0)
+
+        let requestedSignalMask = (UInt64(1) << 1) | (UInt64(1) << 4)
+            | (UInt64(1) << 8) | (UInt64(1) << 18)
+        precondition(memory.writeUInt64(requestedSignalMask, offset: 0x1500))
+        precondition(signalResult(14, [0, 0x1500, 0x1508, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1508) == 0)
+        let filteredSignalMask = (UInt64(1) << 1) | (UInt64(1) << 4)
+        precondition(signalResult(14, [99, 0, 0x1510, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1510) == filteredSignalMask)
+        precondition(signalResult(127, [0x1520, 8, 0, 0, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1520) == 0)
+
+        precondition(memory.writeUInt64(UInt64(1) << 1, offset: 0x1500))
+        precondition(signalResult(14, [1, 0x1500, 0x1528, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1528) == filteredSignalMask)
+        precondition(signalResult(14, [99, 0, 0x1530, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1530) == (UInt64(1) << 4))
+
+        precondition(memory.writeUInt64(requestedSignalMask, offset: 0x1500))
+        precondition(signalResult(14, [2, 0x1500, 0x1538, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1538) == (UInt64(1) << 4))
+        precondition(signalResult(14, [99, 0, 0x1540, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1540) == filteredSignalMask)
+        precondition(signalResult(14, [3, 0x1500, 0x1548, 8, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        precondition(signalResult(14, [2, 0x1500, 0x1548, 16, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        precondition(signalResult(14, [2, memory.size - 4, 0, 8, 0, 0]) == UInt64(bitPattern: Int64(-14)))
+        precondition(signalResult(14, [2, 0x1500, memory.size - 4, 8, 0, 0]) == UInt64(bitPattern: Int64(-14)))
+        precondition(signalResult(14, [99, 0, 0x1550, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1550) == filteredSignalMask)
+        precondition(signalResult(127, [memory.size - 4, 8, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-14)))
+        precondition(signalResult(127, [0x1520, 16, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        print("Linux rt_sigaction registration, query and unmaskable-signal normalization tests passed")
+        print("Linux rt_sigprocmask block/unblock/setmask, rt_sigpending and error-path tests passed")
+
+        dispatcher.reset()
+        precondition(signalResult(13, [2, 0, 0x1560, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1560) == 0)
+        precondition(signalResult(14, [99, 0, 0x1568, 8, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1568) == 0)
+        precondition(signalResult(127, [0x1570, 8, 0, 0, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x1570) == 0)
+
+        print("Linux x86-64 brk/mmap/munmap/mprotect/writev/time/random/uname/identity, fstat/newfstatat, symlink confinement, signal metadata and reset tests passed")
     }
 }

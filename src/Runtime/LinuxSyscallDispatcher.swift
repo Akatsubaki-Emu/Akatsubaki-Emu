@@ -24,7 +24,12 @@ final class LinuxSyscallDispatcher {
     private var standardInputClosed = false
     private var standardInputInterrupted = false
     private var standardInputPauseRequested = false
+    private var signalActions: [UInt64: Data] = [:]
+    private var blockedSignalMask: UInt64 = 0
     private static let maximumStandardInputBytes = 65_536
+    private static let kernelSignalActionSize = 32
+    private static let kernelSignalSetSize: UInt64 = 8
+    private static let unmaskableSignalMask: UInt64 = (UInt64(1) << 8) | (UInt64(1) << 18)
     private static let defaultLinuxTermios: Data = {
         var data = Data()
         for value: UInt32 in [0x500, 0x5, 0xBF, 0x8A3B] {
@@ -63,6 +68,8 @@ final class LinuxSyscallDispatcher {
         closedStandardDescriptorMask = 0
         standardDescriptorCloseOnExecMask = 0
         standardDescriptorNonBlockingMask = 0
+        signalActions.removeAll(keepingCapacity: true)
+        blockedSignalMask = 0
         fileSystem.reset()
         resetStandardInputState()
     }
@@ -81,6 +88,8 @@ final class LinuxSyscallDispatcher {
         closedStandardDescriptorMask = 0
         standardDescriptorCloseOnExecMask = 0
         standardDescriptorNonBlockingMask = 0
+        signalActions.removeAll(keepingCapacity: true)
+        blockedSignalMask = 0
         fileSystem.reset()
         resetStandardInputState()
         let (rawCursor, overflow) = initialProgramBreak.addingReportingOverflow(0x10000)
@@ -431,6 +440,12 @@ final class LinuxSyscallDispatcher {
             return .returned(unmap(address: arg0, length: arg1))
         case 12:
             return .returned(setBreak(arg0))
+        case 13:
+            return .returned(dispatchRTSigaction(signal: arg0, actionAddress: arg1, oldActionAddress: arg2, signalSetSize: arg3))
+        case 14:
+            return .returned(dispatchRTSigprocmask(how: arg0, setAddress: arg1, oldSetAddress: arg2, signalSetSize: arg3))
+        case 127:
+            return .returned(dispatchRTSigpending(setAddress: arg0, signalSetSize: arg1))
         case 28:
             return .returned(validateRange(address: arg0, length: arg1))
         case 39, 186:
@@ -1213,6 +1228,87 @@ final class LinuxSyscallDispatcher {
         guard memory.writeUInt64Pair(seconds, microseconds, offset: address) else { return errno(14) }
         if timezone != 0 && !memory.zero(offset: timezone, length: 8) { return errno(14) }
         return 0
+    }
+
+
+    // Single-thread signal metadata for libc startup. Delivery and rt_sigreturn are separate work.
+    private func dispatchRTSigaction(
+        signal: UInt64, actionAddress: UInt64, oldActionAddress: UInt64, signalSetSize: UInt64
+    ) -> UInt64 {
+        guard signal > 0, signal <= 64, signal != 9, signal != 19,
+              signalSetSize == Self.kernelSignalSetSize else { return errno(22) }
+
+        var newAction: Data?
+        if actionAddress != 0 {
+            guard var action = memory.read(offset: actionAddress, length: Self.kernelSignalActionSize) else {
+                return errno(14)
+            }
+            let mask = readLittleEndianUInt64(action, at: 24) & ~Self.unmaskableSignalMask
+            writeLittleEndianUInt64(mask, into: &action, at: 24)
+            newAction = action
+        }
+
+        let previousAction = signalActions[signal]
+            ?? Data(repeating: 0, count: Self.kernelSignalActionSize)
+        if oldActionAddress != 0 {
+            guard memory.canWrite(offset: oldActionAddress, length: Self.kernelSignalActionSize),
+                  memory.write(previousAction, offset: oldActionAddress) else { return errno(14) }
+        }
+        if let newAction {
+            signalActions[signal] = newAction
+        }
+        return 0
+    }
+
+    private func dispatchRTSigprocmask(
+        how: UInt64, setAddress: UInt64, oldSetAddress: UInt64, signalSetSize: UInt64
+    ) -> UInt64 {
+        guard signalSetSize == Self.kernelSignalSetSize else { return errno(22) }
+
+        let requestedMask: UInt64?
+        if setAddress == 0 {
+            requestedMask = nil
+        } else {
+            guard how <= 2 else { return errno(22) }
+            guard let mask = memory.readUInt64(offset: setAddress) else { return errno(14) }
+            requestedMask = mask & ~Self.unmaskableSignalMask
+        }
+
+        let previousMask = blockedSignalMask
+        if oldSetAddress != 0, !memory.writeUInt64(previousMask, offset: oldSetAddress) {
+            return errno(14)
+        }
+
+        if let requestedMask {
+            switch how {
+            case 0: blockedSignalMask |= requestedMask
+            case 1: blockedSignalMask &= ~requestedMask
+            case 2: blockedSignalMask = requestedMask
+            default: return errno(22)
+            }
+            blockedSignalMask &= ~Self.unmaskableSignalMask
+        }
+        return 0
+    }
+
+    private func dispatchRTSigpending(setAddress: UInt64, signalSetSize: UInt64) -> UInt64 {
+        guard signalSetSize == Self.kernelSignalSetSize else { return errno(22) }
+        guard setAddress != 0, memory.writeUInt64(0, offset: setAddress) else { return errno(14) }
+        return 0
+    }
+
+    private func readLittleEndianUInt64(_ data: Data, at offset: Int) -> UInt64 {
+        var value: UInt64 = 0
+        for index in 0..<8 {
+            value |= UInt64(data[offset + index]) << (index * 8)
+        }
+        return value
+    }
+
+    private func writeLittleEndianUInt64(_ value: UInt64, into data: inout Data, at offset: Int) {
+        for index in 0..<8 {
+            data[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8))
+        }
     }
 
     private func errno(_ value: Int64) -> UInt64 {
