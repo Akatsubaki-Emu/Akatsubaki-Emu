@@ -236,18 +236,23 @@ struct ELFProgramHeaderTests {
             _ = try load(makeELF(phdrMemorySize: 56))
             preconditionFailure("Truncated PT_PHDR memory size was accepted")
         } catch ELF64Loader.LoadError.invalidProgramHeaderTable {}
-        // PT_GNU_RELRO is applied only after all image relocations and TLS setup.
-        // Its unaligned range protects complete pages only, as the ELF loader does.
+        // PT_GNU_RELRO is applied only after relocations and TLS setup. A writable
+        // PT_LOAD prefix before the declared start remains writable when the
+        // RELRO interval begins in the middle of a guest page.
         let (_, relroMemory) = try load(makeELFWithExtraProgramHeader(
             type: 0x6474E552, offset: 0x800, address: 0x400800,
             fileSize: 0x800, memorySize: 0x1800, alignment: 1,
             loadFlags: 7, loadMemorySize: 0x3000
         ))
         precondition(relroMemory.hasPermission(offset: 0x400200, length: 1, required: 0x5))
-        precondition(!relroMemory.hasPermission(offset: 0x400200, length: 1, required: 0x2),
-                     "PT_GNU_RELRO did not remove write permission from the first covered page")
+        precondition(relroMemory.hasPermission(offset: 0x400200, length: 1, required: 0x2),
+                     "PT_GNU_RELRO removed write permission from live data before its declared start")
+        precondition(relroMemory.hasPermission(offset: 0x401000, length: 1, required: 0x1),
+                     "PT_GNU_RELRO removed read permission from the complete interior page")
         precondition(!relroMemory.hasPermission(offset: 0x401000, length: 1, required: 0x2),
-                     "PT_GNU_RELRO did not protect the complete interior page")
+                     "PT_GNU_RELRO did not remove write permission from the complete interior page")
+        precondition(!relroMemory.hasPermission(offset: 0x401000, length: 1, required: 0x4),
+                     "PT_GNU_RELRO did not remove execute permission from its read-only page")
         precondition(relroMemory.hasPermission(offset: 0x402000, length: 1, required: 0x2),
                      "PT_GNU_RELRO protected the partial trailing page")
 
