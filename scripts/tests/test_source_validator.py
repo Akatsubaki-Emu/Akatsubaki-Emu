@@ -929,10 +929,10 @@ class SourceValidatorTests(unittest.TestCase):
     def test_repository_validation_fails_when_any_required_job_is_skipped(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "validate-repository.yml").read_text(encoding="utf-8")
-        self.assertIn("\\n  enforce-no-skipped-jobs:\\n", workflow)
-        guard = workflow.split("\\n  enforce-no-skipped-jobs:\\n", 1)[1]
-        self.assertIn("    if: always()\\n", guard)
-        needs = guard.split("    needs:\\n", 1)[1].split("    runs-on:", 1)[0]
+        self.assertIn("  enforce-no-skipped-jobs:", workflow)
+        guard = workflow.split("  enforce-no-skipped-jobs:", 1)[1]
+        self.assertIn("    if: always()", guard)
+        needs = guard.split("    needs:", 1)[1].split("    runs-on:", 1)[0]
         guarded_jobs = {
             line.strip()[2:]
             for line in needs.splitlines()
