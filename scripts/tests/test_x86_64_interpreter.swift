@@ -4206,6 +4206,47 @@ struct InterpreterTests {
         precondition(sse2BitwiseInterpreter.xmmRegisterValue(0) ==
             X86_64SIMD128(low: 0xCCCCCCCCCCCCCCCC, high: 0xCCCCCCCCCCCCCCCC))
 
+        // SSE2 packed logical operations support both register and memory sources.
+        let sse2LogicLeft = Data((0..<16).map { UInt8(0xF0 | ($0 & 0x0F)) })
+        let sse2LogicRight = Data((0..<16).map { UInt8(0x0F | (($0 & 0x0F) << 4)) })
+
+        func runSSE2PackedLogic(_ opcode: UInt8, memorySource: Bool) throws -> X86_64Interpreter {
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(sse2LogicLeft, offset: 0x2000))
+            precondition(memory.write(sse2LogicRight, offset: 0x2010))
+            var program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x06
+            ]
+            if !memorySource {
+                program.append(contentsOf: [0xF3, 0x0F, 0x6F, 0x0F]) // MOVDQU XMM1, [RDI]
+            }
+            program.append(contentsOf: [0x66, 0x0F, opcode, memorySource ? 0x07 : 0xC1])
+            program.append(contentsOf: [0x0F, 0x0B]) // UD2 sentinel
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+            let expected = Data(zip(sse2LogicLeft, sse2LogicRight).map { pair in
+                let (lhs, rhs) = pair
+                switch opcode {
+                case 0xDB: return lhs & rhs       // PAND
+                case 0xDF: return ~lhs & rhs      // PANDN: (~DEST) & SRC
+                default: return lhs | rhs        // POR
+                }
+            })
+            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: expected))
+            return interpreter
+        }
+
+        for opcode: UInt8 in [0xDB, 0xDF, 0xEB] {
+            _ = try runSSE2PackedLogic(opcode, memorySource: false)
+            _ = try runSSE2PackedLogic(opcode, memorySource: true)
+        }
+
         let movsdRegisterMemory = GuestMemory(size: 0x8000)
         let movsdRegisterSource = Data((0..<16).map { UInt8($0 + 1) })
         let movsdRegisterOther = Data((0..<16).map { UInt8($0 + 0x21) })
