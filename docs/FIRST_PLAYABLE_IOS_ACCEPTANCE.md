@@ -1,17 +1,17 @@
-# Current snapshot — 2026-12-01 12:05 UTC
+# Current snapshot — 2026-12-01 12:15 UTC
 
 **Status: PARTIALLY VERIFIED — the static-ELF no-JIT bring-up path is implemented and expanded; no physical-iPad guest execution or current-main IPA is verified.**
 
 ## Canonical repository and CI state
 
 - Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu)
-- GitHub `main`: `aee49efdea7b52d2f63655368276feb374e5b9e2`.
-- GitHub-to-GitLab sync for this exact commit: run [46637257954](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257954), completed successfully.
+- GitHub `main`: `4c06184d7eedff5a4b219f884020afa45f1c22d9` (documentation-only commits after application-source parent `aee49efdea7b52d2f63655368276feb374e5b9e2`).
+- GitHub-to-GitLab sync for current main: run [46638156686](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46638156686), completed successfully. The application-source parent sync [46637257954](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257954) also succeeded.
 - Current Core-only iOS IPA: run [46637257894](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257894), QUEUED on current main. No current-main IPA artifact exists yet.
-- Current Kenran Butō AOT validation: run [46637257979](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257979), QUEUED.
-- Current repository validation: run [46637257999](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257999), QUEUED.
-- Current platform compile validation: run [46637257871](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257871), QUEUED.
-- Current Build & Release: run [46637258037](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637258037), QUEUED.
+- Current Kenran Butō AOT validation: run [46638156644](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46638156644), QUEUED on current documentation-only main.
+- Current repository validation: run [46637257999](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257999), QUEUED on the unchanged application-source parent.
+- Current platform compile validation: run [46637257871](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637257871), QUEUED on the unchanged application-source parent.
+- Current Build & Release/QEMU JIT+TCI audit: run [46637258037](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46637258037), QUEUED on the unchanged application-source parent. QEMU runtime publication remains blocked by the separate GPL-2.0-only/link-closure gate.
 - Ubuntu repeat-boot verification run [46636889150](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46636889150) is still checking repeated boots and persistent guest state; its base guest image build passed. A previous host-only run [46632238536](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46632238536) passed three boots, persistent boot counter 1→2→3 and VNC keyboard round-trips. Its artifact `15480756596` (1.96 GB, SHA-256 `7523c1f0…be89513`) is recorded as available until 2026-12-15; this is a host QEMU guest image, not an iOS app or device test.
 
 ## Kenran Butō implementation added since the 10:58 snapshot
@@ -41,7 +41,7 @@
 5. Launch the same Library entry again and verify the persistent guest-file marker without re-importing it.
 6. Record device model, OS, IPA hash, guest hash, logs and repeat-launch evidence. Only then claim physical-device execution and begin device-side performance measurements.
 
-**Current status remains PARTIALLY VERIFIED.** Host tests, static ELF construction and queued iOS packaging do not establish that a guest has run on a physical iPad.
+**Current status remains PARTIALLY VERIFIED.** Host tests, static ELF construction and queued iOS packaging do not establish that a guest has run on a physical iPad. No credible completion date or iPad performance estimate is available until the current IPA is built, installed and measured on the physical device.
 
 ---
 
