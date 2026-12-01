@@ -2813,6 +2813,224 @@ struct InterpreterTests {
         }
 #endif
 
-        print("x86-64 interpreter register, memory addressing, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        // Full REP/REPE/REPNE string family coverage: MOVS, CMPS, STOS, LODS and SCAS.
+        func appendStringFamilyRegressionMOV64(_ opcode: UInt8, _ value: UInt64, to bytes: inout [UInt8]) {
+            bytes.append(contentsOf: [0x48, opcode])
+            for shift in stride(from: 0, to: 64, by: 8) {
+                bytes.append(UInt8(truncatingIfNeeded: value >> shift))
+            }
+        }
+
+        let repMoveMemory = GuestMemory(size: 0x8000)
+        var repMoveProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xBE, 0x2000, to: &repMoveProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0x3000, to: &repMoveProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 4, to: &repMoveProgram)
+        repMoveProgram += [0xF3, 0xA4, 0xF4] // REP MOVSB; HLT
+        precondition(repMoveMemory.write(Data(repMoveProgram), offset: 0x1000))
+        precondition(repMoveMemory.write(Data([0x11, 0x22, 0x33, 0x44]), offset: 0x2000))
+        let repMoveInterpreter = X86_64Interpreter(memory: repMoveMemory)
+        try repMoveInterpreter.reset(entryPoint: 0x1000)
+        let repMoveExit = try repMoveInterpreter.run(maxInstructions: 64)
+        precondition(repMoveExit == .halted)
+        precondition(repMoveMemory.read(offset: 0x3000, length: 4) == Data([0x11, 0x22, 0x33, 0x44]))
+        precondition(repMoveInterpreter.registerValue(6) == 0x2004)
+        precondition(repMoveInterpreter.registerValue(7) == 0x3004)
+        precondition(repMoveInterpreter.registerValue(1) == 0)
+
+        let reverseMoveMemory = GuestMemory(size: 0x8000)
+        var reverseMoveProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xBE, 0x2008, to: &reverseMoveProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0x3008, to: &reverseMoveProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 2, to: &reverseMoveProgram)
+        reverseMoveProgram += [0xFD, 0xF3, 0x48, 0xA5, 0xF4] // STD; REP MOVSQ; HLT
+        precondition(reverseMoveMemory.write(Data(reverseMoveProgram), offset: 0x1000))
+        let reverseSource = Data((0x10...0x1F).map { UInt8($0) })
+        precondition(reverseMoveMemory.write(reverseSource, offset: 0x2000))
+        let reverseMoveInterpreter = X86_64Interpreter(memory: reverseMoveMemory)
+        try reverseMoveInterpreter.reset(entryPoint: 0x1000)
+        let reverseMoveExit = try reverseMoveInterpreter.run(maxInstructions: 64)
+        precondition(reverseMoveExit == .halted)
+        precondition(reverseMoveMemory.read(offset: 0x3000, length: 16) == reverseSource)
+        precondition(reverseMoveInterpreter.registerValue(6) == 0x1FF8)
+        precondition(reverseMoveInterpreter.registerValue(7) == 0x2FF8)
+        precondition(reverseMoveInterpreter.registerValue(1) == 0)
+
+        let repStoreMemory = GuestMemory(size: 0x8000)
+        var repStoreProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xB8, 0x1122334455667788, to: &repStoreProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0x3000, to: &repStoreProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 3, to: &repStoreProgram)
+        repStoreProgram += [0xF3, 0x48, 0xAB, 0xF4] // REP STOSQ; HLT
+        precondition(repStoreMemory.write(Data(repStoreProgram), offset: 0x1000))
+        let repStoreInterpreter = X86_64Interpreter(memory: repStoreMemory)
+        try repStoreInterpreter.reset(entryPoint: 0x1000)
+        let repStoreExit = try repStoreInterpreter.run(maxInstructions: 64)
+        precondition(repStoreExit == .halted)
+        let storedQword = Data([0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11])
+        precondition(repStoreMemory.read(offset: 0x3000, length: 24) == Data([storedQword, storedQword, storedQword].flatMap { Array($0) }))
+        precondition(repStoreInterpreter.registerValue(7) == 0x3018)
+        precondition(repStoreInterpreter.registerValue(1) == 0)
+
+        let wordStoreMemory = GuestMemory(size: 0x8000)
+        var wordStoreProgram: [UInt8] = [0x66, 0xB8, 0xEF, 0xBE]
+        appendStringFamilyRegressionMOV64(0xBF, 0x3000, to: &wordStoreProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 2, to: &wordStoreProgram)
+        wordStoreProgram += [0x66, 0xF3, 0xAB, 0xF4] // REP STOSW; HLT
+        precondition(wordStoreMemory.write(Data(wordStoreProgram), offset: 0x1000))
+        let wordStoreInterpreter = X86_64Interpreter(memory: wordStoreMemory)
+        try wordStoreInterpreter.reset(entryPoint: 0x1000)
+        let wordStoreExit = try wordStoreInterpreter.run(maxInstructions: 64)
+        precondition(wordStoreExit == .halted)
+        precondition(wordStoreMemory.read(offset: 0x3000, length: 4) == Data([0xEF, 0xBE, 0xEF, 0xBE]))
+
+        let dwordStoreMemory = GuestMemory(size: 0x8000)
+        var dwordStoreProgram: [UInt8] = [0xB8, 0xDD, 0xCC, 0xBB, 0xAA]
+        appendStringFamilyRegressionMOV64(0xBF, 0x3000, to: &dwordStoreProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 2, to: &dwordStoreProgram)
+        dwordStoreProgram += [0xF3, 0xAB, 0xF4] // REP STOSD; HLT
+        precondition(dwordStoreMemory.write(Data(dwordStoreProgram), offset: 0x1000))
+        let dwordStoreInterpreter = X86_64Interpreter(memory: dwordStoreMemory)
+        try dwordStoreInterpreter.reset(entryPoint: 0x1000)
+        let dwordStoreExit = try dwordStoreInterpreter.run(maxInstructions: 64)
+        precondition(dwordStoreExit == .halted)
+        precondition(dwordStoreMemory.read(offset: 0x3000, length: 8) == Data([0xDD, 0xCC, 0xBB, 0xAA, 0xDD, 0xCC, 0xBB, 0xAA]))
+
+        let repLoadByteMemory = GuestMemory(size: 0x8000)
+        var repLoadByteProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xB8, 0x1122334455667700, to: &repLoadByteProgram)
+        appendStringFamilyRegressionMOV64(0xBE, 0x2000, to: &repLoadByteProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 4, to: &repLoadByteProgram)
+        repLoadByteProgram += [0xF3, 0xAC, 0xF4] // REP LODSB; HLT
+        precondition(repLoadByteMemory.write(Data(repLoadByteProgram), offset: 0x1000))
+        precondition(repLoadByteMemory.write(Data([0x11, 0x22, 0x33, 0x44]), offset: 0x2000))
+        let repLoadByteInterpreter = X86_64Interpreter(memory: repLoadByteMemory)
+        try repLoadByteInterpreter.reset(entryPoint: 0x1000)
+        let repLoadByteExit = try repLoadByteInterpreter.run(maxInstructions: 64)
+        precondition(repLoadByteExit == .halted)
+        precondition(repLoadByteInterpreter.registerValue(0) == 0x1122334455667744)
+        precondition(repLoadByteInterpreter.registerValue(6) == 0x2004)
+        precondition(repLoadByteInterpreter.registerValue(1) == 0)
+
+        let repLoadQwordMemory = GuestMemory(size: 0x8000)
+        var repLoadQwordProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xBE, 0x2000, to: &repLoadQwordProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 1, to: &repLoadQwordProgram)
+        repLoadQwordProgram += [0xF3, 0x48, 0xAD, 0xF4] // REP LODSQ; HLT
+        precondition(repLoadQwordMemory.write(Data(repLoadQwordProgram), offset: 0x1000))
+        precondition(repLoadQwordMemory.write(Data([0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]), offset: 0x2000))
+        let repLoadQwordInterpreter = X86_64Interpreter(memory: repLoadQwordMemory)
+        try repLoadQwordInterpreter.reset(entryPoint: 0x1000)
+        let repLoadQwordExit = try repLoadQwordInterpreter.run(maxInstructions: 64)
+        precondition(repLoadQwordExit == .halted)
+        precondition(repLoadQwordInterpreter.registerValue(0) == 0x8877665544332211)
+        precondition(repLoadQwordInterpreter.registerValue(6) == 0x2008)
+        precondition(repLoadQwordInterpreter.registerValue(1) == 0)
+
+        let repCompareMemory = GuestMemory(size: 0x8000)
+        var repCompareProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xBE, 0x2000, to: &repCompareProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0x3000, to: &repCompareProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 4, to: &repCompareProgram)
+        repCompareProgram += [0xF3, 0xA6, 0xF4] // REPE CMPSB; HLT
+        precondition(repCompareMemory.write(Data(repCompareProgram), offset: 0x1000))
+        precondition(repCompareMemory.write(Data([1, 2, 3, 4]), offset: 0x2000))
+        precondition(repCompareMemory.write(Data([1, 2, 9, 4]), offset: 0x3000))
+        let repCompareInterpreter = X86_64Interpreter(memory: repCompareMemory)
+        try repCompareInterpreter.reset(entryPoint: 0x1000)
+        let repCompareExit = try repCompareInterpreter.run(maxInstructions: 64)
+        precondition(repCompareExit == .halted)
+        precondition(repCompareInterpreter.registerValue(1) == 1)
+        precondition(repCompareInterpreter.registerValue(6) == 0x2003)
+        precondition(repCompareInterpreter.registerValue(7) == 0x3003)
+
+        let repneScanMemory = GuestMemory(size: 0x8000)
+        var repneScanProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xB8, 0, to: &repneScanProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0x3000, to: &repneScanProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 4, to: &repneScanProgram)
+        repneScanProgram += [0xF2, 0xAE, 0xF4] // REPNE SCASB; HLT
+        precondition(repneScanMemory.write(Data(repneScanProgram), offset: 0x1000))
+        precondition(repneScanMemory.write(Data([0x11, 0x22, 0x00, 0x33]), offset: 0x3000))
+        let repneScanInterpreter = X86_64Interpreter(memory: repneScanMemory)
+        try repneScanInterpreter.reset(entryPoint: 0x1000)
+        let repneScanExit = try repneScanInterpreter.run(maxInstructions: 64)
+        precondition(repneScanExit == .halted)
+        precondition(repneScanInterpreter.registerValue(1) == 1)
+        precondition(repneScanInterpreter.registerValue(7) == 0x3003)
+
+        let repeScanMemory = GuestMemory(size: 0x8000)
+        var repeScanProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xB8, 0x11, to: &repeScanProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0x3000, to: &repeScanProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 4, to: &repeScanProgram)
+        repeScanProgram += [0xF3, 0xAE, 0xF4] // REPE SCASB; HLT
+        precondition(repeScanMemory.write(Data(repeScanProgram), offset: 0x1000))
+        precondition(repeScanMemory.write(Data([0x11, 0x11, 0x22, 0x11]), offset: 0x3000))
+        let repeScanInterpreter = X86_64Interpreter(memory: repeScanMemory)
+        try repeScanInterpreter.reset(entryPoint: 0x1000)
+        let repeScanExit = try repeScanInterpreter.run(maxInstructions: 64)
+        precondition(repeScanExit == .halted)
+        precondition(repeScanInterpreter.registerValue(1) == 1)
+        precondition(repeScanInterpreter.registerValue(7) == 0x3003)
+
+        let zeroCountMemory = GuestMemory(size: 0x8000)
+        var zeroCountProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xBE, 0xFFFF, to: &zeroCountProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0xFFFF, to: &zeroCountProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 0, to: &zeroCountProgram)
+        zeroCountProgram += [0xF3, 0xA4, 0xF4]
+        precondition(zeroCountMemory.write(Data(zeroCountProgram), offset: 0x1000))
+        let zeroCountInterpreter = X86_64Interpreter(memory: zeroCountMemory)
+        try zeroCountInterpreter.reset(entryPoint: 0x1000)
+        let zeroCountExit = try zeroCountInterpreter.run(maxInstructions: 64)
+        precondition(zeroCountExit == .halted)
+        precondition(zeroCountInterpreter.registerValue(6) == 0xFFFF)
+        precondition(zeroCountInterpreter.registerValue(7) == 0xFFFF)
+        precondition(zeroCountInterpreter.registerValue(1) == 0)
+
+        let partialRepeatMemory = GuestMemory(size: 0x8000)
+        var partialRepeatProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xBE, 0x2000, to: &partialRepeatProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0x3000, to: &partialRepeatProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 4, to: &partialRepeatProgram)
+        let partialRepeatAddress = UInt64(0x1000 + partialRepeatProgram.count)
+        partialRepeatProgram += [0xF2, 0xA4, 0xF4] // REPNE MOVSB; HLT
+        precondition(partialRepeatMemory.write(Data(partialRepeatProgram), offset: 0x1000))
+        precondition(partialRepeatMemory.write(Data([1, 2, 3, 4]), offset: 0x2000))
+        let partialRepeatInterpreter = X86_64Interpreter(memory: partialRepeatMemory)
+        try partialRepeatInterpreter.reset(entryPoint: 0x1000)
+        let partialFirstExit = try partialRepeatInterpreter.run(maxInstructions: 4)
+        precondition(partialFirstExit == .instructionLimit)
+        precondition(partialRepeatInterpreter.instructionPointer == partialRepeatAddress)
+        precondition(partialRepeatInterpreter.registerValue(1) == 3)
+        precondition(partialRepeatInterpreter.registerValue(6) == 0x2001)
+        precondition(partialRepeatInterpreter.registerValue(7) == 0x3001)
+        precondition(partialRepeatInterpreter.instructionCount == 3)
+        let partialSecondExit = try partialRepeatInterpreter.run(maxInstructions: 8)
+        precondition(partialSecondExit == .halted)
+        precondition(partialRepeatMemory.read(offset: 0x3000, length: 4) == Data([1, 2, 3, 4]))
+        precondition(partialRepeatInterpreter.instructionCount == 5)
+
+        let repeatFaultMemory = GuestMemory(size: 0x4000)
+        var repeatFaultProgram: [UInt8] = []
+        appendStringFamilyRegressionMOV64(0xBE, 0x3FFF, to: &repeatFaultProgram)
+        appendStringFamilyRegressionMOV64(0xBF, 0x2000, to: &repeatFaultProgram)
+        appendStringFamilyRegressionMOV64(0xB9, 2, to: &repeatFaultProgram)
+        let repeatFaultAddress = UInt64(0x1000 + repeatFaultProgram.count)
+        repeatFaultProgram += [0xF3, 0xA4, 0xF4]
+        precondition(repeatFaultMemory.write(Data(repeatFaultProgram), offset: 0x1000))
+        precondition(repeatFaultMemory.writeByte(0x5A, offset: 0x3FFF))
+        let repeatFaultInterpreter = X86_64Interpreter(memory: repeatFaultMemory)
+        try repeatFaultInterpreter.reset(entryPoint: 0x1000)
+        let repeatFaultExit = try repeatFaultInterpreter.run(maxInstructions: 64)
+        precondition(repeatFaultExit == .memoryFault(address: 0x4000))
+        precondition(repeatFaultInterpreter.instructionPointer == repeatFaultAddress)
+        precondition(repeatFaultInterpreter.registerValue(1) == 1)
+        precondition(repeatFaultInterpreter.registerValue(6) == 0x4000)
+        precondition(repeatFaultInterpreter.registerValue(7) == 0x2001)
+        precondition(repeatFaultMemory.readByte(offset: 0x2000) == 0x5A)
+
+        print("x86-64 interpreter register, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
