@@ -38,7 +38,7 @@
 
 The project has a connected guest-execution path for a restricted subset of static x86-64 ELF programs. The interpreter, guest-memory layer, ELF loader, process setup, syscall handling and text console are being developed and tested together. A bounded AOT translator can generate native ARM64 code for eligible blocks; the interpreter remains the required fallback.
 
-The latest engineering work includes additional scalar and bit-manipulation instructions, a limited SSE2 interpreter subset, AOT/interpreter side-exit coverage, guest-memory regression fixes and fail-closed handling for invalid post-invocation AOT results. Current-head validation is still required: recent AOT and iOS build jobs were pending at the latest coordination check.
+Recent interpreter work includes additional scalar and bit-manipulation instructions, selected packed SSE2 operations and scalar MOVSS/MOVSD register-merge and memory forms. Hybrid regressions cover AOT-to-interpreter side exits. AOT validation is deliberately fail-closed after invocation: if a native block may already have committed guest-memory side effects but returns an invalid state, the runtime must not replay that instruction in the interpreter. Current-head validation is still required; queued jobs are not test or build passes.
 
 **No physical iPad guest execution is verified.** No current-main signed/installed IPA, physical-device launch, interactive device session or device-side performance measurement is being claimed. See the [first-playable iOS acceptance record](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md) for the acceptance checklist and the latest recorded evidence.
 
