@@ -9,9 +9,40 @@ protocol KenranButoAOTExecuting: AnyObject {
     func invalidateAll()
 }
 
-/// Small, dependency-free x86-64 interpreter for bring-up and instruction tests.
-/// This is not a Linux userspace runtime: syscalls, paging, exceptions, and most
-/// x86-64 instructions are intentionally unsupported and report a visible exit.
+/// Partial x86-64 Linux user-mode interpreter used by Kenran Butō.
+/// Static ELF execution and a growing scalar/SSE2 subset are implemented; dynamic
+/// linking, full SIMD, guest signal delivery and multithreading remain incomplete.
+struct X86_64SIMD128: Equatable {
+    let low: UInt64
+    let high: UInt64
+
+    static let zero = X86_64SIMD128(low: 0, high: 0)
+
+    init(low: UInt64, high: UInt64) {
+        self.low = low
+        self.high = high
+    }
+
+    init(data: Data) {
+        guard data.count >= 16 else {
+            self = .zero
+            return
+        }
+        var low: UInt64 = 0
+        var high: UInt64 = 0
+        for index in 0..<8 {
+            low |= UInt64(data[index]) << (index * 8)
+            high |= UInt64(data[index + 8]) << (index * 8)
+        }
+        self.low = low
+        self.high = high
+    }
+
+    func xor(_ other: X86_64SIMD128) -> X86_64SIMD128 {
+        X86_64SIMD128(low: low ^ other.low, high: high ^ other.high)
+    }
+}
+
 final class X86_64Interpreter: GuestCPUBackend {
     let architecture: VMConfiguration.Architecture = .x86_64
     private(set) var instructionCount: UInt64 = 0
@@ -19,6 +50,7 @@ final class X86_64Interpreter: GuestCPUBackend {
     private let aotExecutor: KenranButoAOTExecuting?
     private let syscallDispatcher: LinuxSyscallDispatcher
     private var registers = [UInt64](repeating: 0, count: 16)
+    private var xmmRegisters = [X86_64SIMD128](repeating: .zero, count: 16)
     private var rip: UInt64 = 0
     // The 15-byte decode slice is refilled from a reusable 64-byte executable fetch window.
     private var instructionWindow = [UInt8](repeating: 0, count: 15)
@@ -62,6 +94,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             throw GuestEngineError.backendNotInstalled(.x86_64)
         }
         registers = [UInt64](repeating: 0, count: 16)
+        xmmRegisters = [X86_64SIMD128](repeating: .zero, count: 16)
         flags = 0x2
         fsBase = 0
         gsBase = 0
@@ -113,6 +146,10 @@ final class X86_64Interpreter: GuestCPUBackend {
 
     func registerValue(_ index: Int) -> UInt64? {
         registers.indices.contains(index) ? registers[index] : nil
+    }
+
+    func xmmRegisterValue(_ index: Int) -> X86_64SIMD128? {
+        xmmRegisters.indices.contains(index) ? xmmRegisters[index] : nil
     }
 
     func requestStop() {
@@ -1311,7 +1348,13 @@ final class X86_64Interpreter: GuestCPUBackend {
                     let supports16BitPrefix =
                         (second >= 0x40 && second <= 0x4F) ||
                         (second >= 0x90 && second <= 0x9F) ||
-                        second == 0x1F || second == 0xA2 ||
+                        second == 0x10 || second == 0x11 ||
+                        second == 0x1F || second == 0x28 || second == 0x29 ||
+                        second == 0x57 || second == 0x6F || second == 0x7F ||
+                        second == 0xA2 ||
+                        second == 0xB6 || second == 0xBE ||
+                        (second >= 0x80 && second <= 0x8F) ||
+                        (second >= 0xC8 && second <= 0xCF) || second == 0xEF
                         second == 0xA4 || second == 0xA5 ||
                         second == 0xAC || second == 0xAD ||
                         second == 0xB0 || second == 0xB1 ||
@@ -1324,6 +1367,24 @@ final class X86_64Interpreter: GuestCPUBackend {
                         return .unsupportedInstruction(address: instructionAddress)
                     }
                 }
+                if endbrPrefix && (second == 0x6F || second == 0x7F) {
+                    guard !operandSizeOverride,
+                          let modrm = fetchByte(),
+                          let decoded = decodeRM(modrm, rex: rex) else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    if second == 0x6F {
+                        guard let value = readSIMDOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        xmmRegisters[decoded.reg] = value
+                    } else {
+                        guard writeSIMDOperand(xmmRegisters[decoded.reg], to: decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                    }
+
                 if endbrPrefix {
                     guard second == 0x1E, rex == 0, activeSegmentBase == 0 else {
                         rip = instructionAddress
@@ -1334,6 +1395,44 @@ final class X86_64Interpreter: GuestCPUBackend {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
                     }
+                } else if !repeatPrefix &&
+                    (second == 0x10 || second == 0x11 || second == 0x28 ||
+                     second == 0x29 || second == 0x6F || second == 0x7F) {
+                    let isDQA = operandSizeOverride && (second == 0x6F || second == 0x7F)
+                    let isVectorMove = second == 0x10 || second == 0x11 ||
+                        second == 0x28 || second == 0x29
+                    guard isDQA || isVectorMove else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    let aligned = isDQA || second == 0x28 || second == 0x29
+                    if simdAlignmentFault(decoded.operand, required: aligned) {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    let loadsRegister = second == 0x10 || second == 0x28 || second == 0x6F
+                    if loadsRegister {
+                        guard let value = readSIMDOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        xmmRegisters[decoded.reg] = value
+                    } else {
+                        guard writeSIMDOperand(xmmRegisters[decoded.reg], to: decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                    }
+                } else if !repeatPrefix && (second == 0x57 || second == 0xEF) {
+                    guard second == 0x57 || operandSizeOverride,
+                          let modrm = fetchByte(),
+                          let decoded = decodeRM(modrm, rex: rex),
+                          let source = readSIMDOperand(decoded.operand) else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    xmmRegisters[decoded.reg] = xmmRegisters[decoded.reg].xor(source)
                 } else if second == 0x05 {
                     // SYSCALL saves the post-instruction RIP and guest flags in RCX/R11.
                     registers[1] = rip
@@ -1768,6 +1867,35 @@ final class X86_64Interpreter: GuestCPUBackend {
             if width64 { return memory.writeUInt64(value, offset: address) }
             let word = UInt32(truncatingIfNeeded: value)
             return memory.writeUInt32(word, offset: address)
+        }
+    }
+
+    private func simdAlignmentFault(_ operand: Operand, required: Bool) -> Bool {
+        guard required, case .memory(let address) = operand else { return false }
+        return address & 0xF != 0
+    }
+
+    private func readSIMDOperand(_ operand: Operand) -> X86_64SIMD128? {
+        switch operand {
+        case .register(let index):
+            guard xmmRegisters.indices.contains(index) else { return nil }
+            return xmmRegisters[index]
+        case .memory(let address):
+            guard let data = memory.read(offset: address, length: 16), data.count == 16 else {
+                return nil
+            }
+            return X86_64SIMD128(data: data)
+        }
+    }
+
+    private func writeSIMDOperand(_ value: X86_64SIMD128, to operand: Operand) -> Bool {
+        switch operand {
+        case .register(let index):
+            guard xmmRegisters.indices.contains(index) else { return false }
+            xmmRegisters[index] = value
+            return true
+        case .memory(let address):
+            return memory.writeUInt64Pair(value.low, value.high, offset: address)
         }
     }
 
