@@ -265,7 +265,7 @@ enum LinuxRuntimeSmokeGuest {
             0x0F, 0x1E, 0x2D, 0x3C, 0xF4, 0xF5, 0xF6, 0xF7,
             0x87, 0x96, 0xA5, 0xB4, 0xFC, 0xFD, 0xFE, 0xFF
         ]
-        let destinations: [UInt64] = stride(from: 0x20, to: 0x1C0, by: 0x10).map {
+        let destinations: [UInt64] = stride(from: 0x20, to: 0x1D0, by: 0x10).map {
             dataAddress + UInt64($0)
         }
         var bytes = [UInt8](repeating: 0, count: fileSize)
@@ -294,7 +294,7 @@ enum LinuxRuntimeSmokeGuest {
         store64(0x1000, at: 104, in: &bytes)
         store64(0x1000, at: 112, in: &bytes)
 
-        // RW data segment contains two vectors and twenty-six sentinel result slots.
+        // RW data segment contains two vectors and twenty-seven sentinel result slots.
         store32(1, at: 120, in: &bytes)
         store32(6, at: 124, in: &bytes)
         store64(0x1000, at: 128, in: &bytes)
@@ -373,6 +373,8 @@ enum LinuxRuntimeSmokeGuest {
         appendRegisterOperation([0x66, 0x0F, 0x76, 0xC1], output: destinations[23], to: &code) // pcmpeqd
         appendRegisterOperation([0x66, 0x0F, 0x73, 0xF8, 0x03], output: destinations[24], to: &code) // pslldq 3
         appendRegisterOperation([0x66, 0x0F, 0x73, 0xD8, 0x05], output: destinations[25], to: &code) // psrldq 5
+        code += [0x66, 0x0F, 0xD7, 0xC1] // pmovmskb eax, xmm1
+        appendRIPRelative([0x89, 0x05], target: destinations[26], to: &code) // mov [rip+disp32], eax
 
         code += movImmediate(0xB8, 1) // write(1, marker, length).
         code += movImmediate(0xBF, 1)
