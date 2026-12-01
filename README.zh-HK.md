@@ -8,179 +8,179 @@
 
 <div align="center">
   <img src="screenshots/akatsubaki-emu_icon.png" width="140" alt="Akatsubaki Emu app icon">
-  <p><strong>为 Apple 装置开发紧凑型客体软件模拟环境。</strong></p>
+  <p><strong>為 Apple 装置開發紧凑型客體軟件模拟环境。</strong></p>
 </div>
 
-呢份系用香港粤语写嘅项目介绍同使用指南。呢个系同一个 Akatsubaki Emu 项目，唔系独立嘅香港版 App，亦唔代表香港地区有专用功能或者额外兼容性。
+呢份係用香港粤語寫嘅項目介绍同使用指南。呢個係同一個 Akatsubaki Emu 項目，唔係独立嘅香港版 App，亦唔代表香港地区有專用功能或者额外兼容性。
 
-## 项目简介
+## 項目简介
 
-**Akatsubaki Emu** 系一个为 iOS／iPadOS 开发中嘅实验性模拟器项目，亦有早期 tvOS 同 visionOS 开发目标。项目想喺 Apple 装置上运行其他平台嘅客体软件；现阶段重点系建立可靠嘅 x86-64 客体执行基础。
+**Akatsubaki Emu** 係一個為 iOS／iPadOS 開發中嘅實驗性模拟器項目，亦有早期 tvOS 同 visionOS 開發目標。項目想喺 Apple 装置上運行其他平臺嘅客體軟件；現阶段重点係建立可靠嘅 x86-64 客體执行基础。
 
-项目仍然开发紧，未可以当成完整 PC 模拟器使用。下载、签署或者安装到 IPA，唔等于客体系统、应用程式或者游戏已经可以运行。
+項目仍然開發紧，未可以當成完整 PC 模拟器使用。下載、签署或者安装到 IPA，唔等于客體係統、應用程式或者游戏已经可以運行。
 
-## 目前开发进度
+## 目前開發進度
 
-<kbd>PARTIALLY VERIFIED</kbd> <sub>状态记录：2026 年 12 月 1 日</sub>
+<kbd>PARTIALLY VERIFIED</kbd> <sub>狀态記錄：2026 年 12 月 1 日</sub>
 
-而家项目已经连通一条有限度嘅静态 x86-64 ELF 客体执行流程。解译器、客体记忆体、ELF Loader、程序启动环境、系统调用处理同文字主控台会一齐开发同测试。
+而家項目已经連通一条有限度嘅静态 x86-64 ELF 客體执行流程。解譯器、客體記憶體、ELF Loader、程序啟動环境、係統調用處理同文字主控臺会一齐開發同测試。
 
-- **x86-64 Interpreter：** 支援一部分整数、位元操作同 SSE2 指令；未支援嘅指令仍然要继续补齐。
-- **ARM64 AOT：** 可以将符合条件嘅部分客体指令区块翻译成 ARM64 原生代码；呢条路径仍然有限制，Interpreter 继续负责后备执行。
-- **客体记忆体同 ELF Loader：** 正喺完善地址空间、载入权限、程序堆栈同资源清理。
-- **Linux ABI：** 已有一部分诊断用途系统调用、标准输入输出同沙盒档案操作；未实现完整 Linux 用户空间。
-- **文字主控台：** 有基本输出、输入、暂停、继续同停止流程；唔代表已经有完整桌面环境。
+- **x86-64 Interpreter：** 支援一部分整數、位元操作同 SSE2 指令；未支援嘅指令仍然要继續补齐。
+- **ARM64 AOT：** 可以将符合条件嘅部分客體指令区块翻譯成 ARM64 原生代碼；呢条路径仍然有限製，Interpreter 继續负責后備执行。
+- **客體記憶體同 ELF Loader：** 正喺完善地址空間、載入權限、程序堆栈同資源清理。
+- **Linux ABI：** 已有一部分诊断用途係統調用、標準輸入輸出同沙盒檔案操作；未實現完整 Linux 用户空間。
+- **文字主控臺：** 有基本輸出、輸入、暂停、继續同停止流程；唔代表已经有完整桌面环境。
 
-**目前未有证据确认客体软件已经喺实体 iPad 成功启动。** 主机测试、模拟器测试、成功编译或者 IPA 打包，都唔可以代替实体装置执行测试。
+**目前未有證據确認客體軟件已经喺實體 iPad 成功啟動。** 主機测試、模拟器测試、成功編譯或者 IPA 打包，都唔可以代替實體装置执行测試。
 
-## Kenran Butō 混合执行架构
+## Kenran Butō 混合执行架構
 
-**Kenran Butō（絢爛舞踏）** 系 Akatsubaki Emu 入面负责客体执行嘅混合架构。佢将客体载入器、x86-64 解译器、可选 ARM64 AOT 翻译路径，同 Linux 风格系统调用层整合埋一齐。
+**Kenran Butō（絢爛舞踏）** 係 Akatsubaki Emu 入面负責客體执行嘅混合架構。佢将客體載入器、x86-64 解譯器、可選 ARM64 AOT 翻譯路径，同 Linux 风格係統調用層整合埋一齐。
 
 ```text
-导入客体执行档
+導入客體执行檔
       |
       v
-ELF 格式检查及载入
+ELF 格式檢查及載入
       |
       v
-客体记忆体、堆栈及程序状态
+客體記憶體、堆栈及程序狀态
       |
       v
 x86-64 指令分派
    /          \
   v            v
-AOT 翻译     Interpreter
+AOT 翻譯     Interpreter
   \            /
    v          v
-客体系统调用及 Runtime ABI
+客體係統調用及 Runtime ABI
           |
           v
-主控台、输入及沙盒档案
+主控臺、輸入及沙盒檔案
 ```
 
-AOT 只系优化选项，唔系执行嘅必要条件。遇到唔支援嘅指令或者唔符合翻译条件嘅区块，就要交返畀 Interpreter 处理。iOS 诊断执行流程嘅设计目标系唔依赖无法取得嘅 JIT entitlement。
+AOT 只係优化選項，唔係执行嘅必要条件。遇到唔支援嘅指令或者唔符合翻譯条件嘅区块，就要交返畀 Interpreter 處理。iOS 诊断执行流程嘅設計目標係唔依赖無法取得嘅 JIT entitlement。
 
-## 支援范围同限制
+## 支援范围同限製
 
-| 项目 | 目前情况 |
+| 項目 | 目前情况 |
 | --- | --- |
-| 静态 x86-64 Linux ELF | 有限度执行路径正在开发及测试；未确认实体 iPad 执行 |
-| 一般 Linux 发行版 | 未支援；动态连结、系统调用同程序语义仍然未完整 |
-| Windows PE 程式 | 目前以检查及中继资料为主；未有 Windows 执行环境 |
+| 静态 x86-64 Linux ELF | 有限度执行路径正在開發及测試；未确認實體 iPad 执行 |
+| 一般 Linux 發行版 | 未支援；動态連結、係統調用同程序語義仍然未完整 |
+| Windows PE 程式 | 目前以檢查及中继資料為主；未有 Windows 执行环境 |
 | Wine／Proton | 未整合成可用嘅 Windows Runtime |
-| QEMU 全系统虚拟机 | 独立开发路径；发布前仍要完成第三方授权及依赖审查 |
-| FEXCore | 有构建 iOS ARM64 SDK 输入，但未成为 App 入面可用嘅执行后端 |
-| Box64 | 有桥接接口，但未有经过验证并随 App 启用嘅 Runtime |
-| 图像、声音及控制器 | 未确认有完整客体图像／声音转换或者输入支援 |
-| iOS／iPadOS | 主要开发目标，仍属实验阶段 |
-| tvOS／visionOS | 实验性开发目标，未建立客体执行能力 |
+| QEMU 全係統虚拟機 | 独立開發路径；發佈前仍要完成第三方授權及依赖審查 |
+| FEXCore | 有構建 iOS ARM64 SDK 輸入，但未成為 App 入面可用嘅执行后端 |
+| Box64 | 有桥接接口，但未有经過驗證并随 App 啟用嘅 Runtime |
+| 圖像、聲音及控製器 | 未确認有完整客體圖像／聲音转换或者輸入支援 |
+| iOS／iPadOS | 主要開發目標，仍属實驗阶段 |
+| tvOS／visionOS | 實驗性開發目標，未建立客體执行能力 |
 
-项目第一阶段嘅目标系喺实体 iPad 上启动一个已知可靠嘅静态 ELF 测试程式，确认主控台输入输出、正常退出同重复启动时嘅沙盒档案状态。未完成呢啲验收之前，唔会声称可以运行一般 PC 游戏。
+項目第一阶段嘅目標係喺實體 iPad 上啟動一個已知可靠嘅静态 ELF 测試程式，确認主控臺輸入輸出、正常退出同重復啟動時嘅沙盒檔案狀态。未完成呢啲驗收之前，唔会聲称可以運行一般 PC 游戏。
 
-## 下载
+## 下載
 
-请只用官方项目渠道：
+请只用官方項目渠道：
 
-- [GitHub 项目主页](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu)
+- [GitHub 項目主頁](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu)
 - [所有 Releases](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
-- [Main 正式发布渠道](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main)
-- [Nightly 开发版本](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly)
-- [Core-only iOS 诊断构建](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml)
+- [Main 正式發佈渠道](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main)
+- [Nightly 開發版本](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly)
+- [Core-only iOS 诊断構建](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml)
 - [官方 AltStore Source](https://akatsubaki-emu.github.io/AltSource.json)
 
 <a href="https://altdirect.app/?url=https://akatsubaki-emu.github.io/AltSource.json"><img src="https://altdirect.app/assets/png/AltSource_Blue.png" width="190" alt="Add Akatsubaki Emu source"></a>
 
 | 渠道 | 用途 |
 | --- | --- |
-| Main | 指定嘅主要发布渠道 |
-| Nightly | 最新开发快照，可能唔稳定 |
-| Core-only | 用嚟测试有限度 ELF 执行流程嘅诊断版本 |
+| Main | 指定嘅主要發佈渠道 |
+| Nightly | 最新開發快照，可能唔稳定 |
+| Core-only | 用嚟测試有限度 ELF 执行流程嘅诊断版本 |
 
-IPA 如果冇特别注明，通常系未签署套件。下载到 IPA 唔代表可以直接安装或者成功运行；请按自己装置同签署工具嘅要求处理。
+IPA 如果冇特別注明，通常係未签署套件。下載到 IPA 唔代表可以直接安装或者成功運行；请按自己装置同签署工具嘅要求處理。
 
 ## 喺 iPhone／iPad 安装
 
-1. 去官方 Releases 或成功完成嘅 GitHub Actions 发布工作，下载 iOS IPA。
-2. 如果发布页面有 SHA-256 checksum，可以下载对应档案核对 IPA。
-3. 准备支援该 IPA 嘅签署／侧载工具，例如 [SideStore](https://sidestore.io/)。
-4. 跟返 [SideStore 官方文件](https://docs.sidestore.io/)完成配对、签署同安装。
-5. 如果安装或者刷新失败，先检查工具显示嘅错误，再去 GitHub Issues 提交资料。
+1. 去官方 Releases 或成功完成嘅 GitHub Actions 發佈工作，下載 iOS IPA。
+2. 如果發佈頁面有 SHA-256 checksum，可以下載對應檔案核對 IPA。
+3. 準備支援該 IPA 嘅签署／侧載工具，例如 [SideStore](https://sidestore.io/)。
+4. 跟返 [SideStore 官方文件](https://docs.sidestore.io/)完成配對、签署同安装。
+5. 如果安装或者刷新失败，先檢查工具显示嘅錯誤，再去 GitHub Issues 提交資料。
 
-IPA 系未签署测试套件嘅话，单纯放入「档案」App 并唔会自动安装。签署资格、有效期、entitlements、记忆体限制同 JIT 能力会受 Apple 帐户、装置、系统版本同安装方法影响。香港地区或者香港 Apple 帐户唔会自动解除呢啲限制。
+IPA 係未签署测試套件嘅话，单纯放入「檔案」App 并唔会自動安装。签署資格、有效期、entitlements、記憶體限製同 JIT 能力会受 Apple 帐户、装置、係統版本同安装方法影响。香港地区或者香港 Apple 帐户唔会自動解除呢啲限製。
 
 ## 香港用户要留意
 
-- 而家冇独立嘅香港版 IPA；呢份文件只系香港粤语使用指南。
-- 唔需要为咗跟呢份指南而更改 Apple 帐户国家／地区。
-- 网络供应商、DNS、学校或者公司网络可能影响下载；项目冇因此承诺提供香港专用镜像。
-- JIT、可执行记忆体权限同后台执行能力，取决于 iOS 版本、装置、签署方式、entitlements 同相关工具，唔系改地区设定就可以开启。
-- 请只导入自己有合法使用权嘅 BIOS、韧体、作业系统映像、游戏同其他档案。唔好分享未经授权嘅游戏或者系统映像。
-- 呢份指南唔系法律意见，亦唔代表 Apple 对任何侧载方法提供支援。
+- 而家冇独立嘅香港版 IPA；呢份文件只係香港粤語使用指南。
+- 唔需要為咗跟呢份指南而更改 Apple 帐户国家／地区。
+- 網絡供應商、DNS、学校或者公司網絡可能影响下載；項目冇因此承诺提供香港專用镜像。
+- JIT、可执行記憶體權限同后臺执行能力，取决于 iOS 版本、装置、签署方式、entitlements 同相關工具，唔係改地区設定就可以開啟。
+- 请只導入自己有合法使用權嘅 BIOS、韧體、作業係統映像、游戏同其他檔案。唔好分享未经授權嘅游戏或者係統映像。
+- 呢份指南唔係法律意见，亦唔代表 Apple 對任何侧載方法提供支援。
 
-## 测试诊断版本
+## 测試诊断版本
 
-[Core-only iOS 测试指南](docs/CORE_ONLY_IOS_TEST_BUILD.md)介绍点样使用唔包含 QEMU 嘅诊断构建，同埋执行测试套件入面嘅客体程式。现有测试重点包括：
+[Core-only iOS 测試指南](docs/CORE_ONLY_IOS_TEST_BUILD.md)介绍点样使用唔包含 QEMU 嘅诊断構建，同埋执行测試套件入面嘅客體程式。現有测試重点包括：
 
-- x86-64 指令执行同 Interpreter 后备路径；
-- Linux `uname` 同主控台文字输出；
-- 标准输入、回显同互动流程；
-- 客体建立档案，以及第二次启动后档案内容仍然存在。
+- x86-64 指令执行同 Interpreter 后備路径；
+- Linux `uname` 同主控臺文字輸出；
+- 標準輸入、回显同互動流程；
+- 客體建立檔案，以及第二次啟動后檔案内容仍然存在。
 
-测试档案持久性时，要用同一个已导入嘅档案连续启动两次。重新导入会建立新嘅游戏沙盒，咁就唔可以用嚟验证旧沙盒嘅持久性。
+测試檔案持久性時，要用同一個已導入嘅檔案連續啟動两次。重新導入会建立新嘅游戏沙盒，咁就唔可以用嚟驗證旧沙盒嘅持久性。
 
-主机测试、原生测试程式、模拟器构建同 IPA 打包都系有用证据，但唔可以代替实体 iPad 测试。
+主機测試、原生测試程式、模拟器構建同 IPA 打包都係有用證據，但唔可以代替實體 iPad 测試。
 
-## 回报问题
+## 回报問题
 
-提交 Issue 时，尽量提供：
+提交 Issue 時，尽量提供：
 
-- iPhone／iPad 型号同 iOS／iPadOS 版本；
-- Akatsubaki Emu 版本、commit 或 Release 连结；
+- iPhone／iPad 型號同 iOS／iPadOS 版本；
+- Akatsubaki Emu 版本、commit 或 Release 連結；
 - 安装／签署工具同版本；
-- 重现步骤、预期结果同实际结果；
-- 完整错误讯息、相关 Build Log 或 Crash Log。
+- 重現步骤、預期結果同實際結果；
+- 完整錯誤訊息、相關 Build Log 或 Crash Log。
 
-公开日志之前，记得遮盖 Apple ID、验证码、Access Token、私人网址、证书、私钥同其他个人资料。
+公開日志之前，記得遮盖 Apple ID、驗證碼、Access Token、私人網址、證书、私钥同其他個人資料。
 
-## 开发及项目文件
+## 開發及項目文件
 
-- [官方文件网站](https://akatsubaki-emu.github.io/docs/)
-- [首次可用 iOS 版本验收清单](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
-- [Core-only iOS 构建及测试指南](docs/CORE_ONLY_IOS_TEST_BUILD.md)
-- [Kenran Butō 架构说明](docs/HYBRID_RUNTIME_ARCHITECTURE.md)
+- [官方文件網站](https://akatsubaki-emu.github.io/docs/)
+- [首次可用 iOS 版本驗收清单](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
+- [Core-only iOS 構建及测試指南](docs/CORE_ONLY_IOS_TEST_BUILD.md)
+- [Kenran Butō 架構說明](docs/HYBRID_RUNTIME_ARCHITECTURE.md)
 - [贡献指南](CONTRIBUTING.md)
-- [问题追踪](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
-- [第三方软件及授权声明](THIRD_PARTY_NOTICES.md)
+- [問题追踪](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
+- [第三方軟件及授權聲明](THIRD_PARTY_NOTICES.md)
 
-## 第三方项目及致谢
+## 第三方項目及致谢
 
-Akatsubaki Emu 会使用、构建或者研究多个独立开源项目。以下项目嘅角色唔一样，唔代表每个项目都已经成为可用嘅 App 后端：
+Akatsubaki Emu 会使用、構建或者研究多個独立開源項目。以下項目嘅角色唔一样，唔代表每個項目都已经成為可用嘅 App 后端：
 
-- **QEMU：** 用于独立嘅全系统模拟器整合路径；完整依赖及链接对象授权审查未完成。
-- **UTM：** QEMU 构建及整合相关来源；仓库内有 UTM 衍生桥接代码，相关 Apache-2.0 来源及混合授权边界必须保留。
-- **FEXCore：** MIT 授权上游项目；有独立 iOS ARM64 SDK 构建，但未整合成可用后端。
-- **Box64：** MIT 授权上游项目；目前系架构参考，未有已启用嘅 Box64 Runtime。
-- **DroidDeck：** Apache-2.0 项目，作为功能及架构参考。
-- **MeloNX：** 只作概念及架构参考；冇复制或者整合其源代码。
-- **a32rt：** Apache-2.0 ARM32 Runtime 候选项目／参考。
-- **Wine 同 Proton：** Windows API 同游戏 Runtime 研究参考，未整合成完整 Windows 执行环境。
-- **StikDebug 同 LocalDevVPN：** 外部 JIT 启动整合工具；唔会因为提及佢哋就代表 App 已经可以喺所有装置使用 JIT。
+- **QEMU：** 用于独立嘅全係統模拟器整合路径；完整依赖及链接對象授權審查未完成。
+- **UTM：** QEMU 構建及整合相關来源；仓库内有 UTM 衍生桥接代碼，相關 Apache-2.0 来源及混合授權边界必须保留。
+- **FEXCore：** MIT 授權上游項目；有独立 iOS ARM64 SDK 構建，但未整合成可用后端。
+- **Box64：** MIT 授權上游項目；目前係架構參考，未有已啟用嘅 Box64 Runtime。
+- **DroidDeck：** Apache-2.0 項目，作為功能及架構參考。
+- **MeloNX：** 只作概念及架構參考；冇復製或者整合其源代碼。
+- **a32rt：** Apache-2.0 ARM32 Runtime 候選項目／參考。
+- **Wine 同 Proton：** Windows API 同游戏 Runtime 研究參考，未整合成完整 Windows 执行环境。
+- **StikDebug 同 LocalDevVPN：** 外部 JIT 啟動整合工具；唔会因為提及佢哋就代表 App 已经可以喺所有装置使用 JIT。
 
-以上致谢唔代表上游项目认可、合作或者授权 Akatsubaki Emu 使用其商标。具体版本、来源同授权范围请睇 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+以上致谢唔代表上游項目認可、合作或者授權 Akatsubaki Emu 使用其商標。具體版本、来源同授權范围请睇 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-## 授权及品牌
+## 授權及品牌
 
-项目原创软件按 **GNU GPL-2.0-only** 授权；个别混合来源档案同第三方元件要按各自授权条款处理。UTM 衍生原生桥接部分仍然有 Apache-2.0／GPL-2.0-only 混合来源问题，未获批准作为合并 App 发布。QEMU Runtime 嘅发布审核亦仍然未完成。
+項目原创軟件按 **GNU GPL-2.0-only** 授權；個別混合来源檔案同第三方元件要按各自授權条款處理。UTM 衍生原生桥接部分仍然有 Apache-2.0／GPL-2.0-only 混合来源問题，未获批準作為合并 App 發佈。QEMU Runtime 嘅發佈審核亦仍然未完成。
 
-GPL-2.0-only 并唔代表软件禁止商业发布；分发者必须遵守授权条款，包括适用作品嘅对应源代码义务。请睇 [LICENSE](LICENSE)、[.reuse/dep5](.reuse/dep5) 同 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+GPL-2.0-only 并唔代表軟件禁止商業發佈；分發者必须遵守授權条款，包括适用作品嘅對應源代碼義务。请睇 [LICENSE](LICENSE)、[.reuse/dep5](.reuse/dep5) 同 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-**Akatsubaki Emu 名称、标志、图示、截图同 artwork 保留所有权利，唔包括喺 GPL 授权入面。** Fork 可以按 GPL 条款修改同分发软件，但必须使用其他项目名称同自己嘅品牌素材；要使用 Akatsubaki Emu 名称或者作品，就要另外取得书面许可。
+**Akatsubaki Emu 名称、標志、圖示、截圖同 artwork 保留所有權利，唔包括喺 GPL 授權入面。** Fork 可以按 GPL 条款修改同分發軟件，但必须使用其他項目名称同自己嘅品牌素材；要使用 Akatsubaki Emu 名称或者作品，就要另外取得书面許可。
 
-Akatsubaki Emu 系独立项目，唔隶属于、唔代表亦唔获 Valve Corporation 认可或赞助。Steam 系 Valve Corporation 嘅商标。项目唔保证任何特定游戏、服务或者反作弊系统可以兼容。
+Akatsubaki Emu 係独立項目，唔隶属于、唔代表亦唔获 Valve Corporation 認可或赞助。Steam 係 Valve Corporation 嘅商標。項目唔保證任何特定游戏、服务或者反作弊係統可以兼容。
 
 ---
 
 <div align="center">
-  <sub>由 Akatsubaki Emu 社群公开开发。</sub>
+  <sub>由 Akatsubaki Emu 社群公開開發。</sub>
 </div>
