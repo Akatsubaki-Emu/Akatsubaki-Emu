@@ -16,7 +16,7 @@ class KenranButoAOTDocumentationTests(unittest.TestCase):
         self.assertIn(f"Translator version {version} emits", architecture)
         self.assertNotIn("Translator version 10 emits", architecture)
 
-    def test_documented_subset_includes_current_byte_and_bit_reversal_operations(self):
+    def test_documented_subset_includes_current_byte_nop_and_bit_reversal_operations(self):
         root = Path(__file__).resolve().parents[2]
         abi = (root / "docs" / "KENRAN_BUTO_AOT_ABI.md").read_text(encoding="utf-8")
         architecture = (root / "docs" / "HYBRID_RUNTIME_ARCHITECTURE.md").read_text(encoding="utf-8")
@@ -24,6 +24,7 @@ class KenranButoAOTDocumentationTests(unittest.TestCase):
             self.assertIn("MOV r8", document)
             self.assertIn("BSWAP", document)
             self.assertIn("0F C8", document)
+        self.assertIn("0F 1F /0", architecture)
 
 
 if __name__ == "__main__":
