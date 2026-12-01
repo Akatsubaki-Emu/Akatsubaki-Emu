@@ -46,8 +46,10 @@ class SourceValidatorTests(unittest.TestCase):
     def test_static_pie_loader_rejects_text_relocations_and_unrun_finalizers(self):
         root = Path(__file__).resolve().parents[2]
         loader = (root / "src" / "Runtime" / "ELF64Loader.swift").read_text(encoding="utf-8")
+        import_validator = (root / "iSteam" / "ELFValidator.swift").read_text(encoding="utf-8")
         validator = (root / "scripts" / "validate-qemu-source.py").read_text(encoding="utf-8")
         fixture = (root / "scripts" / "tests" / "test_static_elf_execution.swift").read_text(encoding="utf-8")
+        import_fixture = (root / "scripts" / "tests" / "test_elf_validator.swift").read_text(encoding="utf-8")
         for token in (
             "case 30:",
             "value & 0x4 == 0",
@@ -59,6 +61,9 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn("makePIE(textRelocations: true)", fixture)
         self.assertIn("makePIE(includeFinalizerArray: true)", fixture)
         self.assertIn("testRejectsUnsupportedStaticPIEDynamicMetadata()", fixture)
+        self.assertIn("if tag == 30 && (value & 0x4) != 0", import_validator)
+        self.assertIn("if tag == 30 && (value & 0x4) != 0", validator)
+        self.assertIn("includeTextRelocations: true", import_fixture)
 
 
     def test_gitlab_validation_pipeline_builds_both_static_elf_guests(self):
