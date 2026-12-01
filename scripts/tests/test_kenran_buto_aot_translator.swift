@@ -209,6 +209,46 @@ struct KenranButoAOTTranslatorTests {
         precondition(movWordImmediateTruncated.stopReason == .truncatedInstruction)
         precondition(movWordImmediateTruncated.guestBytesConsumed == 0)
 
+        // Register-only byte-immediate MOV supports legacy high-byte and REX low-byte forms.
+        let movALImmediateC6 = translator.translate(Data([0xC6, 0xC0, 0x7F]))
+        precondition(movALImmediateC6.isComplete && movALImmediateC6.guestBytesConsumed == 3)
+        precondition(word(movALImmediateC6.machineCode, 0) == 0xD2800FF0)
+        precondition(word(movALImmediateC6.machineCode, 1) == 0xB3401E00)
+        let movAHImmediateC6 = translator.translate(Data([0xC6, 0xC4, 0x80]))
+        precondition(movAHImmediateC6.isComplete && movAHImmediateC6.guestBytesConsumed == 3)
+        precondition(word(movAHImmediateC6.machineCode, 0) == 0xD2801010)
+        precondition(word(movAHImmediateC6.machineCode, 1) == 0xB3781E00)
+        let movR12BImmediateC6 = translator.translate(Data([0x41, 0xC6, 0xC4, 0x42]))
+        precondition(movR12BImmediateC6.isComplete && movR12BImmediateC6.guestBytesConsumed == 4)
+        precondition(word(movR12BImmediateC6.machineCode, 1) == 0xB3401E0C)
+        let movByteImmediateMemoryC6 = translator.translate(Data([0xC6, 0x00, 0x7F]))
+        precondition(movByteImmediateMemoryC6.stopReason == .unsupportedInstruction)
+        precondition(movByteImmediateMemoryC6.guestBytesConsumed == 0)
+
+        // 16-bit XCHG preserves the upper 48 bits of both guest registers.
+        let xchgAXBX = translator.translate(Data([0x66, 0x87, 0xD8]))
+        precondition(xchgAXBX.isComplete && xchgAXBX.guestBytesConsumed == 3)
+        precondition(word(xchgAXBX.machineCode, 0) == 0xD3403C10) // UBFM X16, X0, #0, #15
+        precondition(word(xchgAXBX.machineCode, 1) == 0xB3403C60) // BFI X0, X3, #0, #16
+        precondition(word(xchgAXBX.machineCode, 2) == 0xB3403E03) // BFI X3, X16, #0, #16
+
+        let xchgAXCXAccumulator = translator.translate(Data([0x66, 0x91]))
+        precondition(xchgAXCXAccumulator.isComplete && xchgAXCXAccumulator.guestBytesConsumed == 2)
+        precondition(word(xchgAXCXAccumulator.machineCode, 0) == 0xD3403C10)
+        precondition(word(xchgAXCXAccumulator.machineCode, 1) == 0xB3403C20)
+        precondition(word(xchgAXCXAccumulator.machineCode, 2) == 0xB3403E01)
+
+        let xchgAXSelf = translator.translate(Data([0x66, 0x87, 0xC0]))
+        precondition(xchgAXSelf.isComplete && xchgAXSelf.guestBytesConsumed == 3)
+        precondition(word(xchgAXSelf.machineCode, 0) == 0xB3403C00)
+
+        let xchgRAXRBXWith66 = translator.translate(Data([0x66, 0x48, 0x87, 0xD8]))
+        precondition(xchgRAXRBXWith66.isComplete && xchgRAXRBXWith66.guestBytesConsumed == 4)
+        precondition(xchgRAXRBXWith66.machineCode.count == 12)
+        let xchgWordMemory = translator.translate(Data([0x66, 0x87, 0x18]))
+        precondition(xchgWordMemory.stopReason == .unsupportedInstruction)
+        precondition(xchgWordMemory.guestBytesConsumed == 0)
+
         // LEA r64, [base + index*4 + disp8] emits flag-preserving AArch64 ADDs.
         let lea64Code = Data([0x48, 0x8D, 0x54, 0x88, 0x10])
         let lea64 = translator.translate(lea64Code)
