@@ -1017,6 +1017,10 @@ class SourceValidatorTests(unittest.TestCase):
         )[0]
         self.assertIn("case 0x98, 0x99:", eligibility)
         self.assertIn("case 0x0F:", translator)
+        self.assertIn("case 0xF3:", translator)
+        self.assertIn("if instructionWindow[1] == 0x90", eligibility)
+        self.assertIn("instructionWindowLength >= 2", eligibility)
+        self.assertIn("pageRemaining >= 2", eligibility)
         self.assertIn("case 0x63:", translator)
         self.assertIn("extendRegister", translator)
         self.assertIn("iSteamAOTExecutableMemoryIsAvailable()", provider)
