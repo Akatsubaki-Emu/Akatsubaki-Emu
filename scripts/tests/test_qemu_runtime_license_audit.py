@@ -106,11 +106,11 @@ class QEMULicenseAuditTests(unittest.TestCase):
             )
             self.assertEqual(
                 (output / "third-party-licenses" / "LICENSE").read_text(encoding="utf-8"),
-                "Example license text\\n",
+                "Example license text\n",
             )
             self.assertEqual(
                 (output / "third-party-licenses" / "build-iOS-arm64" / "glib" / "COPYING").read_text(encoding="utf-8"),
-                "GLib license placeholder\\n",
+                "GLib license placeholder\n",
             )
             self.assertEqual(manifest["spdx_expression_counts"], {"MIT": 1})
             self.assertEqual(manifest["framework_count"], 1)
