@@ -126,7 +126,7 @@ enum ELFValidator {
         guard values.isRegularFile == true, let fileSize = values.fileSize, fileSize >= 64 else {
             throw ValidationError.notELF
         }
-        guard fileSiz <= Self.maximumFileSize else { throw ValidationError.tooLarge }
+        guard fileSize <= Self.maximumFileSize else { throw ValidationError.tooLarge }
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
 
