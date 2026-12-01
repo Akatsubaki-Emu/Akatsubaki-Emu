@@ -37,6 +37,30 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
             self.assertTrue(MODULE.wait_for_serial_marker(serial_log, "AKATSUBAKI_VNC_READY count=2"))
             self.assertFalse(MODULE.wait_for_serial_marker(serial_log, "AKATSUBAKI_VNC_READY count=3", timeout=0.01))
 
+    def test_wait_for_serial_marker_count_requires_post_restart_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            serial_log = Path(directory) / "serial.log"
+            marker = "AKATSUBAKI_VNC_READY count=2"
+            serial_log.write_text(f"{marker}\\n")
+            self.assertFalse(
+                MODULE.wait_for_serial_marker_count(serial_log, marker, 2, timeout=0.01)
+            )
+            serial_log.write_text(f"{marker}\\n{marker}\\n")
+            self.assertTrue(
+                MODULE.wait_for_serial_marker_count(serial_log, marker, 2, timeout=0.01)
+            )
+
+    def test_vnc_verifier_waits_for_second_profile_before_releasing_shell(self):
+        source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
+        self.assertIn(
+            "wait_for_serial_marker_count(serial_log, ready_marker, 2, timeout=120)",
+            source,
+        )
+        self.assertLess(
+            source.index("wait_for_serial_marker_count(serial_log, ready_marker, 2, timeout=120)"),
+            source.index("release_login_shell(connection, serial_log, expected_count)"),
+        )
+
     def test_login_shell_handshake_is_acknowledged_before_commands(self):
         class FakeConnection:
             def __init__(self):
@@ -105,7 +129,7 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
 
     def test_repeat_boot_workflow_does_not_cancel_queued_runs(self):
         workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "build-ubuntu-guest-repeat.yml").read_text(encoding="utf-8")
-        self.assertNotIn("\\nconcurrency:\\n", workflow)
+        self.assertNotIn("concurrency:", workflow)
 
     def test_shell_ready_handshake_precedes_terminal_command(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
