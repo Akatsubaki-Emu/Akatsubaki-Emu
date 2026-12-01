@@ -320,13 +320,17 @@ final class GuestMemory {
 
 final class TestAOTExecutor: KenranButoAOTExecuting {
     let isAvailable: Bool
+    let executionResult: KenranButoAOTExecutionResult?
     private(set) var executeCalls = 0
     private(set) var refreshCalls = 0
     private(set) var invalidationCalls = 0
     private(set) var lastGuestCodeWindowLength = 0
     private(set) var lastInstructionBudget = 0
 
-    init(isAvailable: Bool) { self.isAvailable = isAvailable }
+    init(isAvailable: Bool, executionResult: KenranButoAOTExecutionResult? = nil) {
+        self.isAvailable = isAvailable
+        self.executionResult = executionResult
+    }
 
     func refreshAvailability() -> Bool {
         refreshCalls += 1
@@ -340,7 +344,7 @@ final class TestAOTExecutor: KenranButoAOTExecuting {
         executeCalls += 1
         lastGuestCodeWindowLength = guestCode.count
         lastInstructionBudget = maximumInstructions
-        return nil
+        return executionResult
     }
 
     func invalidateAll() { invalidationCalls += 1 }
@@ -716,6 +720,32 @@ struct InterpreterTests {
         precondition(decliningAOTInterpreter.registerValue(0) == 42)
         precondition(decliningAOTInterpreter.registerValue(3) == 7)
         precondition(decliningAOTInterpreter.instructionCount == 3)
+
+        // AOT state-validation failures must stop the guest, never retry the
+        // same instruction in the interpreter after native execution may have
+        // partially changed guest state.
+        let invalidAOTMemory = GuestMemory(size: 64)
+        precondition(invalidAOTMemory.write(Data([0xB8, 0x2A, 0, 0, 0, 0xF4]), offset: 0))
+        let invalidAOTResult = KenranButoAOTExecutionResult(
+            guestBytesConsumed: 0,
+            instructionCount: 0,
+            exitReason: .invalidState,
+            exitRip: 0,
+            exitAddress: 0
+        )
+        let invalidAOT = TestAOTExecutor(isAvailable: true, executionResult: invalidAOTResult)
+        let invalidAOTInterpreter = X86_64Interpreter(
+            memory: invalidAOTMemory,
+            aotExecutor: invalidAOT
+        )
+        try invalidAOTInterpreter.reset(entryPoint: 0)
+        let invalidAOTExit = try invalidAOTInterpreter.run(maxInstructions: 4)
+        precondition(invalidAOTExit == .backendUnavailable(
+            "Kenran Butō AOT guest-state ABI validation failed."
+        ))
+        precondition(invalidAOT.executeCalls == 1)
+        precondition(invalidAOTInterpreter.instructionCount == 0)
+        precondition(invalidAOTInterpreter.registerValue(0) == 0)
 
         let memory = GuestMemory(size: 4096)
         let program: [UInt8] = [
