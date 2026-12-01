@@ -22,7 +22,7 @@ class GuestExitStatusTests(unittest.TestCase):
         self.assertIn("case .halted, .exited(_): state = .stopped", machine)
         self.assertIn("case .exited(let status)", interpreter)
         self.assertIn("return .exited(status)", interpreter)
-        self.assertIn("return .exited(Int32(arg0 & 0xFF))", syscalls)
+        self.assertIn("return .exited(terminateGuest(status: Int32(arg0 & 0xFF)))", syscalls)
         self.assertIn("case .success(.exited(let status)):", console)
         self.assertGreaterEqual(static_test.count("exit == .exited(0)"), 2)
 

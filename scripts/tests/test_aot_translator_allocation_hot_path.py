@@ -20,10 +20,13 @@ class AOTTranslatorAllocationHotPathTests(unittest.TestCase):
         self.assertIn("machineCode: code.withUnsafeBytes { Data($0) }", SOURCE)
         self.assertNotIn("var output = [UInt8]()", SOURCE)
 
-    def test_each_instruction_uses_a_fixed_four_word_emission_buffer(self):
+    def test_each_instruction_uses_a_fixed_eight_word_emission_buffer(self):
         self.assertIn("private struct EncodedWords", SOURCE)
         self.assertIn("var words = EncodedWords()", SOURCE)
         self.assertNotIn("var words: [UInt32]", SOURCE)
+        self.assertIn("var eighth: UInt32 = 0", SOURCE)
+        self.assertIn("case 7: eighth = word", SOURCE)
+        self.assertIn("more than eight words", SOURCE)
 
     def test_lea_encoder_uses_fixed_word_buffer_without_dynamic_arrays(self):
         lea = section("case 0x8D:", "case 0xF3:")
@@ -49,7 +52,7 @@ class AOTTranslatorAllocationHotPathTests(unittest.TestCase):
 
     def test_output_capacity_is_bounded_by_input_and_instruction_budgets(self):
         self.assertIn("min(bytes.count, 4096)", SOURCE)
-        self.assertIn("min(maximumInstructions, 1024) * 4", SOURCE)
+        self.assertIn("min(maximumInstructions, 1024) * 5", SOURCE)
         self.assertIn("output.reserveCapacity(reserveWords)", SOURCE)
 
     def test_words_are_stored_in_little_endian(self):
