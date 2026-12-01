@@ -135,7 +135,7 @@ final class ELF64Loader {
         // the executable after validation has begun.
         let data = try OpenedFileSnapshot(url: url).read()
         func traceInvalidSegment(_ detail: String) {
-            FileHandle.standardError.write(Data("ELF64Loader invalidSegment: \\(detail)\\n".utf8))
+            FileHandle.standardError.write(Data(("ELF64Loader invalidSegment: " + detail + "\n").utf8))
         }
 
         guard data.count >= 64, data[0] == 0x7F, data[1] == 0x45,
@@ -256,7 +256,7 @@ final class ELF64Loader {
             guard type == 1 else { continue }
             guard memorySize > 0, fileSize <= memorySize, fileOffset <= UInt64(data.count),
                   fileSize <= UInt64(data.count) - fileOffset else {
-                traceInvalidSegment("PT_LOAD[\\(index)] sizes offset=\\(fileOffset) filesz=\\(fileSize) memsz=\\(memorySize)")
+                traceInvalidSegment("PT_LOAD[" + String(index) + "] sizes offset=" + String(fileOffset) + " filesz=" + String(fileSize) + " memsz=" + String(memorySize))
                 throw LoadError.invalidSegment
             }
             if phoff >= fileOffset {
@@ -279,7 +279,7 @@ final class ELF64Loader {
                 throw LoadError.segmentOutsideGuestMemory
             }
             guard let alignment = u64(data, base + 48) else {
-                traceInvalidSegment("PT_LOAD[\\(index)] missing alignment field")
+                traceInvalidSegment("PT_LOAD[" + String(index) + "] missing alignment field")
                 throw LoadError.invalidSegment
             }
             let alignmentValid = alignment <= 1 || (
@@ -288,7 +288,7 @@ final class ELF64Loader {
                 && loadBias % alignment == 0
             )
             guard alignmentValid else {
-                traceInvalidSegment("PT_LOAD[\\(index)] alignment=\\(alignment) vaddr=0x\\(String(virtualAddress, radix: 16)) offset=0x\\(String(fileOffset, radix: 16)) bias=0x\\(String(loadBias, radix: 16))")
+                traceInvalidSegment("PT_LOAD[" + String(index) + "] alignment=" + String(alignment) + " vaddr=0x" + String(virtualAddress, radix: 16) + " offset=0x" + String(fileOffset, radix: 16) + " bias=0x" + String(loadBias, radix: 16))
                 throw LoadError.invalidSegment
             }
             rawLoadSegments.append((virtualAddress: virtualAddress, fileOffset: fileOffset,
@@ -371,7 +371,7 @@ final class ELF64Loader {
         for pair in zip(orderedSegments, orderedSegments.dropFirst()) {
             guard pair.0.memorySize <= UInt64.max - pair.0.guestAddress,
                   pair.0.guestAddress + pair.0.memorySize <= pair.1.guestAddress else {
-                traceInvalidSegment("overlap first=0x\\(String(pair.0.guestAddress, radix: 16))+0x\\(String(pair.0.memorySize, radix: 16)) second=0x\\(String(pair.1.guestAddress, radix: 16))")
+                traceInvalidSegment("overlap first=0x" + String(pair.0.guestAddress, radix: 16) + "+0x" + String(pair.0.memorySize, radix: 16) + " second=0x" + String(pair.1.guestAddress, radix: 16))
                 throw LoadError.invalidSegment
             }
         }
@@ -383,7 +383,8 @@ final class ELF64Loader {
                 && loadedEntryPoint - $0.guestAddress < $0.memorySize
         })
         guard entryIsExecutable else {
-            traceInvalidSegment("entry=0x\\(String(loadedEntryPoint, radix: 16)) segments=\\(segments.map { "[0x\\(String($0.guestAddress, radix: 16)),size=0x\\(String($0.memorySize, radix: 16)),flags=0x\\(String($0.flags, radix: 16))]" }.joined(separator: ","))")
+            let segmentSummary = segments.map { "[0x" + String($0.guestAddress, radix: 16) + ",size=0x" + String($0.memorySize, radix: 16) + ",flags=0x" + String($0.flags, radix: 16) + "]" }.joined(separator: ",")
+            traceInvalidSegment("entry=0x" + String(loadedEntryPoint, radix: 16) + " segments=" + segmentSummary)
             throw LoadError.invalidSegment
         }
 
