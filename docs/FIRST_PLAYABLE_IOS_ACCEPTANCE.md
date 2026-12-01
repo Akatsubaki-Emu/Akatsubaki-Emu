@@ -19,7 +19,7 @@
 
 - Kenran Butō has a bounded x86-64 interpreter, a bounded x86-64-to-ARM64 AOT subset, translation cache, fallback and static ELF launch path. Unsupported AOT instructions side-exit to the interpreter. This is not a production-complete x86-64 backend.
 - The Linux guest loader accepts ET_EXEC and self-contained static ET_DYN images with limited relative relocations. It does not implement `PT_INTERP`, `DT_NEEDED`, a general dynamic linker or shared libraries. The loader does initialize one static main-executable `PT_TLS` module with a bounded x86-64 TCB/DTV; dynamic TLS modules and DTV growth remain unsupported.
-- The syscall/filesystem implementation is a diagnostic subset. General signal delivery, clone/thread scheduling, TLS, futexes, robust mutexes, sockets/networking and broad Linux ABI coverage remain absent.
+- The syscall/filesystem implementation is a diagnostic subset. General signal delivery, clone/thread scheduling, dynamic TLS module loading, DTV growth, per-thread TLS allocation, futexes, robust mutexes, sockets/networking and broad Linux ABI coverage remain absent.
 - FEXCore's seven iOS ARM64 static archives were built previously, but FEXCore is **not linked or operational** as an app backend. Its 16-KiB host-page/4-KiB guest-page adapter, allocator integration, syscall/signal/thread/TLS/futex bridge and dynamic loader are still required. Box64 remains an audited candidate, not an integrated fallback. Do not mark either backend available based on archive presence.
 - Windows PE inspection is not Windows execution. A usable Windows path still needs a PE/DLL loader, Win32/NT services, Wine/Proton and graphics translation. Wine/Proton and production 3D translation are not integrated.
 - The first full-system playable route remains QEMU's iOS ARM64 standard TCI no-JIT build. The QEMU artifact/publication gate remains closed pending a qualified file-level and combined-work licensing review. A compiled archive is not approval to distribute it.
@@ -261,7 +261,7 @@ GitLab `main` is `bd6b9207768cf38990f554563c13545ad59e84a7`; GitHub `main` is `7
 
 The custom `LinuxELFRuntime` is a bounded diagnostic user-mode path. It is not a full-system OS emulator: `read(0, ...)` is backed by a bounded, interruptible stdin queue and ConsoleViewController text input, but it has no independent framebuffer contract.
 
-FEXCore and Box64 are not operational iOS dynamic backends. Dynamic ELF/PT_TLS, broad Linux syscall/thread/signal support, Windows PE/EXE execution, Wine/Proton, full-system graphics/audio beyond the QEMU display path, save snapshots, USB passthrough, and Android/VR/tvOS/visionOS guest execution remain separate milestones.
+FEXCore and Box64 are not operational iOS dynamic backends. Dynamic ELF linking (`PT_INTERP`/`DT_NEEDED`) and dynamic TLS module management, broad Linux syscall/thread/signal support, Windows PE/EXE execution, Wine/Proton, full-system graphics/audio beyond the QEMU display path, save snapshots, USB passthrough, and Android/VR/tvOS/visionOS guest execution remain separate milestones.
 
 ### Required next actions
 
