@@ -104,6 +104,57 @@ struct X86_64SIMD128: Equatable {
             high: UInt64(third) | (UInt64(fourth) << 32)
         )
     }
+
+    private func packedLane(_ index: Int, elementWidth: Int) -> UInt64 {
+        let bitOffset = index * elementWidth
+        let word = bitOffset < 64 ? low : high
+        let shift = bitOffset % 64
+        let mask = elementWidth == 64 ? UInt64.max : (UInt64(1) << elementWidth) - 1
+        return (word >> shift) & mask
+    }
+
+    private static func setPackedLane(
+        _ value: UInt64,
+        index: Int,
+        elementWidth: Int,
+        low: inout UInt64,
+        high: inout UInt64
+    ) {
+        let bitOffset = index * elementWidth
+        let shift = bitOffset % 64
+        let mask = elementWidth == 64 ? UInt64.max : (UInt64(1) << elementWidth) - 1
+        if bitOffset < 64 {
+            low |= (value & mask) << shift
+        } else {
+            high |= (value & mask) << shift
+        }
+    }
+
+    func unpack(_ other: X86_64SIMD128, elementWidth: Int, high: Bool) -> X86_64SIMD128 {
+        let laneCount = 128 / elementWidth
+        let halfLaneCount = laneCount / 2
+        var resultLow: UInt64 = 0
+        var resultHigh: UInt64 = 0
+
+        for lane in 0..<halfLaneCount {
+            let sourceLane = (high ? halfLaneCount : 0) + lane
+            Self.setPackedLane(
+                packedLane(sourceLane, elementWidth: elementWidth),
+                index: lane * 2,
+                elementWidth: elementWidth,
+                low: &resultLow,
+                high: &resultHigh
+            )
+            Self.setPackedLane(
+                other.packedLane(sourceLane, elementWidth: elementWidth),
+                index: lane * 2 + 1,
+                elementWidth: elementWidth,
+                low: &resultLow,
+                high: &resultHigh
+            )
+        }
+        return X86_64SIMD128(low: resultLow, high: resultHigh)
+    }
 }
 
 final class X86_64Interpreter: GuestCPUBackend {
@@ -1480,6 +1531,8 @@ final class X86_64Interpreter: GuestCPUBackend {
                         (second >= 0x40 && second <= 0x4F) ||
                         (second >= 0x90 && second <= 0x9F) ||
                         second == 0x10 || second == 0x11 ||
+                        (second >= 0x60 && second <= 0x62) ||
+                        (second >= 0x68 && second <= 0x6A) ||
                         second == 0x6C || second == 0x6D ||
                         second == 0x1F || second == 0x28 || second == 0x29 ||
                         second == 0x57 || second == 0x6E || second == 0x6F ||
@@ -1608,17 +1661,26 @@ final class X86_64Interpreter: GuestCPUBackend {
                         ? destination.addPacked(source, elementWidth: elementWidth)
                         : destination.subtractPacked(source, elementWidth: elementWidth)
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
-                    (second == 0x6C || second == 0x6D) {
+                    ([0x60, 0x61, 0x62, 0x68, 0x69, 0x6A, 0x6C, 0x6D].contains(second)) {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                         return instructionFetchFailure(at: instructionAddress)
                     }
                     guard let source = readSIMDOperand(decoded.operand) else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
-                    let destination = xmmRegisters[decoded.reg]
-                    xmmRegisters[decoded.reg] = second == 0x6C
-                        ? X86_64SIMD128(low: destination.low, high: source.low) // PUNPCKLQDQ
-                        : X86_64SIMD128(low: destination.high, high: source.high) // PUNPCKHQDQ
+                    let elementWidth: Int
+                    switch second {
+                    case 0x60, 0x68: elementWidth = 8
+                    case 0x61, 0x69: elementWidth = 16
+                    case 0x62, 0x6A: elementWidth = 32
+                    default: elementWidth = 64
+                    }
+                    let usesHighHalf = [0x68, 0x69, 0x6A, 0x6D].contains(second)
+                    xmmRegisters[decoded.reg] = xmmRegisters[decoded.reg].unpack(
+                        source,
+                        elementWidth: elementWidth,
+                        high: usesHighHalf
+                    )
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
                     (second == 0xDB || second == 0xDF || second == 0xEB) {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
