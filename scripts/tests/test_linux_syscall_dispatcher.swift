@@ -227,6 +227,8 @@ struct LinuxSyscallDispatcherTests {
         precondition(memory.beginMapping())
         let dispatcher = LinuxSyscallDispatcher(memory: memory)
         try dispatcher.configure(programBreak: 0x40000, stackBase: 0x3F0000)
+        let sleepDispatcher = LinuxSyscallDispatcher(memory: memory)
+        try sleepDispatcher.configure(programBreak: 0x40000, stackBase: 0x3F0000)
 
         // Clock and timeval syscalls write into this low guest scratch page.
         precondition(memory.mapTransaction(offset: 0x1000, length: 4096,
@@ -560,6 +562,56 @@ struct LinuxSyscallDispatcherTests {
         precondition(resumedCount == UInt64(resumedInput.count))
         precondition(memory.read(offset: 0x3F3000, length: resumedInput.count) == resumedInput)
 
+
+        // A paused nanosleep preserves its remaining guest duration across syscall re-execution.
+        let sleepRequest: UInt64 = 0x1320
+        let sleepRemaining: UInt64 = 0x1330
+        precondition(memory.writeUInt64Pair(0, 150_000_000, offset: sleepRequest))
+        let pausedSleepDone = DispatchSemaphore(value: 0)
+        let pausedSleepResult = LockedBox<LinuxSyscallDispatcher.Outcome>()
+        DispatchQueue.global().async {
+            pausedSleepResult.set(sleepDispatcher.dispatch(
+                number: 35, arguments: [sleepRequest, sleepRemaining, 0, 0, 0, 0]
+            )!)
+            pausedSleepDone.signal()
+        }
+        precondition(pausedSleepDone.wait(timeout: .now() + .milliseconds(25)) == .timedOut)
+        sleepDispatcher.pauseStandardInputRead()
+        precondition(pausedSleepDone.wait(timeout: .now() + .seconds(1)) == .success)
+        guard case .paused? = pausedSleepResult.get() else { preconditionFailure() }
+        Thread.sleep(forTimeInterval: 0.1)
+        sleepDispatcher.clearStandardInputPause()
+        let resumedSleepStart = ProcessInfo.processInfo.systemUptime
+        let resumedSleep = sleepDispatcher.dispatch(
+            number: 35, arguments: [sleepRequest, sleepRemaining, 0, 0, 0, 0]
+        )!
+        let resumedSleepDuration = ProcessInfo.processInfo.systemUptime - resumedSleepStart
+        guard case .returned(let resumedSleepValue) = resumedSleep else { preconditionFailure() }
+        precondition(resumedSleepValue == 0)
+        precondition(resumedSleepDuration >= 0.08)
+
+        // A host stop interrupts a blocked nanosleep and writes the remaining timespec.
+        precondition(memory.writeUInt64Pair(1, 0, offset: sleepRequest))
+        let interruptedSleepDone = DispatchSemaphore(value: 0)
+        let interruptedSleepResult = LockedBox<LinuxSyscallDispatcher.Outcome>()
+        DispatchQueue.global().async {
+            interruptedSleepResult.set(sleepDispatcher.dispatch(
+                number: 35, arguments: [sleepRequest, sleepRemaining, 0, 0, 0, 0]
+            )!)
+            interruptedSleepDone.signal()
+        }
+        precondition(interruptedSleepDone.wait(timeout: .now() + .milliseconds(25)) == .timedOut)
+        sleepDispatcher.interruptStandardInputRead()
+        precondition(interruptedSleepDone.wait(timeout: .now() + .seconds(1)) == .success)
+        guard case .returned(let interruptedSleepValue)? = interruptedSleepResult.get() else {
+            preconditionFailure()
+        }
+        precondition(interruptedSleepValue == UInt64(bitPattern: Int64(-4)))
+        precondition(memory.readUInt64(offset: sleepRemaining) == 0)
+        let remainingNanoseconds = memory.readUInt64(offset: sleepRemaining + 8)!
+        precondition(remainingNanoseconds > 0 && remainingNanoseconds < 1_000_000_000)
+        sleepDispatcher.clearStandardInputInterrupt()
+
         // Closing stdin drains queued bytes before returning EOF.
         let beforeEOF = Data("end".utf8)
         precondition(outputDispatcher.enqueueStandardInput(beforeEOF) == beforeEOF.count)
@@ -713,6 +765,46 @@ struct LinuxSyscallDispatcherTests {
         precondition(timevalValue == 0)
         precondition(memory.readUInt64(offset: 0x1200) != nil)
         precondition(memory.readUInt64(offset: 0x1208)! < 1_000_000)
+
+
+        // nanosleep and clock_nanosleep validate Linux timespecs and clock IDs.
+        precondition(memory.writeUInt64Pair(0, 1_000_000, offset: 0x1300))
+        let nanosleep = sleepDispatcher.dispatch(number: 35, arguments: [0x1300, 0x1310, 0, 0, 0, 0])!
+        guard case .returned(let nanosleepValue) = nanosleep else { preconditionFailure() }
+        precondition(nanosleepValue == 0)
+
+        precondition(memory.writeUInt64Pair(0, 1_000_000_000, offset: 0x1300))
+        let invalidNanosleep = sleepDispatcher.dispatch(number: 35, arguments: [0x1300, 0x1310, 0, 0, 0, 0])!
+        guard case .returned(let invalidNanosleepValue) = invalidNanosleep else { preconditionFailure() }
+        precondition(invalidNanosleepValue == UInt64(bitPattern: Int64(-22)))
+
+        precondition(memory.writeUInt64Pair(UInt64.max, 0, offset: 0x1300))
+        let negativeNanosleep = sleepDispatcher.dispatch(number: 35, arguments: [0x1300, 0, 0, 0, 0, 0])!
+        guard case .returned(let negativeNanosleepValue) = negativeNanosleep else { preconditionFailure() }
+        precondition(negativeNanosleepValue == UInt64(bitPattern: Int64(-22)))
+
+        let badNanosleepPointer = sleepDispatcher.dispatch(number: 35, arguments: [UInt64.max, 0, 0, 0, 0, 0])!
+        guard case .returned(let badNanosleepPointerValue) = badNanosleepPointer else { preconditionFailure() }
+        precondition(badNanosleepPointerValue == UInt64(bitPattern: Int64(-14)))
+
+        precondition(memory.writeUInt64Pair(0, 0, offset: 0x1300))
+        let absolutePastSleep = sleepDispatcher.dispatch(
+            number: 230, arguments: [1, 1, 0x1300, 0x1310, 0, 0]
+        )!
+        guard case .returned(let absolutePastSleepValue) = absolutePastSleep else { preconditionFailure() }
+        precondition(absolutePastSleepValue == 0)
+
+        let invalidSleepClock = sleepDispatcher.dispatch(
+            number: 230, arguments: [2, 0, 0x1300, 0, 0, 0]
+        )!
+        guard case .returned(let invalidSleepClockValue) = invalidSleepClock else { preconditionFailure() }
+        precondition(invalidSleepClockValue == UInt64(bitPattern: Int64(-22)))
+
+        let invalidSleepFlags = sleepDispatcher.dispatch(
+            number: 230, arguments: [1, 2, 0x1300, 0, 0, 0]
+        )!
+        guard case .returned(let invalidSleepFlagsValue) = invalidSleepFlags else { preconditionFailure() }
+        precondition(invalidSleepFlagsValue == UInt64(bitPattern: Int64(-22)))
 
         // Linux copies the legacy timezone structure to user memory and must reject read-only output pages.
         precondition(memory.mapTransaction(offset: 0x2000, length: 4096,
