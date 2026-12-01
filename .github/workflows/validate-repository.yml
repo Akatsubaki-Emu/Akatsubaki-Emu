@@ -421,3 +421,43 @@ jobs:
           "$RUNNER_TEMP/test-gpu-frame-region"
           swiftc -parse-as-library -swift-version 5 src/Display/TouchStickMath.swift scripts/tests/test_touch_stick_math.swift -o "$RUNNER_TEMP/test-touch-stick"
           "$RUNNER_TEMP/test-touch-stick"
+
+  enforce-no-skipped-jobs:
+    name: Require every repository validation job to complete
+    if: always()
+    needs:
+      - validate-configuration
+      - swift-runtime-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any required job was skipped or did not succeed
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          jobs = json.loads(os.environ["JOB_RESULTS"])
+          non_success = {
+              name: job.get("result", "missing")
+              for name, job in jobs.items()
+              if job.get("result") != "success"
+          }
+          if non_success:
+              for name, result in sorted(non_success.items()):
+                  print(
+                      f"ERROR: required repository validation job '{name}' finished with '{result}'.",
+                      file=sys.stderr,
+                  )
+              print(
+                  "Repository validation cannot report success unless every required job succeeds and none are skipped.",
+                  file=sys.stderr,
+              )
+              raise SystemExit(1)
+          print("All required repository validation jobs completed successfully.")
+          PY
