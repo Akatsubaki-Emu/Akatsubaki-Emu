@@ -1513,6 +1513,136 @@ struct InterpreterTests {
         precondition(shiftCLExit == .unsupportedInstruction(address: 12))
         precondition(shiftCL.registerValue(0) == 4)
 
+        let (xadd16, xadd16Exit) = try runProgram([
+            0xB8, 0x01, 0x00, 0xCD, 0xAB,
+            0xB9, 0x02, 0x00, 0x00, 0x00,
+            0x66, 0x0F, 0xC1, 0xC8,
+            0x0F, 0x0B
+        ])
+        precondition(xadd16Exit == .unsupportedInstruction(address: 14))
+        precondition(xadd16.registerValue(0) == 0xABCD_0003)
+        precondition(xadd16.registerValue(1) == 1)
+
+        let (cmpxchg16, cmpxchg16Exit) = try runProgram([
+            0xB8, 0x05, 0x00, 0x00, 0x00,
+            0xBB, 0x05, 0x00, 0x00, 0x00,
+            0xB9, 0x07, 0x00, 0x00, 0x00,
+            0x66, 0x0F, 0xB1, 0xCB,
+            0x0F, 0x0B
+        ])
+        precondition(cmpxchg16Exit == .unsupportedInstruction(address: 19))
+        precondition(cmpxchg16.registerValue(0) == 5)
+        precondition(cmpxchg16.registerValue(3) == 7)
+        precondition(cmpxchg16.conditionFlags & X86_64ALU.zero != 0)
+
+        let (shld32, shld32Exit) = try runProgram([
+            0xB8, 0x78, 0x56, 0x34, 0x12,
+            0xB9, 0xF0, 0xDE, 0xBC, 0x9A,
+            0x0F, 0xA4, 0xC8, 0x04,
+            0x0F, 0x0B
+        ])
+        precondition(shld32Exit == .unsupportedInstruction(address: 14))
+        precondition(shld32.registerValue(0) == 0x2345_6789)
+        precondition(shld32.conditionFlags & X86_64ALU.carry != 0)
+
+        let (shrd32, shrd32Exit) = try runProgram([
+            0xB8, 0x7F, 0x56, 0x34, 0x12,
+            0xB9, 0xF1, 0xDE, 0xBC, 0x9A,
+            0x0F, 0xAC, 0xC8, 0x04,
+            0x0F, 0x0B
+        ])
+        precondition(shrd32Exit == .unsupportedInstruction(address: 14))
+        precondition(shrd32.registerValue(0) == 0x1123_4567)
+        precondition(shrd32.conditionFlags & X86_64ALU.carry != 0)
+
+        let (shld16, shld16Exit) = try runProgram([
+            0xB8, 0x34, 0x12, 0xCD, 0xAB,
+            0xB9, 0x01, 0xEF, 0x00, 0x00,
+            0x66, 0x0F, 0xA4, 0xC8, 0x04,
+            0x0F, 0x0B
+        ])
+        precondition(shld16Exit == .unsupportedInstruction(address: 15))
+        precondition(shld16.registerValue(0) == 0xABCD_234E)
+        precondition(shld16.conditionFlags & X86_64ALU.carry != 0)
+
+        let (shrd64, shrd64Exit) = try runProgram([
+            0x48, 0xB8, 0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x80,
+            0x48, 0xB9, 0xF1, 0xDE, 0xBC, 0x9A, 0x00, 0x00, 0x00, 0x40,
+            0x48, 0x0F, 0xAC, 0xC8, 0x04,
+            0x0F, 0x0B
+        ])
+        precondition(shrd64Exit == .unsupportedInstruction(address: 25))
+        precondition(shrd64.registerValue(0) == 0x1800_0000_0123_4567)
+        precondition(shrd64.conditionFlags & X86_64ALU.carry != 0)
+
+        let (shldCL, shldCLExit) = try runProgram([
+            0xB8, 0x78, 0x56, 0x34, 0x12,
+            0xB9, 0x04, 0xDE, 0xBC, 0x9A,
+            0x0F, 0xA5, 0xC8,
+            0x0F, 0x0B
+        ])
+        precondition(shldCLExit == .unsupportedInstruction(address: 13))
+        precondition(shldCL.registerValue(0) == 0x2345_6789)
+
+        let shldMemory = GuestMemory(size: 128)
+        precondition(shldMemory.write(Data([
+            0xB9, 0xF0, 0xDE, 0xBC, 0x9A,
+            0xBF, 0x40, 0x00, 0x00, 0x00,
+            0x0F, 0xA4, 0x0F, 0x04,
+            0x0F, 0x0B
+        ]), offset: 0))
+        precondition(shldMemory.writeUInt32(0x1234_5678, offset: 0x40))
+        let shldMemoryInterpreter = X86_64Interpreter(memory: shldMemory)
+        try shldMemoryInterpreter.reset(entryPoint: 0)
+        let shldMemoryExit = try shldMemoryInterpreter.run(maxInstructions: 4)
+        precondition(shldMemoryExit == .unsupportedInstruction(address: 14))
+        precondition(shldMemory.readUInt32(offset: 0x40) == 0x2345_6789)
+
+        let (shldREXR, shldREXREXit) = try runProgram([
+            0x41, 0xB9, 0xF0, 0xDE, 0xBC, 0x9A,
+            0xB8, 0x78, 0x56, 0x34, 0x12,
+            0x44, 0x0F, 0xA4, 0xC8, 0x04,
+            0x0F, 0x0B
+        ])
+        precondition(shldREXREXit == .unsupportedInstruction(address: 16))
+        precondition(shldREXR.registerValue(0) == 0x2345_6789)
+
+        let zeroCountFlags = X86_64ALU.carry | X86_64ALU.overflow | X86_64ALU.zero
+        let zeroCountShift = X86_64ALU.doubleShift(
+            0x1234_5678, source: 0x9ABC_DEF0, count: 0x20,
+            width: 32, kind: .left, flags: zeroCountFlags
+        )
+        precondition(zeroCountShift.value == 0x1234_5678)
+        precondition(zeroCountShift.flags == zeroCountFlags)
+
+        let overwidthFlags = X86_64ALU.carry | X86_64ALU.overflow | X86_64ALU.auxiliaryCarry
+        let overwidthShift = X86_64ALU.doubleShift(
+            0x1234, source: 0xEF01, count: 17,
+            width: 16, kind: .left, flags: overwidthFlags
+        )
+        precondition(overwidthShift.value == 0xDE02)
+        precondition(overwidthShift.flags & X86_64ALU.carry != 0)
+        precondition(overwidthShift.flags & X86_64ALU.overflow != 0)
+        precondition(overwidthShift.flags & X86_64ALU.auxiliaryCarry != 0)
+
+        let shldOne = X86_64ALU.doubleShift(
+            0x8000_0000, source: 0, count: 1,
+            width: 32, kind: .left, flags: 0
+        )
+        precondition(shldOne.value == 0)
+        precondition(shldOne.flags & X86_64ALU.carry != 0)
+        precondition(shldOne.flags & X86_64ALU.overflow != 0)
+        precondition(shldOne.flags & X86_64ALU.zero != 0)
+        precondition(shldOne.flags & X86_64ALU.parity != 0)
+
+        let shrdOne = X86_64ALU.doubleShift(
+            0x8000_0001, source: 0, count: 1,
+            width: 32, kind: .right, flags: 0
+        )
+        precondition(shrdOne.value == 0x4000_0000)
+        precondition(shrdOne.flags & X86_64ALU.carry != 0)
+        precondition(shrdOne.flags & X86_64ALU.overflow != 0)
+
         let testImmediateMemory = GuestMemory(size: 32)
         precondition(testImmediateMemory.write(Data([0xB8, 0x00, 0x00, 0x00, 0x80,
                                                      0xF7, 0xC0, 0x01, 0x00, 0x00, 0x00,
