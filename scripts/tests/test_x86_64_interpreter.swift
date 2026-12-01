@@ -124,12 +124,17 @@ final class GuestMemory {
 
     func resizeBreak(from oldBreak: UInt64, to newBreak: UInt64) -> GuestMemoryTransactionResult {
         guard oldBreak <= size, newBreak <= size else { return .invalid }
+        let generationBefore = mutationGeneration
         let firstNewPage = oldBreak / pageSize + (oldBreak % pageSize == 0 ? 0 : 1)
         let lastNewPage = newBreak / pageSize + (newBreak % pageSize == 0 ? 0 : 1)
         if newBreak > oldBreak, lastNewPage > firstNewPage {
-            return mapTransaction(offset: firstNewPage * pageSize,
-                                  length: (lastNewPage - firstNewPage) * pageSize,
-                                  permissions: 3, replaceExisting: false)
+            let result = mapTransaction(offset: firstNewPage * pageSize,
+                                        length: (lastNewPage - firstNewPage) * pageSize,
+                                        permissions: 3, replaceExisting: false)
+            if case .success = result {
+            } else {
+                return result
+            }
         }
         if newBreak < oldBreak {
             let firstRemovedPage = newBreak / pageSize + (newBreak % pageSize == 0 ? 0 : 1)
@@ -139,6 +144,16 @@ final class GuestMemory {
                       length: (lastRemovedPage - firstRemovedPage) * pageSize) {
                 return .invalid
             }
+        }
+        if newBreak > oldBreak {
+            bytes.replaceSubrange(Int(oldBreak)..<Int(newBreak),
+                                  with: repeatElement(0, count: Int(newBreak - oldBreak)))
+        } else if newBreak < oldBreak {
+            bytes.replaceSubrange(Int(newBreak)..<Int(oldBreak),
+                                  with: repeatElement(0, count: Int(oldBreak - newBreak)))
+        }
+        if oldBreak != newBreak, mutationGeneration == generationBefore {
+            markMutation()
         }
         return .success
     }
