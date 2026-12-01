@@ -70,6 +70,8 @@ final class GuestMachine {
     private(set) var lastExit: GuestCPUExit?
     private var cpu: GuestCPUBackend?
     private var hasLoadedImage = false
+    /// Backend replacement is safe only before guest-visible process state exists.
+    private var hasExecutedImage = false
     private var loadedEntryPoint: UInt64?
     private var initialStackPointer: UInt64?
     private var initialProgramBreak: UInt64?
@@ -221,6 +223,9 @@ final class GuestMachine {
         }
         try withExecutionLock {
             if hasLoadedImage {
+                guard !hasExecutedImage else {
+                    throw GuestEngineError.invalidState("A guest CPU backend cannot be replaced after execution starts; reset or reload the guest first.")
+                }
                 guard let loadedEntryPoint, cpu != nil,
                       let linuxBackend = backend as? GuestLinuxUserModeBackend else {
                     throw GuestEngineError.invalidState("The selected CPU backend does not implement the Linux user-mode process contract.")
@@ -269,6 +274,7 @@ final class GuestMachine {
             }
             do {
                 hasLoadedImage = false
+                hasExecutedImage = false
                 loadedEntryPoint = nil
                 initialStackPointer = nil
                 initialProgramBreak = nil
@@ -358,6 +364,7 @@ final class GuestMachine {
                     try cpu.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)
                 }
                 loadedEntryPoint = entryPoint
+                hasExecutedImage = false
                 lastExit = nil
                 state = .configured
             } catch {
@@ -388,6 +395,7 @@ final class GuestMachine {
 
             setActiveCPU(cpu)
             defer { setActiveCPU(nil) }
+            hasExecutedImage = true
             state = .running
             do {
                 let exit = try cpu.run(maxInstructions: maxInstructions)
@@ -436,6 +444,7 @@ final class GuestMachine {
             (cpu as? GuestLinuxUserModeBackend)?.resetLinuxFileSystem()
             memory.clear()
             hasLoadedImage = false
+            hasExecutedImage = false
             loadedEntryPoint = nil
             initialStackPointer = nil
             initialProgramBreak = nil
