@@ -230,6 +230,8 @@ final class X86_64Interpreter: GuestCPUBackend {
             var operandSizeOverride = false
             activeSegmentBase = 0
             var endbrPrefix = false
+            var repeatPrefix = false
+            var repeatWhileEqual = false
             var prefixCount = 0
             while true {
                 if opcode == 0xF0 {
@@ -241,7 +243,14 @@ final class X86_64Interpreter: GuestCPUBackend {
                 } else if opcode == 0x65 {
                     activeSegmentBase = gsBase
                     rex = 0
+                } else if opcode == 0xF2 {
+                    repeatPrefix = true
+                    repeatWhileEqual = false
+                    endbrPrefix = false
+                    rex = 0
                 } else if opcode == 0xF3 {
+                    repeatPrefix = true
+                    repeatWhileEqual = true
                     endbrPrefix = true
                     rex = 0
                 } else if opcode == 0x66 {
@@ -261,7 +270,13 @@ final class X86_64Interpreter: GuestCPUBackend {
                 opcode = next
             }
 
-            // REX.W overrides 0x66. The interpreter supports the bounded
+            let stringOperation = (0xA4...0xA7).contains(opcode) || (0xAA...0xAF).contains(opcode)
+            if repeatPrefix && !stringOperation && !(endbrPrefix && (opcode == 0x0F || opcode == 0x90)) {
+                rip = instructionAddress
+                return .unsupportedInstruction(address: instructionAddress)
+            }
+
+            // REX.W overrides 0x66.
             // 16-bit MOV/XCHG forms below; other operand-size-sensitive opcodes
             // remain explicit fallbacks.
             if operandSizeOverride && (rex & 0x08) == 0 {
@@ -273,14 +288,19 @@ final class X86_64Interpreter: GuestCPUBackend {
                     || opcode == 0xF7
                 let accumulatorMoffs = (0xA0...0xA3).contains(opcode)
                 guard opcode == 0x98 || opcode == 0x99 || opcode == 0x0F
-                        || byteOperation || wordOperation || accumulatorMoffs else {
+                        || byteOperation || wordOperation || accumulatorMoffs || stringOperation else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
             }
 
-            // F3 90 is PAUSE, a spin-wait hint with NOP architectural effects.
-            if endbrPrefix && opcode == 0x90 { endbrPrefix = false }
+            // F3 90 is PAUSE; F3 string instructions use REP/REPE semantics.
+            if endbrPrefix && opcode == 0x90 {
+                endbrPrefix = false
+                repeatPrefix = false
+                repeatWhileEqual = false
+            }
+            if endbrPrefix && stringOperation { endbrPrefix = false }
             if endbrPrefix && opcode != 0x0F {
                 rip = instructionAddress
                 return .unsupportedInstruction(address: instructionAddress)
@@ -291,6 +311,8 @@ final class X86_64Interpreter: GuestCPUBackend {
                 return .unsupportedInstruction(address: instructionAddress)
             }
 
+            var instructionCost: UInt64 = 1
+            var instructionCompleted = true
             switch opcode {
             case 0x50...0x57: // PUSH r64
                 let index = Int(opcode - 0x50) | (rex & 0x01 != 0 ? 8 : 0)
@@ -894,6 +916,19 @@ final class X86_64Interpreter: GuestCPUBackend {
                     }
                     guard didWrite else { return .memoryFault(address: address) }
                 }
+            case 0xA4...0xA7, 0xAA...0xAF: // MOVS/CMPS/STOS/LODS/SCAS
+                let outcome = executeStringInstruction(
+                    opcode: opcode,
+                    repeatPrefix: repeatPrefix,
+                    repeatWhileEqual: repeatWhileEqual,
+                    operandSizeOverride: operandSizeOverride,
+                    rex: rex,
+                    instructionAddress: instructionAddress,
+                    maximumIterations: min(maxInstructions - executed, 65_536)
+                )
+                instructionCost = max(1, outcome.iterationsExecuted)
+                instructionCompleted = outcome.completed
+                if let exit = outcome.exit { return exit }
             case 0xA8: // TEST AL, imm8
                 guard let immediate = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 flags = X86_64ALU.and8(readByteRegister(0, rex: rex), immediate, flags: flags).flags
@@ -1283,8 +1318,12 @@ final class X86_64Interpreter: GuestCPUBackend {
                 return .unsupportedInstruction(address: instructionAddress)
             }
 
-            executed &+= 1
-            instructionCount &+= 1
+            executed &+= instructionCost
+            if instructionCompleted {
+                instructionCount &+= 1
+            } else {
+                return .instructionLimit
+            }
         }
         return .instructionLimit
     }
@@ -1752,6 +1791,161 @@ final class X86_64Interpreter: GuestCPUBackend {
             value |= UInt64(byte) << (index * 8)
         }
         return value
+    }
+
+    private func executeStringInstruction(
+        opcode: UInt8,
+        repeatPrefix: Bool,
+        repeatWhileEqual: Bool,
+        operandSizeOverride: Bool,
+        rex: UInt8,
+        instructionAddress: UInt64,
+        maximumIterations: UInt64
+    ) -> (iterationsExecuted: UInt64, completed: Bool, exit: GuestCPUExit?) {
+        let isMove = opcode == 0xA4 || opcode == 0xA5
+        let isCompare = opcode == 0xA6 || opcode == 0xA7
+        let isStore = opcode == 0xAA || opcode == 0xAB
+        let isLoad = opcode == 0xAC || opcode == 0xAD
+        let isScan = opcode == 0xAE || opcode == 0xAF
+        let isByteOperation = opcode == 0xA4 || opcode == 0xA6
+            || opcode == 0xAA || opcode == 0xAC || opcode == 0xAE
+        let width: UInt64 = isByteOperation
+            ? 1 : ((rex & 0x08) != 0 ? 8 : (operandSizeOverride ? 2 : 4))
+        let remaining = repeatPrefix ? registers[1] : 1
+        guard remaining > 0 else { return (0, true, nil) }
+
+        // Large REP operations are resumable. A run-budget exit keeps RIP at
+        // this instruction while RCX and the string pointers retain progress.
+        let iterationLimit = min(remaining, min(maximumIterations, 65_536))
+        let backwards = flags & Self.rflagsDirectionMask != 0
+        var iterationsExecuted: UInt64 = 0
+        var conditionTerminated = false
+
+        while iterationsExecuted < iterationLimit {
+            if iterationsExecuted & 0xFF == 0 && (shouldStopExecution() || shouldPauseExecution()) {
+                rip = instructionAddress
+                return (iterationsExecuted, false, .interrupted)
+            }
+
+            let destinationAddress = registers[7]
+            var sourceValue: UInt64 = 0
+            if isMove || isCompare || isLoad {
+                let (sourceAddress, overflow) = registers[6].addingReportingOverflow(activeSegmentBase)
+                guard !overflow else {
+                    rip = instructionAddress
+                    return (iterationsExecuted, false, .memoryFault(address: registers[6]))
+                }
+                guard let value = readStringElement(at: sourceAddress, width: width) else {
+                    rip = instructionAddress
+                    return (iterationsExecuted, false, .memoryFault(address: sourceAddress))
+                }
+                sourceValue = value
+            }
+
+            if isMove {
+                guard writeStringElement(sourceValue, to: destinationAddress, width: width) else {
+                    rip = instructionAddress
+                    return (iterationsExecuted, false, .memoryFault(address: destinationAddress))
+                }
+            } else if isStore {
+                guard writeStringElement(registers[0], to: destinationAddress, width: width) else {
+                    rip = instructionAddress
+                    return (iterationsExecuted, false, .memoryFault(address: destinationAddress))
+                }
+            } else if isLoad {
+                switch width {
+                case 1:
+                    registers[0] = (registers[0] & ~UInt64(0xFF)) | sourceValue
+                case 2:
+                    registers[0] = (registers[0] & ~UInt64(0xFFFF)) | sourceValue
+                case 4:
+                    registers[0] = UInt64(UInt32(truncatingIfNeeded: sourceValue))
+                default:
+                    registers[0] = sourceValue
+                }
+            } else if isCompare || isScan {
+                guard let destinationValue = readStringElement(at: destinationAddress, width: width) else {
+                    rip = instructionAddress
+                    return (iterationsExecuted, false, .memoryFault(address: destinationAddress))
+                }
+                let lhs: UInt64
+                if isCompare {
+                    lhs = sourceValue
+                } else {
+                    switch width {
+                    case 1: lhs = registers[0] & 0xFF
+                    case 2: lhs = registers[0] & 0xFFFF
+                    case 4: lhs = registers[0] & 0xFFFF_FFFF
+                    default: lhs = registers[0]
+                    }
+                }
+                updateStringComparisonFlags(lhs: lhs, rhs: destinationValue, width: width)
+            }
+
+            if isMove || isCompare || isLoad {
+                registers[6] = backwards ? registers[6] &- width : registers[6] &+ width
+            }
+            if isMove || isStore || isCompare || isScan {
+                registers[7] = backwards ? registers[7] &- width : registers[7] &+ width
+            }
+            if repeatPrefix {
+                registers[1] &-= 1
+            }
+            iterationsExecuted &+= 1
+
+            if repeatPrefix && (isCompare || isScan) {
+                let isEqual = flags & X86_64ALU.zero != 0
+                let shouldContinue = repeatWhileEqual ? isEqual : !isEqual
+                if !shouldContinue {
+                    conditionTerminated = true
+                    break
+                }
+            }
+        }
+
+        let completed = !repeatPrefix || registers[1] == 0 || conditionTerminated
+        if !completed { rip = instructionAddress }
+        return (iterationsExecuted, completed, nil)
+    }
+
+    private func updateStringComparisonFlags(lhs: UInt64, rhs: UInt64, width: UInt64) {
+        switch width {
+        case 1:
+            flags = X86_64ALU.subtract8(UInt8(truncatingIfNeeded: lhs),
+                                        UInt8(truncatingIfNeeded: rhs), flags: flags).flags
+        case 2:
+            flags = X86_64ALU.subtract16(UInt16(truncatingIfNeeded: lhs),
+                                         UInt16(truncatingIfNeeded: rhs), flags: flags).flags
+        case 4:
+            flags = X86_64ALU.subtract(lhs, rhs, width64: false, flags: flags).flags
+        default:
+            flags = X86_64ALU.subtract(lhs, rhs, width64: true, flags: flags).flags
+        }
+    }
+
+    private func readStringElement(at address: UInt64, width: UInt64) -> UInt64? {
+        switch width {
+        case 1: return memory.readByte(offset: address).map(UInt64.init)
+        case 2: return memory.readUInt16(offset: address).map(UInt64.init)
+        case 4: return memory.readUInt32(offset: address).map(UInt64.init)
+        default: return memory.readUInt64(offset: address)
+        }
+    }
+
+    private func writeStringElement(_ value: UInt64, to address: UInt64, width: UInt64) -> Bool {
+        switch width {
+        case 1:
+            return memory.writeByte(UInt8(truncatingIfNeeded: value), offset: address)
+        case 2:
+            return memory.write(Data([
+                UInt8(truncatingIfNeeded: value),
+                UInt8(truncatingIfNeeded: value >> 8)
+            ]), offset: address)
+        case 4:
+            return memory.writeUInt32(UInt32(truncatingIfNeeded: value), offset: address)
+        default:
+            return memory.writeUInt64(value, offset: address)
+        }
     }
 
     private func readUInt64(at address: UInt64) -> UInt64? {
