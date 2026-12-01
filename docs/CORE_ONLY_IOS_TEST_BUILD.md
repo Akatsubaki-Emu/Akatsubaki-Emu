@@ -1,5 +1,7 @@
 # Core-only iOS test build (no QEMU runtime)
 
+> **Distribution status — BLOCKED:** the app-side native QEMU bridge still contains UTM-derived Apache-2.0 material. The legal packaging gate rejects all IPA distribution, including QEMU-free diagnostic builds, until that bridge is replaced or separately cleared. CI can continue to run source and simulator/device-build tests, but it must not publish an IPA while this notice applies.
+
 This workflow runs manually or on relevant pushes to `main`. It produces an unsigned iOS arm64 IPA containing the Akatsubaki Emu application and its interpreter/AOT code, but **no QEMU engine, QEMU firmware, or QEMU runtime manifest**. Every successful main-branch build publishes a uniquely tagged GitHub prerelease named `0.1.NNN Core-Only iOS Diagnostic`; the run also retains its full smoke-kit artifact for seven days. Stale queued builds are rejected before Xcode to avoid wasting runner time; freshness is checked again immediately before release publication, so a build that becomes stale during compilation cannot publish.
 
 It exists to validate the iOS app shell and the bounded static x86-64 ELF execution path while the separate QEMU combined-work licensing review remains open. It is not a full-system VM build and does not enable Windows 10, QEMU TCI/JIT, or guest graphics through QEMU.
