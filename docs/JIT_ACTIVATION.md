@@ -88,3 +88,26 @@ If LocalDevVPN/StikDebug pairing still fails on older supported iOS versions wit
 ## Kenran Butō post-detach readiness
 
 The 96 MiB arena is a single prepared executable region. Kenran Butō prepares that region once, creates the writable alias, then calls `iSteamJITDetachPreparedArena`. The generic `iSteamJITIsReady` and QEMU callback remain attached-session checks; the Kenran Butō allocator has its own `sTXMArenaReady` state and remains available after successful detach. If preparation or detach does not complete, AOT allocation fails closed and the interpreter remains the fallback. Physical iPadOS 27.2 validation is still required.
+
+## No-JIT execution choices and licensing boundaries
+
+### Kenran Butō interpreter baseline
+
+The stock-iOS baseline is the existing x86-64 interpreter. When `KenranButoAOTExecutor.refreshAvailability()` reports that executable memory is unavailable, `X86_64Interpreter` must skip AOT execution and continue in the interpreter. The persistent file-I/O regression in `scripts/tests/test_native_guest_machine_smoke.swift` injects an unavailable AOT executor for both launches and asserts that the guest creates and rereads its file without any AOT execute call. This is a host-side regression; its CI runs are queued, and it is not physical iPad verification.
+
+Apple's [`com.apple.security.cs.allow-jit` entitlement documentation](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit) describes the macOS Hardened Runtime and `MAP_JIT` policy. It is not a general iOS provisioning entitlement. Do not make the stock-iOS execution path depend on it.
+
+### QEMU TCI
+
+QEMU's [TCI backend](https://github.com/qemu/qemu/blob/master/tcg/tci/README) interprets TCG operations and is enabled with `--enable-tcg-interpreter`. It avoids generating native host instructions for translated blocks, so it is a candidate full-system no-JIT backend. It still translates guest instructions into TCG operations; it is not a static interpreter. Upstream describes TCI as very slow and not widely tested, with limited system-mode coverage. The successful repeat-boot artifact validates the guest under host QEMU, not the iOS TCI runtime. Do not claim iOS full-system boot until that exact runtime is built and exercised on a physical iPad.
+
+### Box64 and FEXCore
+
+[Box64](https://github.com/ptitSeb/box64) is MIT-licensed and supports interpreter-only operation with `BOX64_DYNAREC=0`; its upstream documentation reports a substantial performance penalty versus DynaRec and targets 64-bit little-endian Linux hosts. It is a research reference, not an iOS drop-in: its Linux host dependencies would need an explicit iOS adapter and compatibility testing.
+
+[FEXCore](https://github.com/FEX-Emu/FEX) is MIT-licensed, but its existing x86-64 execution path is a dynamic recompiler. No stock-iOS no-JIT FEXCore path has been verified here. The prepared Kenran Butō executable arena is only a possible future bridge; it does not mean FEXCore is integrated.
+
+### QEMU licensing gate
+
+The upstream [QEMU license policy](https://github.com/qemu/qemu/blob/master/LICENSE) is file-specific: QEMU is distributed under GPL version 2, unannotated files default to GPL-2.0-or-later, and some paths accept GPL-2.0-only contributions. TCG itself contains a mixture of BSD/MIT and GPL-covered files. The TCI README being BSD-licensed does not make the complete QEMU system-emulator binary BSD-licensed. Continue to require `scripts/audit_qemu_runtime_licenses.py` and the actual runtime link-map inventory; do not open the QEMU distribution gate based only on the TCI backend's individual license.
+
