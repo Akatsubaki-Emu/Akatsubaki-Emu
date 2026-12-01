@@ -375,13 +375,16 @@ jobs:
           link_maps_complete = manifest.get("qemu_link_map_inventory_complete") is True
           print(f"QEMU JIT/TCI link maps present and SHA-256 verified: {link_maps_complete}")
           complete = complete and link_maps_complete
+          link_map_sources_complete = manifest.get("qemu_link_map_source_inventory_complete") is True
+          print(f"QEMU JIT/TCI linked objects mapped to hashed source/license records: {link_map_sources_complete}")
+          complete = complete and link_map_sources_complete
           print(f"QEMU Meson JIT source/object pairs: {counts.get('JIT', 0)}")
           print(f"QEMU Meson TCI source/object pairs: {counts.get('TCI', 0)}")
           print(f"Complete QEMU Meson inventory: {complete}")
           with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("complete=" + ("true" if complete else "false") + chr(10))
           if not complete and __import__("os").environ.get("QEMU_GPL_APPROVED") == "true":
-              raise SystemExit("Refusing QEMU runtime approval: both JIT and TCI require verified QEMU Meson source/object coverage.")
+              raise SystemExit("Refusing QEMU runtime approval: both JIT and TCI require verified QEMU Meson source/object coverage and complete linked-object source/license mapping.")
           PY
 
       - name: Upload verified QEMU runtime artifact
