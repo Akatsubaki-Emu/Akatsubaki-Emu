@@ -542,6 +542,50 @@ struct StaticELFExecutionTests {
         return Data(bytes)
     }
 
+    static func makePIEWithRELR(invalidLeadingBitmap: Bool = false,
+                                  outOfRangeBitmap: Bool = false,
+                                  overflowAddend: Bool = false) -> Data {
+        var bytes = [UInt8](makePIE().prefix(4096))
+        let dynamicEntries: [(UInt64, UInt64)] = [
+            (36, 0x500), // DT_RELR
+            (35, 24),    // DT_RELRSZ
+            (37, 8),     // DT_RELRENT
+            (0, 0)
+        ]
+        for (index, entry) in dynamicEntries.enumerated() {
+            put64(entry.0, 0x400 + index * 16, &bytes)
+            put64(entry.1, 0x408 + index * 16, &bytes)
+        }
+
+        let relrEntries: [UInt64]
+        if invalidLeadingBitmap {
+            relrEntries = [1, 0x600, 1]
+        } else if outOfRangeBitmap {
+            // The direct entry advances to 0x1000; the bitmap then targets
+            // the first byte beyond this fixture's PT_LOAD memory range.
+            relrEntries = [0xFF8, 3, 0x600]
+        } else {
+            // Direct target 0x600; bitmap targets 0x608 and 0x618;
+            // the next direct entry exercises bitmap cursor advancement.
+            relrEntries = [0x600, 0b1011, 0x800]
+        }
+        for (index, entry) in relrEntries.enumerated() {
+            put64(entry, 0x500 + index * 8, &bytes)
+        }
+
+        put64(0x700, 0x600, &bytes)
+        put64(0x710, 0x608, &bytes)
+        put64(0x720, 0x618, &bytes)
+        put64(0x730, 0x800, &bytes)
+        if outOfRangeBitmap {
+            put64(0, 0xFF8, &bytes)
+        }
+        if overflowAddend {
+            put64(UInt64.max - 0x400000 + 1, 0x600, &bytes)
+        }
+        return Data(bytes)
+    }
+
     static func rejectsPIE(_ data: Data) -> Bool {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pie")
         do {
@@ -847,6 +891,48 @@ struct StaticELFExecutionTests {
         } catch ELF64Loader.LoadError.unreadable {
             print("Non-regular ELF source rejection passed")
         }
+    }
+
+    static func testStaticPIERELR() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + "-relr.pie")
+        try makePIEWithRELR().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let memory = GuestMemory(size: 16 * 1024 * 1024)
+        let image = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
+        precondition(image.entryPoint == 0x400200)
+        precondition(memory.readUInt64(offset: 0x400600) == 0x400700,
+                     "RELR direct relocation did not add the image load bias")
+        precondition(memory.readUInt64(offset: 0x400608) == 0x400710,
+                     "RELR bitmap bit 1 did not relocate the first following word")
+        precondition(memory.readUInt64(offset: 0x400618) == 0x400720,
+                     "RELR bitmap bit 3 did not skip and relocate the correct word")
+        precondition(memory.readUInt64(offset: 0x400800) == 0x400730,
+                     "RELR direct entry after a bitmap used the wrong cursor")
+
+        precondition(rejectsPIE(makePIEWithRELR(invalidLeadingBitmap: true)),
+                     "RELR must reject a bitmap before any direct address")
+        precondition(rejectsPIE(makePIEWithRELR(outOfRangeBitmap: true)),
+                     "RELR must reject a bitmap target outside PT_LOAD")
+        precondition(rejectsPIE(makePIEWithRELR(overflowAddend: true)),
+                     "RELR must reject load-bias addition overflow")
+
+        let failedURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + "-invalid-relr.pie")
+        try makePIEWithRELR(outOfRangeBitmap: true).write(to: failedURL)
+        defer { try? FileManager.default.removeItem(at: failedURL) }
+        let failedMemory = GuestMemory(size: 16 * 1024 * 1024)
+        do {
+            _ = try ELF64Loader().load(failedURL, into: failedMemory,
+                                       expectedArchitecture: .x86_64)
+            preconditionFailure("An out-of-range RELR bitmap must fail the ELF load")
+        } catch ELF64Loader.LoadError.unsupportedDynamicImage {
+            // The direct RELR entry is applied before the bitmap is rejected.
+        }
+        precondition(failedMemory.readUInt64(offset: 0x400FF8) == 0,
+                     "A failed RELR load must clear partially relocated guest memory")
+        print("Static PIE RELR direct/bitmap decoding, bounds, overflow and transactional cleanup passed")
     }
 
     static func testFailedPIERelocationClearsGuestMemory() throws {
@@ -1342,6 +1428,7 @@ struct StaticELFExecutionTests {
         try testDescriptorBoundELFSnapshot()
         try testRejectsNonRegularELFSnapshot()
         try testFailedPIERelocationClearsGuestMemory()
+        try testStaticPIERELR()
         if let smokePath = CommandLine.arguments.dropFirst().first {
             try testGeneratedSmokeELF(at: URL(fileURLWithPath: smokePath))
         }
