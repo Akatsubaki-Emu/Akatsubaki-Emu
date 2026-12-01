@@ -903,21 +903,22 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn("framebuffer no larger than 64 MiB", settings)
         self.assertIn("self?.showInvalidResolutionAlert(); return", settings)
 
-    def test_entitlement_settings_are_hidden_on_non_ios_and_visionos_targets(self):
+    def test_removed_entitlement_provisioning_does_not_affect_jit_settings(self):
         root = Path(__file__).resolve().parents[2]
         settings = (root / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
         project = (root / "project.yml").read_text(encoding="utf-8")
-        self.assertIn("#if os(iOS)\n        return 14\n#else\n        return 11\n#endif", settings)
-        self.assertIn("#if os(iOS)\n        case 13: return AkatsubakiAppIcon.allCases.count\n#endif", settings)
-        did_select = settings.split("override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath)", 1)[1]
-        action = did_select.split("case 11:", 1)[1].split("case 12:", 1)[0]
-        reference = action.index("EntitlementSettingsView()")
-        guard = action.rfind("#if os(iOS)", 0, reference)
-        end = action.find("#endif", reference)
-        self.assertGreater(guard, -1)
-        self.assertGreater(end, reference)
-        vision_target = project.split("  iSteamVision:", 1)[1].split("\n    settings:", 1)[0]
-        self.assertIn("- EntitlementSettingsView.swift", vision_target)
+        for removed in ("EntitlementSettingsView", "AnisetteDataHelper",
+                        "EntitlementAnisetteKeychain", "StosSign_API",
+                        "StosSign_Auth", "StosSign_Common"):
+            with self.subTest(removed=removed):
+                self.assertNotIn(removed, settings)
+                self.assertNotIn(removed, project)
+        self.assertIn("#if os(iOS)\\n        return 13\\n#else\\n        return 11\\n#endif", settings)
+        self.assertIn("#if os(iOS)\\n        case 12: return AkatsubakiAppIcon.allCases.count\\n#endif", settings)
+        for preserved in ("JITCoordinator.swift", "JIT26Protocol.c",
+                          "JIT26Protocol.h", "LocalDevVPNCallback.swift",
+                          "universal.js"):
+            self.assertTrue((root / "iSteam" / preserved).is_file(), preserved)
 
     def test_console_uses_the_runtime_router_instead_of_direct_box64(self):
         root = Path(__file__).resolve().parents[2]
