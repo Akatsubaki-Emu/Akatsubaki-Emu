@@ -14,10 +14,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ubuntu-repeat-boot-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   build-repeat-boot-guest:
     name: Build and verify persistent Ubuntu guest
