@@ -92,22 +92,22 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
 
         # Expensive QEMU builds and independent platform builds must remain
         # concurrent; only the mutating rolling-release publisher is serialized.
-        self.assertNotIn("\\nconcurrency:\\n", release)
+        self.assertNotIn("\nconcurrency:\n", release)
         self.assertNotIn("concurrency:", qemu)
         self.assertNotIn("concurrency:", platform)
 
-        qemu_job = release.split("\\n  qemu-runtime:\\n", 1)[1].split(
-            "\\n  check-platform-build-freshness:\\n", 1
+        qemu_job = release.split("\n  qemu-runtime:\n", 1)[1].split(
+            "\n  check-platform-build-freshness:\n", 1
         )[0]
-        build_job = release.split("\\n  build:\\n", 1)[1].split(
-            "\\n  release:\\n", 1
+        build_job = release.split("\n  build:\n", 1)[1].split(
+            "\n  release:\n", 1
         )[0]
-        release_job = release.split("\\n  release:\\n", 1)[1].split(
-            "\\n  enforce-no-skipped-jobs:\\n", 1
+        release_job = release.split("\n  release:\n", 1)[1].split(
+            "\n  enforce-no-skipped-jobs:\n", 1
         )[0]
         self.assertNotIn("concurrency:", qemu_job)
         self.assertNotIn("concurrency:", build_job)
-        self.assertIn("    concurrency:\\n", release_job)
+        self.assertIn("    concurrency:\n", release_job)
         self.assertIn("group: isteam-release-publish-${{ matrix.channel }}", release_job)
         self.assertIn("cancel-in-progress: false", release_job)
 
