@@ -27,9 +27,11 @@ The seed config creates the local account:
 
 - Username: `emu`
 - Initial password: `Akatsubaki-Emu-Guest`
-- Console: autologin on `tty1`
+- Console: standard `tty1` login prompt in the downloadable base image; autologin is enabled only by the separate automated repeat-boot test seed.
 - SSH password authentication: disabled
 - Root SSH login: disabled
+
+The base-image seed deliberately leaves the normal `tty1` login prompt in place. The repeat-boot verifier uses a separate temporary cloud-init seed to install a tty1 autologin drop-in and one shell profile for automated VNC keyboard testing; this test-only configuration is not included in the downloadable base-image seed.
 
 The demo account is configured with passwordless sudo to make first-boot bring-up easier. Change the password immediately and remove the `NOPASSWD:ALL` rule before exposing the guest to an untrusted network. The guest uses QEMU user-mode networking when that device is enabled; it is not bridged directly onto the host network.
 
