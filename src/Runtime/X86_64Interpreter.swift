@@ -1701,6 +1701,9 @@ final class X86_64Interpreter: GuestCPUBackend {
                         count = UInt8(truncatingIfNeeded: registers[1])
                     }
 
+                    let effectiveCount = count & (width64 ? 0x3F : 0x1F)
+                    if effectiveCount == 0 { break }
+
                     let rawSource = registers[decoded.reg]
                     let source: UInt64
                     if width64 {
