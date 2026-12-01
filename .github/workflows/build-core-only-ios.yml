@@ -47,7 +47,13 @@ jobs:
 
       - name: Reject stale Core-Only build before expensive work
         shell: bash
-        run: bash scripts/check-build-freshness.sh "$GITHUB_SHA" core-only
+        run: |
+          set -euo pipefail
+          build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA" core-only)"
+          if [[ "$build_current" != "true" ]]; then
+            echo "::error::This Core-Only build is stale; refusing to start expensive build steps." >&2
+            exit 1
+          fi
 
       - name: Select installed Xcode 26 toolchain
         shell: bash
@@ -379,6 +385,10 @@ jobs:
           set -euo pipefail
           build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA" core-only)"
           echo "build=$build_current" >> "$GITHUB_OUTPUT"
+          if [[ "$build_current" != "true" ]]; then
+            echo "::error::This Core-Only build became stale before publication; refusing a successful run with publication skipped." >&2
+            exit 1
+          fi
           if [ "$build_current" != "true" ]; then
             echo "A newer build-relevant commit exists; retaining the Actions artifact without publishing a stale release."
           fi
