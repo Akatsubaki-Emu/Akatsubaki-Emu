@@ -3,32 +3,41 @@ from pathlib import Path
 
 
 class X86InstructionWindowTests(unittest.TestCase):
-    def test_instruction_bytes_are_prefetched_once_per_instruction(self):
+    def test_fetch_window_reuse_mutation_invalidation_and_unaligned_loads(self):
         root = Path(__file__).resolve().parents[2]
         interpreter = (root / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
         memory = (root / "src" / "Runtime" / "GuestMemory.swift").read_text(encoding="utf-8")
+        native = (root / "iSteam" / "NativeGuestMemory.cpp").read_text(encoding="utf-8")
+        header = (root / "iSteam" / "NativeGuestMemory.h").read_text(encoding="utf-8")
+
         self.assertIn("prepareInstructionWindow(at: instructionAddress)", interpreter)
-        self.assertIn("memory.readPrefix(offset: address, into: &instructionWindow)", interpreter)
+        self.assertIn("instructionWindow = [UInt8](repeating: 0, count: 15)", interpreter)
+        self.assertIn("instructionFetchWindow = [UInt8](repeating: 0, count: 64)", interpreter)
+        self.assertIn("instructionFetchWindowGeneration == generation", interpreter)
+        self.assertIn("let generation = memory.mutationGeneration", interpreter)
+        self.assertIn("instructionFetchWindowWasFull", interpreter)
+        self.assertIn("memory.readPrefix(", interpreter)
+        self.assertIn("maximumLength: instructionFetchWindow.count", interpreter)
+        self.assertIn("into: &instructionFetchWindow", interpreter)
+        self.assertIn("instructionWindow[index] = instructionFetchWindow[offset + index]", interpreter)
+        self.assertIn("var mutationGeneration: UInt64", memory)
+        self.assertIn("isteam_guest_memory_generation(native)", memory)
+        self.assertIn("isteam_guest_memory_generation(const ISteamGuestMemory *memory)", header)
+        self.assertIn("std::atomic<uint64_t> mutationGeneration{0}", native)
+        self.assertIn("mutationGeneration.fetch_add(1, std::memory_order_release)", native)
+
+        fetch_byte = interpreter.split("private func fetchByte()", 1)[1].split("private func fetchUInt16()", 1)[0]
+        fetch16 = interpreter.split("private func fetchUInt16()", 1)[1].split("private func readExecutableInteger", 1)[0]
         fetch32 = interpreter.split("private func fetchUInt32()", 1)[1].split("private func fetchUInt64()", 1)[0]
-        fetch64 = interpreter.split("private func fetchUInt64()", 1)[1].split("private func decodeRM", 1)[0]
-        self.assertIn("instructionWindowLength - instructionWindowCursor >= 4", fetch32)
-        self.assertIn("let offset = instructionWindowCursor", fetch32)
-        self.assertIn("for index in 0..<4", fetch32)
-        self.assertIn("guard let byte = fetchByte() else { return nil }", fetch32)
-        self.assertIn("UInt32(instructionWindow[offset + 3]) << 24", fetch32)
-        self.assertNotIn("readExecutableInteger(at: rip, byteCount: 4)", fetch32)
-        self.assertIn("instructionWindowLength - instructionWindowCursor >= 8", fetch64)
-        self.assertIn("let offset = instructionWindowCursor", fetch64)
-        self.assertIn("for index in 0..<8", fetch64)
-        self.assertIn("guard let byte = fetchByte() else { return nil }", fetch64)
-        self.assertIn("UInt64(instructionWindow[offset + 7]) << 56", fetch64)
-        self.assertNotIn("readExecutableInteger(at: rip, byteCount: 8)", fetch64)
-        self.assertIn("UInt64(instructionWindow[offset + 7]) << 56", fetch64)
-        self.assertNotIn("for shift in 0..<8", fetch64)
-        self.assertIn("func readPrefix(offset: UInt64, maximumLength: Int? = nil, into buffer: inout [UInt8]) -> Int?", memory)
-        helper = interpreter.split("private func readExecutableInteger", 1)[1].split("private func fetchUInt32", 1)[0]
-        self.assertIn("memory.readExecuteByte(offset: byteAddress)", helper)
-        self.assertNotIn("instructionWindowOffset", interpreter)
+        fetch64 = interpreter.split("private func fetchUInt64()", 1)[1].split("private func executeStringInstruction", 1)[0]
+        self.assertIn("guard instructionWindowCursor < 15", fetch_byte)
+        self.assertIn("memory.readExecuteByte(offset: rip)", fetch_byte)
+        self.assertIn("raw.loadUnaligned(fromByteOffset: offset, as: UInt16.self)", fetch16)
+        self.assertIn("raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self)", fetch32)
+        self.assertIn("raw.loadUnaligned(fromByteOffset: offset, as: UInt64.self)", fetch64)
+        self.assertIn("instructionWindowCursor += 2", fetch16)
+        self.assertIn("instructionWindowCursor += 4", fetch32)
+        self.assertIn("instructionWindowCursor += 8", fetch64)
         self.assertNotIn("Data(count: 15)", interpreter)
 
 
