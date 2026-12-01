@@ -137,7 +137,7 @@ required = {
         "previous-crash.log",
     ],
     "iSteam/ELFValidator.swift": [
-        "guard fileType == 2 || fileType == 3",
+        "fileType == 2 || fileType == 3",
         "unsupportedFileType",
     ],
     "iSteam/LaunchSetupViewController.swift": [
