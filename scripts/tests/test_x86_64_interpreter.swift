@@ -20,6 +20,7 @@ enum GuestCPUExit: Equatable {
     case exited(Int32)
     case memoryFault(address: UInt64)
     case unsupportedInstruction(address: UInt64)
+    case divideError(address: UInt64)
     case backendUnavailable(String)
 }
 
