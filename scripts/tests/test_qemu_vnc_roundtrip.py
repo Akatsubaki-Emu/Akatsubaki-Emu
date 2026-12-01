@@ -60,7 +60,7 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
 
     def test_guest_login_profile_acknowledges_shell_ready_after_consuming_token(self):
         profile = REPEAT_BOOT_SCRIPT.split("path: /home/emu/.bash_profile", 1)[1].split(
-            "bootcmd:", 1
+            "runcmd:", 1
         )[0]
         ready = profile.index("AKATSUBAKI_VNC_READY")
         read = profile.index("IFS= read -r marker")
@@ -71,6 +71,17 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertLess(read, received)
         self.assertLess(received, token_check)
         self.assertLess(token_check, shell_ready)
+
+    def test_boot_counter_uses_persistent_kernel_boot_id_in_login_profile(self):
+        profile = REPEAT_BOOT_SCRIPT.split("path: /home/emu/.bash_profile", 1)[1].split(
+            "runcmd:", 1
+        )[0]
+        self.assertIn("cat /proc/sys/kernel/random/boot_id", profile)
+        self.assertIn('if [ "$previous_boot_id" != "$boot_id" ]; then', profile)
+        self.assertIn('printf \'%s %s\\n\' "$boot_id" "$count" > "$state_file.tmp"', profile)
+        self.assertIn('mv "$state_file.tmp" "$state_file"', profile)
+        self.assertLess(profile.index("AKATSUBAKI_GUEST_BOOT_OK"), profile.index("AKATSUBAKI_VNC_READY"))
+        self.assertNotIn("bootcmd:", REPEAT_BOOT_SCRIPT)
 
     def test_repeat_boot_restarts_autologin_getty_after_writing_profile(self):
         profile = REPEAT_BOOT_SCRIPT.index("path: /home/emu/.bash_profile")
