@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "16"
+    static let translatorVersion = "17"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -134,7 +134,8 @@ struct X86_64AOTTranslator {
             if operandSizeOverride && !(0x90...0x97).contains(opcode)
                 && !(0xB0...0xB7).contains(opcode) && !(0xB8...0xBF).contains(opcode)
                 && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
-                && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B {
+                && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B
+                && opcode != 0xF6 && opcode != 0xF7 {
                 return fallback(output, consumed: start, instructions: instructions,
                                 reason: .unsupportedInstruction, opcode: bytes[start])
             }
@@ -640,6 +641,49 @@ struct X86_64AOTTranslator {
                                                      signExtend: signExtend))
                 }
 
+            case 0xF6, 0xF7:
+                // NOT is flag-neutral. Only register destinations and the /2
+                // group extension are emitted; memory forms side-exit.
+                guard cursor < bytes.count else {
+                    if bytes.count < guestCodeCount {
+                        return result(output, consumed: start, instructions: instructions,
+                                      reason: .inputLimit, fallbackOffset: start)
+                    }
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .truncatedInstruction, opcode: bytes[start])
+                }
+                let modRM = bytes[cursor]
+                cursor += 1
+                guard modRM >> 6 == 0b11, ((modRM >> 3) & 0x07) == 2,
+                      rex & 0x04 == 0 else {
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
+                }
+                let registerField = Int(modRM & 0x07)
+                let register = registerField | ((rex & 0x01) != 0 ? 8 : 0)
+                if opcode == 0xF6 {
+                    let usesHighByte = rex == 0 && registerField >= 4
+                    let destination = usesHighByte ? registerField - 4 : register
+                    let bitOffset = usesHighByte ? 8 : 0
+                    words.append(Self.extendRegister(destination, to: 16, sourceBits: 8,
+                                                      sourceLSB: bitOffset, is64Bit: true,
+                                                      signExtend: false))
+                    words.append(Self.complementRegister(16, is64Bit: false))
+                    words.append(Self.insertByte(from: 16, into: destination, bitOffset: bitOffset))
+                } else {
+                    let is64Bit = (rex & 0x08) != 0
+                    let is16Bit = operandSizeOverride && !is64Bit
+                    if is16Bit {
+                        words.append(Self.extendRegister(register, to: 16, sourceBits: 16,
+                                                          sourceLSB: 0, is64Bit: true,
+                                                          signExtend: false))
+                        words.append(Self.complementRegister(16, is64Bit: false))
+                        words.append(Self.insertWord(from: 16, into: register))
+                    } else {
+                        words.append(Self.complementRegister(register, is64Bit: is64Bit))
+                    }
+                }
+
             case 0xF3:
                 // ENDBR64 is not assumed to be a NOP: guest CET policy is not
                 // modelled yet, so preserve it for the interpreter fallback.
@@ -773,6 +817,12 @@ struct X86_64AOTTranslator {
             opcode = displacement < 0 ? 0x51000000 : 0x11000000
         }
         return opcode | (magnitude << 10) | (UInt32(source) << 5) | UInt32(destination)
+    }
+
+    /// MVN is the flag-neutral ORN alias with the zero register as its first operand.
+    private static func complementRegister(_ register: Int, is64Bit: Bool) -> UInt32 {
+        let opcode: UInt32 = is64Bit ? 0xAA2003E0 : 0x2A2003E0
+        return opcode | (UInt32(register) << 16) | UInt32(register)
     }
 
     private static func moveRegister(_ source: Int, to destination: Int, is64Bit: Bool) -> UInt32 {
