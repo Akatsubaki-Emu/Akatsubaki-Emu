@@ -1359,7 +1359,8 @@ final class X86_64Interpreter: GuestCPUBackend {
                         second == 0xAC || second == 0xAD ||
                         second == 0xB0 || second == 0xB1 ||
                         second == 0xB6 || second == 0xBE ||
-                        second == 0xC0 || second == 0xC1 ||
+                        second == 0xBC || second == 0xBD ||
+                         second == 0xC0 || second == 0xC1 ||
                         second == 0xEF ||
                         (second >= 0x80 && second <= 0x8F) ||
                         (second >= 0xC8 && second <= 0xCF)
@@ -1507,6 +1508,43 @@ final class X86_64Interpreter: GuestCPUBackend {
                     registers[3] = UInt64(ebx)
                     registers[1] = UInt64(ecx)
                     registers[2] = UInt64(edx)
+                } else if second == 0xBC || second == 0xBD {
+                    // BSF/BSR update only ZF; a zero source leaves the destination unchanged.
+                    guard let modrm = fetchByte(),
+                          let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    let width64 = rex & 0x08 != 0
+                    let width16 = operandSizeOverride && !width64
+                    let source: UInt64
+                    if width16 {
+                        guard let value = readWordOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        source = UInt64(value)
+                    } else {
+                        guard let value = readOperand(decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        source = value
+                    }
+
+                    if source == 0 {
+                        flags |= X86_64ALU.zero
+                    } else {
+                        flags &= ~X86_64ALU.zero
+                        let bitIndex = second == 0xBC
+                            ? source.trailingZeroBitCount
+                            : 63 - source.leadingZeroBitCount
+                        if width16 {
+                            registers[decoded.reg] =
+                                (registers[decoded.reg] & ~0xFFFF) | UInt64(bitIndex)
+                        } else if width64 {
+                            registers[decoded.reg] = UInt64(bitIndex)
+                        } else {
+                            registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: bitIndex))
+                        }
+                    }
                 } else if second == 0xA4 || second == 0xA5 ||
                           second == 0xAC || second == 0xAD {
                     let immediateCount = second == 0xA4 || second == 0xAC

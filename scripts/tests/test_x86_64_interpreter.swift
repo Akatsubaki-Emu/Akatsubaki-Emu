@@ -2316,6 +2316,84 @@ struct InterpreterTests {
         precondition(conditionalMoveExit == .halted)
         precondition(conditionalMove.registerValue(3) == 2)
 
+        let bitScanForwardMemory = GuestMemory(size: 64)
+        precondition(bitScanForwardMemory.write(Data([
+            0xBB, 0x80, 0x00, 0x00, 0x00,
+            0x0F, 0xBC, 0xC3,
+            0xF4
+        ]), offset: 0))
+        let bitScanForward = X86_64Interpreter(memory: bitScanForwardMemory)
+        try bitScanForward.reset(entryPoint: 0)
+        let bitScanForwardExit = try bitScanForward.run(maxInstructions: 3)
+        precondition(bitScanForwardExit == .halted)
+        precondition(bitScanForward.registerValue(0) == 7)
+        precondition(bitScanForward.conditionFlags & X86_64ALU.zero == 0)
+
+        let bitScanReverseMemory = GuestMemory(size: 64)
+        precondition(bitScanReverseMemory.write(Data([
+            0xBB, 0x00, 0x00, 0x00, 0x80,
+            0x0F, 0xBD, 0xC3,
+            0xF4
+        ]), offset: 0))
+        let bitScanReverse = X86_64Interpreter(memory: bitScanReverseMemory)
+        try bitScanReverse.reset(entryPoint: 0)
+        let bitScanReverseExit = try bitScanReverse.run(maxInstructions: 3)
+        precondition(bitScanReverseExit == .halted)
+        precondition(bitScanReverse.registerValue(0) == 31)
+        precondition(bitScanReverse.conditionFlags & X86_64ALU.zero == 0)
+
+        let bitScanZeroMemory = GuestMemory(size: 64)
+        precondition(bitScanZeroMemory.write(Data([
+            0xB8, 0x34, 0x12, 0x00, 0x00,
+            0xBB, 0x00, 0x00, 0x00, 0x00,
+            0x0F, 0xBC, 0xC3,
+            0xF4
+        ]), offset: 0))
+        let bitScanZero = X86_64Interpreter(memory: bitScanZeroMemory)
+        try bitScanZero.reset(entryPoint: 0)
+        let bitScanZeroExit = try bitScanZero.run(maxInstructions: 4)
+        precondition(bitScanZeroExit == .halted)
+        precondition(bitScanZero.registerValue(0) == 0x1234)
+        precondition(bitScanZero.conditionFlags & X86_64ALU.zero != 0)
+
+        let bitScan16Memory = GuestMemory(size: 64)
+        precondition(bitScan16Memory.write(Data([
+            0xB8, 0x78, 0x56, 0x34, 0x12,
+            0xBB, 0x00, 0x80, 0x00, 0x00,
+            0x66, 0x0F, 0xBC, 0xC3,
+            0xF4
+        ]), offset: 0))
+        let bitScan16 = X86_64Interpreter(memory: bitScan16Memory)
+        try bitScan16.reset(entryPoint: 0)
+        let bitScan16Exit = try bitScan16.run(maxInstructions: 4)
+        precondition(bitScan16Exit == .halted)
+        precondition(bitScan16.registerValue(0) == 0x1234000F)
+
+        let bitScan64Memory = GuestMemory(size: 64)
+        precondition(bitScan64Memory.write(Data([
+            0x48, 0xBB, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80,
+            0x48, 0x0F, 0xBD, 0xC3,
+            0xF4
+        ]), offset: 0))
+        let bitScan64 = X86_64Interpreter(memory: bitScan64Memory)
+        try bitScan64.reset(entryPoint: 0)
+        let bitScan64Exit = try bitScan64.run(maxInstructions: 3)
+        precondition(bitScan64Exit == .halted)
+        precondition(bitScan64.registerValue(0) == 63)
+
+        let bitScanExtendedRegistersMemory = GuestMemory(size: 64)
+        precondition(bitScanExtendedRegistersMemory.write(Data([
+            0x49, 0xB9, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x4D, 0x0F, 0xBC, 0xC1,
+            0xF4
+        ]), offset: 0))
+        let bitScanExtendedRegisters = X86_64Interpreter(memory: bitScanExtendedRegistersMemory)
+        try bitScanExtendedRegisters.reset(entryPoint: 0)
+        let bitScanExtendedRegistersExit = try bitScanExtendedRegisters.run(maxInstructions: 3)
+        precondition(bitScanExtendedRegistersExit == .halted)
+        precondition(bitScanExtendedRegisters.registerValue(8) == 0)
+        precondition(bitScanExtendedRegisters.conditionFlags & X86_64ALU.zero == 0)
+
         let multiByteNopMemory = GuestMemory(size: 64)
         precondition(multiByteNopMemory.write(Data([0x0F, 0x1F, 0x44, 0x00, 0x00, 0xF4]), offset: 0))
         let multiByteNop = X86_64Interpreter(memory: multiByteNopMemory)
