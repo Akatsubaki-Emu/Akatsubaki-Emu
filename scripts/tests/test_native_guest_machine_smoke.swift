@@ -549,6 +549,18 @@ struct NativeGuestMachineSmoke {
             return result
         }
 
+        func unpack(_ lhs: [UInt8], _ rhs: [UInt8], laneBytes: Int, high: Bool) -> [UInt8] {
+            let halfLaneCount = 8 / laneBytes
+            let firstLane = high ? halfLaneCount : 0
+            var result: [UInt8] = []
+            for lane in firstLane..<(firstLane + halfLaneCount) {
+                let start = lane * laneBytes
+                result.append(contentsOf: lhs[start..<(start + laneBytes)])
+                result.append(contentsOf: rhs[start..<(start + laneBytes)])
+            }
+            return result
+        }
+
         let expected: [[UInt8]] = [
             zip(left, right).map { $0 & $1 }, // PAND
             zip(left, right).map { (~$0) & $1 }, // PANDN
@@ -559,8 +571,14 @@ struct NativeGuestMachineSmoke {
             packed(left, right, laneBytes: 4, subtract: true), // PSUBD memory source
             Array(right[12..<16]) + Array(right[8..<12]) +
                 Array(right[4..<8]) + Array(right[0..<4]), // PSHUFD 0x1B
-            Array(left[0..<8]) + Array(right[0..<8]), // PUNPCKLQDQ
-            Array(left[8..<16]) + Array(right[8..<16]) // PUNPCKHQDQ
+            unpack(left, right, laneBytes: 8, high: false), // PUNPCKLQDQ
+            unpack(left, right, laneBytes: 8, high: true), // PUNPCKHQDQ
+            unpack(left, right, laneBytes: 1, high: false), // PUNPCKLBW
+            unpack(left, right, laneBytes: 1, high: true), // PUNPCKHBW
+            unpack(left, right, laneBytes: 2, high: false), // PUNPCKLWD
+            unpack(left, right, laneBytes: 2, high: true), // PUNPCKHWD
+            unpack(left, right, laneBytes: 4, high: false), // PUNPCKLDQ
+            unpack(left, right, laneBytes: 4, high: true) // PUNPCKHDQ
         ]
         for (index, bytes) in expected.enumerated() {
             let offset = UInt64(0x401020 + index * 0x10)
@@ -573,7 +591,7 @@ struct NativeGuestMachineSmoke {
         machine.stop()
         precondition(machine.memory.allocatedPageCount == 0,
                      "Packed SSE2 GuestMachine stop did not release guest pages")
-        print("GuestMachine verified packed SSE2 logical, arithmetic, shuffle and unpack operations with JIT unavailable")
+        print("GuestMachine verified packed SSE2 logical, arithmetic, shuffle and byte/word/dword/qword unpack operations with JIT unavailable")
     }
 
     private static func testBuiltInAtomicInstructionFallback() throws {
