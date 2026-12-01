@@ -257,15 +257,15 @@ enum LinuxRuntimeSmokeGuest {
 
     static func makePackedSSE2FallbackELF() -> Data {
         let output = Array(packedSSE2FallbackOutputText.utf8)
-        let fileSize = 0x1100
+        let fileSize = 0x1200
         let dataAddress: UInt64 = 0x401000
-        let markerAddress: UInt64 = 0x400400
+        let markerAddress: UInt64 = 0x400600
         let left = (0..<16).map { UInt8(0xF0 + $0) }
         let right: [UInt8] = [
             0x0F, 0x1E, 0x2D, 0x3C, 0x4B, 0x5A, 0x69, 0x78,
             0x87, 0x96, 0xA5, 0xB4, 0xC3, 0xD2, 0xE1, 0xF0
         ]
-        let destinations: [UInt64] = stride(from: 0x20, to: 0xC0, by: 0x10).map {
+        let destinations: [UInt64] = stride(from: 0x20, to: 0x120, by: 0x10).map {
             dataAddress + UInt64($0)
         }
         var bytes = [UInt8](repeating: 0, count: fileSize)
@@ -300,7 +300,7 @@ enum LinuxRuntimeSmokeGuest {
         store64(0x1000, at: 128, in: &bytes)
         store64(dataAddress, at: 136, in: &bytes)
         store64(0, at: 144, in: &bytes)
-        store64(0x100, at: 152, in: &bytes)
+        store64(0x200, at: 152, in: &bytes)
         store64(0x1000, at: 160, in: &bytes)
         store64(0x1000, at: 168, in: &bytes)
 
@@ -341,7 +341,7 @@ enum LinuxRuntimeSmokeGuest {
             [opcode] + (0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
         }
 
-        var data = [UInt8](repeating: 0xA5, count: 0x100)
+        var data = [UInt8](repeating: 0xA5, count: 0x200)
         data.replaceSubrange(0..<16, with: left)
         data.replaceSubrange(0x10..<0x20, with: right)
 
@@ -357,6 +357,12 @@ enum LinuxRuntimeSmokeGuest {
         appendRegisterOperation([0x66, 0x0F, 0x70, 0xC1, 0x1B], output: destinations[7], to: &code) // pshufd
         appendRegisterOperation([0x66, 0x0F, 0x6C, 0xC1], output: destinations[8], to: &code) // punpcklqdq
         appendRegisterOperation([0x66, 0x0F, 0x6D, 0xC1], output: destinations[9], to: &code) // punpckhqdq
+        appendRegisterOperation([0x66, 0x0F, 0x60, 0xC1], output: destinations[10], to: &code) // punpcklbw
+        appendRegisterOperation([0x66, 0x0F, 0x68, 0xC1], output: destinations[11], to: &code) // punpckhbw
+        appendRegisterOperation([0x66, 0x0F, 0x61, 0xC1], output: destinations[12], to: &code) // punpcklwd
+        appendRegisterOperation([0x66, 0x0F, 0x69, 0xC1], output: destinations[13], to: &code) // punpckhwd
+        appendRegisterOperation([0x66, 0x0F, 0x62, 0xC1], output: destinations[14], to: &code) // punpckldq
+        appendRegisterOperation([0x66, 0x0F, 0x6A, 0xC1], output: destinations[15], to: &code) // punpckhdq
 
         code += movImmediate(0xB8, 1) // write(1, marker, length).
         code += movImmediate(0xBF, 1)
@@ -367,11 +373,11 @@ enum LinuxRuntimeSmokeGuest {
         code += [0x0F, 0x05]
         code += movImmediate(0xB8, 60) // exit(0).
         code += [0x31, 0xFF, 0x0F, 0x05]
-        precondition(code.count < 0x200, "Packed SSE2 smoke code overlaps the marker area")
+        precondition(code.count < 0x400, "Packed SSE2 smoke code overlaps the marker area")
 
         bytes.replaceSubrange(0x200..<(0x200 + code.count), with: code)
-        bytes.replaceSubrange(0x400..<(0x400 + output.count), with: output)
-        bytes.replaceSubrange(0x1000..<0x1100, with: data)
+        bytes.replaceSubrange(0x600..<(0x600 + output.count), with: output)
+        bytes.replaceSubrange(0x1000..<0x1200, with: data)
         return Data(bytes)
     }
 
@@ -414,7 +420,7 @@ enum LinuxRuntimeSmokeGuest {
         store64(dataAddress, at: 136, in: &bytes)
         store64(0, at: 144, in: &bytes)
         store64(0x100, at: 152, in: &bytes)
-        store64(0x100, at: 160, in: &bytes)
+        store64(0x200, at: 160, in: &bytes)
         store64(0x1000, at: 168, in: &bytes)
 
         var data = [UInt8](repeating: 0, count: 0x100)
