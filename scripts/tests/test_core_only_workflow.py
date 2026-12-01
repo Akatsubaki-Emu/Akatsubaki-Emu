@@ -11,6 +11,9 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
     def test_main_build_publishes_diagnostic_prerelease_without_serializing_builds(self):
         workflow = WORKFLOW.read_text()
         self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("Run Python regression tests", workflow)
+        self.assertIn("python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v", workflow)
+        self.assertNotIn("python3 scripts/validate-qemu-source.py", workflow)
         self.assertIn("runs-on: macos-15-intel", workflow)
         self.assertIn("Select installed Xcode 26 toolchain", workflow)
         self.assertIn("/Applications/Xcode_26.3.app", workflow)
@@ -85,6 +88,7 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         ):
             self.assertIn(path, push_paths)
         self.assertNotIn("'scripts/tests/**'", push_paths)
+        self.assertNotIn("'scripts/validate-qemu-source.py'", push_paths)
         self.assertNotIn("docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md", push_paths)
 
     def test_core_only_validator_rejects_embedded_qemu_runtime(self):

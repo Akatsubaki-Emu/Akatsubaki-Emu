@@ -51,6 +51,7 @@ On a physical iPad, import all four ELF files from the core-only IPA's smoke-kit
 - `.github/workflows/validate-repository.yml` runs the Python source-contract suite and standalone Swift/C++ regression targets.
 - `.github/workflows/validate-kenran-buto-aot.yml` builds and executes the static ELF and native GuestMachine smoke tests, including the self-creating file-I/O guest.
 - `.github/workflows/build-core-only-ios.yml` builds the unsigned diagnostic IPA and packages the smoke guests, build metadata, checksums and logs as a GitHub Actions artifact; the workflow also publishes the current diagnostic build as a GitHub prerelease when its freshness checks pass.
+- The QEMU-free Core-Only IPA workflow deliberately does not run the QEMU upstream patch validator. That check remains in repository/QEMU validation and must not block this independent diagnostic iOS build.
 
 GitHub is the canonical CI destination. GitLab is a downstream source mirror; no GitLab CI pipeline is maintained or required for these checks. A GitLab API/web pipeline must not be treated as evidence that the current GitHub validation or IPA build ran.
 
