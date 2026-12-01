@@ -559,8 +559,9 @@ final class X86_64Interpreter: GuestCPUBackend {
                     || opcode == 0x63 || opcode == 0x69 || opcode == 0x6B || opcode == 0x87 || opcode == 0x89 || opcode == 0x8B
                     || (0xB8...0xBF).contains(opcode) || opcode == 0xC7
                     || opcode == 0xF7
-                let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x11, 0x13, 0x19, 0x1B, 0x21, 0x23,
-                    0x29, 0x2B, 0x31, 0x33, 0x39, 0x3B, 0x81, 0x83, 0x85].contains(opcode)
+                let wordALUOperation = [0x01, 0x03, 0x05, 0x09, 0x0B, 0x0D, 0x11, 0x13, 0x15, 0x19, 0x1B, 0x1D,
+                    0x21, 0x23, 0x25, 0x29, 0x2B, 0x2D, 0x31, 0x33, 0x35, 0x39, 0x3B, 0x3D,
+                    0x81, 0x83, 0x85].contains(opcode)
                 let wordUnaryOperation = [0xC1, 0xD1, 0xD3, 0xFF].contains(opcode)
                 let accumulatorMoffs = (0xA0...0xA3).contains(opcode)
                 guard opcode == 0x98 || opcode == 0x99 || opcode == 0x0F
@@ -1397,6 +1398,75 @@ final class X86_64Interpreter: GuestCPUBackend {
                 }
                 if operation != 0x38 {
                     writeByteRegister(UInt8(truncatingIfNeeded: result.value), encodedIndex: 0, rex: rex)
+                }
+                flags = result.flags
+            case 0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x35, 0x3D: // AX/EAX/RAX, imm16/32
+                let width64 = (rex & 0x08) != 0
+                let width16 = operandSizeOverride && !width64
+                let rawImmediate: UInt64
+                if width16 {
+                    guard let immediate = fetchUInt16() else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    rawImmediate = UInt64(immediate)
+                } else {
+                    guard let immediate = fetchUInt32() else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    rawImmediate = width64
+                        ? UInt64(bitPattern: Int64(Int32(bitPattern: immediate)))
+                        : UInt64(immediate)
+                }
+
+                let lhs = width16
+                    ? UInt64(UInt16(truncatingIfNeeded: registers[0]))
+                    : (width64 ? registers[0] : UInt64(UInt32(truncatingIfNeeded: registers[0])))
+                let carryIn = flags & X86_64ALU.carry != 0
+                let operation = opcode & 0xF8
+                let result: X86_64ALU.Result
+                switch operation {
+                case 0x00:
+                    result = width16
+                        ? X86_64ALU.add16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), flags: flags)
+                        : X86_64ALU.add(lhs, rawImmediate, width64: width64, flags: flags)
+                case 0x08:
+                    result = width16
+                        ? X86_64ALU.or16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), flags: flags)
+                        : X86_64ALU.or(lhs, rawImmediate, width64: width64, flags: flags)
+                case 0x10:
+                    result = width16
+                        ? X86_64ALU.addWithCarry16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), carryIn: carryIn, flags: flags)
+                        : X86_64ALU.addWithCarry(lhs, rawImmediate, width64: width64, carryIn: carryIn, flags: flags)
+                case 0x18:
+                    result = width16
+                        ? X86_64ALU.subtractWithBorrow16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), borrowIn: carryIn, flags: flags)
+                        : X86_64ALU.subtractWithBorrow(lhs, rawImmediate, width64: width64, borrowIn: carryIn, flags: flags)
+                case 0x20:
+                    result = width16
+                        ? X86_64ALU.and16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), flags: flags)
+                        : X86_64ALU.and(lhs, rawImmediate, width64: width64, flags: flags)
+                case 0x28, 0x38:
+                    result = width16
+                        ? X86_64ALU.subtract16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), flags: flags)
+                        : X86_64ALU.subtract(lhs, rawImmediate, width64: width64, flags: flags)
+                case 0x30:
+                    result = width16
+                        ? X86_64ALU.xor16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rawImmediate), flags: flags)
+                        : X86_64ALU.xor(lhs, rawImmediate, width64: width64, flags: flags)
+                default:
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
+                }
+
+                if operation != 0x38 {
+                    if width16 {
+                        registers[0] = (registers[0] & ~UInt64(0xFFFF))
+                            | UInt64(UInt16(truncatingIfNeeded: result.value))
+                    } else {
+                        registers[0] = width64
+                            ? result.value
+                            : UInt64(UInt32(truncatingIfNeeded: result.value))
+                    }
                 }
                 flags = result.flags
             case 0xA8: // TEST AL, imm8

@@ -75,6 +75,18 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
             "case 0x04, 0x0C, 0x14, 0x1C, 0x24, 0x2C, 0x34, 0x3C",
             SOURCE,
         )
+    def test_word_accumulator_immediate_forms_are_admitted_by_operand_size_override(self):
+        word_gate = SOURCE.split("let wordALUOperation = ", 1)[1].split(
+            "let wordUnaryOperation", 1
+        )[0]
+        for opcode in ("0x05", "0x0D", "0x15", "0x1D", "0x25", "0x2D", "0x35", "0x3D"):
+            self.assertIn(opcode, word_gate)
+        self.assertIn(
+            "case 0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x35, 0x3D",
+            SOURCE,
+        )
+        self.assertIn("Int64(Int32(bitPattern: immediate))", SOURCE)
+
 
 if __name__ == "__main__":
     unittest.main()

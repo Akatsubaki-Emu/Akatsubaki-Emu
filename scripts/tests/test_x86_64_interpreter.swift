@@ -1812,6 +1812,32 @@ struct InterpreterTests {
         _ = try assertByteAccumulatorImmediate(opcode: 0x34, initial: 0x5A, immediate: 0x0F, expected: 0x55)
         _ = try assertByteAccumulatorImmediate(opcode: 0x3C, initial: 0x5A, immediate: 0x0F, expected: 0x5A)
 
+        let (accumulatorImmediate16, accumulatorImmediate16Exit) = try runProgram([
+            0x66, 0xB8, 0xFF, 0xFF,
+            0x66, 0x05, 0x01, 0x00,
+            0x0F, 0x0B
+        ])
+        precondition(accumulatorImmediate16Exit == .unsupportedInstruction(address: 8))
+        precondition(accumulatorImmediate16.registerValue(0) == 0)
+        precondition(accumulatorImmediate16.conditionFlags & X86_64ALU.carry != 0)
+
+        let (accumulatorImmediate32, accumulatorImmediate32Exit) = try runProgram([
+            0xB8, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x05, 0x01, 0x00, 0x00, 0x00,
+            0x0F, 0x0B
+        ])
+        precondition(accumulatorImmediate32Exit == .unsupportedInstruction(address: 10))
+        precondition(accumulatorImmediate32.registerValue(0) == 0)
+        precondition(accumulatorImmediate32.conditionFlags & X86_64ALU.carry != 0)
+
+        let (accumulatorImmediate64, accumulatorImmediate64Exit) = try runProgram([
+            0x48, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0x05, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x0F, 0x0B
+        ])
+        precondition(accumulatorImmediate64Exit == .unsupportedInstruction(address: 16))
+        precondition(accumulatorImmediate64.registerValue(0) == UInt64.max)
+
         let (rcl8, rcl8Exit) = try runProgram([
             0xB8, 0xFF, 0x00, 0x00, 0x00,
             0x04, 0x01,
