@@ -346,6 +346,37 @@ final class TestAOTExecutor: KenranButoAOTExecuting {
     func invalidateAll() { invalidationCalls += 1 }
 }
 
+final class MemoryFaultAOTExecutor: KenranButoAOTExecuting {
+    let isAvailable = true
+    let guestBytesConsumed: Int
+    let instructionCount: Int
+    let exitRIPDelta: UInt64
+    private(set) var executeCalls = 0
+
+    init(guestBytesConsumed: Int, instructionCount: Int, exitRIPDelta: UInt64) {
+        self.guestBytesConsumed = guestBytesConsumed
+        self.instructionCount = instructionCount
+        self.exitRIPDelta = exitRIPDelta
+    }
+
+    func refreshAvailability() -> Bool { true }
+
+    func execute(guestCode: Data, registers: inout [UInt64], rip: UInt64,
+                 rflags: UInt64, fsBase: UInt64, gsBase: UInt64,
+                 memory: GuestMemory, maximumInstructions: Int) -> KenranButoAOTExecutionResult? {
+        executeCalls += 1
+        return KenranButoAOTExecutionResult(
+            guestBytesConsumed: guestBytesConsumed,
+            instructionCount: instructionCount,
+            exitReason: .memoryReadFault,
+            exitRip: rip &+ exitRIPDelta,
+            exitAddress: 0x4000
+        )
+    }
+
+    func invalidateAll() {}
+}
+
 final class PartiallyExecutingInvalidAOTExecutor: KenranButoAOTExecuting {
     let isAvailable = true
     private(set) var executeCalls = 0
@@ -428,6 +459,42 @@ struct InterpreterTests {
                      "The interpreter re-executed a partially completed AOT instruction")
         precondition(partialExecutionInterpreter.instructionCount == 0,
                      "A rejected AOT result must not count as a completed guest instruction")
+
+
+        // AOT memory faults must preserve the exact guest instruction that
+        // faulted after any preceding translated instructions have completed.
+        let aotMemoryFaultMemory = GuestMemory(size: 64)
+        precondition(aotMemoryFaultMemory.write(Data([0x90, 0xF4]), offset: 0))
+        let aotMemoryFaultExecutor = MemoryFaultAOTExecutor(
+            guestBytesConsumed: 1, instructionCount: 1, exitRIPDelta: 1
+        )
+        let aotMemoryFaultInterpreter = X86_64Interpreter(
+            memory: aotMemoryFaultMemory, aotExecutor: aotMemoryFaultExecutor
+        )
+        try aotMemoryFaultInterpreter.reset(entryPoint: 0)
+        let aotMemoryFaultExit = try aotMemoryFaultInterpreter.run(maxInstructions: 4)
+        precondition(aotMemoryFaultExit == .memoryFault(address: 0x4000))
+        precondition(aotMemoryFaultInterpreter.instructionPointer == 1)
+        precondition(aotMemoryFaultInterpreter.instructionCount == 1)
+        precondition(aotMemoryFaultExecutor.executeCalls == 1)
+
+        // A native executor that reports an exit RIP inconsistent with its
+        // consumed-byte count must fail closed instead of exposing a bad RIP.
+        let invalidAOTMemoryFaultMemory = GuestMemory(size: 64)
+        precondition(invalidAOTMemoryFaultMemory.write(Data([0x90, 0xF4]), offset: 0))
+        let invalidAOTMemoryFaultExecutor = MemoryFaultAOTExecutor(
+            guestBytesConsumed: 1, instructionCount: 1, exitRIPDelta: 2
+        )
+        let invalidAOTMemoryFaultInterpreter = X86_64Interpreter(
+            memory: invalidAOTMemoryFaultMemory, aotExecutor: invalidAOTMemoryFaultExecutor
+        )
+        try invalidAOTMemoryFaultInterpreter.reset(entryPoint: 0)
+        let invalidAOTMemoryFaultExit = try invalidAOTMemoryFaultInterpreter.run(maxInstructions: 4)
+        precondition(invalidAOTMemoryFaultExit == .backendUnavailable(
+            "Kenran Butō AOT memory fault did not preserve exact guest RIP."
+        ))
+        precondition(invalidAOTMemoryFaultInterpreter.instructionPointer == 0)
+        precondition(invalidAOTMemoryFaultExecutor.executeCalls == 1)
 
         // Unsupported starts are rejected before asking the AOT executor to compile.
         let unsupportedStartMemory = GuestMemory(size: 64)
