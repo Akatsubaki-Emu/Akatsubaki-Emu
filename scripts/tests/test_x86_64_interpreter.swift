@@ -1339,6 +1339,92 @@ struct InterpreterTests {
         precondition(byteTestImmediate.registerValue(0) == 0x0F)
         precondition(byteTestImmediate.conditionFlags & X86_64ALU.zero != 0)
 
+        let wordAddMemory = GuestMemory(size: 64)
+        let wordAddProgram = Data([
+            0x48, 0xB8, 0xFF, 0xFF, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0x66, 0xBB, 0x01, 0x00, 0x66, 0x01, 0xD8, 0x0F, 0x0B
+        ])
+        precondition(wordAddMemory.write(wordAddProgram, offset: 0))
+        let wordAdd = X86_64Interpreter(memory: wordAddMemory)
+        try wordAdd.reset(entryPoint: 0)
+        let wordAddExit = try wordAdd.run(maxInstructions: 4)
+        precondition(wordAddExit == .unsupportedInstruction(address: 17))
+        precondition(wordAdd.registerValue(0) == 0x1122_3344_5566_0000)
+        precondition(wordAdd.conditionFlags & X86_64ALU.carry != 0)
+        precondition(wordAdd.conditionFlags & X86_64ALU.zero != 0)
+        precondition(wordAdd.conditionFlags & X86_64ALU.auxiliaryCarry != 0)
+        precondition(wordAdd.conditionFlags & X86_64ALU.parity != 0)
+
+        let wordSubtractMemory = GuestMemory(size: 64)
+        let wordSubtractProgram = Data([
+            0x48, 0xB8, 0x00, 0x00, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0x66, 0xBB, 0x01, 0x00, 0x66, 0x29, 0xD8, 0x0F, 0x0B
+        ])
+        precondition(wordSubtractMemory.write(wordSubtractProgram, offset: 0))
+        let wordSubtract = X86_64Interpreter(memory: wordSubtractMemory)
+        try wordSubtract.reset(entryPoint: 0)
+        let wordSubtractExit = try wordSubtract.run(maxInstructions: 4)
+        precondition(wordSubtractExit == .unsupportedInstruction(address: 17))
+        precondition(wordSubtract.registerValue(0) == 0x1122_3344_5566_FFFF)
+        precondition(wordSubtract.conditionFlags & X86_64ALU.carry != 0)
+        precondition(wordSubtract.conditionFlags & X86_64ALU.sign != 0)
+        precondition(wordSubtract.conditionFlags & X86_64ALU.auxiliaryCarry != 0)
+
+        let wordMemoryAddMemory = GuestMemory(size: 64)
+        precondition(wordMemoryAddMemory.write(Data([0xFF, 0xFF]), offset: 0x20))
+        let wordMemoryAddProgram = Data([
+            0x48, 0xB8, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x66, 0xBB, 0x01, 0x00, 0x66, 0x01, 0x18, 0x0F, 0x0B
+        ])
+        precondition(wordMemoryAddMemory.write(wordMemoryAddProgram, offset: 0))
+        let wordMemoryAdd = X86_64Interpreter(memory: wordMemoryAddMemory)
+        try wordMemoryAdd.reset(entryPoint: 0)
+        let wordMemoryAddExit = try wordMemoryAdd.run(maxInstructions: 4)
+        precondition(wordMemoryAddExit == .unsupportedInstruction(address: 17))
+        precondition(wordMemoryAddMemory.readUInt16(offset: 0x20) == 0)
+        precondition(wordMemoryAdd.conditionFlags & X86_64ALU.carry != 0)
+        precondition(wordMemoryAdd.conditionFlags & X86_64ALU.zero != 0)
+
+        let wordImmediateAddMemory = GuestMemory(size: 64)
+        let wordImmediateAddProgram = Data([0x66, 0xB8, 0x01, 0x00, 0x66, 0x83, 0xC0, 0xFF, 0x0F, 0x0B])
+        precondition(wordImmediateAddMemory.write(wordImmediateAddProgram, offset: 0))
+        let wordImmediateAdd = X86_64Interpreter(memory: wordImmediateAddMemory)
+        try wordImmediateAdd.reset(entryPoint: 0)
+        let wordImmediateAddExit = try wordImmediateAdd.run(maxInstructions: 3)
+        precondition(wordImmediateAddExit == .unsupportedInstruction(address: 8))
+        precondition(wordImmediateAdd.registerValue(0) == 0)
+        precondition(wordImmediateAdd.conditionFlags & X86_64ALU.carry != 0)
+        precondition(wordImmediateAdd.conditionFlags & X86_64ALU.zero != 0)
+
+        let wordImmediateLogicMemory = GuestMemory(size: 64)
+        let wordImmediateLogicProgram = Data([
+            0x66, 0xB8, 0x0F, 0x0F,
+            0x66, 0x81, 0xE0, 0x0F, 0x00,
+            0x66, 0x81, 0xF0, 0xFF, 0x00,
+            0x66, 0x81, 0xC8, 0x00, 0xF0,
+            0x0F, 0x0B
+        ])
+        precondition(wordImmediateLogicMemory.write(wordImmediateLogicProgram, offset: 0))
+        let wordImmediateLogic = X86_64Interpreter(memory: wordImmediateLogicMemory)
+        try wordImmediateLogic.reset(entryPoint: 0)
+        let wordImmediateLogicExit = try wordImmediateLogic.run(maxInstructions: 5)
+        precondition(wordImmediateLogicExit == .unsupportedInstruction(address: 19))
+        precondition(wordImmediateLogic.registerValue(0) == 0xF0F0)
+        precondition(wordImmediateLogic.conditionFlags & X86_64ALU.sign != 0)
+        precondition(wordImmediateLogic.conditionFlags & X86_64ALU.carry == 0)
+        precondition(wordImmediateLogic.conditionFlags & X86_64ALU.overflow == 0)
+
+        let wordCompareMemory = GuestMemory(size: 64)
+        let wordCompareProgram = Data([0x66, 0xB8, 0x34, 0x12, 0x66, 0x81, 0xF8, 0x34, 0x12, 0x0F, 0x0B])
+        precondition(wordCompareMemory.write(wordCompareProgram, offset: 0))
+        let wordCompare = X86_64Interpreter(memory: wordCompareMemory)
+        try wordCompare.reset(entryPoint: 0)
+        let wordCompareExit = try wordCompare.run(maxInstructions: 3)
+        precondition(wordCompareExit == .unsupportedInstruction(address: 9))
+        precondition(wordCompare.registerValue(0) == 0x1234)
+        precondition(wordCompare.conditionFlags & X86_64ALU.zero != 0)
+        precondition(wordCompare.conditionFlags & X86_64ALU.carry == 0)
+
         let unsupportedByteImmediateMemory = GuestMemory(size: 16)
         precondition(unsupportedByteImmediateMemory.write(Data([0x80, 0x15]), offset: 0))
         let unsupportedByteImmediate = X86_64Interpreter(memory: unsupportedByteImmediateMemory)

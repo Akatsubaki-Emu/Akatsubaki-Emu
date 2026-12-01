@@ -27,6 +27,16 @@ enum X86_64ALU {
             auxiliary: auxiliary, overflow: overflowOut, previous: flags))
     }
 
+    static func add16(_ lhs: UInt16, _ rhs: UInt16, flags: UInt64) -> Result {
+        let wide = UInt32(lhs) + UInt32(rhs)
+        let value = UInt16(truncatingIfNeeded: wide)
+        let carryOut = wide > 0xFFFF
+        let overflowOut = ((~(lhs ^ rhs) & (lhs ^ value)) & 0x8000) != 0
+        let auxiliary = ((lhs ^ rhs ^ value) & 0x10) != 0
+        return Result(value: UInt64(value), flags: makeFlags16(value, carry: carryOut,
+            auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
     static func subtract(_ lhs: UInt64, _ rhs: UInt64, width64: Bool, flags: UInt64) -> Result {
         let mask = width64 ? UInt64.max : UInt64(UInt32.max)
         let signBit: UInt64 = width64 ? (UInt64(1) << 63) : (UInt64(1) << 31)
@@ -60,6 +70,18 @@ enum X86_64ALU {
         let auxiliary = ((lhs ^ rhs ^ value) & 0x10) != 0
         return Result(value: UInt64(value), flags: makeFlags16(value, carry: borrow,
             auxiliary: auxiliary, overflow: overflowOut, previous: flags))
+    }
+
+    static func or16(_ lhs: UInt16, _ rhs: UInt16, flags: UInt64) -> Result {
+        let value = lhs | rhs
+        return Result(value: UInt64(value), flags: makeFlags16(value, carry: false,
+            auxiliary: false, overflow: false, previous: flags))
+    }
+
+    static func xor16(_ lhs: UInt16, _ rhs: UInt16, flags: UInt64) -> Result {
+        let value = lhs ^ rhs
+        return Result(value: UInt64(value), flags: makeFlags16(value, carry: false,
+            auxiliary: false, overflow: false, previous: flags))
     }
 
     static func or(_ lhs: UInt64, _ rhs: UInt64, width64: Bool, flags: UInt64) -> Result {

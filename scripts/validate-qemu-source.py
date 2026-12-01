@@ -424,6 +424,12 @@ required = {
         "static func condition(_ code: UInt8, flags: UInt64) -> Bool",
         "switch code & 0x0F",
         "default: return false",
+        "static func add16(",
+        "static func subtract16(",
+        "static func and16(",
+        "static func or16(",
+        "static func xor16(",
+        "private static func makeFlags16(",
         "static func add8(",
         "static func subtract8(",
         "static func and8(",
@@ -455,6 +461,11 @@ required = {
         "registers[index] = UInt64(immediate)",
         "let width64 = rex & 0x08 != 0",
         "X86_64ALU.add(lhs, rhs",
+        "X86_64ALU.add16(",
+        "X86_64ALU.subtract16(",
+        "X86_64ALU.and16(",
+        "X86_64ALU.or16(",
+        "X86_64ALU.xor16(",
         "X86_64ALU.subtract(lhs, rawImmediate",
         "X86_64ALU.multiply(",
         "X86_64ALU.condition(opcode & 0x0F",
@@ -657,6 +668,12 @@ required = {
         "precondition(byteImmediateAdd.conditionFlags & X86_64ALU.overflow != 0)",
         "precondition(byteImmediateCompare.registerValue(0) == 0xFF)",
         "precondition(byteTestImmediate.conditionFlags & X86_64ALU.zero != 0)",
+        "wordAddProgram",
+        "wordSubtractProgram",
+        "wordMemoryAddProgram",
+        "wordImmediateAddProgram",
+        "wordImmediateLogicProgram",
+        "wordCompareProgram",
         "precondition(unsupportedByteImmediateExit == .unsupportedInstruction(address: 0))",
         "Data([0x48, 0x0F, 0xBF, 0x05, 0x78, 0x00, 0x00, 0x00, 0xF4])",
         "precondition(signExtend.registerValue(0) == 0xFFFFFFFFFFFF80FF)",
@@ -2172,7 +2189,7 @@ for token in ("testSignExtensionInstructions", "0x66, 0x48, 0x01, 0xC8", "REX.W 
     if token not in sign_extension_tests:
         print(f"Sign-extension interpreter regression missing {token!r}", file=sys.stderr)
         failed = True
-for token in ("operandSizeOverride && (rex & 0x08) == 0", "case 0x98:", "case 0x99:"):
+for token in ("operandSizeOverride && (rex & 0x08) == 0", "let wordALUOperation = [0x01, 0x03, 0x09, 0x0B, 0x21, 0x23,", "let immediateBytes: UInt8 = opcode == 0x81 ? (width16 ? 2 : 4) : 1", "case 0x98:", "case 0x99:"):
     if token not in xchg_interpreter_source:
         print(f"Effective operand-size override contract missing {token!r}", file=sys.stderr)
         failed = True
