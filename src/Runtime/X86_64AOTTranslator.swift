@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "15"
+    static let translatorVersion = "16"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -131,8 +131,9 @@ struct X86_64AOTTranslator {
             let opcode = bytes[cursor]
             cursor += 1
             var words = EncodedWords()
-            if operandSizeOverride && !(0xB8...0xBF).contains(opcode)
-                && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B {
+            if operandSizeOverride && !(0x90...0x97).contains(opcode)
+                && !(0xB8...0xBF).contains(opcode)
+                && opcode != 0x87 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B {
                 return fallback(output, consumed: start, instructions: instructions,
                                 reason: .unsupportedInstruction, opcode: bytes[start])
             }
@@ -144,7 +145,10 @@ struct X86_64AOTTranslator {
                     words.append(0xD503201F)
                 } else {
                     let register = Int(opcode - 0x90) | ((rex & 0x01) != 0 ? 8 : 0)
-                    words = Self.exchangeRegisters(0, register, is64Bit: (rex & 0x08) != 0)
+                    let is64Bit = (rex & 0x08) != 0
+                    words = operandSizeOverride && !is64Bit
+                        ? Self.exchangeWordRegisters(0, register)
+                        : Self.exchangeRegisters(0, register, is64Bit: is64Bit)
                 }
 
             case 0xB0...0xB7:
@@ -318,7 +322,10 @@ struct X86_64AOTTranslator {
                 }
                 let left = Int(modRM & 0x07) | ((rex & 0x01) != 0 ? 8 : 0)
                 let right = Int((modRM >> 3) & 0x07) | ((rex & 0x04) != 0 ? 8 : 0)
-                words = Self.exchangeRegisters(left, right, is64Bit: (rex & 0x08) != 0)
+                let is64Bit = (rex & 0x08) != 0
+                words = operandSizeOverride && !is64Bit
+                    ? Self.exchangeWordRegisters(left, right)
+                    : Self.exchangeRegisters(left, right, is64Bit: is64Bit)
 
             case 0x88, 0x8A:
                 // Register-only byte MOV. Memory operands remain interpreter
@@ -804,6 +811,21 @@ struct X86_64AOTTranslator {
         let widthMask = UInt32(is64Bit ? 63 : 31)
         return opcode | (UInt32(shift) << 16) | (widthMask << 10)
             | (UInt32(source) << 5) | UInt32(destination)
+    }
+
+    /// XCHG r16,r16 swaps only the low word and preserves both upper 48-bit halves.
+    /// x16 is reserved scratch in the generated-block ABI, not a guest GPR.
+    private static func exchangeWordRegisters(_ left: Int, _ right: Int) -> EncodedWords {
+        var words = EncodedWords()
+        if left == right {
+            words.append(insertWord(from: left, into: left))
+            return words
+        }
+        words.append(extendRegister(left, to: 16, sourceBits: 16, sourceLSB: 0,
+                                    is64Bit: true, signExtend: false))
+        words.append(insertWord(from: right, into: left))
+        words.append(insertWord(from: 16, into: right))
+        return words
     }
 
     private static func exchangeRegisters(_ left: Int, _ right: Int, is64Bit: Bool) -> EncodedWords {
