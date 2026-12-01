@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a static x86-64 Linux ELF that creates, writes and reads a sandboxed file."""
+"""Build a static x86-64 Linux guest that persists a file across launches."""
 from __future__ import annotations
 
 import argparse
@@ -12,8 +12,12 @@ PAGE = 0x1000
 PATH_OFFSET = 0
 EXPECTED_OFFSET = 0x80
 BUFFER_OFFSET = 0x100
+CREATED_OFFSET = 0x140
+PERSISTED_OFFSET = 0x180
 PATH = b"/sample.txt\0"
 EXPECTED = b"KENRAN_BUTO_FILE_IO_OK\n"
+CREATED = b"KENRAN_BUTO_FILE_IO_CREATED\n"
+PERSISTED = b"KENRAN_BUTO_FILE_IO_PERSISTED\n"
 BUFFER_SIZE = len(EXPECTED)
 
 
@@ -33,60 +37,74 @@ def lea_rsi_rip(code: bytearray, target: int) -> None:
     struct.pack_into("<i", code, displacement_offset, target - next_instruction)
 
 
+def emit_openat(code: bytearray, flags: int, mode: int) -> None:
+    code.extend(mov_imm32(0xB8, 257))
+    code.extend(mov_rdi_at_fdcwd())
+    lea_rsi_rip(code, DATA + PATH_OFFSET)
+    code.extend(mov_imm32(0xBA, flags))
+    code.extend(b"\x41\xBA" + struct.pack("<I", mode))
+    code.extend(b"\x0F\x05")
+
+
+def emit_write(code: bytearray, fd: int, data_offset: int, length: int) -> None:
+    code.extend(mov_imm32(0xB8, 1))
+    code.extend(mov_imm32(0xBF, fd))
+    lea_rsi_rip(code, DATA + data_offset)
+    code.extend(mov_imm32(0xBA, length))
+    code.extend(b"\x0F\x05")
+
+
+def emit_close(code: bytearray) -> None:
+    code.extend(mov_imm32(0xB8, 3))
+    code.extend(b"\x48\x89\xDF")  # RDI = saved fd in RBX
+    code.extend(b"\x0F\x05")
+
+
+def emit_exit(code: bytearray) -> None:
+    code.extend(mov_imm32(0xB8, 60))
+    code.extend(b"\x31\xFF\x0F\x05")
+
+
 def build_code() -> bytes:
     code = bytearray()
 
-    # fd = openat(AT_FDCWD, "/sample.txt", O_WRONLY|O_CREAT|O_TRUNC, 0644)
-    code += mov_imm32(0xB8, 257)
-    code += mov_rdi_at_fdcwd()
-    lea_rsi_rip(code, DATA + PATH_OFFSET)
-    code += mov_imm32(0xBA, 0x241)
-    code += b"\x41\xBA" + struct.pack("<I", 0o644)
-    code += b"\x0F\x05"
-    code += b"\x48\x89\xC3"  # save returned guest fd in RBX
-
-    # write(fd, EXPECTED, sizeof(EXPECTED))
-    code += mov_imm32(0xB8, 1)
-    code += b"\x48\x89\xDF"  # RDI = RBX
+    # First launch: O_EXCL creates the sentinel and writes its contents.
+    emit_openat(code, 0xC1, 0o644)  # O_WRONLY | O_CREAT | O_EXCL
+    code.extend(b"\x48\x85\xC0")  # test rax, rax
+    branch_displacement = len(code) + 1
+    code.extend(b"\x78\x00")  # js existing_file
+    code.extend(b"\x48\x89\xC3")  # save fd in RBX
+    code.extend(mov_imm32(0xB8, 1))
+    code.extend(b"\x48\x89\xDF")
     lea_rsi_rip(code, DATA + EXPECTED_OFFSET)
-    code += mov_imm32(0xBA, len(EXPECTED))
-    code += b"\x0F\x05"
+    code.extend(mov_imm32(0xBA, len(EXPECTED)))
+    code.extend(b"\x0F\x05")
+    emit_close(code)
+    emit_write(code, 1, CREATED_OFFSET, len(CREATED))
+    emit_exit(code)
 
-    # close(fd)
-    code += mov_imm32(0xB8, 3)
-    code += b"\x48\x89\xDF"
-    code += b"\x0F\x05"
+    # Later launches: O_EXCL returns -EEXIST, so read the original file.
+    existing_file = len(code)
+    displacement = existing_file - (branch_displacement + 1)
+    if not -128 <= displacement <= 127:
+        raise ValueError("persistence branch is outside the x86 short-jump range")
+    code[branch_displacement] = displacement & 0xFF
 
-    # fd = openat(AT_FDCWD, "/sample.txt", O_RDONLY, 0)
-    code += mov_imm32(0xB8, 257)
-    code += mov_rdi_at_fdcwd()
-    lea_rsi_rip(code, DATA + PATH_OFFSET)
-    code += mov_imm32(0xBA, 0)
-    code += b"\x41\xBA\x00\x00\x00\x00"
-    code += b"\x0F\x05"
-    code += b"\x48\x89\xC3"
-
-    # count = read(fd, BUFFER, sizeof(EXPECTED))
-    code += mov_imm32(0xB8, 0)
-    code += b"\x48\x89\xDF"
+    emit_openat(code, 0, 0)  # O_RDONLY
+    code.extend(b"\x48\x89\xC3")
+    code.extend(mov_imm32(0xB8, 0))  # read
+    code.extend(b"\x48\x89\xDF")
     lea_rsi_rip(code, DATA + BUFFER_OFFSET)
-    code += mov_imm32(0xBA, BUFFER_SIZE)
-    code += b"\x0F\x05"
-    code += b"\x48\x89\xC2"  # RDX = bytes read
-
-    # write(1, BUFFER, count)
-    code += mov_imm32(0xB8, 1)
-    code += mov_imm32(0xBF, 1)
+    code.extend(mov_imm32(0xBA, BUFFER_SIZE))
+    code.extend(b"\x0F\x05")
+    code.extend(b"\x48\x89\xC2")  # RDX = bytes read
+    code.extend(mov_imm32(0xB8, 1))
+    code.extend(mov_imm32(0xBF, 1))
     lea_rsi_rip(code, DATA + BUFFER_OFFSET)
-    code += b"\x0F\x05"
-
-    # close(fd); exit(0)
-    code += mov_imm32(0xB8, 3)
-    code += b"\x48\x89\xDF"
-    code += b"\x0F\x05"
-    code += mov_imm32(0xB8, 60)
-    code += b"\x31\xFF"
-    code += b"\x0F\x05"
+    code.extend(b"\x0F\x05")
+    emit_close(code)
+    emit_write(code, 1, PERSISTED_OFFSET, len(PERSISTED))
+    emit_exit(code)
     return bytes(code)
 
 
@@ -97,6 +115,8 @@ def build_elf() -> bytes:
     data = bytearray(PAGE)
     data[PATH_OFFSET:PATH_OFFSET + len(PATH)] = PATH
     data[EXPECTED_OFFSET:EXPECTED_OFFSET + len(EXPECTED)] = EXPECTED
+    data[CREATED_OFFSET:CREATED_OFFSET + len(CREATED)] = CREATED
+    data[PERSISTED_OFFSET:PERSISTED_OFFSET + len(PERSISTED)] = PERSISTED
 
     ident = b"\x7fELF" + bytes((2, 1, 1, 0, 0)) + bytes(7)
     ehdr = struct.pack("<16sHHIQQQIHHHHHH", ident, 2, 62, 1, BASE, 64, 0, 0, 64, 56, 2, 64, 0, 0)
@@ -120,7 +140,9 @@ def main() -> int:
     output.write_bytes(image)
     output.chmod(0o755)
     print(f"wrote {output} ({len(image)} bytes)")
-    print("expected guest file contents: " + EXPECTED.decode().replace("\n", "\\n"))
+    print("first launch marker: " + CREATED.decode().strip())
+    print("subsequent launch marker: " + PERSISTED.decode().strip())
+    print("persistent guest file contents: " + EXPECTED.decode().replace("\n", "\\n"))
     return 0
 
 
