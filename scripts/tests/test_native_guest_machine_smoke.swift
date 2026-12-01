@@ -34,8 +34,13 @@ final class HostDeviceBridge {
     func writeSharedFile(_ data: Data, relativePath: String) throws {}
 }
  
+private enum RecordingLinuxBackendError: Error {
+    case fileSystemSetup
+}
+
 private final class RecordingLinuxBackend: GuestLinuxUserModeBackend {
     let architecture: VMConfiguration.Architecture = .x86_64
+    private let failFileSystemConfiguration: Bool
     private(set) var instructionCount: UInt64 = 0
     private(set) var resetEntryPoint: UInt64?
     private(set) var initialStackPointer: UInt64?
@@ -45,6 +50,13 @@ private final class RecordingLinuxBackend: GuestLinuxUserModeBackend {
     private(set) var rootDirectory: URL?
     private(set) var workingDirectory: URL?
     private(set) var fileSystemResetCount = 0
+    private(set) var runCount = 0
+    private(set) var stopCount = 0
+    private(set) var resumeCount = 0
+
+    init(failFileSystemConfiguration: Bool = false) {
+        self.failFileSystemConfiguration = failFileSystemConfiguration
+    }
 
     func reset(entryPoint: UInt64) throws { resetEntryPoint = entryPoint }
     func setInitialStackPointer(_ pointer: UInt64) throws { initialStackPointer = pointer }
@@ -52,12 +64,16 @@ private final class RecordingLinuxBackend: GuestLinuxUserModeBackend {
         self.programBreak = programBreak
         self.stackBase = stackBase
     }
-    func run(maxInstructions: UInt64) throws -> GuestCPUExit { .instructionLimit }
-    func requestStop() {}
+    func run(maxInstructions: UInt64) throws -> GuestCPUExit {
+        runCount += 1
+        return .instructionLimit
+    }
+    func requestStop() { stopCount += 1 }
     func requestPause() {}
-    func resume() {}
+    func resume() { resumeCount += 1 }
     func setInitialFSBase(_ base: UInt64) throws { initialFSBase = base }
     func configureLinuxFileSystem(rootDirectory: URL, workingDirectory: URL) throws {
+        if failFileSystemConfiguration { throw RecordingLinuxBackendError.fileSystemSetup }
         self.rootDirectory = rootDirectory
         self.workingDirectory = workingDirectory
     }
@@ -161,7 +177,25 @@ struct NativeGuestMachineSmoke {
         precondition(machine.state == .configured,
                      "GuestMachine did not return to configured state after backend replacement")
 
+        let failingReplacement = RecordingLinuxBackend(failFileSystemConfiguration: true)
+        do {
+            try machine.installCPUBackend(failingReplacement)
+            preconditionFailure("GuestMachine installed a backend whose Linux filesystem setup failed")
+        } catch RecordingLinuxBackendError.fileSystemSetup {
+            // A partially prepared replacement must never become the active CPU.
+        } catch {
+            throw error
+        }
+        precondition(failingReplacement.resumeCount == 0,
+                     "GuestMachine resumed a backend whose Linux filesystem setup failed")
+        precondition(replacement.stopCount == 0,
+                     "GuestMachine stopped the active backend before replacement setup succeeded")
+        precondition(machine.state == .configured,
+                     "Failed backend setup changed the active guest session state")
         _ = try machine.runBatch(maxInstructions: 1)
+        precondition(replacement.runCount == 1,
+                     "The active backend did not remain usable after replacement setup failed")
+
         let rejectedReplacement = RecordingLinuxBackend()
         do {
             try machine.installCPUBackend(rejectedReplacement)
@@ -177,6 +211,8 @@ struct NativeGuestMachineSmoke {
         let continuedExit = try machine.runBatch(maxInstructions: 1)
         precondition(continuedExit == .instructionLimit,
                      "The original backend was not preserved after rejecting a late replacement")
+        precondition(replacement.runCount == 2,
+                     "The active backend stopped running after a late replacement was rejected")
 
         try machine.reset(entryPoint: image.entryPoint)
         let resetReplacement = RecordingLinuxBackend()
