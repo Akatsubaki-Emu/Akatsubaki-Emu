@@ -687,7 +687,7 @@ final class ELF64Loader {
             throw LoadError.unsupportedDynamicImage
         }
 
-        func relrContains(_ target: UInt64) -> Bool {
+        func relrOverlaps(_ target: UInt64) -> Bool {
             var lowerBound = 0
             var upperBound = relrTargets.count
             while lowerBound < upperBound {
@@ -698,7 +698,15 @@ final class ELF64Loader {
                     upperBound = middle
                 }
             }
-            return lowerBound < relrTargets.count && relrTargets[lowerBound] == target
+            if lowerBound > 0 {
+                let previous = relrTargets[lowerBound - 1]
+                if target - previous < 8 { return true }
+            }
+            if lowerBound < relrTargets.count {
+                let next = relrTargets[lowerBound]
+                if next - target < 8 { return true }
+            }
+            return false
         }
 
         if let relaAddress, let relaSize {
@@ -717,6 +725,8 @@ final class ELF64Loader {
                     throw LoadError.unsupportedDynamicImage
                 }
                 let relocationCount = Int(relaSize / 24)
+                var relaTargets: [UInt64] = []
+                relaTargets.reserveCapacity(min(relocationCount, 65_536))
                 let relocationsApplied = data.withUnsafeBytes { raw -> Bool in
                     guard raw.baseAddress != nil else { return false }
                     for index in 0..<relocationCount {
@@ -728,7 +738,7 @@ final class ELF64Loader {
                         let symbolIndex = UInt32(information >> 32)
                         guard relativeRelocationCount < maximumRelativeRelocationCount,
                               relocationType == 8, symbolIndex == 0,
-                              !relrContains(target),
+                              !relrOverlaps(target),
                               containsGuestRange(target, byteCount: 8, in: orderedLoadSegments) else {
                             return false
                         }
@@ -739,11 +749,18 @@ final class ELF64Loader {
                               memory.writeUInt64(UInt64(relocatedValue), offset: targetAddress) else {
                             return false
                         }
+                        relaTargets.append(target)
                         relativeRelocationCount += 1
                     }
                     return true
                 }
                 guard relocationsApplied else { throw LoadError.unsupportedDynamicImage }
+                relaTargets.sort()
+                for (previous, next) in zip(relaTargets, relaTargets.dropFirst()) {
+                    guard next - previous >= 8 else {
+                        throw LoadError.unsupportedDynamicImage
+                    }
+                }
             }
         } else if relaAddress != nil || relaSize != nil || relaEntrySize != nil {
             throw LoadError.unsupportedDynamicImage

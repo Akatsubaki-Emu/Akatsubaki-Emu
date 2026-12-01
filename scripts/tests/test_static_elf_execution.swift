@@ -612,12 +612,13 @@ struct StaticELFExecutionTests {
             put64(UInt64.max - 0x400000 + 1, 0x600, &bytes)
         }
         if relaOverlap || relaPartialOverlap || duplicateRelaTarget || overlappingRelaTargets {
-            let firstTarget: UInt64 = relaPartialOverlap ? 0x604 : 0x600
+            let firstTarget: UInt64 = relaPartialOverlap ? 0x604
+                : (duplicateRelaTarget || overlappingRelaTargets ? 0x900 : 0x600)
             put64(firstTarget, 0xA00, &bytes)
             put64(8, 0xA08, &bytes) // R_X86_64_RELATIVE, symbol index zero.
             put64(0x700, 0xA10, &bytes)
             if duplicateRelaTarget || overlappingRelaTargets {
-                let secondTarget: UInt64 = duplicateRelaTarget ? 0x600 : 0x604
+                let secondTarget: UInt64 = duplicateRelaTarget ? 0x900 : 0x904
                 put64(secondTarget, 0xA18, &bytes)
                 put64(8, 0xA20, &bytes)
                 put64(0x710, 0xA28, &bytes)
