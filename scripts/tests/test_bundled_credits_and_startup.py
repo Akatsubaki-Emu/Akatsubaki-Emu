@@ -67,6 +67,7 @@ class BundledCreditsAndStartupTests(unittest.TestCase):
         self.assertIn("Credits & Open-Source Licenses", tvapp)
         self.assertIn("Replay Startup Credits", tvos)
         self.assertIn("LegalNoticesViewController", licenses)
+        self.assertIn('title = "About & Licenses"', licenses)
         self.assertIn('title: "Replay Startup Credits"', legal)
         self.assertIn("showStartupCredits", legal)
 

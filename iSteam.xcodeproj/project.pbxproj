@@ -147,6 +147,7 @@
   CODE_SIGNING_REQUIRED = NO;
   CURRENT_PROJECT_VERSION = 2;
   ENABLE_BITCODE = NO;
+  MARKETING_VERSION = 0.1.0;
   INFOPLIST_FILE = iSteam/Info-tvOS.plist;
   LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
   PRODUCT_BUNDLE_IDENTIFIER = com.xthrx.isteam.tvos;
@@ -165,6 +166,7 @@
   CODE_SIGNING_REQUIRED = NO;
   CURRENT_PROJECT_VERSION = 2;
   ENABLE_BITCODE = NO;
+  MARKETING_VERSION = 0.1.0;
   INFOPLIST_FILE = iSteam/Info-tvOS.plist;
   LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
   PRODUCT_BUNDLE_IDENTIFIER = com.xthrx.isteam.tvos;
