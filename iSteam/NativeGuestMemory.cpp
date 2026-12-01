@@ -1,9 +1,7 @@
 #include "NativeGuestMemory.h"
 
 #include <algorithm>
-#ifdef ISTEAM_GUEST_MEMORY_TESTING
 #include <atomic>
-#endif
 #include <array>
 #include <cstring>
 #include <limits>
@@ -46,6 +44,7 @@ struct Page {
 struct ISteamGuestMemory {
     explicit ISteamGuestMemory(uint64_t byteCount) : size(byteCount) {}
     uint64_t size;
+    std::atomic<uint64_t> mutationGeneration{0};
     bool usesDensePages = false;
     std::vector<std::unique_ptr<Page>> densePages;
     std::vector<uint64_t> denseAllocatedPageIndices;
@@ -276,6 +275,9 @@ ISteamGuestMemory *isteam_guest_memory_create(uint64_t size) {
 
 void isteam_guest_memory_destroy(ISteamGuestMemory *memory) { delete memory; }
 uint64_t isteam_guest_memory_size(const ISteamGuestMemory *memory) { return memory ? memory->size : 0; }
+uint64_t isteam_guest_memory_generation(const ISteamGuestMemory *memory) {
+    return memory ? memory->mutationGeneration.load(std::memory_order_acquire) : 0;
+}
 
 bool isteam_guest_memory_begin_mapping(ISteamGuestMemory *memory) {
     if (!memory) return false;
@@ -283,6 +285,7 @@ bool isteam_guest_memory_begin_mapping(ISteamGuestMemory *memory) {
         std::lock_guard<std::mutex> guard(memory->mutex);
         memory->pagePermissions.clear();
         memory->permissionsEnabled = true;
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return true;
     } catch (...) { return false; }
 }
@@ -317,6 +320,7 @@ bool isteam_guest_memory_map(ISteamGuestMemory *memory, uint64_t offset,
             }
             return false;
         }
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return true;
     } catch (...) { return false; }
 }
@@ -334,6 +338,7 @@ bool isteam_guest_memory_protect(ISteamGuestMemory *memory, uint64_t offset,
             if (memory->pagePermissions.find(page) == memory->pagePermissions.end()) return false;
         }
         for (uint64_t page = firstPage; page <= lastPage; ++page) memory->pagePermissions[page] = permissions;
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return true;
     } catch (...) { return false; }
 }
@@ -362,6 +367,7 @@ bool isteam_guest_memory_unmap(ISteamGuestMemory *memory, uint64_t offset, uint6
             if (it->first >= firstPage && it->first <= lastPage) it = memory->pagePermissions.erase(it);
             else ++it;
         }
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return true;
     } catch (...) { return false; }
 }
@@ -451,6 +457,7 @@ bool isteam_guest_memory_write(ISteamGuestMemory *memory, uint64_t offset,
             std::memcpy(page->bytes.data() + pageOffset, source + completed, amount);
             completed += amount;
         }
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return true;
     } catch (...) { return false; }
 }
@@ -500,6 +507,7 @@ bool isteam_guest_memory_exchange(ISteamGuestMemory *memory, uint64_t offset,
             std::memcpy(page->bytes.data() + pageOffset, replacement.data() + completed, amount);
             completed += amount;
         }
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return true;
     } catch (...) { return false; }
 }
@@ -582,6 +590,7 @@ bool isteam_guest_memory_zero(ISteamGuestMemory *memory, uint64_t offset, uint64
                 address += amount;
             }
         }
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return true;
     } catch (...) { return false; }
 }
@@ -620,6 +629,7 @@ int isteam_guest_memory_map_transaction(ISteamGuestMemory *memory, uint64_t offs
             if (found != memory->pagePermissions.end()) found->second = permissions;
         }
         memory->pagePermissions.merge(staged);
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return ISTEAM_GUEST_MEMORY_TRANSACTION_SUCCESS;
     } catch (...) {
         return ISTEAM_GUEST_MEMORY_TRANSACTION_ALLOCATION_FAILED;
@@ -638,6 +648,7 @@ int isteam_guest_memory_resize_break(ISteamGuestMemory *memory, uint64_t oldBrea
             const uint64_t start = std::min(oldBreak, newBreak);
             zeroAllocatedRangeLocked(memory, start,
                                      std::max(oldBreak, newBreak) - start);
+            memory->mutationGeneration.fetch_add(1, std::memory_order_release);
             return ISTEAM_GUEST_MEMORY_TRANSACTION_SUCCESS;
         }
 
@@ -664,6 +675,7 @@ int isteam_guest_memory_resize_break(ISteamGuestMemory *memory, uint64_t oldBrea
                 zeroAllocatedRangeLocked(memory, oldBreak, zeroEnd - oldBreak);
             }
             memory->pagePermissions.merge(staged);
+            memory->mutationGeneration.fetch_add(1, std::memory_order_release);
             return ISTEAM_GUEST_MEMORY_TRANSACTION_SUCCESS;
         }
 
@@ -679,6 +691,7 @@ int isteam_guest_memory_resize_break(ISteamGuestMemory *memory, uint64_t oldBrea
             eraseBackingPagesLocked(memory, firstPage, lastPage);
             erasePermissionPagesLocked(memory, firstPage, lastPage);
         }
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
         return ISTEAM_GUEST_MEMORY_TRANSACTION_SUCCESS;
     } catch (...) {
         return ISTEAM_GUEST_MEMORY_TRANSACTION_ALLOCATION_FAILED;
@@ -723,6 +736,7 @@ void isteam_guest_memory_clear(ISteamGuestMemory *memory) {
             for (uint64_t pageIndex : memory->denseAllocatedPageIndices) memory->densePages[static_cast<size_t>(pageIndex)].reset();
             memory->denseAllocatedPageIndices.clear();
         } else memory->pages.clear();
+        memory->mutationGeneration.fetch_add(1, std::memory_order_release);
     } catch (...) { }
 }
 
