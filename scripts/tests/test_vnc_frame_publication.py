@@ -13,6 +13,15 @@ class VNCFramebufferPublicationTests(unittest.TestCase):
         self.assertLess(update.index("if framebufferChanged {"), update.index("let frame = withStateLock"))
         self.assertIn("try await requestFramebufferUpdate(incremental: true, connection: connection)", update)
 
+    def test_vnc_raw_bgrx_pixels_are_normalized_for_bgra_metal_textures(self):
+        root = Path(__file__).resolve().parents[2]
+        client = (root / "src" / "QEMU" / "QEMUVNCClient.swift").read_text(encoding="utf-8")
+        pixel_format = (root / "src" / "QEMU" / "VNCPixelFormat.swift").read_text(encoding="utf-8")
+        self.assertIn("VNCPixelFormat.normalizeBGRXToBGRA(&pixels)", client)
+        self.assertIn("base[offset] = 0xFF", pixel_format)
+        self.assertLess(client.index("VNCPixelFormat.normalizeBGRXToBGRA(&pixels)"),
+                        client.index("pixels.withUnsafeBytes"))
+
     def test_old_reader_cannot_clear_or_publish_into_a_new_session(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / "src" / "QEMU" / "QEMUVNCClient.swift").read_text(encoding="utf-8")

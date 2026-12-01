@@ -463,7 +463,10 @@ final class QEMUVNCClient {
                     updateBytes += rectangleBytes
                     let region = GPUFrameRegion(x: x, y: y, width: width, height: height)
                     dirtyRegion = dirtyRegion.map { $0.union(region) } ?? region
-                    let pixels = try await receiveExactly(rectangleBytes, from: connection)
+                    var pixels = try await receiveExactly(rectangleBytes, from: connection)
+                    guard VNCPixelFormat.normalizeBGRXToBGRA(&pixels) else {
+                        throw ClientError.protocolError("QEMU sent a framebuffer rectangle with an invalid pixel stride.")
+                    }
                     let applied = withStateLock {
                         guard self.sessionGeneration == generation, self.connection === connection else { return false }
                         // The reader task owns framebuffer updates; the lock also
