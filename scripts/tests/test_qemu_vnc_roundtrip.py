@@ -3,7 +3,7 @@ import socket
 import struct
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,7 +49,7 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
             source.index("release_login_shell(connection, serial_log, expected_count)"),
         )
 
-    def test_login_shell_handshake_is_acknowledged_before_commands(self):
+    def test_shell_and_keyboard_markers_are_sent_in_order(self):
         class FakeConnection:
             def __init__(self):
                 self.sent = []
@@ -59,18 +59,25 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
 
         connection = FakeConnection()
         serial_log = Path("serial.log")
-        with patch.object(MODULE, "wait_for_serial_marker", return_value=True) as wait:
+        with patch.object(MODULE, "wait_for_serial_marker", side_effect=[True, True]) as wait:
             MODULE.release_login_shell(connection, serial_log, "2")
-
+            MODULE.send_keyboard_marker(connection, serial_log, "2")
         self.assertEqual(
             connection.sent,
-            [MODULE.text_key_events(f"{MODULE.SHELL_READY_TOKEN}\n")],
+            [
+                MODULE.text_key_events(f"{MODULE.SHELL_READY_TOKEN}\\n"),
+                MODULE.text_key_events(f"{MODULE.KEYBOARD_TOKEN}\\n"),
+            ],
         )
-        wait.assert_called_once_with(
-            serial_log, "AKATSUBAKI_VNC_SHELL_READY count=2", timeout=20
+        self.assertEqual(
+            wait.call_args_list,
+            [
+                call(serial_log, "AKATSUBAKI_VNC_SHELL_READY count=2", timeout=20),
+                call(serial_log, "AKATSUBAKI_VNC_KEYBOARD_OK count=2", timeout=20),
+            ],
         )
 
-    def test_guest_login_profile_acknowledges_shell_ready_after_consuming_token(self):
+    def test_guest_login_profile_acknowledges_shell_and_keyboard_tokens(self):
         profile = REPEAT_BOOT_SCRIPT.split("path: /home/emu/.bash_profile", 1)[1].split(
             "runcmd:", 1
         )[0]
@@ -79,10 +86,18 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         received = profile.index("AKATSUBAKI_VNC_INPUT=%s")
         token_check = profile.index('if [ "$marker" = "akatsubaki-vnc-shell-ready" ]; then')
         shell_ready = profile.index("AKATSUBAKI_VNC_SHELL_READY")
+        keyboard_read = profile.index("IFS= read -r keyboard_marker")
+        keyboard_input = profile.index("AKATSUBAKI_VNC_KEYBOARD_INPUT=%s")
+        keyboard_check = profile.index('if [ "$keyboard_marker" = "akatsubaki-vnc-key-ok" ]; then')
+        keyboard_ok = profile.index("AKATSUBAKI_VNC_KEYBOARD_OK")
         self.assertLess(ready, read)
         self.assertLess(read, received)
         self.assertLess(received, token_check)
         self.assertLess(token_check, shell_ready)
+        self.assertLess(shell_ready, keyboard_read)
+        self.assertLess(keyboard_read, keyboard_input)
+        self.assertLess(keyboard_input, keyboard_check)
+        self.assertLess(keyboard_check, keyboard_ok)
 
     def test_boot_counter_is_persisted_by_bootcmd_and_read_in_login_profile(self):
         profile = REPEAT_BOOT_SCRIPT.split("path: /home/emu/.bash_profile", 1)[1].split(
@@ -91,6 +106,7 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         bootcmd = REPEAT_BOOT_SCRIPT.split("bootcmd:", 1)[1].split("runcmd:", 1)[0]
         self.assertIn("cat /var/lib/akatsubaki/boot-count", profile)
         self.assertIn("AKATSUBAKI_VNC_READY count=%s", profile)
+        self.assertIn("AKATSUBAKI_VNC_KEYBOARD_OK", profile)
         self.assertIn('state_file="$state_dir/boot-count"', bootcmd)
         self.assertIn("count=$((count + 1))", bootcmd)
         self.assertIn('> "$state_file"', bootcmd)
@@ -112,13 +128,13 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertLess(runcmd, daemon_reload)
         self.assertLess(daemon_reload, restart)
 
-    def test_shell_ready_token_avoids_guest_keymap_shifted_symbols(self):
-        token = MODULE.SHELL_READY_TOKEN
-        self.assertTrue(token.isascii())
-        self.assertTrue(token.islower())
-        self.assertTrue(all(character.isalpha() or character == "-" for character in token))
-        self.assertNotIn("_", token)
-        self.assertEqual(MODULE.KEY_MARKER, "AKATSUBAKI-VNC-KEY-OK")
+    def test_shell_and_keyboard_tokens_avoid_guest_keymap_shifted_symbols(self):
+        for token in (MODULE.SHELL_READY_TOKEN, MODULE.KEYBOARD_TOKEN):
+            self.assertTrue(token.isascii())
+            self.assertTrue(token.islower())
+            self.assertTrue(all(character.isalpha() or character == "-" for character in token))
+            self.assertNotIn("_", token)
+        self.assertEqual(MODULE.KEYBOARD_MARKER, "AKATSUBAKI_VNC_KEYBOARD_OK")
 
     def test_handshake_failure_captures_the_guest_console(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
@@ -129,20 +145,22 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "build-ubuntu-guest-repeat.yml").read_text(encoding="utf-8")
         self.assertNotIn("concurrency:", workflow)
 
-    def test_shell_ready_handshake_precedes_terminal_command(self):
+    def test_shell_ready_precedes_keyboard_marker_without_shell_command_or_ctrl_d(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
         self.assertLess(
             source.index("release_login_shell(connection, serial_log, expected_count)"),
-            source.index('connection.sendall(text_key_events("sudo -n tee /dev/ttyS0\\n"))'),
+            source.index("send_keyboard_marker(connection, serial_log, expected_count)"),
         )
+        self.assertIn('text_key_events(f"{KEYBOARD_TOKEN}\\n")', source)
+        self.assertIn('f"{KEYBOARD_MARKER} count={expected_count}"', source)
+        self.assertNotIn("sudo -n tee /dev/ttyS0", source)
+        self.assertNotIn("control_d_events", source)
 
-    def test_keyboard_marker_is_verified_before_control_d_closes_tee(self):
+    def test_keyboard_marker_is_verified_before_framebuffer_delta_is_checked(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
-        marker_check = source.index(
-            "if not wait_for_serial_marker(serial_log, KEY_MARKER.lower(), timeout=20):"
-        )
-        close_stdin = source.index("connection.sendall(control_d_events())")
-        self.assertLess(marker_check, close_stdin)
+        marker_check = source.index("send_keyboard_marker(connection, serial_log, expected_count)")
+        after_frame = source.index("after_frame, after_width, after_height", marker_check)
+        self.assertLess(marker_check, after_frame)
         self.assertIn("initial_framebuffer=framebuffer", source)
 
     def test_incremental_frame_update_preserves_previous_pixels(self):
@@ -168,13 +186,6 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertEqual(frame[:4], updated_pixel)
         self.assertEqual(frame[4:], initial[4:])
 
-    def test_control_d_releases_both_keys_in_order(self):
-        packets = MODULE.control_d_events()
-        self.assertEqual(len(packets), 32)
-        self.assertEqual(packets[0:8], MODULE.key_event(MODULE.KEYSYM_CTRL, True))
-        self.assertEqual(packets[8:16], MODULE.key_event(MODULE.KEYSYM_D, True))
-        self.assertEqual(packets[16:24], MODULE.key_event(MODULE.KEYSYM_D, False))
-        self.assertEqual(packets[24:32], MODULE.key_event(MODULE.KEYSYM_CTRL, False))
 
     def test_framebuffer_visibility_ignores_unused_x_byte(self):
         self.assertTrue(MODULE.framebuffer_has_visible_pixels(bytes((0, 0, 1, 0))))
