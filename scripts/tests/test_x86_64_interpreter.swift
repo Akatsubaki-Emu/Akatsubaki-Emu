@@ -2013,6 +2013,45 @@ struct InterpreterTests {
             )
         }
 
+
+        // Fault exits must leave RIP at the faulting instruction, not at the
+        // next decoded byte. This is required for precise exceptions and future
+        // Linux signal delivery/restart behavior.
+        let (rmwFaultRIPMemory, rmwFaultRIPInterpreter, rmwFaultRIPExit, _) =
+            try runReadOnlyRMW(readOnlyRDI + [0x48, 0xF7, 0x1F] + ud2)
+        precondition(rmwFaultRIPExit == .memoryFault(address: 0x4000))
+        precondition(rmwFaultRIPInterpreter.instructionPointer == UInt64(readOnlyRDI.count))
+
+        let unmappedReadMemory = GuestMemory(size: 0x8000)
+        precondition(unmappedReadMemory.mapTransaction(
+            offset: 0, length: 0x1000, permissions: 7, replaceExisting: false
+        ) == .success)
+        let initialRAX: [UInt8] = [
+            0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11
+        ]
+        let readFaultProgram = initialRAX + readOnlyRDI + [0x48, 0x8B, 0x07] + ud2
+        precondition(unmappedReadMemory.write(Data(readFaultProgram), offset: 0))
+        precondition(unmappedReadMemory.protect(offset: 0, length: 0x1000, permissions: 0x05))
+        let unmappedReadInterpreter = X86_64Interpreter(memory: unmappedReadMemory)
+        try unmappedReadInterpreter.reset(entryPoint: 0)
+        let unmappedReadExit = try unmappedReadInterpreter.run(maxInstructions: 8)
+        precondition(unmappedReadExit == .memoryFault(address: 0x4000))
+        precondition(unmappedReadInterpreter.instructionPointer
+            == UInt64(initialRAX.count + readOnlyRDI.count))
+        precondition(unmappedReadInterpreter.registerValue(0) == 0x1122_3344_5566_7788)
+
+        let truncatedFetchMemory = GuestMemory(size: 0x3000)
+        precondition(truncatedFetchMemory.mapTransaction(
+            offset: 0, length: 0x1000, permissions: 7, replaceExisting: false
+        ) == .success)
+        precondition(truncatedFetchMemory.write(Data([0x48, 0x8B]), offset: 0x0FFE))
+        precondition(truncatedFetchMemory.protect(offset: 0, length: 0x1000, permissions: 0x05))
+        let truncatedFetchInterpreter = X86_64Interpreter(memory: truncatedFetchMemory)
+        try truncatedFetchInterpreter.reset(entryPoint: 0x0FFE)
+        let truncatedFetchExit = try truncatedFetchInterpreter.run(maxInstructions: 1)
+        precondition(truncatedFetchExit == .memoryFault(address: 0x1000))
+        precondition(truncatedFetchInterpreter.instructionPointer == 0x0FFE)
+
         let (shld32, shld32Exit) = try runProgram([
             0xB8, 0x78, 0x56, 0x34, 0x12,
             0xB9, 0xF0, 0xDE, 0xBC, 0x9A,
