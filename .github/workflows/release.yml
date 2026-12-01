@@ -15,6 +15,7 @@ on:
       - 'Icons/**'
       - '.reuse/**'
       - 'LICENSE'
+      - 'LICENSES/**'
       - 'THIRD_PARTY_NOTICES.md'
       - 'scripts/**'
       - '!scripts/tests/**'
@@ -272,6 +273,7 @@ jobs:
             test -n "$(find "$MODE_DIR" -type f ! -name runtime-library-path.txt ! -name exports.txt -size +0c -print -quit)" || { echo "No QEMU $MODE data files were embedded." >&2; exit 1; }
           done
 
+          bash scripts/package-license-notices.sh "$APP"
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/iSteam.app
           ditto -c -k --sequesterRsrc --keepParent build/Payload build/iSteam-ios.ipa
@@ -298,6 +300,7 @@ jobs:
           test -d "$APP"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" | grep -Fx "$EXPECTED_BUNDLE"
           /usr/libexec/PlistBuddy -c "Print :AkatsubakiPrimaryIconName" "$APP/Info.plist" | grep -Fx "$EXPECTED_PRIMARY_ICON"
+          bash scripts/package-license-notices.sh "$APP"
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/iSteam.app
           ditto -c -k --sequesterRsrc --keepParent build/Payload build/iSteam-ios.ipa
@@ -321,6 +324,7 @@ jobs:
           APP="build/tvDerivedData/Build/Products/Release-appletvos/iSteamTV.app"
           test -d "$APP"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" | grep -Fx "$EXPECTED_BUNDLE"
+          bash scripts/package-license-notices.sh "$APP"
           mkdir -p build/tvPayload/Payload
           cp -R "$APP" build/tvPayload/Payload/iSteamTV.app
           ditto -c -k --sequesterRsrc --keepParent build/tvPayload/Payload build/iSteam-tvOS.ipa
@@ -343,6 +347,7 @@ jobs:
           APP="build/visionDerivedData/Build/Products/Release-xros/iSteamVision.app"
           test -d "$APP"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist" | grep -Fx "$EXPECTED_BUNDLE"
+          bash scripts/package-license-notices.sh "$APP"
           mkdir -p build/visionPayload/Payload
           cp -R "$APP" build/visionPayload/Payload/iSteamVision.app
           ditto -c -k --sequesterRsrc --keepParent build/visionPayload/Payload build/iSteam-visionOS.ipa
