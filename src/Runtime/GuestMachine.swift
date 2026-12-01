@@ -33,6 +33,7 @@ enum GuestCPUExit: Equatable {
     case interrupted
     case unsupportedInstruction(address: UInt64)
     case memoryFault(address: UInt64)
+    case divideError(address: UInt64)
     case backendUnavailable(String)
 }
 
@@ -404,7 +405,7 @@ final class GuestMachine {
                 case .instructionLimit: state = .configured
                 case .interrupted: state = .paused
                 case .halted, .exited(_): state = .stopped
-                case .unsupportedInstruction, .memoryFault, .backendUnavailable:
+                case .unsupportedInstruction, .memoryFault, .divideError, .backendUnavailable:
                     state = .failed(String(describing: exit))
                 }
                 return exit
