@@ -1210,18 +1210,29 @@ final class X86_64Interpreter: GuestCPUBackend {
                 guard writeSucceeded else {
                     return memoryFaultExit(address: operandAddress(decoded.operand), instructionRIP: instructionAddress)
                 }
-            case 0x63: // MOVSXD r32/r64, r/m32
+            case 0x63: // MOVSXD r16/r32/r64, r/m16/r/m32
                 guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
-                guard let raw = readOperand(decoded.operand, width64: false) else {
-                    return memoryFaultExit(address: operandAddress(decoded.operand), instructionRIP: instructionAddress)
+                let width64 = rex & 0x08 != 0
+                let width16 = operandSizeOverride && !width64
+                if width16 {
+                    guard let raw = readWordOperand(decoded.operand) else {
+                        return memoryFaultExit(address: operandAddress(decoded.operand), instructionRIP: instructionAddress)
+                    }
+                    // A 16-bit MOVSXD sign-extends to 16 bits (a bitwise copy)
+                    // and preserves the destination's upper 48 bits.
+                    registers[decoded.reg] = (registers[decoded.reg] & ~UInt64(0xFFFF)) | UInt64(raw)
+                } else {
+                    guard let raw = readOperand(decoded.operand, width64: false) else {
+                        return memoryFaultExit(address: operandAddress(decoded.operand), instructionRIP: instructionAddress)
+                    }
+                    let signed = Int64(Int32(bitPattern: UInt32(truncatingIfNeeded: raw)))
+                    let value = width64
+                        ? UInt64(bitPattern: signed)
+                        : UInt64(UInt32(truncatingIfNeeded: signed))
+                    registers[decoded.reg] = value
                 }
-                let signed = Int64(Int32(bitPattern: UInt32(truncatingIfNeeded: raw)))
-                let value = rex & 0x08 != 0
-                    ? UInt64(bitPattern: signed)
-                    : UInt64(UInt32(truncatingIfNeeded: signed))
-                registers[decoded.reg] = value
             case 0x69, 0x6B: // IMUL r16/r32/r64, r/m16/r/m32/r/m64, immediate
                 let width64 = rex & 0x08 != 0
                 let width16 = operandSizeOverride && !width64
