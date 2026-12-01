@@ -1148,6 +1148,12 @@ class SourceValidatorTests(unittest.TestCase):
             "addingReportingOverflow(63 * 8)",
             "target & 7 == 0",
             "containsGuestRange(target, byteCount: 8, in: orderedLoadSegments)",
+            "maximumRelativeRelocationCount = 1_048_576",
+            "relrTargets.last",
+            "relrTargets.append(target)",
+            "func relrContains",
+            "!relrContains(target)",
+            "relativeRelocationCount += 1",
         ):
             with self.subTest(token=token):
                 self.assertIn(token, source)
