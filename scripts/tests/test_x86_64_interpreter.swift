@@ -3718,7 +3718,7 @@ struct InterpreterTests {
         let pxorExit = try pxorInterpreter.run(maxInstructions: 8)
         precondition(pxorExit == .unsupportedInstruction(address: 0x1020))
         precondition(pxorMemory.read(offset: 0x2010, length: 16) == Data(repeating: 0, count: 16))
-        precondition(pxorInterpreter.xmmRegisterValue(0) == .zero)
+        precondition(pxorInterpreter.xmmRegisterValue(0) == X86_64SIMD128.zero)
 
         let movapsMemory = GuestMemory(size: 0x8000)
         precondition(movapsMemory.write(Data(simdSourceBytes), offset: 0x2000))
@@ -3733,9 +3733,9 @@ struct InterpreterTests {
         let movapsInterpreter = X86_64Interpreter(memory: movapsMemory)
         try movapsInterpreter.reset(entryPoint: 0x1000)
         let movapsExit = try movapsInterpreter.run(maxInstructions: 8)
-        precondition(movapsExit == .unsupportedInstruction(address: 0x1015))
+        precondition(movapsExit == .unsupportedInstruction(address: 0x1014))
         precondition(movapsInterpreter.xmmRegisterValue(1) == X86_64SIMD128(data: Data(simdSourceBytes)))
-        precondition(movapsInterpreter.xmmRegisterValue(0) == .zero)
+        precondition(movapsInterpreter.xmmRegisterValue(0) == X86_64SIMD128.zero)
 
         let misalignedDqaMemory = GuestMemory(size: 0x8000)
         let misalignedDqaProgram: [UInt8] = [
