@@ -1048,6 +1048,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         (second >= 0x40 && second <= 0x4F) ||
                         (second >= 0x90 && second <= 0x9F) ||
                         second == 0x1F || second == 0xA2 ||
+                        second == 0xB6 || second == 0xBE ||
                         (second >= 0x80 && second <= 0x8F) ||
                         (second >= 0xC8 && second <= 0xCF)
                     guard supports16BitPrefix else {
@@ -1189,12 +1190,18 @@ final class X86_64Interpreter: GuestCPUBackend {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
                     let width64 = rex & 0x08 != 0
+                    let width16 = operandSizeOverride && !width64
                     let extended = second == 0xB6
                         ? UInt64(byte)
                         : UInt64(bitPattern: Int64(Int8(bitPattern: byte)))
-                    registers[decoded.reg] = width64
-                        ? extended
-                        : UInt64(UInt32(truncatingIfNeeded: extended))
+                    if width64 {
+                        registers[decoded.reg] = extended
+                    } else if width16 {
+                        registers[decoded.reg] = (registers[decoded.reg] & ~UInt64(0xFFFF))
+                            | (extended & 0xFFFF)
+                    } else {
+                        registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: extended))
+                    }
                 } else if second == 0xB7 || second == 0xBF {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
                         return instructionFetchFailure(at: instructionAddress)
