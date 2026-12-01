@@ -55,11 +55,13 @@ class BundledCreditsAndStartupTests(unittest.TestCase):
         tvos = (ROOT / "iSteam/SettingsViewController-tvOS.swift").read_text(encoding="utf-8")
         tvapp = (ROOT / "tvOSApp/AppDelegate.swift").read_text(encoding="utf-8")
         licenses = (ROOT / "iSteam/LicensesViewController.swift").read_text(encoding="utf-8")
+        legal = (ROOT / "iSteam/LegalNoticesViewController.swift").read_text(encoding="utf-8")
         self.assertIn("About & Licenses", ios)
         self.assertIn("About & Licenses", tvos)
         self.assertIn("Credits & Open-Source Licenses", tvapp)
         self.assertIn("Replay Startup Credits", tvos)
-        self.assertIn("Replay Startup Credits", licenses)
+        self.assertIn("LegalNoticesViewController", licenses)
+        self.assertIn("Replay Startup Credits", legal)
 
 if __name__ == "__main__":
     unittest.main()

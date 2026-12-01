@@ -3,7 +3,7 @@
 
 import UIKit
 
-final class LegalNoticesViewController: UITableViewController {
+class LegalNoticesViewController: UITableViewController {
     private struct Document {
         let title: String
         let path: String
@@ -15,6 +15,12 @@ final class LegalNoticesViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Legal & Open Source"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            title: "Credits",
+            style: .plain,
+            target: self,
+            action: #selector(showStartupCredits)
+        )
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "LegalDocument")
         tableView.tableFooterView = UIView()
         tableView.estimatedRowHeight = 64
@@ -176,6 +182,12 @@ final class LegalNoticesViewController: UITableViewController {
                 )
             )
         }
+    }
+
+    @objc private func showStartupCredits() {
+        let modal = UINavigationController(rootViewController: WelcomeCreditsViewController())
+        modal.modalPresentationStyle = .fullScreen
+        present(modal, animated: true)
     }
 
     private func appendDocument(_ title: String, path: String, root: URL) {
