@@ -1,4 +1,60 @@
-# Current snapshot — 2026-11-30 21:31 UTC
+# Current snapshot — 2026-12-01 10:58 UTC
+
+**Status: PARTIALLY VERIFIED — no physical-iPad execution is claimed.**
+
+## Canonical repository and CI state
+
+- Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu)
+- Observed GitHub \`main\`: \`7357074370a2972b540a7a269f7bde612dd53652\`.
+- GitHub-to-GitLab sync for this exact commit: run [46631815244](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46631815244), IN PROGRESS. The preceding sync for \`d0ad8c894d938c996a8f6dc92de4337d988006e0\` succeeded.
+- Core-only iOS IPA: run [46631741440](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46631741440), QUEUED on \`27604ae40b4947c2e671a0a1d111a9493e03506d\`. The intervening mainline changes are QEMU repeat-boot test changes; the app-source build still requires the run to complete.
+- Kenran Butō AOT validation: run [46631804123](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46631804123), QUEUED on \`df17b7f8bf\`. It includes the current static-ELF and GuestMachine regression path; the later mainline change is QEMU-specific.
+- Ubuntu repeat-boot guest: run [46631815205](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/46631815205), IN PROGRESS on this snapshot's main commit.
+
+## Newly implemented persistent guest state check
+
+The fourth core-only smoke guest, \`hybrid_fileio_smoke.elf\`, now verifies state across separate launches rather than only a same-process readback:
+
+1. First launch uses \`openat(O_CREAT|O_EXCL)\`, creates \`/sample.txt\`, writes \`KENRAN_BUTO_FILE_IO_OK\\n\` and emits \`KENRAN_BUTO_FILE_IO_CREATED\`.
+2. The next launch observes \`-EEXIST\`, opens the existing file read-only, writes its original contents to stdout and emits \`KENRAN_BUTO_FILE_IO_PERSISTED\`.
+3. The native \`GuestMachine\` smoke harness launches the same ELF twice against the same sandbox directory, verifies the contents remain unchanged and checks guest-page cleanup after both launches.
+
+The standalone guest builder and regression test are committed. Local structural assertions passed; \`readelf -h -l\` confirmed ELF64/x86-64 with separate RX and RW load segments. Two separate native Linux chroot executions passed: first-run creation and second-run readback. These host checks do not substitute for the pending Swift GuestMachine CI or physical iOS test.
+
+The core-only IPA build metadata and [test instructions](CORE_ONLY_IOS_TEST_BUILD.md) now tell the device tester to import the ELF once and launch the same Library entry twice. Re-importing would create a new per-game sandbox and invalidate the persistence check.
+
+## iOS execution readiness
+
+- The core-only target is the first-playable route: an iOS ARM64 app with the static x86-64 ELF loader, Linux syscall/filesystem layer, interpreter fallback, console output and keyboard input. It does not bundle QEMU.
+- The interpreter path does not require host JIT entitlements. AOT/JIT acceleration remains optional and must not be a prerequisite for guest execution. StikDebug/LocalDevVPN activation is an optional acceleration route, not the only route.
+- Static \`PT_TLS\` initial-block/TCB setup, static PIE relocations, RELR/RELA validation, RELRO and W^X checks are implemented. Dynamic \`PT_INTERP\` loading, dynamic TLS modules, broad signal/thread/futex support, wider Linux syscall coverage, graphics/audio translation and general userspace compatibility remain incomplete.
+- The UI currently provides a text-console execution path. Basic graphics/audio and broader interactive device input are not yet verified.
+- No A16/iPadOS physical-device install, guest execution, repeat app launch or persistent app-sandbox test has been independently verified. The next acceptance gate is to install the produced IPA on the physical iPad, import the smoke ELF once, verify console output/input, relaunch the same Library entry and confirm the persistence marker.
+
+## No-JIT alternatives and third-party integration gates
+
+- QEMU TCI is a JIT-free fallback but is expected to be slow; UTM's threaded TCI is a separate experimental variant and must be benchmarked before adoption.
+- FEXCore and Box64 are dynamic-recompiler/JIT-oriented projects, not drop-in no-JIT replacements for the current interpreter.
+- AOK VM's precompiled ARM64 gadget approach is a candidate for a future no-JIT acceleration backend. No code has been copied; file-level licence review and a measured integration prototype are still required.
+- The Apache-2.0 a32rt candidate targets ARM32 guest compatibility and is not a replacement for the current x86-64 first-playable path.
+- Wine/Proton and Windows guest support are not implemented. QEMU runtime distribution remains blocked by the separate GPL-2.0-only compatibility review; the QEMU path must not be bundled or published until that gate is resolved.
+
+## Remaining first-playable acceptance gates
+
+1. Complete and retain a reproducible core-only iOS IPA build artifact.
+2. Install it on a physical iPad A16/iPadOS 27.2 using the user's available sideloading route.
+3. Import and execute a known-good static ELF without relying on JIT.
+4. Verify stdout, keyboard input, clean stop, repeated launches and persistent guest files.
+5. Record device, OS, build hash, guest hash, logs and repeat-launch evidence.
+6. Only then begin graphics/input expansion and device-side performance benchmarking. No A16 throughput number is published yet; host chroot validation is not a performance benchmark.
+
+## Other remembered project requirements deferred behind first playable
+
+The earlier requirements audit still includes the AltSource aggregation/publishing pipeline (including the 6,000-source target), the docs-site migration and styling, selectable full/nightly app icons, Butō Box documentation/repo integration, and branch/PR cleanup. These must be audited against current repository state after the physical guest-execution gate; do not duplicate already-landed implementations or interrupt the first-playable path.
+
+---
+
+# Previous snapshot — 2026-11-30 21:31 UTC
 
 **Canonical repository:** `Akatsubaki-Emu/Akatsubaki-Emu`  
 **GitHub main:** `836dc4d28d10439c71a9a3e1e5b3055c7d1fecda`  
