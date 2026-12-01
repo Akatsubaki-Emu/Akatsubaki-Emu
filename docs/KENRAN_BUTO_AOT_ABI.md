@@ -6,7 +6,7 @@ ABI v1 is a deliberately small x86-64-to-AArch64 execution path. It is not a gen
 
 The current translator emits only operations whose semantics are fully modelled:
 
-- NOP
+- NOP, including multi-byte 0F 1F /0 forms with complete ModRM/SIB/displacement decoding and no memory access
 - PAUSE (`F3 90`) as a flag-neutral AArch64 NOP; other F3-prefixed instructions remain interpreter fallbacks
 - MOV r8, imm8 (B0–B7), including AH/CH/DH/BH without REX and REX.B-extended low-byte registers
 - Register-only MOV r/m8,imm8 (C6 /0), including legacy high-byte destinations without REX and REX.B-extended low-byte registers
@@ -109,7 +109,7 @@ AOT is injected only at the Linux ELF launch boundary. Other guest-machine users
 
 ## Cache and resource limits
 
-The translation identity includes guest-code SHA-256, guest ABI, guest block RIP, translator version (currently 22), host architecture, CPU features, ABI version, and the instruction/input/output budgets. Cached artifacts are structurally validated and compared with a canonical translation before reuse. Cache I/O failure is an optimization miss, not an execution failure.
+The translation identity includes guest-code SHA-256, guest ABI, guest block RIP, translator version (currently 23), host architecture, CPU features, ABI version, and the instruction/input/output budgets. Cached artifacts are structurally validated and compared with a canonical translation before reuse. Cache I/O failure is an optimization miss, not an execution failure.
 
 The executor is capped at 64 executable blocks and 16 MiB of page-rounded executable mappings. Translation is capped at 4,096 instructions, 65,536 guest bytes, and 1 MiB of emitted code. The interpreter currently supplies at most one 4 KiB guest page to a block.
 
