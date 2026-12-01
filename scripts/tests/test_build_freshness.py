@@ -81,6 +81,8 @@ class BuildFreshnessScopeTests(unittest.TestCase):
             "scripts/build_hybrid_fileio_smoke_elf.py",
             "scripts/tests/test_hybrid_fileio_smoke_elf.py",
             "scripts/tests/test_native_guest_machine_smoke.swift",
+            "scripts/tests/test_core_only_workflow.py",
+            "scripts/tests/test_build_freshness.py",
         ):
             self.commit_file(relative)
             result = self.run_guard("core-only")
