@@ -1028,6 +1028,27 @@ struct InterpreterTests {
         precondition(mul8.registerValue(0)! & 0xFFFF == 0x0100)
         precondition(mul8.conditionFlags & X86_64ALU.carry != 0 && mul8.conditionFlags & X86_64ALU.overflow != 0)
 
+        // MUL r/m8 reads AL only; a nonzero AH must not enter the product.
+        let mul8AccumulatorWidthMemory = GuestMemory(size: 32)
+        precondition(mul8AccumulatorWidthMemory.write(Data([0x66, 0xB8, 0x03, 0x01, 0xB3, 0x02, 0xF6, 0xE3, 0x0F, 0x0B]), offset: 0))
+        let mul8AccumulatorWidth = X86_64Interpreter(memory: mul8AccumulatorWidthMemory)
+        try mul8AccumulatorWidth.reset(entryPoint: 0)
+        let mul8AccumulatorWidthExit = try mul8AccumulatorWidth.run(maxInstructions: 4)
+        precondition(mul8AccumulatorWidthExit == .unsupportedInstruction(address: 8))
+        precondition(mul8AccumulatorWidth.registerValue(0)! & 0xFFFF == 0x0006)
+        precondition(mul8AccumulatorWidth.conditionFlags & X86_64ALU.carry == 0 && mul8AccumulatorWidth.conditionFlags & X86_64ALU.overflow == 0)
+
+        // MUL r/m16 reads AX only; upper EAX bits must not enter DX:AX.
+        let mul16AccumulatorWidthMemory = GuestMemory(size: 32)
+        precondition(mul16AccumulatorWidthMemory.write(Data([0xB8, 0x03, 0x00, 0x01, 0x00, 0x66, 0xBB, 0x02, 0x00, 0x66, 0xF7, 0xE3, 0x0F, 0x0B]), offset: 0))
+        let mul16AccumulatorWidth = X86_64Interpreter(memory: mul16AccumulatorWidthMemory)
+        try mul16AccumulatorWidth.reset(entryPoint: 0)
+        let mul16AccumulatorWidthExit = try mul16AccumulatorWidth.run(maxInstructions: 4)
+        precondition(mul16AccumulatorWidthExit == .unsupportedInstruction(address: 12))
+        precondition(mul16AccumulatorWidth.registerValue(0)! & 0xFFFF_FFFF == 0x0001_0006)
+        precondition(mul16AccumulatorWidth.registerValue(2)! & 0xFFFF == 0)
+        precondition(mul16AccumulatorWidth.conditionFlags & X86_64ALU.carry == 0 && mul16AccumulatorWidth.conditionFlags & X86_64ALU.overflow == 0)
+
         let imul8Memory = GuestMemory(size: 32)
         precondition(imul8Memory.write(Data([0xB0, 0x80, 0xB3, 0x02, 0xF6, 0xEB, 0x0F, 0x0B]), offset: 0))
         let imul8 = X86_64Interpreter(memory: imul8Memory)

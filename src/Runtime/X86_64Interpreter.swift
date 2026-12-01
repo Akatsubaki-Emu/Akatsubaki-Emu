@@ -1814,7 +1814,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                 low = UInt64(UInt16(bitPattern: product))
                 overflow = product < Int16(Int8.min) || product > Int16(Int8.max)
             } else {
-                let product = UInt16(truncatingIfNeeded: registers[0]) * UInt16(truncatingIfNeeded: source)
+                let product = UInt16(UInt8(truncatingIfNeeded: registers[0])) * UInt16(UInt8(truncatingIfNeeded: source))
                 low = UInt64(product)
                 overflow = product > UInt16(UInt8.max)
             }
@@ -1829,7 +1829,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                 high = UInt64(bits >> 16)
                 overflow = product < Int32(Int16.min) || product > Int32(Int16.max)
             } else {
-                let product = UInt32(truncatingIfNeeded: registers[0]) * UInt32(truncatingIfNeeded: source)
+                let product = UInt32(UInt16(truncatingIfNeeded: registers[0])) * UInt32(UInt16(truncatingIfNeeded: source))
                 low = UInt64(product & 0xFFFF)
                 high = UInt64(product >> 16)
                 overflow = high != 0
