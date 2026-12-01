@@ -1465,10 +1465,10 @@ final class X86_64Interpreter: GuestCPUBackend {
                         second == 0x57 || second == 0x6E || second == 0x6F ||
                         second == 0x7E || second == 0x7F ||
                         second == 0xA2 ||
-                        second == 0xA4 || second == 0xA5 ||
+                        second == 0xA3 || second == 0xA4 || second == 0xA5 || second == 0xAB ||
                         second == 0xAC || second == 0xAD ||
                         second == 0xB0 || second == 0xB1 ||
-                        second == 0xB6 || second == 0xBE ||
+                        second == 0xB3 || second == 0xB6 || second == 0xBA || second == 0xBB || second == 0xBE ||
                         second == 0xBC || second == 0xBD ||
                          second == 0xC0 || second == 0xC1 ||
                         second == 0xEF ||
@@ -1641,6 +1641,103 @@ final class X86_64Interpreter: GuestCPUBackend {
                     registers[3] = UInt64(ebx)
                     registers[1] = UInt64(ecx)
                     registers[2] = UInt64(edx)
+                } else if second == 0xA3 || second == 0xAB ||
+                          second == 0xB3 || second == 0xBB || second == 0xBA {
+                    // BT/BTS/BTR/BTC. LOCK-prefixed 0F operations remain rejected by the prefix guard.
+                    let immediateForm = second == 0xBA
+                    guard let modrm = fetchByte(),
+                          let decoded = decodeRM(
+                            modrm, rex: rex,
+                            trailingImmediateBytes: immediateForm ? 1 : 0
+                          ) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    let group = (modrm >> 3) & 7
+                    let operation: UInt8
+                    if immediateForm {
+                        guard group >= 4 && group <= 7 else {
+                            rip = instructionAddress
+                            return .unsupportedInstruction(address: instructionAddress)
+                        }
+                        operation = group
+                    } else {
+                        switch second {
+                        case 0xA3: operation = 4 // BT
+                        case 0xAB: operation = 5 // BTS
+                        case 0xB3: operation = 6 // BTR
+                        default: operation = 7 // BTC
+                        }
+                    }
+
+                    let width64 = rex & 0x08 != 0
+                    let width16 = operandSizeOverride && !width64
+                    let width = width64 ? 64 : (width16 ? 16 : 32)
+                    let bitOffset: Int64
+                    if immediateForm {
+                        guard let immediate = fetchByte() else {
+                            return instructionFetchFailure(at: instructionAddress)
+                        }
+                        bitOffset = Int64(immediate)
+                    } else {
+                        let rawOffset = registers[decoded.reg]
+                        if width64 {
+                            bitOffset = Int64(bitPattern: rawOffset)
+                        } else if width16 {
+                            bitOffset = Int64(Int16(bitPattern: UInt16(truncatingIfNeeded: rawOffset)))
+                        } else {
+                            bitOffset = Int64(Int32(bitPattern: UInt32(truncatingIfNeeded: rawOffset)))
+                        }
+                    }
+
+                    let target: Operand
+                    let bitIndex: Int
+                    switch decoded.operand {
+                    case .register(_):
+                        target = decoded.operand
+                        bitIndex = Int(bitOffset & Int64(width - 1))
+                    case .memory(let address):
+                        let divisor = Int64(width)
+                        let quotient = bitOffset / divisor
+                        let remainder = bitOffset % divisor
+                        let wordIndex = remainder < 0 ? quotient - 1 : quotient
+                        let normalizedBit = remainder < 0 ? remainder + divisor : remainder
+                        let byteOffset = wordIndex * Int64(width / 8)
+                        target = .memory(address &+ UInt64(bitPattern: byteOffset))
+                        bitIndex = Int(normalizedBit)
+                    }
+
+                    let currentValue: UInt64
+                    if width16 {
+                        guard let value = readWordOperand(target) else {
+                            return .memoryFault(address: operandAddress(target))
+                        }
+                        currentValue = UInt64(value)
+                    } else {
+                        guard let value = readOperand(target, width64: width64) else {
+                            return .memoryFault(address: operandAddress(target))
+                        }
+                        currentValue = value
+                    }
+
+                    let bitMask = UInt64(1) << bitIndex
+                    let bitWasSet = currentValue & bitMask != 0
+                    flags &= ~X86_64ALU.carry
+                    if bitWasSet { flags |= X86_64ALU.carry }
+
+                    if operation != 4 {
+                        let updatedValue: UInt64
+                        switch operation {
+                        case 5: updatedValue = currentValue | bitMask
+                        case 6: updatedValue = currentValue & ~bitMask
+                        default: updatedValue = currentValue ^ bitMask
+                        }
+                        let writeSucceeded = width16
+                            ? writeWordOperand(UInt16(truncatingIfNeeded: updatedValue), to: target)
+                            : writeOperand(updatedValue, to: target, width64: width64)
+                        guard writeSucceeded else {
+                            return .memoryFault(address: operandAddress(target))
+                        }
+                    }
                 } else if second == 0xBC || second == 0xBD {
                     // BSF/BSR update only ZF; a zero source leaves the destination unchanged.
                     guard let modrm = fetchByte(),

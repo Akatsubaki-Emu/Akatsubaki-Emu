@@ -2394,6 +2394,97 @@ struct InterpreterTests {
         precondition(bitScanExtendedRegisters.registerValue(8) == 0)
         precondition(bitScanExtendedRegisters.conditionFlags & X86_64ALU.zero == 0)
 
+        let (bitTestRegister, bitTestRegisterExit) = try runProgram([
+            0xB8, 0x80, 0x00, 0x00, 0x00, 0xB9, 0x07, 0x00, 0x00, 0x00,
+            0x0F, 0xA3, 0xC8, 0xF4
+        ])
+        precondition(bitTestRegisterExit == .halted)
+        precondition(bitTestRegister.registerValue(0) == 0x80)
+        precondition(bitTestRegister.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitSetRegister, bitSetRegisterExit) = try runProgram([
+            0xB8, 0x00, 0x00, 0x00, 0x00, 0xB9, 0x05, 0x00, 0x00, 0x00,
+            0x0F, 0xAB, 0xC8, 0xF4
+        ])
+        precondition(bitSetRegisterExit == .halted)
+        precondition(bitSetRegister.registerValue(0) == 0x20)
+        precondition(bitSetRegister.conditionFlags & X86_64ALU.carry == 0)
+
+        let (bitResetRegister, bitResetRegisterExit) = try runProgram([
+            0xB8, 0xFF, 0x00, 0x00, 0x00, 0xB9, 0x03, 0x00, 0x00, 0x00,
+            0x0F, 0xB3, 0xC8, 0xF4
+        ])
+        precondition(bitResetRegisterExit == .halted)
+        precondition(bitResetRegister.registerValue(0) == 0xF7)
+        precondition(bitResetRegister.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitComplementRegister, bitComplementRegisterExit) = try runProgram([
+            0xB8, 0x10, 0x00, 0x00, 0x00, 0xB9, 0x04, 0x00, 0x00, 0x00,
+            0x0F, 0xBB, 0xC8, 0xF4
+        ])
+        precondition(bitComplementRegisterExit == .halted)
+        precondition(bitComplementRegister.registerValue(0) == 0)
+        precondition(bitComplementRegister.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitTestImmediate, bitTestImmediateExit) = try runProgram([
+            0xB8, 0x80, 0x00, 0x00, 0x00, 0x0F, 0xBA, 0xE0, 0x07, 0xF4
+        ])
+        precondition(bitTestImmediateExit == .halted)
+        precondition(bitTestImmediate.registerValue(0) == 0x80)
+        precondition(bitTestImmediate.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitSetImmediate, bitSetImmediateExit) = try runProgram([
+            0xB8, 0x00, 0x00, 0x00, 0x00, 0x0F, 0xBA, 0xE8, 0x05, 0xF4
+        ])
+        precondition(bitSetImmediateExit == .halted)
+        precondition(bitSetImmediate.registerValue(0) == 0x20)
+        precondition(bitSetImmediate.conditionFlags & X86_64ALU.carry == 0)
+
+        let (bitResetImmediate, bitResetImmediateExit) = try runProgram([
+            0xB8, 0xFF, 0x00, 0x00, 0x00, 0x0F, 0xBA, 0xF0, 0x03, 0xF4
+        ])
+        precondition(bitResetImmediateExit == .halted)
+        precondition(bitResetImmediate.registerValue(0) == 0xF7)
+        precondition(bitResetImmediate.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitComplementImmediate, bitComplementImmediateExit) = try runProgram([
+            0xB8, 0x10, 0x00, 0x00, 0x00, 0x0F, 0xBA, 0xF8, 0x04, 0xF4
+        ])
+        precondition(bitComplementImmediateExit == .halted)
+        precondition(bitComplementImmediate.registerValue(0) == 0)
+        precondition(bitComplementImmediate.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitTestMemoryPositive, bitTestMemoryPositiveExit) = try runProgram([
+            0xB8, 0x20, 0x00, 0x00, 0x00, 0xBB, 0x01, 0x00, 0x00, 0x00,
+            0x89, 0x58, 0x04, 0xB9, 0x20, 0x00, 0x00, 0x00,
+            0x0F, 0xA3, 0x08, 0xF4
+        ])
+        precondition(bitTestMemoryPositiveExit == .halted)
+        precondition(bitTestMemoryPositive.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitTestMemoryNegative, bitTestMemoryNegativeExit) = try runProgram([
+            0xB8, 0x28, 0x00, 0x00, 0x00, 0xBB, 0x00, 0x00, 0x00, 0x80,
+            0x89, 0x58, 0xFC, 0xB9, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x0F, 0xA3, 0x08, 0xF4
+        ])
+        precondition(bitTestMemoryNegativeExit == .halted)
+        precondition(bitTestMemoryNegative.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitTestMemoryImmediate, bitTestMemoryImmediateExit) = try runProgram([
+            0xB8, 0x20, 0x00, 0x00, 0x00, 0xBB, 0x01, 0x00, 0x00, 0x00,
+            0x89, 0x58, 0x04, 0x0F, 0xBA, 0x20, 0x20, 0xF4
+        ])
+        precondition(bitTestMemoryImmediateExit == .halted)
+        precondition(bitTestMemoryImmediate.conditionFlags & X86_64ALU.carry != 0)
+
+        let (bitTestMemory16, bitTestMemory16Exit) = try runProgram([
+            0xB8, 0x20, 0x00, 0x00, 0x00, 0xBB, 0x01, 0x00, 0x00, 0x00,
+            0x66, 0x89, 0x58, 0x02, 0xB9, 0x10, 0x00, 0x00, 0x00,
+            0x66, 0x0F, 0xA3, 0x08, 0xF4
+        ])
+        precondition(bitTestMemory16Exit == .halted)
+        precondition(bitTestMemory16.conditionFlags & X86_64ALU.carry != 0)
+
         let multiByteNopMemory = GuestMemory(size: 64)
         precondition(multiByteNopMemory.write(Data([0x0F, 0x1F, 0x44, 0x00, 0x00, 0xF4]), offset: 0))
         let multiByteNop = X86_64Interpreter(memory: multiByteNopMemory)
