@@ -50,11 +50,14 @@ class InterpreterStopLockingTests(unittest.TestCase):
 
     def test_guest_machine_pause_uses_non_destructive_request(self):
         machine_source = (ROOT / "src/Runtime/GuestMachine.swift").read_text(encoding="utf-8")
-        pause_start = machine_source.index("    func pause() {")
+        request_pause_start = machine_source.index("    func requestPause() {")
+        pause_start = machine_source.index("    func pause() {", request_pause_start)
         stop_start = machine_source.index("    func requestStop()", pause_start)
+        request_pause_body = machine_source[request_pause_start:pause_start]
         pause_body = machine_source[pause_start:stop_start]
-        self.assertIn("requestActivePause()", pause_body)
-        self.assertNotIn("requestActiveStop()", pause_body)
+        self.assertIn("_ = requestActivePause()", request_pause_body)
+        self.assertIn("requestPause()", pause_body)
+        self.assertNotIn("requestActiveStop()", request_pause_body + pause_body)
 
 
 if __name__ == "__main__":
