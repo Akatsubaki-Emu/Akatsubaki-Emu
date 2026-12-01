@@ -760,6 +760,26 @@ struct LinuxSyscallDispatcherTests {
         precondition(memory.readUInt64(offset: 0x1100) != nil)
         precondition(memory.readUInt64(offset: 0x1108)! < 1_000_000_000)
 
+        // Linux CLOCK_REALTIME_COARSE and CLOCK_MONOTONIC_COARSE are valid
+        // clock_gettime IDs; their reported values have millisecond precision.
+        for (clockID, outputAddress) in [(UInt64(5), UInt64(0x1140)), (UInt64(6), UInt64(0x1160))] {
+            let coarseClock = dispatcher.dispatch(
+                number: 228, arguments: [clockID, outputAddress, 0, 0, 0, 0]
+            )!
+            guard case .returned(let coarseClockValue) = coarseClock else { preconditionFailure() }
+            precondition(coarseClockValue == 0)
+            let seconds = memory.readUInt64(offset: outputAddress)!
+            let nanoseconds = memory.readUInt64(offset: outputAddress + 8)!
+            precondition(nanoseconds < 1_000_000_000)
+            precondition(nanoseconds % 1_000_000 == 0)
+            if clockID == 5 { precondition(seconds >= 1_700_000_000) }
+        }
+        let unsupportedClock = dispatcher.dispatch(
+            number: 228, arguments: [4, 0x1180, 0, 0, 0, 0]
+        )!
+        guard case .returned(let unsupportedClockValue) = unsupportedClock else { preconditionFailure() }
+        precondition(unsupportedClockValue == UInt64(bitPattern: Int64(-22)))
+
         let timeval = dispatcher.dispatch(number: 96, arguments: [0x1200, 0, 0, 0, 0, 0])!
         guard case .returned(let timevalValue) = timeval else { preconditionFailure() }
         precondition(timevalValue == 0)
