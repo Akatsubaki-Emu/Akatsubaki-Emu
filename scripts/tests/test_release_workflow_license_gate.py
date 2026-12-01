@@ -67,22 +67,32 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         )
         self.assertIn("AkatsubakiEmu-qemu-runtime-ios-arm64", workflow)
 
-    def test_closed_license_gate_is_a_publication_hold_not_a_build_failure(self):
+    def test_unresolved_bridge_blocks_all_ipa_distribution(self):
         workflow = WORKFLOW.read_text()
+        package = (ROOT / "scripts/package-license-notices.sh").read_text()
+        dep5 = (ROOT / ".reuse/dep5").read_text()
+        core_only = (ROOT / ".github/workflows/build-core-only-ios.yml").read_text()
         self.assertIn("id: preflight", workflow)
-        self.assertIn('echo "publish=false" >> "$GITHUB_OUTPUT"', workflow)
-        self.assertIn(
-            'echo "::notice::QEMU-free diagnostic iOS IPA built successfully.',
-            workflow,
-        )
-        self.assertIn("echo \"publish=true\" >> \"$GITHUB_OUTPUT\"", workflow)
-        self.assertIn(
-            "if: steps.preflight.outputs.publish == 'true'",
-            workflow,
-        )
-        self.assertNotIn(
-            'echo "::error::QEMU GPL compatibility review is not approved',
-            workflow,
+        self.assertIn("IPA distribution blocked", package)
+        self.assertIn("Apache-2.0 AND GPL-2.0-only", dep5)
+        self.assertIn('bash scripts/package-license-notices.sh "$APP_PATH"', core_only)
+        self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"', core_only)
+
+    def test_qemu_release_requires_gpl2_policy_and_corresponding_source(self):
+        qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text()
+        package = (ROOT / "scripts/package-license-notices.sh").read_text()
+        legal_view = (ROOT / "iSteam/LegalNoticesViewController.swift").read_text()
+        self.assertIn("gpl2_distribution_policy_compatible", qemu)
+        self.assertIn("gpl2_distribution_policy_findings", qemu)
+        self.assertIn("package-qemu-corresponding-source.sh", qemu)
+        self.assertIn("AkatsubakiEmu-qemu-corresponding-source-", qemu)
+        self.assertIn("gpl2-distribution-policy.json", package)
+        self.assertIn("qemu-10.0.12-utm-patched-source.tar.gz", package)
+        self.assertIn("UIActivityViewController", legal_view)
+        self.assertIn("LicenseRef-AllRightsReserved.txt", legal_view)
+        self.assertEqual(
+            workflow.count('bash scripts/verify-ipa-legal-notices.sh "$APP"'),
+            4,
         )
 
     def test_only_release_publication_is_serialized(self):
