@@ -14,6 +14,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+from gpl2_runtime_license_policy import check_gpl2_runtime_policy
+
 LICENSE_NAME = re.compile(
     r"^(?:LICENSE|COPYING|NOTICE|COPYRIGHT|PATENTS|AUTHORS|THIRD_PARTY_NOTICES)(?:[._-].*)?$",
     re.IGNORECASE,
@@ -968,6 +970,13 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         and bool(qemu_link_map_source_mapping)
         and all(item["complete"] for item in qemu_link_map_source_mapping.values())
     )
+    gpl2_policy_findings = check_gpl2_runtime_policy(
+        package_root,
+        qemu_link_map_source_mapping,
+        package_files,
+        Path(__file__).resolve().parents[1],
+    )
+    gpl2_policy_compatible = not gpl2_policy_findings
     qemu_link_map_source_summary = {
         mode: {
             key: item[key]
@@ -1033,6 +1042,8 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         "qemu_link_map_inventory_complete": qemu_link_map_inventory_complete,
         "qemu_link_map_source_mapping": qemu_link_map_source_mapping,
         "qemu_link_map_source_inventory_complete": qemu_link_map_source_inventory_complete,
+        "gpl2_distribution_policy_compatible": gpl2_policy_compatible,
+        "gpl2_distribution_policy_findings": gpl2_policy_findings,
         "qemu_link_map_source_summary": qemu_link_map_source_summary,
         "qemu_link_map_object_counts": qemu_link_map_object_counts,
         "qemu_link_map_objects": qemu_link_map_objects,
@@ -1074,6 +1085,13 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     }
     (output_dir / "license-manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    (output_dir / "gpl2-distribution-policy.json").write_text(
+        json.dumps({
+            "compatible": gpl2_policy_compatible,
+            "findings": gpl2_policy_findings,
+        }, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
     )
     (output_dir / "qemu-source-root-inventory.json").write_text(
         json.dumps(qemu_source_roots, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -1118,6 +1136,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         f"- JIT/TCI QEMU Meson link maps present with verified SHA-256 and source paths: {qemu_link_map_inventory_complete}",
         f"- JIT/TCI linked object-table entry counts: {qemu_link_map_object_counts}",
         f"- JIT/TCI linked objects reconciled to one hashed source and license record: {qemu_link_map_source_inventory_complete}",
+        f"- GPL-2.0-only linked dependency policy passed: {gpl2_policy_compatible}",
         f"- Link-map source reconciliation counts by mode: {qemu_link_map_source_summary}",
         f"- License/copyright files found: {len(license_files)}",
         f"- License/copyright files copied into the review bundle: {len(copied_license_files)}",
