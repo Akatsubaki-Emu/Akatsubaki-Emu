@@ -96,7 +96,7 @@ final class KenranButoAOTExecutor: KenranButoAOTExecuting {
                 guard iSteamAOTGuestStateInitialize(&state,gpr,rip,rflags,fsBase,gsBase,cb,UInt64(budget)) else{return nil}
                 guard block.invoke(&state) else {
                     for index in rb.indices { rb[index]=originalRegisters[index] }
-                    return nil
+                    return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
                 }
                 guard iSteamAOTGuestStateIsValid(&state),
                       state.abi_version==KENRAN_BUTO_AOT_ABI_VERSION,
@@ -110,35 +110,35 @@ final class KenranButoAOTExecutor: KenranButoAOTExecuting {
                       state.exit_rip>=rip,
                       state.exit_rip-rip<=UInt64(t.guestBytesConsumed) else {
                     for index in rb.indices { rb[index]=originalRegisters[index] }
-                    return nil
+                    return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
                 }
                 if state.exit_reason==0{
                     let (next,overflow)=rip.addingReportingOverflow(UInt64(t.guestBytesConsumed));guard !overflow else {
                         for index in rb.indices { rb[index]=originalRegisters[index] }
-                        return nil
+                        return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
                     }
                     state.rip=next;state.exit_rip=next;state.instructions_executed=UInt64(t.instructionCount)
                     state.exit_reason=Self.exitCode(t.stopReason)
                 }
                 guard let reason=KenranButoAOTExitReason(rawValue:state.exit_reason) else {
                     for index in rb.indices { rb[index]=originalRegisters[index] }
-                    return nil
+                    return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
                 }
                 if reason == .invalidState {
                     for index in rb.indices { rb[index]=originalRegisters[index] }
-                    return nil
+                    return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
                 }
                 let count=Int(state.instructions_executed)
                 guard count>=0&&count<=budget&&count<=t.instructionCount else {
                     for index in rb.indices { rb[index]=originalRegisters[index] }
-                    return nil
+                    return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
                 }
                 let consumed:Int
                 if reason == .memoryReadFault || reason == .memoryWriteFault {
                     let delta=state.exit_rip-rip
                     guard delta<=UInt64(t.guestBytesConsumed),delta<=UInt64(Int.max) else {
                         for index in rb.indices { rb[index]=originalRegisters[index] }
-                        return nil
+                        return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
                     }
                     consumed=Int(delta)
                 } else {
@@ -146,7 +146,7 @@ final class KenranButoAOTExecutor: KenranButoAOTExecuting {
                     guard !overflow,state.exit_rip==expected,state.exit_address==0,
                           state.instructions_executed==UInt64(t.instructionCount) else {
                         for index in rb.indices { rb[index]=originalRegisters[index] }
-                        return nil
+                        return KenranButoAOTExecutionResult(guestBytesConsumed: 0, instructionCount: 0, exitReason: .invalidState, exitRip: rip, exitAddress: 0)
                     }
                     consumed=t.guestBytesConsumed
                 }
