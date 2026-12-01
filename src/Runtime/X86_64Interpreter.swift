@@ -1413,6 +1413,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                   cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
             return canTranslateRegisterExtensionAtCurrentWindow(modRMOffset: cursor + 1)
+        case 0xF6, 0xF7:
+            guard cursor + 2 <= 15,
+                  cursor + 2 <= instructionWindowLength,
+                  cursor + 2 <= pageRemaining else { return false }
+            return canTranslateRegisterNOTAtCurrentWindow(opcodeOffset: cursor, rex: rex)
         case 0x0F:
             guard !operandSizeOverride,
                   cursor + 2 <= 15,
@@ -1432,6 +1437,22 @@ final class X86_64Interpreter: GuestCPUBackend {
         default:
             return false
         }
+    }
+
+    /// F6/F7 /2 NOT is eligible only for a complete register destination.
+    /// Memory forms, other group extensions and REX.R forms remain interpreter side exits.
+    private func canTranslateRegisterNOTAtCurrentWindow(opcodeOffset: Int, rex: UInt8) -> Bool {
+        let modRMOffset = opcodeOffset + 1
+        let instructionEnd = opcodeOffset + 2
+        let pageRemaining = 4096 - Int(rip & 0xFFF)
+        guard instructionEnd <= 15,
+              instructionEnd <= instructionWindowLength,
+              instructionEnd <= pageRemaining,
+              modRMOffset < instructionWindowLength else { return false }
+        let modRM = instructionWindow[modRMOffset]
+        return modRM >> 6 == 0b11
+            && ((modRM >> 3) & 0x07) == 2
+            && rex & 0x04 == 0
     }
 
     private func canTranslateRegisterExtensionAtCurrentWindow(modRMOffset: Int) -> Bool {
