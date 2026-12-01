@@ -1426,12 +1426,15 @@ final class X86_64Interpreter: GuestCPUBackend {
                         }
                     }
                 } else if !repeatPrefix && (second == 0x57 || second == 0xEF) {
-                    guard second == 0x57 || operandSizeOverride,
-                          let modrm = fetchByte(),
-                          let decoded = decodeRM(modrm, rex: rex),
-                          let source = readSIMDOperand(decoded.operand) else {
+                    guard second == 0x57 || operandSizeOverride else {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard let source = readSIMDOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
                     }
                     xmmRegisters[decoded.reg] = xmmRegisters[decoded.reg].xor(source)
                 } else if second == 0x05 {
