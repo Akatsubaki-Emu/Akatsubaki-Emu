@@ -14,8 +14,8 @@ KEYSYM_CTRL = 0xFFE3
 KEYSYM_SHIFT_L = 0xFFE1
 KEYSYM_MINUS = ord("-")
 KEYSYM_D = ord("d")
-KEY_MARKER = "AKATSUBAKI_VNC_KEY_OK"
-SHELL_READY_TOKEN = "akatsubaki_vnc_shell_ready"
+KEY_MARKER = "AKATSUBAKI-VNC-KEY-OK"
+SHELL_READY_TOKEN = "akatsubaki-vnc-shell-ready"
 SHELL_READY_MARKER = "AKATSUBAKI_VNC_SHELL_READY"
 MAX_FRAMEBUFFER_BYTES = 64 * 1024 * 1024
 
@@ -227,7 +227,29 @@ def main() -> int:
         if not wait_for_serial_marker(serial_log, ready_marker, timeout=120):
             tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
             raise RuntimeError(f"Guest did not publish its VNC-ready marker {ready_marker!r}.\n{tail}")
-        release_login_shell(connection, serial_log, expected_count)
+        try:
+            release_login_shell(connection, serial_log, expected_count)
+        except RuntimeError:
+            # Preserve the console state on handshake failures so diagnostics
+            # reveal exactly what the guest displayed after receiving VNC input.
+            try:
+                connection.settimeout(2)
+                time.sleep(0.5)
+                failed_frame, failed_width, failed_height = receive_visible_frame(
+                    connection, width, height
+                )
+                failed_path = output_ppm.with_name(
+                    output_ppm.stem + "-shell-handshake-failure.ppm"
+                )
+                failed_path.write_bytes(
+                    framebuffer_to_ppm(failed_frame, failed_width, failed_height)
+                )
+                print(f"Shell-handshake diagnostic screenshot={failed_path}")
+            except Exception:
+                pass
+            finally:
+                connection.settimeout(10)
+            raise
         time.sleep(1)
         framebuffer, width, height = receive_visible_frame(connection, width, height)
         output_ppm.parent.mkdir(parents=True, exist_ok=True)
