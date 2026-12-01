@@ -1390,11 +1390,11 @@ final class X86_64Interpreter: GuestCPUBackend {
             registers[index] = (registers[index] & ~UInt64(0xFFFF)) | UInt64(value)
             return true
         case .memory(let address):
-            var word = value.littleEndian
-            return withUnsafeBytes(of: &word) { bytes in
-                guard let base = bytes.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return false }
-                return memory.write(Data(bytes: base, count: 2), offset: address)
-            }
+            let bytes = Data([
+                UInt8(truncatingIfNeeded: value),
+                UInt8(truncatingIfNeeded: value >> 8)
+            ])
+            return memory.write(bytes, offset: address)
         }
     }
 
