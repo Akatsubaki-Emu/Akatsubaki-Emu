@@ -473,7 +473,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                 return .unsupportedInstruction(address: instructionAddress)
             }
 
-            if lockPrefix && opcode != 0x86 && opcode != 0x87 {
+            if lockPrefix && opcode != 0x86 && opcode != 0x87 && opcode != 0x0F {
                 rip = instructionAddress
                 return .unsupportedInstruction(address: instructionAddress)
             }
@@ -1526,6 +1526,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                 if takeBranch { rip = addSigned(Int8(bitPattern: raw), to: rip) }
             case 0x0F: // Two-byte opcode map
                 guard let second = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
+                if lockPrefix && (repeatPrefix || repnePrefix || endbrPrefix ||
+                    (second != 0xB0 && second != 0xB1 && second != 0xC0 && second != 0xC1)) {
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
+                }
                 if operandSizeOverride && (rex & 0x08) == 0 {
                     let supports16BitPrefix =
                         (second >= 0x40 && second <= 0x4F) ||
@@ -1731,6 +1736,70 @@ final class X86_64Interpreter: GuestCPUBackend {
                     } else {
                         guard writeOperand(xmmRegisters[decoded.reg].low, to: decoded.operand, width64: width64) else {
                             rip = instructionAddress
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                    }
+                } else if second == 0xB0 || second == 0xB1 || second == 0xC0 || second == 0xC1 {
+                    let isByteOperation = second == 0xB0 || second == 0xC0
+                    let width = isByteOperation ? 1 : (rex & 0x08 != 0 ? 8 : (operandSizeOverride ? 2 : 4))
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    if lockPrefix, case .register = decoded.operand {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    if case .memory(let address) = decoded.operand,
+                       !memory.canWrite(offset: address, length: width) {
+                        return .memoryFault(address: address)
+                    }
+                    guard let destination = readSizedOperand(decoded.operand, width: width, rex: rex) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    let source = readSizedRegister(decoded.reg, width: width, rex: rex)
+                    if second == 0xB0 || second == 0xB1 {
+                        let accumulator = readSizedRegister(0, width: width, rex: rex)
+                        switch width {
+                        case 1:
+                            flags = X86_64ALU.subtract8(UInt8(accumulator), UInt8(destination), flags: flags).flags
+                        case 2:
+                            flags = X86_64ALU.subtract16(UInt16(accumulator), UInt16(destination), flags: flags).flags
+                        case 4:
+                            flags = X86_64ALU.subtract(accumulator, destination, width64: false, flags: flags).flags
+                        default:
+                            flags = X86_64ALU.subtract(accumulator, destination, width64: true, flags: flags).flags
+                        }
+                        if accumulator == destination {
+                            guard writeSizedOperand(source, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
+                                return .memoryFault(address: operandAddress(decoded.operand))
+                            }
+                        } else {
+                            writeSizedRegister(destination, index: 0, width: width, rex: rex)
+                        }
+                    } else {
+                        var resultValue: UInt64 = 0
+                        switch width {
+                        case 1:
+                            let result = X86_64ALU.add8(UInt8(destination), UInt8(source), flags: flags)
+                            resultValue = UInt64(result.value)
+                            flags = result.flags
+                        case 2:
+                            let result = X86_64ALU.add16(UInt16(destination), UInt16(source), flags: flags)
+                            resultValue = UInt64(result.value)
+                            flags = result.flags
+                        case 4:
+                            let result = X86_64ALU.add(destination, source, width64: false, flags: flags)
+                            resultValue = result.value
+                            flags = result.flags
+                        default:
+                            let result = X86_64ALU.add(destination, source, width64: true, flags: flags)
+                            resultValue = result.value
+                            flags = result.flags
+                        }
+                        // XADD writes the old destination to the source register before
+                        // committing the sum to the destination (including register aliases).
+                        writeSizedRegister(destination, index: decoded.reg, width: width, rex: rex)
+                        guard writeSizedOperand(resultValue, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
                     }
@@ -2305,6 +2374,58 @@ final class X86_64Interpreter: GuestCPUBackend {
             if width64 { return memory.writeUInt64(value, offset: address) }
             let word = UInt32(truncatingIfNeeded: value)
             return memory.writeUInt32(word, offset: address)
+        }
+    }
+
+    private func readSizedOperand(_ operand: Operand, width: Int, rex: UInt8) -> UInt64? {
+        switch width {
+        case 1:
+            switch operand {
+            case .register(let index): return UInt64(readByteRegister(index, rex: rex))
+            case .memory(let address): return memory.readByte(offset: address).map(UInt64.init)
+            }
+        case 2:
+            return readWordOperand(operand).map(UInt64.init)
+        case 4:
+            return readOperand(operand, width64: false)
+        default:
+            return readOperand(operand, width64: true)
+        }
+    }
+
+    private func writeSizedOperand(_ value: UInt64, to operand: Operand, width: Int,
+                                   modrm: UInt8, rex: UInt8) -> Bool {
+        switch width {
+        case 1:
+            return writeByteOperand(UInt8(truncatingIfNeeded: value), to: operand, modrm: modrm, rex: rex)
+        case 2:
+            return writeWordOperand(UInt16(truncatingIfNeeded: value), to: operand)
+        case 4:
+            return writeOperand(value, to: operand, width64: false)
+        default:
+            return writeOperand(value, to: operand, width64: true)
+        }
+    }
+
+    private func readSizedRegister(_ index: Int, width: Int, rex: UInt8) -> UInt64 {
+        switch width {
+        case 1: return UInt64(readByteRegister(index, rex: rex))
+        case 2: return UInt64(UInt16(truncatingIfNeeded: registers[index]))
+        case 4: return UInt64(UInt32(truncatingIfNeeded: registers[index]))
+        default: return registers[index]
+        }
+    }
+
+    private func writeSizedRegister(_ value: UInt64, index: Int, width: Int, rex: UInt8) {
+        switch width {
+        case 1:
+            writeByteRegister(UInt8(truncatingIfNeeded: value), encodedIndex: index, rex: rex)
+        case 2:
+            registers[index] = (registers[index] & ~UInt64(0xFFFF)) | UInt64(UInt16(truncatingIfNeeded: value))
+        case 4:
+            registers[index] = UInt64(UInt32(truncatingIfNeeded: value))
+        default:
+            registers[index] = value
         }
     }
 
