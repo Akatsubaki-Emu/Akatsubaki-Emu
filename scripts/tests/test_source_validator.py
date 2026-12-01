@@ -97,6 +97,39 @@ class SourceValidatorTests(unittest.TestCase):
                 self.assertIn(token, fixture)
 
 
+    def test_interpreter_adc_sbb_carry_and_borrow_semantics(self):
+        root = Path(__file__).resolve().parents[2]
+        alu = (root / "src" / "Runtime" / "X86_64ALU.swift").read_text(encoding="utf-8")
+        interpreter = (root / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
+        fixture = (root / "scripts" / "tests" / "test_x86_64_interpreter.swift").read_text(encoding="utf-8")
+        for token in (
+            "addWithCarry8",
+            "addWithCarry16",
+            "addWithCarry(",
+            "subtractWithBorrow8",
+            "subtractWithBorrow16",
+            "subtractWithBorrow(",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, alu)
+        for token in (
+            "case 0x10, 0x12, 0x18, 0x1A",
+            "case 0x11, 0x13, 0x19, 0x1B",
+            "case 2:",
+            "case 3:",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, interpreter)
+        for token in ("let (adc8, adc8Exit)", "let (sbb8, sbb8Exit)",
+                      "let (adc16, adc16Exit)", "let (sbb16, sbb16Exit)",
+                      "let (adc32, adc32Exit)", "let (sbb32, sbb32Exit)",
+                      "let (adc64, adc64Exit)", "let (sbb64, sbb64Exit)",
+                      "let (adcImmediate, adcImmediateExit)",
+                      "let (sbbImmediate, sbbImmediateExit)"):
+            with self.subTest(token=token):
+                self.assertIn(token, fixture)
+
+
     def test_gitlab_validation_pipeline_builds_both_static_elf_guests(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".gitlab-ci.yml").read_text(encoding="utf-8")
