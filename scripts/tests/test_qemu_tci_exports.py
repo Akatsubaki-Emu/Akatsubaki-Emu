@@ -43,7 +43,7 @@ class QEMUTCIXportTests(unittest.TestCase):
             patch_qemu_tci_exports.patch_exported_symbols(source)
 
     def test_duplicate_tci_marker_export_is_rejected(self):
-        source = BASE_EXPORTS.replace("};", "  isteam_qemu_tci_backend_marker;\\n  isteam_qemu_tci_backend_marker;\\n};")
+        source = BASE_EXPORTS.replace("};", "  isteam_qemu_tci_backend_marker;\n  isteam_qemu_tci_backend_marker;\n};")
         with self.assertRaisesRegex(SystemExit, "duplicate standard-TCI"):
             patch_qemu_tci_exports.patch_exported_symbols(source)
 
@@ -57,13 +57,13 @@ class QEMUTCIXportTests(unittest.TestCase):
             root = Path(directory)
             path = root / "system" / "qemu.symbols"
             path.parent.mkdir(parents=True)
-            path.write_text(BASE_EXPORTS.replace("};", "  isteam_qemu_set_jit_callbacks;\\n};"), encoding="utf-8")
+            path.write_text(BASE_EXPORTS.replace("};", "  isteam_qemu_set_jit_callbacks;\n};"), encoding="utf-8")
             tci_source = root / "tcg" / "tci.c"
             tci_source.parent.mkdir(parents=True)
-            tci_source.write_text('#include "tcg/tcg.h"\\n', encoding="utf-8")
+            tci_source.write_text('#include "tcg/tcg.h"\n', encoding="utf-8")
             tci_header = root / "tcg" / "tci" / "tcg-target.h"
             tci_header.parent.mkdir(parents=True)
-            tci_header.write_text("#define TCG_TARGET_INTERPRETER 1\\n", encoding="utf-8")
+            tci_header.write_text("#define TCG_TARGET_INTERPRETER 1\n", encoding="utf-8")
 
             patch_qemu_tci_exports.patch_file(path)
             once = path.read_text(encoding="utf-8")
@@ -85,10 +85,10 @@ class QEMUTCIXportTests(unittest.TestCase):
             path.write_text(BASE_EXPORTS, encoding="utf-8")
             tci = root / "tcg"
             tci.mkdir()
-            (tci / "tci.c").write_text('#include "tcg/tcg.h"\\n', encoding="utf-8")
+            (tci / "tci.c").write_text('#include "tcg/tcg.h"\n', encoding="utf-8")
             header = tci / "tci"
             header.mkdir()
-            (header / "tcg-target.h").write_text("#define TCG_TARGET_INTERPRETER 0\\n", encoding="utf-8")
+            (header / "tcg-target.h").write_text("#define TCG_TARGET_INTERPRETER 0\n", encoding="utf-8")
             with self.assertRaisesRegex(SystemExit, "TCG_TARGET_INTERPRETER=1"):
                 patch_qemu_tci_exports.patch_file(path)
 
