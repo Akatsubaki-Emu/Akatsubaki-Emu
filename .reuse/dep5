@@ -78,3 +78,8 @@ License: GPL-2.0-only
 Files: iSteam/Assets.xcassets/AppIcon.appiconset/Contents.json iSteam/Assets.xcassets/Contents.json iSteam/Info-tvOS.plist iSteam/Info.plist iSteam/iSteam.entitlements iSteam/universal.js
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
+
+# First-launch credits and shared legal-screen implementation.
+Files: iSteam/LicensesViewController.swift iSteam/StartupCreditsPresenter.swift iSteam/WelcomeCreditsViewController.swift scripts/tests/test_bundled_credits_and_startup.py
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only

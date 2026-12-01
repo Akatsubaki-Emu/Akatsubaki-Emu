@@ -930,8 +930,9 @@ class SourceValidatorTests(unittest.TestCase):
                                 source.read_text(encoding="utf-8", errors="replace"),
                                 f"{removed} remains in {source.relative_to(root)}",
                             )
-        self.assertIn("#if os(iOS)\n        return 13\n#else\n        return 11\n#endif", settings)
+        self.assertIn("#if os(iOS)\n        return 14\n#else\n        return 11\n#endif", settings)
         self.assertIn("#if os(iOS)\n        case 12: return AkatsubakiAppIcon.allCases.count\n#endif", settings)
+        self.assertIn("case 13: return 1", settings)
         for preserved in ("JITCoordinator.swift", "JIT26Protocol.c",
                           "JIT26Protocol.h", "LocalDevVPNCallback.swift",
                           "universal.js"):
@@ -951,9 +952,9 @@ class SourceValidatorTests(unittest.TestCase):
 
         settings = (root / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
         self.assertIn('title: "Legal"', settings)
-        self.assertIn("action: #selector(showLegalNotices)", settings)
-        self.assertIn("showLegalNotices", settings)
-        self.assertIn("LegalNoticesViewController()", settings)
+        self.assertIn("action: #selector(showLicenses)", settings)
+        self.assertIn("showLicenses", settings)
+        self.assertIn("LicensesViewController()", settings)
 
 
     def test_root_project_license_is_gpl_2_only(self):

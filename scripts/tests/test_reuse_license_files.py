@@ -91,6 +91,10 @@ class ReuseLicenseFilesTests(unittest.TestCase):
             "iSteam/Info.plist",
             "iSteam/iSteam.entitlements",
             "iSteam/universal.js",
+            "iSteam/LicensesViewController.swift",
+            "iSteam/StartupCreditsPresenter.swift",
+            "iSteam/WelcomeCreditsViewController.swift",
+            "scripts/tests/test_bundled_credits_and_startup.py",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, dep5)
