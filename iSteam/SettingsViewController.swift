@@ -16,7 +16,7 @@ final class SettingsViewController: UITableViewController {
             title: "Legal",
             style: .plain,
             target: self,
-            action: #selector(showLegalNotices)
+            action: #selector(showLicenses)
         )
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Setting")
         tableView.tableFooterView = UIView()
@@ -24,7 +24,7 @@ final class SettingsViewController: UITableViewController {
 
     override func numberOfSections(in tableView: UITableView) -> Int {
 #if os(iOS)
-        return 13
+        return 14
 #else
         return 11
 #endif
@@ -38,7 +38,7 @@ final class SettingsViewController: UITableViewController {
         case 3: return frameRates.count
         case 4: return vrModes.count + 2
         case 5: return jitMethods.count + 1
-        case 6, 7, 8, 9, 10, 11: return 1
+        case 6, 7, 8, 9, 10, 11, 13: return 1
 #if os(iOS)
         case 12: return AkatsubakiAppIcon.allCases.count
 #endif
@@ -47,7 +47,8 @@ final class SettingsViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        ["Windows Runtime", "VM / Hypervisor", "Resolution", "Display / FPS", "VR / Input", "JIT", "Diagnostics", "Performance", "Android Experiment", "Device Compatibility", "DroidDeck Port", "Experiments", "App Icon"][section]
+        let sections = ["Windows Runtime", "VM / Hypervisor", "Resolution", "Display / FPS", "VR / Input", "JIT", "Diagnostics", "Performance", "Android Experiment", "Device Compatibility", "DroidDeck Port", "Experiments", "App Icon", "About & Licenses"]
+        return sections.indices.contains(section) ? sections[section] : nil
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -139,6 +140,10 @@ final class SettingsViewController: UITableViewController {
             c.secondaryText = icon.detail
             cell.accessoryType = currentAppIconName == icon.rawValue ? .checkmark : .none
 #endif
+        case 13:
+            c.text = "Credits & Open-Source Licenses"
+            c.secondaryText = "Project licence, third-party notices and source availability"
+            cell.accessoryType = .disclosureIndicator
         default:
             break
         }
@@ -146,8 +151,8 @@ final class SettingsViewController: UITableViewController {
         return cell
     }
 
-    @objc private func showLegalNotices() {
-        let controller = LegalNoticesViewController()
+    @objc private func showLicenses() {
+        let controller = LicensesViewController()
         if let navigationController {
             navigationController.pushViewController(controller, animated: true)
         } else {
@@ -218,6 +223,8 @@ final class SettingsViewController: UITableViewController {
             present(alert, animated: true)
         case 10:
             navigationController?.pushViewController(DroidDeckPortStatusViewController(), animated: true)
+        case 13:
+            navigationController?.pushViewController(LicensesViewController(), animated: true)
         case 11:
 #if os(iOS)
             navigationController?.pushViewController(UIHostingController(rootView: ExperimentsView()), animated: true)

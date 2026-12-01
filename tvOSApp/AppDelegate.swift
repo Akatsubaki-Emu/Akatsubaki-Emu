@@ -9,9 +9,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = UINavigationController(rootViewController: TVHomeViewController())
+        let navigation = UINavigationController(rootViewController: TVHomeViewController())
+        window.rootViewController = navigation
         window.makeKeyAndVisible()
         self.window = window
+        StartupCreditsPresenter.presentIfNeeded(from: navigation)
         return true
     }
 }
@@ -58,10 +60,7 @@ private final class TVHomeViewController: UIViewController {
             )
         })
         stack.addArrangedSubview(makeButton("Settings") { [weak self] in
-            self?.showNotice(
-                title: "Settings",
-                message: "Apple TV settings controls will be added as the tvOS target is ported."
-            )
+            self?.navigationController?.pushViewController(TVSettingsViewController(), animated: true)
         })
         stack.addArrangedSubview(makeButton("Legal & Open Source") { [weak self] in
             self?.navigationController?.pushViewController(LegalNoticesViewController(), animated: true)
@@ -89,5 +88,45 @@ private final class TVHomeViewController: UIViewController {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)
+    }
+}
+
+private final class TVSettingsViewController: UIViewController {
+    private let stack = UIStackView()
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Settings"
+        view.backgroundColor = .black
+        stack.axis = .vertical
+        stack.spacing = 24
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 180),
+            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -180),
+            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
+        let heading = UILabel()
+        heading.text = "About & Licenses"
+        heading.font = .systemFont(ofSize: 34, weight: .bold)
+        heading.textColor = .white
+        stack.addArrangedSubview(heading)
+        addButton("Credits & Open-Source Licenses") { [weak self] in
+            self?.navigationController?.pushViewController(LicensesViewController(), animated: true)
+        }
+        addButton("Replay Startup Credits") { [weak self] in
+            let modal = UINavigationController(rootViewController: WelcomeCreditsViewController())
+            modal.modalPresentationStyle = .fullScreen
+            self?.present(modal, animated: true)
+        }
+        addButton("Back") { [weak self] in self?.navigationController?.popViewController(animated: true) }
+    }
+    private func addButton(_ title: String, action: @escaping () -> Void) {
+        var config = UIButton.Configuration.filled()
+        config.title = title
+        config.buttonSize = .large
+        let button = UIButton(configuration: config)
+        button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
+        stack.addArrangedSubview(button)
     }
 }

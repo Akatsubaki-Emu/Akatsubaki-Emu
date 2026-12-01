@@ -22,6 +22,15 @@ final class SettingsViewController: UIViewController {
         addLabel("FPS target: \(RuntimeSettings.shared.frameRate.value)", size: 24)
         addLabel("VM acceleration: \(RuntimeSettings.shared.acceleration.rawValue)", size: 24)
         addLabel("Motion controls are unavailable on tvOS. Full guest OS boot is not yet integrated.", size: 20)
+        addLabel("About & Licenses", size: 28, weight: .semibold)
+        addButton("Credits & Open-Source Licenses") { [weak self] in
+            self?.navigationController?.pushViewController(LicensesViewController(), animated: true)
+        }
+        addButton("Replay Startup Credits") { [weak self] in
+            let modal = UINavigationController(rootViewController: WelcomeCreditsViewController())
+            modal.modalPresentationStyle = .fullScreen
+            self?.present(modal, animated: true)
+        }
         var config = UIButton.Configuration.filled()
         config.title = "Back"
         let button = UIButton(configuration: config)

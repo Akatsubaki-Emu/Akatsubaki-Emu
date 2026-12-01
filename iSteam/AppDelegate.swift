@@ -20,6 +20,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         window.rootViewController = navigation
         window.makeKeyAndVisible()
         self.window = window
+        StartupCreditsPresenter.presentIfNeeded(from: navigation)
         return true
     }
 

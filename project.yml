@@ -86,6 +86,9 @@ targets:
     sources:
       - path: tvOSApp
       - path: iSteam/LegalNoticesViewController.swift
+      - path: iSteam/WelcomeCreditsViewController.swift
+      - path: iSteam/LicensesViewController.swift
+      - path: iSteam/StartupCreditsPresenter.swift
     resources:
       - path: LICENSE
       - path: THIRD_PARTY_NOTICES.md
