@@ -547,14 +547,14 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertEqual(workflow.count("      - .gitlab-ci.yml"), 2)
 
 
-    def test_guest_backend_replacement_resets_previous_syscall_state(self):
+    def test_guest_backend_replacement_prepares_new_backend_before_stopping_previous(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
         install = source.split("func installCPUBackend", 1)[1].split("func hostDeviceInfo", 1)[0]
-        self.assertIn("try currentCPU.reset(entryPoint: loadedEntryPoint)", install)
-        self.assertLess(install.index("try currentCPU.reset"), install.index("try backend.reset"))
-
-
+        self.assertIn("try backend.reset(entryPoint: loadedEntryPoint)", install)
+        self.assertIn("backend.setInitialStackPointer(initialStackPointer)", install)
+        self.assertIn("cpu?.requestStop()", install)
+        self.assertLess(install.index("try backend.reset"), install.index("cpu?.requestStop()"))
     def test_linux_getrandom_fills_a_single_bounded_buffer(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / "src" / "Runtime" / "LinuxSyscallDispatcher.swift").read_text(encoding="utf-8")
