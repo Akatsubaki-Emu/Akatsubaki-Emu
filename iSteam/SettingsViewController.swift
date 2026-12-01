@@ -12,6 +12,12 @@ final class SettingsViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Settings"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            title: "Legal",
+            style: .plain,
+            target: self,
+            action: #selector(showLegalNotices)
+        )
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Setting")
         tableView.tableFooterView = UIView()
     }
@@ -142,6 +148,15 @@ final class SettingsViewController: UITableViewController {
         }
         cell.contentConfiguration = c
         return cell
+    }
+
+    @objc private func showLegalNotices() {
+        let controller = LegalNoticesViewController()
+        if let navigationController {
+            navigationController.pushViewController(controller, animated: true)
+        } else {
+            present(UINavigationController(rootViewController: controller), animated: true)
+        }
     }
 
     private func makeSwitch(isOn: Bool, action: Selector) -> UISwitch {
