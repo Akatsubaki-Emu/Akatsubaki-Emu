@@ -315,10 +315,56 @@ struct ELFProgramHeaderTests {
         } catch ELF64Loader.LoadError.invalidSegment {}
 
         // A static PT_TLS template may be present inside a mapped PT_LOAD segment.
-        let (withTLS, _) = try load(makeELFWithExtraProgramHeader())
+        // Verify the actual variant-II block, file template, zero-filled BSS,
+        // TCB self pointers, DTV and stack-canary alignment, not just acceptance.
+        let (withTLS, tlsMemory) = try load(makeELFWithExtraProgramHeader())
         precondition(withTLS.entryPoint == 0x400200)
-        let (bssTLS, _) = try load(makeELFWithExtraProgramHeader(fileSize: 0, memorySize: 32, alignment: 1))
+        guard let fsBase = withTLS.initialFSBase else {
+            preconditionFailure("A valid static PT_TLS image did not receive an initial FS base")
+        }
+        let tlsBase = fsBase - 32 // 16 file bytes + 16 zero-filled bytes, aligned to 16.
+        precondition(fsBase & 0xF == 0)
+        for index in 0..<16 {
+            precondition(tlsMemory.readByte(offset: tlsBase + UInt64(index)) == UInt8(index + 1),
+                         "The PT_TLS initialisation image was not copied to the TLS block")
+        }
+        for index in 16..<32 {
+            precondition(tlsMemory.readByte(offset: tlsBase + UInt64(index)) == 0,
+                         "The PT_TLS .tbss tail was not zero-initialised")
+        }
+        let dtv = fsBase + 0x100
+        precondition(tlsMemory.readUInt64(offset: fsBase) == fsBase,
+                     "The x86-64 TCB self pointer is invalid")
+        precondition(tlsMemory.readUInt64(offset: fsBase + 8) == dtv,
+                     "The x86-64 TCB does not point to DTV[0]")
+        precondition(tlsMemory.readUInt64(offset: fsBase + 16) == fsBase,
+                     "The x86-64 TCB thread pointer is invalid")
+        precondition(tlsMemory.readUInt64(offset: fsBase + 24) == 0)
+        precondition(tlsMemory.readUInt64(offset: fsBase + 32) == 0)
+        guard let stackGuard = tlsMemory.readUInt64(offset: fsBase + 40),
+              tlsMemory.readUInt64(offset: fsBase + 48) != nil else {
+            preconditionFailure("The x86-64 TCB guard fields were not initialised")
+        }
+        precondition(stackGuard & 0xFF == 0, "The x86-64 stack guard is not terminator-aligned")
+        precondition(tlsMemory.readUInt64(offset: dtv - 8) == 2,
+                     "The DTV length does not describe the main TLS module")
+        precondition(tlsMemory.readUInt64(offset: dtv) == 1,
+                     "The DTV generation was not initialised")
+        precondition(tlsMemory.readUInt64(offset: dtv + 8) == tlsBase,
+                     "The DTV main-module entry does not point to the TLS block")
+
+        let (bssTLS, bssTLSMemory) = try load(
+            makeELFWithExtraProgramHeader(fileSize: 0, memorySize: 32, alignment: 1)
+        )
         precondition(bssTLS.entryPoint == 0x400200)
+        guard let bssFSBase = bssTLS.initialFSBase else {
+            preconditionFailure("A BSS-only PT_TLS image did not receive an initial FS base")
+        }
+        let bssTLSBase = bssFSBase - 32
+        for index in 0..<32 {
+            precondition(bssTLSMemory.readByte(offset: bssTLSBase + UInt64(index)) == 0,
+                         "A BSS-only PT_TLS block was not zero-initialised")
+        }
 
         do {
             _ = try load(makeELFWithExtraProgramHeader(alignment: 3))
