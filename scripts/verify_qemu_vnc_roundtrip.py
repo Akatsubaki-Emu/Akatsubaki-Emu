@@ -212,11 +212,11 @@ def release_login_shell(connection: socket.socket, serial_log: Path, expected_co
 
 def send_keyboard_marker(connection: socket.socket, serial_log: Path, expected_count: str) -> None:
     """Send a second VNC key sequence and require the guest profile to echo it to serial."""
-    connection.sendall(text_key_events(f"{KEYBOARD_TOKEN}\\n"))
+    connection.sendall(text_key_events(f"{KEYBOARD_TOKEN}\n"))
     marker = f"{KEYBOARD_MARKER} count={expected_count}"
     if not wait_for_serial_marker(serial_log, marker, timeout=20):
         tail = serial_log.read_text(errors="replace")[-4000:] if serial_log.exists() else "<serial log missing>"
-        raise RuntimeError(f"VNC keyboard marker did not reach serial output {marker!r}.\\n{tail}")
+        raise RuntimeError(f"VNC keyboard marker did not reach serial output {marker!r}.\n{tail}")
 
 
 def main() -> int:
@@ -281,7 +281,7 @@ def main() -> int:
             except Exception:
                 diagnostic_path = None
             raise RuntimeError(
-                f"VNC keyboard marker failed; diagnostic screenshot={diagnostic_path!s}.\\n{error}"
+                f"VNC keyboard marker failed; diagnostic screenshot={diagnostic_path!s}.\n{error}"
             ) from error
         time.sleep(0.5)
         after_frame, after_width, after_height = receive_visible_frame(
