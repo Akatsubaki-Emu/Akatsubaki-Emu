@@ -2,19 +2,27 @@ import unittest
 from pathlib import Path
 
 
-class X86InstructionWindowTests(unittest.TestCase):
-    def test_instruction_bytes_are_prefetched_once_per_instruction(self):
+class X86InstructionWindowCursorTests(unittest.TestCase):
+    def test_decode_cursor_keeps_architectural_instruction_limit(self):
         root = Path(__file__).resolve().parents[2]
         interpreter = (root / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
-        memory = (root / "src" / "Runtime" / "GuestMemory.swift").read_text(encoding="utf-8")
-        self.assertIn("prepareInstructionWindow(at: instructionAddress)", interpreter)
-        self.assertIn("memory.readPrefix(offset: address, into: &instructionWindow)", interpreter)
-        self.assertIn("instructionWindowCursor < instructionWindowLength", interpreter)
-        self.assertIn("instructionWindowLength - instructionWindowCursor >= 4", interpreter)
-        self.assertIn("instructionWindowLength - instructionWindowCursor >= 8", interpreter)
-        self.assertIn("func readPrefix(offset: UInt64, maximumLength: Int? = nil, into buffer: inout [UInt8]) -> Int?", memory)
-        self.assertNotIn("instructionWindowOffset", interpreter)
-        self.assertNotIn("Data(count: 15)", interpreter)
+        self.assertIn("instructionWindow = [UInt8](repeating: 0, count: 15)", interpreter)
+        self.assertIn("instructionFetchWindow = [UInt8](repeating: 0, count: 64)", interpreter)
+        self.assertIn("instructionWindowCursor = 0", interpreter)
+        self.assertIn("instructionLengthExceeded = true", interpreter)
+
+        fetch_byte = interpreter.split("private func fetchByte()", 1)[1].split("private func fetchUInt16()", 1)[0]
+        fetch16 = interpreter.split("private func fetchUInt16()", 1)[1].split("private func readExecutableInteger", 1)[0]
+        fetch32 = interpreter.split("private func fetchUInt32()", 1)[1].split("private func fetchUInt64()", 1)[0]
+        fetch64 = interpreter.split("private func fetchUInt64()", 1)[1].split("private func executeStringInstruction", 1)[0]
+
+        self.assertIn("instructionWindowCursor < 15", fetch_byte)
+        self.assertIn("instructionWindowCursor <= 13", fetch16)
+        self.assertIn("instructionWindowCursor <= 11", fetch32)
+        self.assertIn("instructionWindowCursor <= 7", fetch64)
+        for fetch, width in ((fetch16, 2), (fetch32, 4), (fetch64, 8)):
+            self.assertIn(f"instructionWindowCursor += {width}", fetch)
+            self.assertIn(f"rip &+= {width}", fetch)
 
 
 if __name__ == "__main__":
