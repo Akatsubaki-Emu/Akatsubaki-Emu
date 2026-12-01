@@ -31,7 +31,7 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertNotIn("if: github.ref == 'refs/heads/main'", workflow)
         self.assertIn("Require main branch", workflow)
         self.assertIn('if [ "$GITHUB_REF" != "refs/heads/main" ]; then', workflow)
-        self.assertIn("Expected Xcode 27.1 or later on the xcode-27 runner", workflow)
+        self.assertIn('RUNNER_DESCRIPTION="xcode-27 runner"', workflow)
         self.assertIn("CODE_SIGNING_ALLOWED=NO", workflow)
         self.assertIn('MARKETING_VERSION="${{ steps.release-meta.outputs.version }}"', workflow)
         self.assertIn('CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"', workflow)

@@ -715,8 +715,7 @@ class SourceValidatorTests(unittest.TestCase):
         validation = (root / ".github" / "workflows" / "validate-ios-build.yml").read_text(encoding="utf-8")
         validation_build = validation.split("\n  build-platform-simulators:\n", 1)[1]
         core_only = (root / ".github" / "workflows" / "build-core-only-ios.yml").read_text(encoding="utf-8")
-        self.assertNotIn("runs-on: macos-15-intel", core_only)
-        for name, job in (("release build", release_build), ("platform validation", validation_build), ("core-only IPA", core_only)):
+        for name, job in (("release build", release_build), ("platform validation", validation_build)):
             with self.subTest(workflow=name):
                 self.assertIn("runs-on: xcode-27", job)
                 self.assertIn('XCODE_DEVELOPER_DIR="$(xcode-select -p)"', job)
@@ -724,6 +723,16 @@ class SourceValidatorTests(unittest.TestCase):
                 self.assertIn('split(version, p, "[.]")', job)
                 self.assertIn("major > 27 || (major == 27 && minor >= 1)", job)
                 self.assertIn("Expected Xcode 27.1 or later on the xcode-27 runner", job)
+        self.assertIn("runs-on: ${{ inputs.runner_image || 'macos-26' }}", core_only)
+        self.assertIn("default: macos-26", core_only)
+        self.assertIn('RUNNER_DESCRIPTION="macos-26 fallback runner"', core_only)
+        self.assertIn('RUNNER_DESCRIPTION="xcode-27 runner"', core_only)
+        self.assertIn("MIN_XCODE_MAJOR=26", core_only)
+        self.assertIn("MIN_XCODE_MINOR=6", core_only)
+        self.assertIn("MIN_XCODE_MAJOR=27", core_only)
+        self.assertIn("MIN_XCODE_MINOR=1", core_only)
+        self.assertIn("major > min_major || (major == min_major && minor >= min_minor)", core_only)
+        self.assertIn("Expected Xcode $MIN_XCODE_MAJOR.$MIN_XCODE_MINOR or later on the $RUNNER_DESCRIPTION", core_only)
         self.assertIn("runs-on: ubuntu-24.04", release_publish)
         self.assertIn("sha256sum -c", release_publish)
 
@@ -733,7 +742,6 @@ class SourceValidatorTests(unittest.TestCase):
             root / ".github" / "workflows" / "build-qemu-runtime.yml",
             root / ".github" / "workflows" / "release.yml",
             root / ".github" / "workflows" / "validate-ios-build.yml",
-            root / ".github" / "workflows" / "build-core-only-ios.yml",
         )
         awk_program = 'BEGIN { split(version, p, "[.]"); major = p[1] + 0; minor = p[2] + 0; exit !(major > 27 || (major == 27 && minor >= 1)) }'
         for workflow in workflows:
@@ -741,19 +749,28 @@ class SourceValidatorTests(unittest.TestCase):
             self.assertIn(awk_program, source, workflow.name)
         for version in ("27.1", "27.10", "28.0", "28.1", "29.0"):
             with self.subTest(version=version):
-                result = subprocess.run(
-                    ["awk", "-v", f"version={version}", awk_program],
-                    check=False, capture_output=True, text=True,
-                )
+                result = subprocess.run(["awk", "-v", f"version={version}", awk_program], check=False, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
         for version in ("27.0", "26.4", "26.99", "27", "invalid"):
             with self.subTest(version=version):
-                result = subprocess.run(
-                    ["awk", "-v", f"version={version}", awk_program],
-                    check=False, capture_output=True, text=True,
-                )
+                result = subprocess.run(["awk", "-v", f"version={version}", awk_program], check=False, capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0, result.stderr)
 
+        core_only = (root / ".github" / "workflows" / "build-core-only-ios.yml").read_text(encoding="utf-8")
+        core_only_awk = 'BEGIN { split(version, p, "[.]"); major = p[1] + 0; minor = p[2] + 0; exit !(major > min_major || (major == min_major && minor >= min_minor)) }'
+        self.assertIn(core_only_awk, core_only)
+        for version in ("26.6", "26.10", "27.0", "27.1", "28.0"):
+            result = subprocess.run(["awk", "-v", f"version={version}", "-v", "min_major=26", "-v", "min_minor=6", core_only_awk], check=False, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        for version in ("26.5", "26.4", "25.99", "26", "invalid"):
+            result = subprocess.run(["awk", "-v", f"version={version}", "-v", "min_major=26", "-v", "min_minor=6", core_only_awk], check=False, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0, result.stderr)
+        for version in ("27.1", "27.10", "28.0"):
+            result = subprocess.run(["awk", "-v", f"version={version}", "-v", "min_major=27", "-v", "min_minor=1", core_only_awk], check=False, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        for version in ("27.0", "26.4", "26.99", "27", "invalid"):
+            result = subprocess.run(["awk", "-v", f"version={version}", "-v", "min_major=27", "-v", "min_minor=1", core_only_awk], check=False, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0, result.stderr)
 
     def test_static_pie_relocation_uses_loader_method_not_shadowed_parameter(self):
         root = Path(__file__).resolve().parents[2]
