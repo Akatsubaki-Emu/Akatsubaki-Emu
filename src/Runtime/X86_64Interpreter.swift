@@ -775,10 +775,10 @@ final class X86_64Interpreter: GuestCPUBackend {
                     }
                 case 3:
                     let result = X86_64ALU.subtract8(0, source, flags: flags)
-                    flags = result.flags
                     guard writeByteOperand(UInt8(truncatingIfNeeded: result.value), to: decoded.operand, modrm: modrm, rex: rex) else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
+                    flags = result.flags
                 case 4, 5:
                     executeOneOperandMultiply(UInt64(source), width: 8, signed: group == 5)
                 case 6, 7:
@@ -807,10 +807,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                 let result = group == 0
                     ? X86_64ALU.add8(source, 1, flags: flags)
                     : X86_64ALU.subtract8(source, 1, flags: flags)
-                flags = (result.flags & ~X86_64ALU.carry) | previousCarry
+                let nextFlags = (result.flags & ~X86_64ALU.carry) | previousCarry
                 guard writeByteOperand(UInt8(truncatingIfNeeded: result.value), to: decoded.operand, modrm: modrm, rex: rex) else {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
+                flags = nextFlags
             case 0xF7: // TEST, NOT and NEG r/m16/r/m32/r/m64
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
@@ -865,19 +866,19 @@ final class X86_64Interpreter: GuestCPUBackend {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
                         let result = X86_64ALU.subtract16(0, source, flags: flags)
-                        flags = result.flags
                         guard writeWordOperand(UInt16(truncatingIfNeeded: result.value), to: decoded.operand) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
+                        flags = result.flags
                     } else {
                         guard let source = readOperand(decoded.operand, width64: width64) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
                         let result = X86_64ALU.subtract(0, source, width64: width64, flags: flags)
-                        flags = result.flags
                         guard writeOperand(result.value, to: decoded.operand, width64: width64) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
+                        flags = result.flags
                     }
                 case 4, 5:
                     if width16 {
@@ -929,10 +930,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                         let result = group == 0
                             ? X86_64ALU.add16(source, 1, flags: flags)
                             : X86_64ALU.subtract16(source, 1, flags: flags)
-                        flags = (result.flags & ~X86_64ALU.carry) | previousCarry
+                        let nextFlags = (result.flags & ~X86_64ALU.carry) | previousCarry
                         guard writeWordOperand(UInt16(truncatingIfNeeded: result.value), to: decoded.operand) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
+                        flags = nextFlags
                     } else {
                         guard let source = readOperand(decoded.operand, width64: width64) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
@@ -940,10 +942,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                         let result = group == 0
                             ? X86_64ALU.add(source, 1, width64: width64, flags: flags)
                             : X86_64ALU.subtract(source, 1, width64: width64, flags: flags)
-                        flags = (result.flags & ~X86_64ALU.carry) | previousCarry
+                        let nextFlags = (result.flags & ~X86_64ALU.carry) | previousCarry
                         guard writeOperand(result.value, to: decoded.operand, width64: width64) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
+                        flags = nextFlags
                     }
                 } else {
                     guard group == 2 || group == 4 || group == 6 else {
@@ -1070,7 +1073,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                         return .unsupportedInstruction(address: instructionAddress)
                     }
                 }
-                flags = result.flags
                 let writeSucceeded: Bool
                 if byteWidth {
                     writeSucceeded = writeByteOperand(UInt8(truncatingIfNeeded: result.value),
@@ -1084,6 +1086,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                 guard writeSucceeded else {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
+                flags = result.flags
             case 0xC6: // MOV r/m8, imm8
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 guard ((modrm >> 3) & 7) == 0 else {
@@ -1210,11 +1213,11 @@ final class X86_64Interpreter: GuestCPUBackend {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
-                flags = result.flags
                 if group != 7 && !writeByteOperand(UInt8(truncatingIfNeeded: result.value),
                     to: decoded.operand, modrm: modrm, rex: rex) {
                     return .memoryFault(address: operandAddress(decoded.operand))
                 }
+                flags = result.flags
             case 0xA0...0xA3: // MOV accumulator <-> absolute moffs address
                 guard let offset = fetchUInt64() else {
                     return instructionFetchFailure(at: instructionAddress)
@@ -1324,7 +1327,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                         rip = instructionAddress
                         return .unsupportedInstruction(address: instructionAddress)
                     }
-                    flags = result.flags
                     if operation != 0x38 {
                         let value = UInt8(truncatingIfNeeded: result.value)
                         if reverseDirection {
@@ -1333,6 +1335,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
                     }
+                    flags = result.flags
                 }
             case 0x89, 0x8B:
                 guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
@@ -1439,7 +1442,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                         ? X86_64ALU.and16(UInt16(truncatingIfNeeded: lhs), UInt16(truncatingIfNeeded: rhs), flags: flags)
                         : X86_64ALU.and(lhs, rhs, width64: width64, flags: flags)
                 }
-                flags = result.flags
                 if opcode != 0x39 && opcode != 0x3B && opcode != 0x85 {
                     if width16 {
                         if registerIsDestination {
@@ -1454,6 +1456,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
                 }
+                flags = result.flags
             case 0x81, 0x83:
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
@@ -1533,7 +1536,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
-                flags = result.flags
                 if group != 7 {
                     if width16 {
                         if !writeWordOperand(UInt16(truncatingIfNeeded: result.value), to: decoded.operand) {
@@ -1543,6 +1545,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
                 }
+                flags = result.flags
             case 0x70...0x7F:
                 guard let raw = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let takeBranch = X86_64ALU.condition(opcode & 0x0F, flags: flags)
@@ -2010,8 +2013,8 @@ final class X86_64Interpreter: GuestCPUBackend {
 
                     let bitMask = UInt64(1) << bitIndex
                     let bitWasSet = currentValue & bitMask != 0
-                    flags &= ~X86_64ALU.carry
-                    if bitWasSet { flags |= X86_64ALU.carry }
+                    let nextFlags = (flags & ~X86_64ALU.carry)
+                        | (bitWasSet ? X86_64ALU.carry : 0)
 
                     if operation != 4 {
                         let updatedValue: UInt64
@@ -2027,6 +2030,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                             return .memoryFault(address: operandAddress(target))
                         }
                     }
+                    flags = nextFlags
                 } else if second == 0xBC || second == 0xBD {
                     // BSF/BSR update only ZF; a zero source leaves the destination unchanged.
                     guard let modrm = fetchByte(),
@@ -2118,8 +2122,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                         destination, source: source, count: count,
                         width: width, kind: kind, flags: flags
                     )
-                    flags = result.flags
-
                     let writeSucceeded: Bool
                     if width64 {
                         writeSucceeded = writeOperand(result.value, to: decoded.operand, width64: true)
@@ -2133,6 +2135,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                     guard writeSucceeded else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
+                    flags = result.flags
                 } else if second >= 0x40 && second <= 0x4F {
                     // CMOVcc reads its source even when the condition is false; a
                     // memory source may still fault. Honour 16/32/64-bit operand sizes.
