@@ -80,3 +80,8 @@ On a physical iPad, import \`hybrid_fileio_smoke.elf\` once through **Import Gam
 ## Packed SSE2 on-device execution smoke test
 
 The Library screen exposes **Run Packed SSE2 Execution Smoke Test**. It creates the current 27-operation static ELF and launches it through the no-JIT GuestMachine interpreter. Success output `KENRAN_BUTO_PACKED_SSE2_OK` plus exit status 0 confirms instruction execution completed; the automated `testBuiltInPackedSSE2Fallback` regression separately checks all 27 result slots. This on-device smoke test alone does not prove vector correctness or graphical rendering.
+
+
+## macOS 26 build fallback
+
+The Core-Only IPA workflow defaults to the `xcode-27` runner and Xcode 27.1+. For manual recovery when that runner is queued or unavailable, dispatch the same workflow from `main` with `runner_image=macos-26`. That standard Apple-silicon runner currently defaults to Xcode 26.6 and the iOS 26.5 SDK; the project deployment target remains iOS 16.0. The fallback is a build-path contingency, not proof of device compatibility: its build and IPA validation must pass, and physical iPad installation/execution remains a separate acceptance gate.
