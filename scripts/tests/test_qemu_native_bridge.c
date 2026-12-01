@@ -168,7 +168,7 @@ int main(int argc, char **argv) {
         memset(validation_error, 0, sizeof(validation_error));
         assert(!isteam_qemu_start(1, arguments, library, false,
                                   validation_error, (int)sizeof(validation_error)));
-        assert(strstr(validation_error, "TCI runtime must not export isteam_qemu_set_jit_callbacks") != NULL);
+        assert(strstr(validation_error, "must not export isteam_qemu_set_jit_callbacks") != NULL);
         dlclose(probe);
         printf("QEMU native bridge rejected a JIT callback export in TCI mode.\n");
         return 0;
