@@ -402,6 +402,8 @@ jobs:
           "$RUNNER_TEMP/test-qemu-command-builder"
           swiftc -parse-as-library -swift-version 5 src/Runtime/WindowsPEImage.swift src/Runtime/GuestProcess.swift scripts/tests/test_windows_pe_image.swift -o "$RUNNER_TEMP/test-windows-pe"
           "$RUNNER_TEMP/test-windows-pe"
+          swiftc -parse-as-library -swift-version 5 iSteam/ELFValidator.swift scripts/tests/test_elf_validator.swift -o "$RUNNER_TEMP/test-elf-validator"
+          "$RUNNER_TEMP/test-elf-validator"
           swiftc -parse-as-library -swift-version 5 -D GUEST_MACHINE_TLS_TESTS -D LINUX_RUNTIME_SMOKE_GUEST_TESTS iSteam/ELFValidator.swift src/Runtime/LinuxRuntimeSmokeGuest.swift src/Runtime/ELF64Loader.swift src/Runtime/X86_64ALU.swift src/Runtime/LinuxProcessStackBuilder.swift src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift src/Runtime/X86_64Interpreter.swift src/Runtime/GuestMachine.swift scripts/tests/test_static_elf_execution.swift -o "$RUNNER_TEMP/test-static-elf"
           "$RUNNER_TEMP/test-static-elf"
           swiftc -parse-as-library -swift-version 5 src/Core/EmulationLog.swift scripts/tests/test_emulation_log_observer.swift -o "$RUNNER_TEMP/test-emulation-log-observer"
