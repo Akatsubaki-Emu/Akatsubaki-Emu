@@ -105,10 +105,7 @@ struct KenranButoAOTTranslatorTests {
         // Register-only byte MOV supports low/high byte registers and REX extensions.
         let movALFromBL = translator.translate(Data([0x8A, 0xC3]))
         precondition(movALFromBL.isComplete && movALFromBL.instructionCount == 1)
-        let movALFromBLFirstWord = word(movALFromBL.machineCode, 0)
-        let movALFromBLBytes = movALFromBL.machineCode.map { String($0, radix: 16) }.joined(separator: " ")
-        precondition(movALFromBLFirstWord == 0xD3401E70,
-                     "MOV AL, BL first word was 0x\(String(movALFromBLFirstWord, radix: 16)); bytes: \(movALFromBLBytes)")
+        precondition(word(movALFromBL.machineCode, 0) == 0xD3401C70) // UBFM X16, X3, #0, #7 (UBFX X16, X3, #0, #8)
         precondition(word(movALFromBL.machineCode, 1) == 0xB3401E00) // BFI X0, X16, #0, #8
 
         let movAHFromBH = translator.translate(Data([0x8A, 0xE7]))
