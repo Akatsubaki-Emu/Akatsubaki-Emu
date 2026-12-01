@@ -47,7 +47,7 @@ build_relevant_change=false
 while IFS= read -r -d '' path; do
   if [ "$scope" = "core-only" ]; then
     case "$path" in
-      .github/workflows/build-core-only-ios.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|Icons/*|scripts/prepare-app-icons.sh|scripts/build_hybrid_xchg_smoke_elf.py|scripts/build_hybrid_runtime_smoke_elf.py|scripts/build_hybrid_stdin_smoke_elf.py|scripts/build_hybrid_fileio_smoke_elf.py|scripts/tests/test_hybrid_xchg_smoke_elf.py|scripts/tests/test_hybrid_runtime_smoke_elf.py|scripts/tests/test_hybrid_stdin_smoke_elf.py|scripts/tests/test_hybrid_fileio_smoke_elf.py|scripts/tests/test_native_guest_machine_smoke.swift|scripts/tests/test_static_elf_execution.swift|scripts/tests/test_x86_64_interpreter.swift|scripts/validate-core-only-ipa.sh|scripts/check-build-freshness.sh)
+      .github/workflows/build-core-only-ios.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|Icons/*|scripts/prepare-app-icons.sh|scripts/build_hybrid_xchg_smoke_elf.py|scripts/build_hybrid_runtime_smoke_elf.py|scripts/build_hybrid_stdin_smoke_elf.py|scripts/build_hybrid_fileio_smoke_elf.py|scripts/tests/test_hybrid_xchg_smoke_elf.py|scripts/tests/test_hybrid_runtime_smoke_elf.py|scripts/tests/test_hybrid_stdin_smoke_elf.py|scripts/tests/test_hybrid_fileio_smoke_elf.py|scripts/tests/test_native_guest_machine_smoke.swift|scripts/tests/test_static_elf_execution.swift|scripts/tests/test_x86_64_interpreter.swift|scripts/tests/test_core_only_workflow.py|scripts/tests/test_build_freshness.py|scripts/validate-core-only-ipa.sh|scripts/check-build-freshness.sh)
         build_relevant_change=true
         break
         ;;
