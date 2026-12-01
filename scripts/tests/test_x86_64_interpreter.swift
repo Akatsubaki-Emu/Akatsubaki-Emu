@@ -1170,6 +1170,34 @@ struct InterpreterTests {
         precondition(movsxdExit == .unsupportedInstruction(address: 8))
         precondition(movsxd.registerValue(0) == UInt64.max)
 
+        // MOVSXD with 66 is a 16-bit copy that must preserve the upper 48 bits.
+        let movsxd16Memory = GuestMemory(size: 64)
+        precondition(movsxd16Memory.write(Data([
+            0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0xBB, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x66, 0x63, 0xC3, 0x0F, 0x0B
+        ]), offset: 0))
+        let movsxd16 = X86_64Interpreter(memory: movsxd16Memory)
+        try movsxd16.reset(entryPoint: 0)
+        let movsxd16Exit = try movsxd16.run(maxInstructions: 4)
+        precondition(movsxd16Exit == .unsupportedInstruction(address: 18))
+        precondition(movsxd16.registerValue(0) == 0x112233445566FFFF)
+        precondition(movsxd16.conditionFlags == 0x02)
+
+        // The default 32-bit form zero-extends the destination register.
+        let movsxd32Memory = GuestMemory(size: 64)
+        precondition(movsxd32Memory.write(Data([
+            0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0xBB, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x63, 0xC3, 0x0F, 0x0B
+        ]), offset: 0))
+        let movsxd32 = X86_64Interpreter(memory: movsxd32Memory)
+        try movsxd32.reset(entryPoint: 0)
+        let movsxd32Exit = try movsxd32.run(maxInstructions: 4)
+        precondition(movsxd32Exit == .unsupportedInstruction(address: 17))
+        precondition(movsxd32.registerValue(0) == 0x00000000FFFFFFFF)
+        precondition(movsxd32.conditionFlags == 0x02)
+
         let bswap32Memory = GuestMemory(size: 32)
         precondition(bswap32Memory.write(Data([
             0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
