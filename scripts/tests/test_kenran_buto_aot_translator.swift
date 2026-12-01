@@ -125,7 +125,7 @@ struct KenranButoAOTTranslatorTests {
 
         let movR12BFromAL = translator.translate(Data([0x44, 0x8A, 0xE0]))
         precondition(movR12BFromAL.isComplete && movR12BFromAL.guestBytesConsumed == 3)
-        precondition(word(movR12BFromAL.machineCode, 0) == 0xD3401E10) // UBFM X16, X0, #0, #7
+        precondition(word(movR12BFromAL.machineCode, 0) == 0xD3401C10) // UBFM X16, X0, #0, #7
         precondition(word(movR12BFromAL.machineCode, 1) == 0xB3401E0C) // BFI X12, X16, #0, #8
 
         let movByteMemory = translator.translate(Data([0x8A, 0x00]))
