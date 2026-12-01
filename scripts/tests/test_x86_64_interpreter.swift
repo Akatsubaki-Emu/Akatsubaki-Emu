@@ -2186,6 +2186,49 @@ struct InterpreterTests {
             precondition(wordXchgHybridExit == .unsupportedInstruction(address: 0x1003))
             precondition(executor.blocksExecuted == blocksBeforeWordXchg + 1)
 
+            // Both directions of register-only 16-bit MOV preserve the destination's upper bits.
+            let wordMoveProgram = Data([
+                0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+                0x48, 0xB9, 0x34, 0x12, 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA,
+                0x66, 0x89, 0xC8,
+                0x66, 0x8B, 0xC1,
+                0x0F, 0x0B
+            ])
+            let wordMoveMemory = GuestMemory(size: 8192)
+            precondition(wordMoveMemory.write(wordMoveProgram, offset: 0x1000))
+            let wordMoveBaseline = X86_64Interpreter(memory: wordMoveMemory)
+            let wordMoveHybrid = X86_64Interpreter(memory: wordMoveMemory, aotExecutor: executor)
+            try wordMoveBaseline.reset(entryPoint: 0x1000)
+            try wordMoveHybrid.reset(entryPoint: 0x1000)
+            let wordMoveBaselineExit = try wordMoveBaseline.run(maxInstructions: 8)
+            let wordMoveHybridExit = try wordMoveHybrid.run(maxInstructions: 8)
+            precondition(wordMoveHybridExit == wordMoveBaselineExit)
+            precondition(wordMoveHybridExit == .unsupportedInstruction(address: 0x101A))
+            precondition(wordMoveHybrid.registerValue(0) == 0x1122334455661234)
+            precondition(wordMoveHybrid.registerValue(1) == 0xAABBCCDDEEFF1234)
+
+            // A 16-bit memory XCHG falls back from AOT and uses the atomic guest-memory primitive.
+            let wordMemoryExchangeProgram = Data([
+                0x48, 0xB8, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x48, 0xB9, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x66, 0x87, 0x08,
+                0x0F, 0x0B
+            ])
+            let wordMemoryExchangeMemory = GuestMemory(size: 0x3000)
+            precondition(wordMemoryExchangeMemory.write(Data([0x78, 0x56]), offset: 0x2000))
+            precondition(wordMemoryExchangeMemory.write(wordMemoryExchangeProgram, offset: 0x1000))
+            let wordMemoryExchangeBaseline = X86_64Interpreter(memory: wordMemoryExchangeMemory)
+            let wordMemoryExchangeHybrid = X86_64Interpreter(memory: wordMemoryExchangeMemory, aotExecutor: executor)
+            try wordMemoryExchangeBaseline.reset(entryPoint: 0x1000)
+            try wordMemoryExchangeHybrid.reset(entryPoint: 0x1000)
+            let wordMemoryExchangeBaselineExit = try wordMemoryExchangeBaseline.run(maxInstructions: 8)
+            let wordMemoryExchangeHybridExit = try wordMemoryExchangeHybrid.run(maxInstructions: 8)
+            precondition(wordMemoryExchangeHybridExit == wordMemoryExchangeBaselineExit)
+            precondition(wordMemoryExchangeHybridExit == .unsupportedInstruction(address: 0x1016))
+            precondition(wordMemoryExchangeHybrid.registerValue(0) == 0x2000)
+            precondition(wordMemoryExchangeHybrid.registerValue(1) == 0x5678)
+            precondition(wordMemoryExchangeMemory.readUInt16(offset: 0x2000) == 0x1234)
+
             // AOT must preserve both upper 48-bit halves across 16-bit MOV/XCHG.
             let wordProgram = Data([
                 0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
