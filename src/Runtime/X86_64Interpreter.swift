@@ -1571,6 +1571,12 @@ final class X86_64Interpreter: GuestCPUBackend {
         // The interpreter may fetch across executable pages, but an AOT block
         // is deliberately bounded to the page containing its entry RIP.
         let pageRemaining = 4096 - Int(rip & 0xFFF)
+        if instructionWindowLength > 0, instructionWindow[0] == 0xF3 {
+            guard instructionWindowLength >= 4, pageRemaining >= 4 else { return false }
+            return instructionWindow[1] == 0x0F
+                && instructionWindow[2] == 0x1E
+                && instructionWindow[3] == 0xFA
+        }
         var cursor = 0
         var operandSizeOverride = false
         if cursor < min(instructionWindowLength, pageRemaining), instructionWindow[cursor] == 0x66 {
