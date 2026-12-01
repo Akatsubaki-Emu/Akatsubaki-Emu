@@ -28,7 +28,7 @@ The diagnostic guest exercises 32-bit accumulator `XCHG EAX,ECX`; 64-bit accumul
 
 ## Limits
 
-- The IPA is unsigned. SideStore signing is still required.
+- The IPA is unsigned; SideStore or another permitted signing workflow must apply the final signature. `iSteam/iSteam.entitlements` declares `get-task-allow`, `com.apple.developer.kernel.increased-memory-limit`, and `com.apple.developer.kernel.extended-virtual-addressing`. The Core-Only artifact contains no provisioning profile or signed entitlements; use an entitlement-capable signing workflow (such as the supported GetMoreRam flow) when the selected guest memory profile requires them. The app does not request macOS-only `com.apple.security.cs.allow-jit`; the no-JIT interpreter path does not depend on that entitlement.
 - The QEMU runtime is intentionally absent; full-system guest boot is unavailable in this build.
 - The ELF interpreter is a bounded diagnostic bring-up path, not a complete Linux ABI. Dynamic ELF dependencies, PT_INTERP, dynamic TLS modules/DTV growth, broad syscalls, and general userspace compatibility remain incomplete. One static main-executable PT_TLS module is initialized with a bounded x86-64 TCB/DTV.
 - Each successful main-branch run publishes a uniquely tagged GitHub prerelease (`core-only-0.1.NNN-rN`) with the IPA and smoke kit. It does not replace the main/nightly combined release channels. The full Actions artifact is retained for seven days.
