@@ -195,6 +195,25 @@ struct ELFProgramHeaderTests {
         put64(0x2345, 0x3A8, &bytes)
         return Data(bytes)
     }
+    static func makeELFWithWriteAndExecuteOnlyLoads() -> Data {
+        var bytes = [UInt8](makeELF(phdrFileSize: 168, phdrMemorySize: 168, loadFlags: 2))
+        put16(3, 56, &bytes)
+        put64(0x401000, 24, &bytes)
+
+        // A second, execute-only PT_LOAD supplies the entry point. The first
+        // PT_LOAD is writable-only and must still be readable on x86-64.
+        let load = 64 + 2 * 56
+        put32(1, load, &bytes)
+        put32(1, load + 4, &bytes)
+        put64(0, load + 8, &bytes)
+        put64(0x401000, load + 16, &bytes)
+        put64(0, load + 24, &bytes)
+        put64(0, load + 32, &bytes)
+        put64(4096, load + 40, &bytes)
+        put64(4096, load + 48, &bytes)
+        return Data(bytes)
+    }
+
     static func load(_ data: Data) throws -> (ELF64Loader.Image, GuestMemory) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".elf")
         try data.write(to: url)
@@ -213,6 +232,18 @@ struct ELFProgramHeaderTests {
             _ = try load(makePIEWithRELR(bitmapWithoutBase: true))
             preconditionFailure("A DT_RELR bitmap without a preceding direct base was accepted")
         } catch ELF64Loader.LoadError.unsupportedDynamicImage {}
+        // x86-64 present pages are readable even when PF_R is clear.
+        let (accessImage, accessMemory) = try load(makeELFWithWriteAndExecuteOnlyLoads())
+        precondition(accessImage.entryPoint == 0x401000)
+        precondition(accessMemory.hasPermission(offset: 0x400200, length: 1, required: 0x1),
+                     "PF_W-only PT_LOAD was incorrectly made unreadable")
+        precondition(accessMemory.hasPermission(offset: 0x400200, length: 1, required: 0x2))
+        precondition(!accessMemory.hasPermission(offset: 0x400200, length: 1, required: 0x4))
+        precondition(accessMemory.hasPermission(offset: 0x401000, length: 1, required: 0x1),
+                     "PF_X-only PT_LOAD was incorrectly made unreadable")
+        precondition(!accessMemory.hasPermission(offset: 0x401000, length: 1, required: 0x2))
+        precondition(accessMemory.hasPermission(offset: 0x401000, length: 1, required: 0x4))
+
         let (valid, validMemory) = try load(makeELF())
         precondition(valid.programHeaderAddress == 0x400040)
         precondition(valid.entryPoint == 0x400200)
