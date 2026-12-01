@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "14"
+    static let translatorVersion = "15"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -202,6 +202,48 @@ struct X86_64AOTTranslator {
                 } else {
                     words = Self.moveImmediate(immediate, to: register, is64Bit: is64Bit)
                 }
+
+            case 0xC6:
+                // MOV r/m8, imm8. Only /0 register destinations are emitted.
+                // Memory operands and REX.R group extensions remain interpreter side exits.
+                guard cursor < bytes.count else {
+                    if bytes.count < guestCodeCount {
+                        return result(output, consumed: start, instructions: instructions,
+                                      reason: .inputLimit, fallbackOffset: start)
+                    }
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .truncatedInstruction, opcode: bytes[start])
+                }
+                let modRM = bytes[cursor]
+                cursor += 1
+                guard modRM >> 6 == 0b11, ((modRM >> 3) & 0x07) == 0,
+                      rex & 0x04 == 0 else {
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
+                }
+                let registerField = Int(modRM & 0x07)
+                let usesHighByte = rex == 0 && registerField >= 4
+                let register = usesHighByte
+                    ? registerField - 4
+                    : registerField | ((rex & 0x01) != 0 ? 8 : 0)
+                let bitOffset = usesHighByte ? 8 : 0
+                guard cursor - start <= Self.maximumX86InstructionLength - 1 else {
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
+                }
+                guard cursor < bytes.count else {
+                    if bytes.count < guestCodeCount {
+                        return result(output, consumed: start, instructions: instructions,
+                                      reason: .inputLimit, fallbackOffset: start)
+                    }
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .truncatedInstruction, opcode: bytes[start])
+                }
+                let immediate = bytes[cursor]
+                cursor += 1
+                words.append(Self.moveWide(UInt16(immediate), register: 16, half: 0,
+                                            is64Bit: true, keep: false))
+                words.append(Self.insertByte(from: 16, into: register, bitOffset: bitOffset))
 
             case 0xC7:
                 // MOV r/m32, imm32 and MOV r/m64, sign-extended imm32.
