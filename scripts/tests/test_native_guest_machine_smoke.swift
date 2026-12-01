@@ -404,6 +404,73 @@ struct NativeGuestMachineSmoke {
         print("SSE2 PXOR/MOVDQU executed through interpreter fallback while AOT was available")
     }
 
+
+    private static func testBuiltInScalarSSEFallback() throws {
+        let executable = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kenran-buto-scalar-sse-fallback-\(UUID().uuidString).elf")
+        try LinuxRuntimeSmokeGuest.makeScalarSSEFallbackELF().write(to: executable, options: .atomic)
+        defer { try? FileManager.default.removeItem(at: executable) }
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: 0o755)],
+            ofItemAtPath: executable.path
+        )
+
+        let aot = AvailableDecliningAOTExecutor()
+        let machine = GuestMachine(
+            configuration: VMConfiguration(architecture: .x86_64, memoryMB: 256),
+            memorySize: UInt64(64 * 1024 * 1024),
+            aotExecutor: aot
+        )
+        precondition(machine.memory.isAvailable, "Scalar SSE GuestMachine memory initialization failed")
+        let image = try machine.loadELFImage(at: executable)
+        precondition(image.entryPoint == 0x400200, "Scalar SSE guest entry point changed")
+        let exit = try runToExit(machine)
+        precondition(exit == .exited(0), "Scalar SSE GuestMachine guest did not exit successfully")
+        precondition(aot.availabilityChecks > 0,
+                     "Scalar SSE guest did not check the available AOT executor")
+        precondition(aot.executeRIPs.contains(image.entryPoint),
+                     "Scalar SSE guest did not offer its initial block to the available AOT executor")
+
+        let sourceA = Data((0..<16).map { UInt8(0x10 + $0) })
+        let sourceB = Data((0..<16).map { UInt8(0x20 + $0) })
+        let untouched = Data(repeating: 0xA5, count: 16)
+        precondition(
+            machine.memory.read(offset: 0x401020, length: 16) ==
+                Data(Array(sourceB.prefix(4)) + Array(sourceA.dropFirst(4))),
+            "GuestMachine MOVSS register form did not preserve the destination upper 96 bits"
+        )
+        precondition(
+            machine.memory.read(offset: 0x401030, length: 16) ==
+                Data(Array(sourceB.prefix(8)) + Array(sourceA.dropFirst(8))),
+            "GuestMachine MOVSD register form did not preserve the destination upper 64 bits"
+        )
+        precondition(
+            machine.memory.read(offset: 0x401040, length: 16) ==
+                Data(Array(sourceB.prefix(4)) + Array(repeating: 0, count: 12)),
+            "GuestMachine MOVSS memory load did not clear the upper 96 bits"
+        )
+        precondition(
+            machine.memory.read(offset: 0x401050, length: 16) ==
+                Data(Array(sourceB.prefix(8)) + Array(repeating: 0, count: 8)),
+            "GuestMachine MOVSD memory load did not clear the upper 64 bits"
+        )
+        precondition(
+            machine.memory.read(offset: 0x401060, length: 16) ==
+                Data(Array(sourceB.prefix(4)) + Array(untouched.suffix(12))),
+            "GuestMachine MOVSS memory store overwrote bytes beyond its four-byte width"
+        )
+        precondition(
+            machine.memory.read(offset: 0x401070, length: 16) ==
+                Data(Array(sourceA.prefix(4)) + Array(repeating: 0, count: 4) + Array(untouched.suffix(8))),
+            "GuestMachine MOVSD memory store overwrote bytes beyond its eight-byte width"
+        )
+
+        machine.stop()
+        precondition(machine.memory.allocatedPageCount == 0,
+                     "Scalar SSE GuestMachine stop did not release guest pages")
+        print("GuestMachine verified MOVSS/MOVSD register merges, memory-load zeroing and exact-width stores")
+    }
+
     static func main() throws {
         guard CommandLine.arguments.count == 4 else {
             throw NSError(domain: "NativeGuestMachineSmoke", code: 1,
@@ -788,5 +855,6 @@ struct NativeGuestMachineSmoke {
         try testBackendSwitchRestoresLinuxProcessContext()
         try testBuiltInLinuxRuntimeSelfTest()
         try testBuiltInSSE2HybridFallback()
+        try testBuiltInScalarSSEFallback()
     }
 }
