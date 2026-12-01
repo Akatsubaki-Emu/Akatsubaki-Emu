@@ -160,7 +160,7 @@
 - The StikDebug/JIT coordinator, TXM/SPTM protocol selection, W^X arena and callback lifecycle are integrated at source level. They are **not verified on physical iPad hardware**; the user's iPadOS 27.2 pairing and AOT arena path still need device validation.
 - The bounded Linux ABI remains incomplete: guest signal delivery/frames, broad clone/thread lifecycle, blocking futexes, robust mutexes, dynamic TLS modules, sockets/networking and many syscalls remain outstanding.
 - FEXCore is not linked as an operational app backend. Box64 is not packaged as a verified runtime. Wine/Proton, Windows PE execution, DirectX/Vulkan/Metal translation, general graphics/audio and broad interactive input are not available as verified guest features.
-- Apple's `com.apple.security.cs.allow-jit` / `MAP_JIT` documentation describes the macOS Hardened Runtime and must not be treated as an iOS provisioning entitlement. Stock iOS must retain the interpreter path when executable-memory access is unavailable.
+- Apple's `com.apple.security.cs.allow-jit` / `MAP_JIT` documentation describes the macOS Hardened Runtime and must not be treated as an iOS provisioning entitlement. Stock iOS must retain the interpreter path when executable-memory access is unavailable. Apple TN2415 defines `get-task-allow` as debugger-attach permission, not JIT permission ([Apple TN2415](https://developer.apple.com/library/archive/technotes/tn2415/_index.html)). Akatsubaki's iOS JIT path separately checks the JIT protocol/session and executable-memory provider. On iOS 27.x, the current StikDebug setup text requires StikDebug 3.2.2 or newer; the interpreter fallback does not require StikDebug or JIT.
 
 ## Remaining first-playable acceptance gates
 
