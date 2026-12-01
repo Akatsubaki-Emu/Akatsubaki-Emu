@@ -4308,6 +4308,39 @@ struct InterpreterTests {
             try runSSE2ShuffleDwords(control, memorySource: true)
         }
 
+        let sse2UnpackLeft = Data((0..<16).map { UInt8(0x10 + $0) })
+        let sse2UnpackRight = Data((0..<16).map { UInt8(0x80 + $0) })
+        func runSSE2UnpackQword(_ opcode: UInt8, memorySource: Bool) throws {
+            let memory = GuestMemory(size: 0x8000)
+            precondition(memory.write(sse2UnpackLeft, offset: 0x2000))
+            precondition(memory.write(sse2UnpackRight, offset: 0x2010))
+            var program: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x06
+            ]
+            if !memorySource {
+                program.append(contentsOf: [0xF3, 0x0F, 0x6F, 0x0F])
+            }
+            program.append(contentsOf: [0x66, 0x0F, opcode, memorySource ? 0x07 : 0xC1])
+            program.append(contentsOf: [0x0F, 0x0B])
+            precondition(memory.write(Data(program), offset: 0x1000))
+            let interpreter = X86_64Interpreter(memory: memory)
+            try interpreter.reset(entryPoint: 0x1000)
+            let exit = try interpreter.run(maxInstructions: 32)
+            precondition(exit == .unsupportedInstruction(address: 0x1000 + UInt64(program.count - 2)))
+            precondition(interpreter.conditionFlags == 0x2)
+            let expected = opcode == 0x6C
+                ? Data(sse2UnpackLeft.prefix(8) + sse2UnpackRight.prefix(8))
+                : Data(sse2UnpackLeft.suffix(8) + sse2UnpackRight.suffix(8))
+            precondition(interpreter.xmmRegisterValue(0) == X86_64SIMD128(data: expected))
+        }
+
+        for opcode: UInt8 in [0x6C, 0x6D] {
+            try runSSE2UnpackQword(opcode, memorySource: false)
+            try runSSE2UnpackQword(opcode, memorySource: true)
+        }
+
         let movsdRegisterMemory = GuestMemory(size: 0x8000)
         let movsdRegisterSource = Data((0..<16).map { UInt8($0 + 1) })
         let movsdRegisterOther = Data((0..<16).map { UInt8($0 + 0x21) })
@@ -4459,6 +4492,6 @@ struct InterpreterTests {
         ])
         precondition(unsupportedMovsdStoreExit == .unsupportedInstruction(address: 0))
 
-        print("x86-64 interpreter register, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        print("x86-64 interpreter register, SSE2 XMM moves/bitwise/packed arithmetic/PSHUFD/PUNPCKQDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
