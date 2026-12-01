@@ -14,7 +14,7 @@ permissions:
 jobs:
   build-guest-image:
     name: Build and boot-test Ubuntu 24.04 x86-64
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
       - name: Require the canonical main branch
@@ -58,7 +58,7 @@ jobs:
       - name: Publish verified guest-image package
         uses: actions/upload-artifact@v7
         with:
-          name: akatsubaki-ubuntu-24.04-x86_64-${{ github.sha }}
+          name: Akatsubaki-Ubuntu-x86_64-Guest
           path: ${{ runner.temp }}/akatsubaki-guest-image/
           if-no-files-found: error
           compression-level: 0
