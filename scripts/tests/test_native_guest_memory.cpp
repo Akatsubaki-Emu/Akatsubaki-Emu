@@ -205,7 +205,11 @@ int main() {
     assert(rejectedReplacement == exchangeInitial);
     assert(isteam_guest_memory_read(exchangeMemory, pageSize - 4,
                                     exchangedBytes.data(), exchangedBytes.size()));
-    assert(exchangedBytes == exchangeReplacement);
+    // The word exchange above overlaps bytes 3-4 of the original eight-byte range.
+    const std::array<uint8_t, 8> expectedAfterWordExchange{
+        0xEF, 0xCD, 0xAB, 0x78, 0x56, 0x45, 0x23, 0x01
+    };
+    assert(exchangedBytes == expectedAfterWordExchange);
     isteam_guest_memory_destroy(exchangeMemory);
 
     // Concurrent exchanges must always observe one complete previously-written token.
