@@ -926,6 +926,29 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn('if job.get("result") != "success"', guard)
         self.assertIn("raise SystemExit(1)", guard)
 
+    def test_repository_validation_fails_when_any_required_job_is_skipped(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github" / "workflows" / "validate-repository.yml").read_text(encoding="utf-8")
+        self.assertIn("\\n  enforce-no-skipped-jobs:\\n", workflow)
+        guard = workflow.split("\\n  enforce-no-skipped-jobs:\\n", 1)[1]
+        self.assertIn("    if: always()\\n", guard)
+        needs = guard.split("    needs:\\n", 1)[1].split("    runs-on:", 1)[0]
+        guarded_jobs = {
+            line.strip()[2:]
+            for line in needs.splitlines()
+            if line.strip().startswith("- ")
+        }
+        all_jobs = {
+            line.strip()[:-1]
+            for line in workflow.split("jobs:", 1)[1].splitlines()
+            if line.startswith("  ") and not line.startswith("    ") and line.strip().endswith(":")
+        }
+        all_jobs.discard("enforce-no-skipped-jobs")
+        self.assertEqual(guarded_jobs, all_jobs, "The final guard must depend on every other top-level job.")
+        self.assertIn("JOB_RESULTS: ${{ toJSON(needs) }}", guard)
+        self.assertIn('if job.get("result") != "success"', guard)
+        self.assertIn("raise SystemExit(1)", guard)
+
     def test_release_workflow_runs_for_main_push_and_reconciliation_completion(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
