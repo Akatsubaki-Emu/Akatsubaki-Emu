@@ -85,6 +85,15 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             workflow,
         )
 
+    def test_build_and_release_workflows_have_no_concurrency_group(self):
+        for relative_path in (
+            ".github/workflows/release.yml",
+            ".github/workflows/build-qemu-runtime.yml",
+            ".github/workflows/validate-ios-build.yml",
+        ):
+            workflow = (ROOT / relative_path).read_text()
+            self.assertNotIn("concurrency:", workflow, relative_path)
+
     def test_real_build_failures_and_skipped_jobs_remain_fatal(self):
         workflow = WORKFLOW.read_text()
         self.assertIn('if [ "$result" != "success" ]; then', workflow)
