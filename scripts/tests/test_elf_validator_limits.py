@@ -34,7 +34,7 @@ class ELFValidatorLimitTests(unittest.TestCase):
             "private static let unsupportedDynamicTags: Set<UInt64> = [1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 32, 33]",
             self.validator,
         )
-        self.assertIn("case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 32, 33:", self.loader)
+        self.assertIn("case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 28, 32, 33:", self.loader)
         self.assertIn("makeImage(includeNeeded: true)", self.swift_test)
         self.assertIn("makeImage(includeInterpreter: true)", self.swift_test)
         self.assertIn("makeMalformedProgramHeaderTable()", self.swift_test)
