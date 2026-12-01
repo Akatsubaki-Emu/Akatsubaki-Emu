@@ -73,3 +73,8 @@ License: GPL-2.0-only
 Files: docs/*
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
+
+# Remaining project-authored JIT script and Apple target configuration.
+Files: iSteam/Assets.xcassets/AppIcon.appiconset/Contents.json iSteam/Assets.xcassets/Contents.json iSteam/Info-tvOS.plist iSteam/Info.plist iSteam/iSteam.entitlements iSteam/universal.js
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only

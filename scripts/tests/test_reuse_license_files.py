@@ -85,6 +85,12 @@ class ReuseLicenseFilesTests(unittest.TestCase):
             "src/QEMU/VNCPixelFormat.swift",
             "src/Runtime/LinuxGuestFileSystem.swift",
             "src/Runtime/LinuxRuntimeSmokeGuest.swift",
+            "iSteam/Assets.xcassets/AppIcon.appiconset/Contents.json",
+            "iSteam/Assets.xcassets/Contents.json",
+            "iSteam/Info-tvOS.plist",
+            "iSteam/Info.plist",
+            "iSteam/iSteam.entitlements",
+            "iSteam/universal.js",
         ):
             with self.subTest(path=path):
                 self.assertIn(path, dep5)
