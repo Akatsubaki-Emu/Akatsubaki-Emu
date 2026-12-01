@@ -224,10 +224,10 @@ struct ELFProgramHeaderTests {
         let memory = GuestMemory(size: 8 * 1024 * 1024)
         do {
             let image = try ELF64Loader().load(url, into: memory, expectedArchitecture: .x86_64)
-            print("ELF loader fixture #\(fixture) loaded")
+            FileHandle.standardError.write(Data("ELF loader fixture #\(fixture) loaded\n".utf8))
             return (image, memory)
         } catch {
-            print("ELF loader fixture #\(fixture) failed: \(error)")
+            FileHandle.standardError.write(Data("ELF loader fixture #\(fixture) failed: \(error)\n".utf8))
             throw error
         }
     }
