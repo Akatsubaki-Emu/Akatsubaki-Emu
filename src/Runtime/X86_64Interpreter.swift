@@ -1482,7 +1482,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         second == 0x10 || second == 0x11 ||
                         second == 0x1F || second == 0x28 || second == 0x29 ||
                         second == 0x57 || second == 0x6E || second == 0x6F ||
-                        second == 0x7E || second == 0x7F ||
+                        second == 0x70 || second == 0x7E || second == 0x7F ||
                         second == 0xA2 ||
                         second == 0xA3 || second == 0xA4 || second == 0xA5 || second == 0xAB ||
                         second == 0xAC || second == 0xAD ||
