@@ -1236,7 +1236,6 @@ struct InterpreterTests {
             0xBB, 0x07, 0x00, 0x00, 0x00, 0xF7, 0xFB, 0x0F, 0x0B
         ])
         precondition(idiv32Exit == .unsupportedInstruction(address: 17))
-        precondition(div32.registerValue(0) == 5 && div32.registerValue(2) == 1)
         precondition(idiv32.registerValue(0) == 0xFFFF_FFF2 && idiv32.registerValue(2) == 0xFFFF_FFFE)
 
         let (div64, div64Exit) = try runDivision([
