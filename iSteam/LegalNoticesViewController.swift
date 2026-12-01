@@ -80,7 +80,7 @@ final class LegalNoticesViewController: UITableViewController {
 
         Project-authored software is licensed under GNU GPL version 2 only, except for separately identified third-party and mixed-provenance files. You may copy, modify and redistribute this work under those terms. This software is provided without warranty.
 
-        The Akatsubaki Emu name and project artwork are reserved and are not licensed under the GPL. Third-party components retain their own licences and notices.
+        The Akatsubaki Emu name and project artwork are reserved and are not licensed under the GPL. Third-party components retain their own licences and notices. Select the project licence below to read the complete terms.
         """
         label.font = .preferredFont(forTextStyle: .footnote)
         label.textColor = .secondaryLabel
@@ -146,6 +146,11 @@ final class LegalNoticesViewController: UITableViewController {
         appendDocument(
             "QEMU SPDX summary",
             path: "QEMU/Legal/spdx-summary.txt",
+            root: bundle
+        )
+        appendDocument(
+            "QEMU GPL-2.0-only dependency policy",
+            path: "QEMU/Legal/gpl2-distribution-policy.json",
             root: bundle
         )
 

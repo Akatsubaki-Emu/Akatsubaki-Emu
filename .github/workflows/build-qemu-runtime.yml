@@ -350,6 +350,36 @@ jobs:
             --runtime-package build/qemu-runtime \
             --output-dir build/qemu-license-review
 
+      - name: Enforce GPL-2.0-only runtime dependency policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="build/qemu-license-review/license-manifest.json"
+          POLICY="build/qemu-license-review/gpl2-distribution-policy.json"
+          test -s "$MANIFEST" || { echo "QEMU licence manifest is missing." >&2; exit 1; }
+          test -s "$POLICY" || { echo "GPL-2.0-only dependency policy report is missing." >&2; exit 1; }
+          python3 - "$MANIFEST" "$POLICY" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          policy = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+          compatible = manifest.get("gpl2_distribution_policy_compatible") is True
+          findings = manifest.get("gpl2_distribution_policy_findings")
+          if not isinstance(findings, list):
+              findings = []
+          if policy.get("compatible") is not True:
+              compatible = False
+              policy_findings = policy.get("findings")
+              if isinstance(policy_findings, list):
+                  findings = findings + policy_findings
+          print(f"GPL-2.0-only linked dependency policy compatible: {compatible}")
+          print(f"GPL-2.0-only policy findings: {json.dumps(findings, sort_keys=True)}")
+          if not compatible:
+              raise SystemExit("Refusing QEMU runtime build: linked dependencies or project licence are not GPL-2.0-only compatible.")
+          PY
+
       - name: Bundle upstream license texts into QEMU runtime
         shell: bash
         run: |
@@ -397,10 +427,12 @@ jobs:
           cp build/qemu-license-review/license-manifest.json "$LEGAL_DIR/"
           cp build/qemu-license-review/license-files.txt "$LEGAL_DIR/"
           cp build/qemu-license-review/spdx-summary.txt "$LEGAL_DIR/"
+          cp build/qemu-license-review/gpl2-distribution-policy.json "$LEGAL_DIR/"
           test -s "$LEGAL_DIR/license-review.md"
           test -s "$LEGAL_DIR/license-manifest.json"
           test -s "$LEGAL_DIR/license-files.txt"
           test -s "$LEGAL_DIR/spdx-summary.txt"
+          test -s "$LEGAL_DIR/gpl2-distribution-policy.json"
           test -n "$(find "$THIRD_PARTY_DEST" -type f -size +0c -print -quit)"
           echo "Bundled upstream license texts and review evidence into the QEMU runtime."
 
