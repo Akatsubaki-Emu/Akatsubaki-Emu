@@ -659,6 +659,11 @@ final class ELF64Loader {
                         throw LoadError.unsupportedDynamicImage
                     }
                     if entry & 1 == 0 {
+                        // A direct entry must begin after the full window reserved
+                        // by the preceding bitmap, not merely after its last set bit.
+                        if let nextAddress, entry < nextAddress {
+                            throw LoadError.unsupportedDynamicImage
+                        }
                         guard relocate(entry) else { throw LoadError.unsupportedDynamicImage }
                         let (next, overflow) = entry.addingReportingOverflow(8)
                         guard !overflow else { throw LoadError.unsupportedDynamicImage }
