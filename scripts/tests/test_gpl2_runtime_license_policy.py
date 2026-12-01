@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors
+# SPDX-License-Identifier: GPL-2.0-only
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from gpl2_runtime_license_policy import check_gpl2_runtime_policy
+
+
+class GPL2RuntimePolicyTests(unittest.TestCase):
+    def make_roots(self, temp: str, bridge_license: str = "GPL-2.0-only"):
+        root = Path(temp)
+        package = root / "package"
+        project = root / "project"
+        package.mkdir()
+        (project / ".reuse").mkdir(parents=True)
+        (project / ".reuse" / "dep5").write_text(
+            "Files: iSteam/QEMUNativeBridge.c\n"
+            f"License: {bridge_license}\n",
+            encoding="utf-8",
+        )
+        return package, project
+
+    def test_rejects_openssl_runtime_dependency(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp)
+            (package / "dependency-report.txt").write_text(
+                "QEMU -> /usr/lib/libssl.3.dylib\n",
+                encoding="utf-8",
+            )
+            findings = check_gpl2_runtime_policy(package, {}, [], project)
+            self.assertIn("openssl_dependency", {item["kind"] for item in findings})
+
+    def test_rejects_gplv3_and_apache_only_linked_objects(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp)
+            (package / "dependency-report.txt").write_text("libgnutls.dylib\n", encoding="utf-8")
+            mapping = {
+                "JIT": {
+                    "objects": [
+                        {"status": "mapped", "linked_object": "gpl3.o", "source_path": "a.c", "effective_license": "GPL-3.0-only"},
+                        {"status": "mapped", "linked_object": "apache.o", "source_path": "b.c", "effective_license": "Apache-2.0 AND GPL-2.0-only"},
+                    ]
+                }
+            }
+            findings = check_gpl2_runtime_policy(package, mapping, [], project)
+            incompatible = [item for item in findings if item["kind"] == "incompatible_linked_license"]
+            self.assertEqual(len(incompatible), 2)
+
+    def test_accepts_gpl2_option_for_mbedtls_and_lgpl21_gnutls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp)
+            (package / "dependency-report.txt").write_text(
+                "libmbedtls.dylib\nlibgnutls.dylib\n",
+                encoding="utf-8",
+            )
+            mapping = {
+                "JIT": {
+                    "objects": [
+                        {"status": "mapped", "linked_object": "mbedtls.o", "source_path": "ssl_tls.c", "effective_license": "Apache-2.0 OR GPL-2.0-or-later"},
+                        {"status": "mapped", "linked_object": "gnutls.o", "source_path": "gnutls.c", "effective_license": "LGPL-2.1-or-later"},
+                    ]
+                }
+            }
+            findings = check_gpl2_runtime_policy(package, mapping, [], project)
+            self.assertEqual(findings, [])
+
+    def test_blocks_mixed_utm_bridge_provenance(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp, "Apache-2.0 AND GPL-2.0-only")
+            (package / "dependency-report.txt").write_text("no TLS dependency\n", encoding="utf-8")
+            findings = check_gpl2_runtime_policy(package, {}, [], project)
+            self.assertIn("incompatible_project_bridge", {item["kind"] for item in findings})
+
+    def test_fails_closed_when_dependency_report_is_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp)
+            findings = check_gpl2_runtime_policy(package, {}, [], project)
+            self.assertIn("missing_dependency_report", {item["kind"] for item in findings})
+
+    def test_fails_closed_when_linked_object_license_is_unresolved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp)
+            (package / "dependency-report.txt").write_text("no TLS dependency\n", encoding="utf-8")
+            mapping = {"TCI": {"objects": [{"status": "unmapped", "linked_object": "unknown.o"}]}}
+            findings = check_gpl2_runtime_policy(package, mapping, [], project)
+            self.assertIn("unresolved_linked_license", {item["kind"] for item in findings})
+
+
+if __name__ == "__main__":
+    unittest.main()
