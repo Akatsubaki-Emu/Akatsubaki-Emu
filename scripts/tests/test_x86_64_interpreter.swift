@@ -2017,7 +2017,7 @@ struct InterpreterTests {
         // Fault exits must leave RIP at the faulting instruction, not at the
         // next decoded byte. This is required for precise exceptions and future
         // Linux signal delivery/restart behavior.
-        let (rmwFaultRIPMemory, rmwFaultRIPInterpreter, rmwFaultRIPExit, _) =
+        let (_, rmwFaultRIPInterpreter, rmwFaultRIPExit, _) =
             try runReadOnlyRMW(readOnlyRDI + [0x48, 0xF7, 0x1F] + ud2)
         precondition(rmwFaultRIPExit == .memoryFault(address: 0x4000))
         precondition(rmwFaultRIPInterpreter.instructionPointer == UInt64(readOnlyRDI.count))
