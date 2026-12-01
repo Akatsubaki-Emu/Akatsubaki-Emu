@@ -1,0 +1,62 @@
+name: Build Repeat-Boot Verified Ubuntu Guest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/verify_ubuntu_guest_repeat_boot.sh
+      - .github/workflows/build-ubuntu-guest-repeat.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ubuntu-repeat-boot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-repeat-boot-guest:
+    name: Build and verify persistent Ubuntu guest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out Akatsubaki Emu
+        uses: actions/checkout@v4
+
+      - name: Install host guest-image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates curl coreutils procps python3 \
+            qemu-system-x86 qemu-utils cloud-image-utils
+
+      - name: Validate repeat-boot verifier syntax
+        run: bash -n scripts/verify_ubuntu_guest_repeat_boot.sh
+
+      - name: Build and host-boot the Ubuntu base guest
+        run: |
+          mkdir -p "$RUNNER_TEMP/akatsubaki-ubuntu-base"
+          bash scripts/build_ubuntu_guest_image.sh "$RUNNER_TEMP/akatsubaki-ubuntu-base"
+
+      - name: Verify three repeat boots and persistent guest state
+        run: |
+          mkdir -p "$RUNNER_TEMP/akatsubaki-ubuntu-repeat"
+          bash scripts/verify_ubuntu_guest_repeat_boot.sh \
+            "$RUNNER_TEMP/akatsubaki-ubuntu-base/ubuntu-24.04-akatsubaki-x86_64.qcow2" \
+            "$RUNNER_TEMP/akatsubaki-ubuntu-repeat"
+          cd "$RUNNER_TEMP/akatsubaki-ubuntu-repeat"
+          sha256sum --check SHA256SUMS
+          qemu-img check ubuntu-24.04-akatsubaki-x86_64.qcow2
+          grep -Fq 'AKATSUBAKI_GUEST_BOOT_OK count=1' repeat-boot-1-serial.log
+          grep -Fq 'AKATSUBAKI_GUEST_BOOT_OK count=2' repeat-boot-2-serial.log
+          grep -Fq 'AKATSUBAKI_GUEST_BOOT_OK count=3' repeat-boot-3-serial.log
+
+      - name: Publish repeat-boot verified guest image
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-24.04-akatsubaki-x86_64-repeat-boot
+          path: ${{ runner.temp }}/akatsubaki-ubuntu-repeat/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
