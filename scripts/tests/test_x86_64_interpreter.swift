@@ -2157,6 +2157,35 @@ struct InterpreterTests {
             precondition(wordFirstHybrid.registerValue(0) == 0x1234)
             precondition(executor.blocksExecuted == blocksBeforeWordFirst + 1)
 
+            let wordC7FirstProgram = Data([0x66, 0xC7, 0xC0, 0x78, 0x56, 0x0F, 0x0B])
+            let wordC7FirstMemory = GuestMemory(size: 8192)
+            precondition(wordC7FirstMemory.write(wordC7FirstProgram, offset: 0x1000))
+            let blocksBeforeWordC7 = executor.blocksExecuted
+            let wordC7FirstBaseline = X86_64Interpreter(memory: wordC7FirstMemory)
+            let wordC7FirstHybrid = X86_64Interpreter(memory: wordC7FirstMemory, aotExecutor: executor)
+            try wordC7FirstBaseline.reset(entryPoint: 0x1000)
+            try wordC7FirstHybrid.reset(entryPoint: 0x1000)
+            let wordC7BaselineExit = try wordC7FirstBaseline.run(maxInstructions: 4)
+            let wordC7HybridExit = try wordC7FirstHybrid.run(maxInstructions: 4)
+            precondition(wordC7HybridExit == wordC7BaselineExit)
+            precondition(wordC7HybridExit == .unsupportedInstruction(address: 0x1005))
+            precondition(wordC7FirstHybrid.registerValue(0) == 0x5678)
+            precondition(executor.blocksExecuted == blocksBeforeWordC7 + 1)
+
+            let wordXchgFirstProgram = Data([0x66, 0x87, 0xC8, 0x0F, 0x0B])
+            let wordXchgFirstMemory = GuestMemory(size: 8192)
+            precondition(wordXchgFirstMemory.write(wordXchgFirstProgram, offset: 0x1000))
+            let blocksBeforeWordXchg = executor.blocksExecuted
+            let wordXchgFirstBaseline = X86_64Interpreter(memory: wordXchgFirstMemory)
+            let wordXchgFirstHybrid = X86_64Interpreter(memory: wordXchgFirstMemory, aotExecutor: executor)
+            try wordXchgFirstBaseline.reset(entryPoint: 0x1000)
+            try wordXchgFirstHybrid.reset(entryPoint: 0x1000)
+            let wordXchgBaselineExit = try wordXchgFirstBaseline.run(maxInstructions: 4)
+            let wordXchgHybridExit = try wordXchgFirstHybrid.run(maxInstructions: 4)
+            precondition(wordXchgHybridExit == wordXchgBaselineExit)
+            precondition(wordXchgHybridExit == .unsupportedInstruction(address: 0x1003))
+            precondition(executor.blocksExecuted == blocksBeforeWordXchg + 1)
+
             // AOT must preserve both upper 48-bit halves across 16-bit MOV/XCHG.
             let wordProgram = Data([
                 0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
