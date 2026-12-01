@@ -56,5 +56,19 @@ class GuestConsoleInputTests(unittest.TestCase):
         )
 
 
+    def test_launch_setup_imports_static_elf_into_the_existing_console_path(self):
+        root = Path(__file__).resolve().parents[2]
+        launch = (root / "iSteam" / "LaunchSetupViewController.swift").read_text(encoding="utf-8")
+        console = (root / "iSteam" / "ConsoleViewController.swift").read_text(encoding="utf-8")
+        self.assertIn('linuxELFButton.setTitle("Run Linux x86-64 ELF…", for: .normal)', launch)
+        self.assertIn("ELFValidator.validate(url: sourceURL)", launch)
+        self.assertIn('fileName != ".."', launch)
+        self.assertIn("executable.deletingLastPathComponent() == guestRoot.standardizedFileURL", launch)
+        self.assertIn("ConsoleViewController(game: game)", launch)
+        self.assertNotIn("LinuxELFConsoleViewController", launch)
+        self.assertIn("GameLauncher.shared.launch(", console)
+        self.assertIn("LinuxELFRuntime.shared.sendStandardInput(bytes)", console)
+
+
 if __name__ == "__main__":
     unittest.main()
