@@ -72,6 +72,19 @@ class LicenseNoticePackagingTests(unittest.TestCase):
             self.assertTrue((app / "Legal" / "Licenses" / "GPL-3.0-or-later.txt").is_file())
             self.assertTrue((app / "QEMU" / "Legal" / "ThirdParty" / "example" / "LICENSE").is_file())
 
+    def test_interactive_targets_expose_appropriate_legal_notices(self):
+        settings = (ROOT / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
+        legal_view = (ROOT / "iSteam" / "LegalNoticesViewController.swift").read_text(encoding="utf-8")
+        tvos_app = (ROOT / "tvOSApp" / "AppDelegate.swift").read_text(encoding="utf-8")
+        project = (ROOT / "project.yml").read_text(encoding="utf-8")
+
+        self.assertIn('title: "Legal"', settings)
+        self.assertIn("Copyright © 2026 Akatsubaki Emu contributors.", legal_view)
+        self.assertIn("provided without warranty", legal_view)
+        self.assertIn("Select the project licence below", legal_view)
+        self.assertIn("Legal & Open Source", tvos_app)
+        self.assertIn("iSteam/LegalNoticesViewController.swift", project)
+
     def test_release_workflow_packages_legal_notices_for_all_apple_targets(self):
         workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("'LICENSES/**'", workflow)
