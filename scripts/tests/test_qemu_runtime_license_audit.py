@@ -7,7 +7,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from audit_qemu_runtime_licenses import build_report, parse_apple_link_map_object_table
+from audit_qemu_runtime_licenses import (
+    build_report,
+    map_qemu_link_objects_to_sources,
+    parse_apple_link_map_object_table,
+)
 
 
 class QEMULicenseAuditTests(unittest.TestCase):
@@ -522,6 +526,81 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertFalse(found)
             self.assertEqual(objects, [])
 
+    def test_qemu_link_map_objects_reconcile_to_unique_source_and_license_records(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            build = root / "UTM" / "build-ios-arm64" / "qemu" / "build"
+            build.mkdir(parents=True)
+            direct_object = build / "direct.o"
+            member_object = build / "member.o"
+            duplicate_one = build / "one" / "duplicate.o"
+            duplicate_two = build / "two" / "duplicate.o"
+            for path in (direct_object, member_object, duplicate_one, duplicate_two):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"object:" + path.name.encode())
+            source_paths = [
+                "src/direct.c", "src/member.c", "src/one.c", "src/two.c"
+            ]
+            records = []
+            for object_path, source_path in zip(
+                (direct_object, member_object, duplicate_one, duplicate_two),
+                source_paths,
+            ):
+                records.append({
+                    "object_path": str(object_path),
+                    "object_exists": True,
+                    "object_sha256": "a" * 64,
+                    "source_exists": True,
+                    "source_path": source_path,
+                    "source_sha256": "b" * 64,
+                    "source_spdx": "MIT",
+                    "effective_license": "MIT",
+                    "license_basis": "SPDX_HEADER",
+                    "qemu_build_mode": "JIT",
+                    "compile_database": "build/compile_commands.json",
+                })
+
+            link_maps = {
+                "JIT": {
+                    "object_paths": [
+                        str(direct_object),
+                        "/tmp/libqemu.a(member.o)",
+                        "/tmp/libqemu.a(duplicate.o)",
+                        "/tmp/libqemu.a(missing.o)",
+                        "/tmp/unmatched-direct.o",
+                    ]
+                },
+                "TCI": {
+                    "object_paths": ["/tmp/libqemu-tci.a(member.o)"]
+                },
+            }
+            mapped = map_qemu_link_objects_to_sources(root, link_maps, records)
+
+            jit = mapped["JIT"]
+            self.assertEqual(jit["object_count"], 5)
+            self.assertEqual(jit["mapped_count"], 2)
+            self.assertEqual(jit["ambiguous_count"], 1)
+            self.assertEqual(jit["unmapped_count"], 2)
+            self.assertFalse(jit["complete"])
+            self.assertEqual(jit["objects"][0]["match_method"], "exact_path")
+            self.assertEqual(jit["objects"][1]["match_method"], "unique_object_basename")
+            self.assertEqual(jit["objects"][1]["source_path"], "src/member.c")
+            self.assertEqual(jit["objects"][2]["status"], "ambiguous")
+            self.assertEqual(jit["objects"][3]["status"], "unmapped")
+            self.assertEqual(jit["objects"][4]["status"], "unmapped")
+
+            # A JIT-only object must not be incorrectly attributed to the TCI link map.
+            self.assertEqual(mapped["TCI"]["mapped_count"], 0)
+            self.assertEqual(mapped["TCI"]["unmapped_count"], 1)
+            self.assertFalse(mapped["TCI"]["complete"])
+
+            complete = map_qemu_link_objects_to_sources(
+                root,
+                {"JIT": {"object_paths": [str(direct_object), "/tmp/libqemu.a(member.o)"]}},
+                records[:2],
+            )
+            self.assertTrue(complete["JIT"]["complete"])
+
     def test_qemu_link_maps_are_hash_verified_and_copied_to_review_bundle(self):
         import hashlib
 
@@ -571,6 +650,13 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 relative = f"QEMU/{mode}/qemu-link.map"
                 self.assertIn(relative, manifest["copied_package_reports"])
                 self.assertEqual((output / relative).read_bytes(), (package / relative).read_bytes())
+
+            self.assertFalse(manifest["qemu_link_map_source_inventory_complete"])
+            source_inventory = json.loads(
+                (output / "qemu-link-map-source-inventory.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(source_inventory["JIT"]["unmapped_count"], 2)
+            self.assertEqual(source_inventory["TCI"]["unmapped_count"], 2)
 
             object_inventory = json.loads(
                 (output / "qemu-link-map-object-inventory.json").read_text(encoding="utf-8")
