@@ -561,6 +561,21 @@ struct NativeGuestMachineSmoke {
             return result
         }
 
+        func shuffleWords(_ source: [UInt8], high: Bool) -> [UInt8] {
+            var result = source
+            let start = high ? 8 : 0
+            let words = (0..<4).map { index in
+                Array(source[(start + index * 2)..<(start + index * 2 + 2)])
+            }
+            for index in 0..<4 {
+                result.replaceSubrange(
+                    (start + index * 2)..<(start + index * 2 + 2),
+                    with: words[3 - index]
+                )
+            }
+            return result
+        }
+
         let expected: [[UInt8]] = [
             zip(left, right).map { $0 & $1 }, // PAND
             zip(left, right).map { (~$0) & $1 }, // PANDN
@@ -571,6 +586,8 @@ struct NativeGuestMachineSmoke {
             packed(left, right, laneBytes: 4, subtract: true), // PSUBD memory source
             Array(right[12..<16]) + Array(right[8..<12]) +
                 Array(right[4..<8]) + Array(right[0..<4]), // PSHUFD 0x1B
+            shuffleWords(right, high: false), // PSHUFLW 0x1B
+            shuffleWords(right, high: true), // PSHUFHW 0x1B
             unpack(left, right, laneBytes: 8, high: false), // PUNPCKLQDQ
             unpack(left, right, laneBytes: 8, high: true), // PUNPCKHQDQ
             unpack(left, right, laneBytes: 1, high: false), // PUNPCKLBW
@@ -591,7 +608,7 @@ struct NativeGuestMachineSmoke {
         machine.stop()
         precondition(machine.memory.allocatedPageCount == 0,
                      "Packed SSE2 GuestMachine stop did not release guest pages")
-        print("GuestMachine verified packed SSE2 logical, arithmetic, shuffle and byte/word/dword/qword unpack operations with JIT unavailable")
+        print("GuestMachine verified packed SSE2 logical, arithmetic, dword/word shuffle and byte/word/dword/qword unpack operations with JIT unavailable")
     }
 
     private static func testBuiltInAtomicInstructionFallback() throws {
