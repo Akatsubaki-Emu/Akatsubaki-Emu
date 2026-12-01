@@ -299,7 +299,11 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
         self.assertIn("TCI artifact unexpectedly contains the StikJIT callback export", merge_script)
         self.assertIn("TCI artifact is missing the standard-TCI backend marker", merge_script)
         self.assertIn("JIT artifact unexpectedly contains the standard-TCI backend marker", merge_script)
-        self.assertIn("isteam_qemu_set_jit_callbacks        root = Path(__file__).resolve().parents[2]
+        self.assertIn("isteam_qemu_set_jit_callbacks$' " + '"$TCI_DIR/exports.txt"; then', merge_script)
+        self.assertIn("isteam_qemu_tci_backend_marker$' " + '"$JIT_DIR/exports.txt"; then', merge_script)
+
+    def test_qemu_packagers_reject_output_paths_that_overlap_the_archive(self):
+        root = Path(__file__).resolve().parents[2]
         for relative in (
             "scripts/package-utm-qemu-runtime.sh",
             "scripts/package-utm-qemu-tci-runtime.sh",
