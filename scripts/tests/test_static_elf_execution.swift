@@ -1323,16 +1323,25 @@ struct StaticELFExecutionTests {
         try run(Data([0xB8, 0x00, 0x00, 0x00, 0x80, 0x66, 0x48, 0x98, 0x66, 0x48, 0x99, 0xF4]),
                 expectedRAX: 0xFFFFFFFF80000000, expectedRDX: UInt64.max)
 
-        // A 16-bit prefix on an unimplemented arithmetic instruction must fail closed.
-        let unsupportedMemory = GuestMemory(size: 4096)
-        precondition(unsupportedMemory.write(Data([0x66, 0x01, 0xC8]), offset: 0))
-        let unsupportedInterpreter = X86_64Interpreter(memory: unsupportedMemory)
-        try unsupportedInterpreter.reset(entryPoint: 0)
-        let unsupportedExit = try unsupportedInterpreter.run(maxInstructions: 1)
-        guard case .unsupportedInstruction(address: let unsupportedAddress) = unsupportedExit else {
-            preconditionFailure("Unsupported 16-bit arithmetic did not side-exit")
-        }
-        precondition(unsupportedAddress == 0 && unsupportedInterpreter.instructionPointer == 0)
+        // 16-bit operand-size override selects AX arithmetic and preserves upper RAX bits.
+        let wordArithmeticMemory = GuestMemory(size: 4096)
+        let wordArithmeticCode = Data([
+            0xB8, 0x34, 0x12, 0xCD, 0xAB, // mov eax, 0xABCD1234
+            0xB9, 0x03, 0x00, 0x78, 0x56, // mov ecx, 0x56780003
+            0x66, 0x01, 0xC8,             // add ax, cx
+            0xF4                            // hlt
+        ])
+        precondition(wordArithmeticMemory.write(wordArithmeticCode, offset: 0))
+        let wordArithmeticInterpreter = X86_64Interpreter(memory: wordArithmeticMemory)
+        try wordArithmeticInterpreter.reset(entryPoint: 0)
+        let wordArithmeticExit = try wordArithmeticInterpreter.run(maxInstructions: 4)
+        precondition(wordArithmeticExit == .halted, "16-bit ADD did not complete")
+        precondition(wordArithmeticInterpreter.registerValue(0) == 0xABCD1237,
+                     "16-bit ADD did not preserve upper RAX bits")
+        precondition(wordArithmeticInterpreter.registerValue(1) == 0x56780003,
+                     "16-bit ADD modified the source register")
+        precondition(wordArithmeticInterpreter.conditionFlags == 0x2,
+                     "16-bit ADD produced incorrect flags")
 
         // REX.W overrides 0x66, so this remains a 64-bit ADD rather than a 16-bit fallback.
         let rexOverrideMemory = GuestMemory(size: 4096)
@@ -1348,7 +1357,7 @@ struct StaticELFExecutionTests {
         precondition(rexOverrideExit == .halted, "REX.W must override 0x66 for 64-bit ADD")
         precondition(rexOverrideInterpreter.registerValue(0) == 3, "REX.W-prefixed ADD produced the wrong result")
 
-        print("CBW/CWD/CWDE/CDQE/CDQ/CQO and REX.W override interpreter tests passed")
+        print("CBW/CWD/CWDE/CDQE/CDQ/CQO, 16-bit ADD and REX.W override interpreter tests passed")
     }
 
     static func testMoffsMemoryInstructions() throws {
