@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "20"
+    static let translatorVersion = "21"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -732,10 +732,27 @@ struct X86_64AOTTranslator {
                 }
 
             case 0xF3:
-                // ENDBR64 is not assumed to be a NOP: guest CET policy is not
-                // modelled yet, so preserve it for the interpreter fallback.
-                return fallback(output, consumed: start, instructions: instructions,
-                                reason: .unsupportedInstruction, opcode: bytes[start])
+                // The guest CPUID profile does not advertise CET, so ENDBR64
+                // matches the interpreter's legacy-mode no-op semantics.
+                guard rex == 0, !operandSizeOverride else {
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
+                }
+                guard cursor + 3 <= bytes.count else {
+                    if bytes.count < guestCodeCount {
+                        return result(output, consumed: start, instructions: instructions,
+                                      reason: .inputLimit, fallbackOffset: start)
+                    }
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .truncatedInstruction, opcode: bytes[start])
+                }
+                guard bytes[cursor] == 0x0F, bytes[cursor + 1] == 0x1E,
+                      bytes[cursor + 2] == 0xFA else {
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
+                }
+                cursor += 3
+                words.append(0xD503201F) // AArch64 NOP
 
             default:
                 return fallback(output, consumed: start, instructions: instructions,
