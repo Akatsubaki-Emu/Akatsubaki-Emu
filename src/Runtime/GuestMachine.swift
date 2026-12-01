@@ -221,21 +221,26 @@ final class GuestMachine {
         }
         try withExecutionLock {
             if hasLoadedImage {
-                guard let loadedEntryPoint, let currentCPU = cpu else {
-                    throw GuestEngineError.invalidState("The loaded guest image has no saved entry point or active CPU.")
+                guard let loadedEntryPoint, cpu != nil,
+                      let linuxBackend = backend as? GuestLinuxUserModeBackend else {
+                    throw GuestEngineError.invalidState("The selected CPU backend does not implement the Linux user-mode process contract.")
                 }
-                try currentCPU.reset(entryPoint: loadedEntryPoint)
-                if let initialStackPointer { try currentCPU.setInitialStackPointer(initialStackPointer) }
+                // Prepare the replacement backend completely before stopping or
+                // mutating the currently installed backend. A failed adapter
+                // setup must leave the existing guest session usable.
                 try backend.reset(entryPoint: loadedEntryPoint)
                 if let initialStackPointer { try backend.setInitialStackPointer(initialStackPointer) }
                 if let initialProgramBreak, let initialStackBase {
                     try backend.configureLinuxProcess(programBreak: initialProgramBreak, stackBase: initialStackBase)
                 }
                 if let initialFSBase {
-                    guard let linuxBackend = backend as? GuestLinuxUserModeBackend else {
-                        throw GuestEngineError.invalidState("The selected CPU backend does not implement the Linux user-mode process contract.")
-                    }
                     try linuxBackend.setInitialFSBase(initialFSBase)
+                }
+                if let initialGuestDirectory {
+                    try linuxBackend.configureLinuxFileSystem(
+                        rootDirectory: initialGuestDirectory,
+                        workingDirectory: initialGuestDirectory
+                    )
                 }
             }
             cpu?.requestStop()
