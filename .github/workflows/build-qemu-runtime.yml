@@ -350,6 +350,59 @@ jobs:
             --runtime-package build/qemu-runtime \
             --output-dir build/qemu-license-review
 
+      - name: Bundle upstream license texts into QEMU runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="build/qemu-license-review/license-manifest.json"
+          SOURCE="build/qemu-license-review/third-party-licenses"
+          DEST="build/qemu-runtime/QEMU/Legal"
+          test -s "$MANIFEST" || { echo "QEMU license manifest is missing." >&2; exit 1; }
+          test -d "$SOURCE" || { echo "Discovered upstream license text bundle is missing." >&2; exit 1; }
+          python3 - "$MANIFEST" "$SOURCE" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          manifest_path = Path(sys.argv[1])
+          source = Path(sys.argv[2])
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          expected = manifest.get("license_file_count")
+          copied = manifest.get("copied_license_file_count")
+          entries = manifest.get("copied_license_files")
+          actual = sum(1 for path in source.rglob("*") if path.is_file())
+          if not isinstance(expected, int) or expected <= 0:
+              raise SystemExit(f"Expected a non-empty upstream license inventory, found {expected!r}.")
+          if copied != expected or not isinstance(entries, list) or len(entries) != expected:
+              raise SystemExit(f"Upstream license bundle is incomplete: expected={expected}, copied={copied}.")
+          if actual != expected:
+              raise SystemExit(f"Upstream license bundle file count mismatch: expected={expected}, actual={actual}.")
+          for entry in entries:
+              relative = entry.get("bundle_path")
+              digest = entry.get("sha256")
+              if not isinstance(relative, str) or not isinstance(digest, str):
+                  raise SystemExit("Upstream license bundle manifest contains an invalid entry.")
+              target = manifest_path.parent / relative
+              if not target.is_file():
+                  raise SystemExit(f"Missing bundled upstream license text: {relative}")
+              import hashlib
+              if hashlib.sha256(target.read_bytes()).hexdigest() != digest:
+                  raise SystemExit(f"Upstream license text hash mismatch: {relative}")
+          print(f"Verified {expected} upstream license/copyright files and SHA-256 digests.")
+          PY
+          mkdir -p "$DEST/ThirdParty"
+          cp -R "$SOURCE/." "$DEST/ThirdParty/"
+          cp build/qemu-license-review/license-review.md "$DEST/"
+          cp build/qemu-license-review/license-manifest.json "$DEST/"
+          cp build/qemu-license-review/license-files.txt "$DEST/"
+          cp build/qemu-license-review/spdx-summary.txt "$DEST/"
+          test -s "$DEST/license-review.md"
+          test -s "$DEST/license-manifest.json"
+          test -s "$DEST/license-files.txt"
+          test -s "$DEST/spdx-summary.txt"
+          test -n "$(find "$DEST/ThirdParty" -type f -size +0c -print -quit)"
+          echo "Bundled upstream license texts and review evidence into the QEMU runtime."
+
       - name: Upload QEMU runtime license review report (metadata only)
         uses: actions/upload-artifact@v7
         with:
@@ -378,6 +431,15 @@ jobs:
           link_map_sources_complete = manifest.get("qemu_link_map_source_inventory_complete") is True
           print(f"QEMU JIT/TCI linked objects mapped to hashed source/license records: {link_map_sources_complete}")
           complete = complete and link_map_sources_complete
+          license_count = manifest.get("license_file_count")
+          copied_license_count = manifest.get("copied_license_file_count")
+          license_bundle_complete = (
+              isinstance(license_count, int)
+              and license_count > 0
+              and copied_license_count == license_count
+          )
+          print(f"All discovered upstream license texts bundled: {license_bundle_complete}")
+          complete = complete and license_bundle_complete
           print(f"QEMU Meson JIT source/object pairs: {counts.get('JIT', 0)}")
           print(f"QEMU Meson TCI source/object pairs: {counts.get('TCI', 0)}")
           print(f"Complete QEMU Meson inventory: {complete}")
