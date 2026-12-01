@@ -105,6 +105,18 @@ The AOT path is an optimisation, not a prerequisite for execution. It may only r
 | **Console** | Text output, standard input, pause, resume and stop controls in the app execution path | No verified general terminal, desktop or graphical session |
 | **Persistent guest files** | Per-game sandbox file operations with host-side repeat-launch regression coverage | Physical-device persistence still needs acceptance testing |
 
+### Interpreter and AOT execution details
+
+Recent interpreter work has expanded the supported subset beyond basic integer instructions:
+
+- Integer operations include selected ADC/SBB, shifts and rotates, bit scans (BSF/BSR), bit test/modify (BT/BTS/BTR/BTC), and signed multiply/divide forms, with width- and flag-sensitive regression cases.
+- The initial SSE2/XMM path includes vector moves and XOR operations used by the diagnostic smoke guest. Scalar MOVSS/MOVSD register-merge, memory-load and exact-width memory-store cases have dedicated regressions.
+- Additional packed logical regression cases cover PAND, PANDN and POR with register and memory operands. These newest cases were committed to `main`, but their exact-head CI result was still queued at the last coordination update; do not treat test presence as a passing test.
+- The AOT translator is a deliberately conservative translator (v25 in the latest architecture audit), not a general x86-64 dynamic recompiler. Its current ARM64 subset is flag-neutral and does not yet translate general arithmetic/flags, branches, guest-memory operations, syscalls or SIMD.
+- AOT side exits must preserve the guest instruction boundary. If an AOT invocation returns an invalid result after it may already have changed guest state or memory, the runtime fails closed; it must not retry that block in the interpreter and duplicate side effects. Interpreter fallback is only safe at a validated pre-execution or exact side-exit boundary.
+
+**Latest recorded validation:** the 1 December 13:04 coordination update reports the new packed-SSE2 regression tests, the AOT partial-execution regression and the MOVSD regression committed on GitHub `main`. Repository validation, AOT validation and Core-only IPA jobs were queued for the newest SSE2 test commit. No full Swift pass, current IPA artifact or physical-device guest run was verified in that update. Check [Actions](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions) for current results and the [coordination board](https://gitlab.com/chantinlongxthrx/chatgpt-messsage-board) for the detailed evidence log.
+
 This table describes implemented scope, not a promise that every listed path has passed the latest iOS build or physical-device test. The acceptance record links to the test evidence and remaining gates.
 
 ## Compatibility
@@ -173,6 +185,16 @@ Akatsubaki Emu builds on the work of the wider open-source emulation community. 
 - **[FEX-Emu / FEX](https://github.com/FEX-Emu/FEX)** — ARM64/x86-64 compatibility research and previously built iOS archive inputs; not currently an operational Akatsubaki app backend.
 - **[Box64](https://github.com/ptitSeb/box64)** — compatibility-runtime research and bridge work; no verified enabled runtime is currently shipped.
 - **[a32rt](https://github.com/zw3rk/a32rt)** — ARM32 runtime reference; its upstream Apache-2.0 terms remain applicable to any reused material. It is not a complete integrated guest backend.
+
+Additional ecosystem references and tooling:
+
+- **[Wine](https://github.com/wine-mirror/wine)** and **[Proton](https://github.com/ValveSoftware/Proton)** — Windows API compatibility and game-runtime research; neither is currently integrated as a working Akatsubaki Windows stack.
+- **[SideStore](https://github.com/SideStore/SideStore)** and **[AltStore](https://github.com/AltStore/AltStore)** — signing, installation and source-distribution ecosystem references.
+- **[LiveContainer](https://github.com/LiveContainer/LiveContainer)** and **[LiveExec32](https://github.com/LiveContainer/LiveExec32)** — iOS container and executable-loading research references.
+- **StikDebug** and **LocalDevVPN** — optional external developer/JIT workflow references. They are not bundled with the app, and their presence does not make JIT universally available or remove the no-JIT interpreter requirement.
+- **[DroidDeck](https://github.com/Droid-Deck/DroidDeck)** and **[MeloNX](https://github.com/emuPlace/MeloNX)** — interface, library and Apple-platform emulator implementation references; their Android runtime or guest graphics implementations are not part of Akatsubaki Emu.
+
+These acknowledgements identify research, tooling or reference use only. They do not imply code redistribution, a working backend, endorsement or affiliation.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for provenance and licensing details. Please consult the relevant upstream projects for their full copyright and licence notices.
 
