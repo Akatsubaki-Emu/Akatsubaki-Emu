@@ -873,6 +873,15 @@ final class X86_64Interpreter: GuestCPUBackend {
                 }
                 let width64 = !byteWidth && rex & 0x08 != 0
                 let width16 = !byteWidth && operandSizeOverride && !width64
+                let operandWidth = byteWidth ? 8 : (width64 ? 64 : (width16 ? 16 : 32))
+                let countMask: UInt8 = width64 ? 0x3F : 0x1F
+                let maskedCount = Int(count & countMask)
+                let carryRotateHasZeroEffectiveCount = (group == 2 || group == 3)
+                    && maskedCount % (operandWidth + 1) == 0
+                if maskedCount == 0 || carryRotateHasZeroEffectiveCount {
+                    // A zero-effective shift/rotate does not access or write its operand.
+                    break
+                }
                 let result: X86_64ALU.Result
                 if byteWidth {
                     guard let source = readByteOperand(decoded.operand, modrm: modrm, rex: rex) else {
