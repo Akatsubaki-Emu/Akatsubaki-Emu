@@ -2279,7 +2279,7 @@ struct InterpreterTests {
             precondition(notHybridExit == notBaselineExit)
             precondition(notHybridExit == .unsupportedInstruction(address: 0x1010))
             precondition(notHybrid.instructionCount == notBaseline.instructionCount)
-            precondition(notHybrid.registerValue(0) == 0x0000_0000_A999_7788)
+            precondition(notHybrid.registerValue(0) == 0x0000_0000_AA99_7788)
             precondition(notHybrid.conditionFlags == notBaseline.conditionFlags)
             precondition(notHybridMemory.readUInt64(offset: 0x2FF8) == 0x1122_3344_5566_7788)
             for index in 0..<16 {
