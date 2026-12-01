@@ -16,6 +16,17 @@ fi
 
 APP="$(cd "$APP_INPUT" && pwd -P)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+# The app-side bridge retains UTM-derived Apache-2.0 material. Do not distribute
+# any IPA until this file is independently reimplemented or separately cleared.
+BRIDGE_LICENSE="$(awk '
+  /^Files: iSteam\/QEMUNativeBridge\.c$/ { in_bridge = 1; next }
+  /^Files:/ && in_bridge { exit }
+  in_bridge && /^License:/ { sub(/^License:[[:space:]]*/, ""); print; exit }
+' "$ROOT/.reuse/dep5")"
+if [ "$BRIDGE_LICENSE" != "GPL-2.0-only" ]; then
+  echo "IPA distribution blocked: iSteam/QEMUNativeBridge.c has unresolved mixed UTM Apache-2.0 provenance ($BRIDGE_LICENSE)." >&2
+  exit 1
+fi
 REQUIRED_FILES=(
   "$ROOT/LICENSE"
   "$ROOT/LICENSES/GPL-2.0-only.txt"
@@ -50,7 +61,7 @@ cmp -s "$ROOT/THIRD_PARTY_NOTICES.md" "$LEGAL_DIR/THIRD_PARTY_NOTICES.md"
 # pinned UTM/QEMU source tree. A metadata-only report is not legal approval.
 if [ -d "$APP/QEMU" ]; then
   QEMU_LEGAL="$APP/QEMU/Legal"
-  for file in license-review.md license-manifest.json license-files.txt spdx-summary.txt; do
+  for file in license-review.md license-manifest.json license-files.txt spdx-summary.txt gpl2-distribution-policy.json; do
     if [ ! -s "$QEMU_LEGAL/$file" ]; then
       echo "QEMU runtime legal evidence is missing: $QEMU_LEGAL/$file" >&2
       exit 1
