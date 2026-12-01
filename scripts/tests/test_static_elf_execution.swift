@@ -544,14 +544,27 @@ struct StaticELFExecutionTests {
 
     static func makePIEWithRELR(invalidLeadingBitmap: Bool = false,
                                   outOfRangeBitmap: Bool = false,
-                                  overflowAddend: Bool = false) -> Data {
+                                  overflowAddend: Bool = false,
+                                  outOfOrderTarget: Bool = false,
+                                  duplicateTarget: Bool = false,
+                                  relaOverlap: Bool = false) -> Data {
         var bytes = [UInt8](makePIE().prefix(4096))
-        let dynamicEntries: [(UInt64, UInt64)] = [
+        var dynamicEntries: [(UInt64, UInt64)] = [
             (36, 0x500), // DT_RELR
             (35, 24),    // DT_RELRSZ
-            (37, 8),     // DT_RELRENT
-            (0, 0)
+            (37, 8)      // DT_RELRENT
         ]
+        if relaOverlap {
+            dynamicEntries += [
+                (7, 0xA00), // DT_RELA
+                (8, 24),    // DT_RELASZ
+                (9, 24)     // DT_RELAENT
+            ]
+        }
+        dynamicEntries.append((0, 0))
+        let dynamicProgramHeader = 64 + 112
+        put64(UInt64(dynamicEntries.count * 16), dynamicProgramHeader + 32, &bytes)
+        put64(UInt64(dynamicEntries.count * 16), dynamicProgramHeader + 40, &bytes)
         for (index, entry) in dynamicEntries.enumerated() {
             put64(entry.0, 0x400 + index * 16, &bytes)
             put64(entry.1, 0x408 + index * 16, &bytes)
@@ -564,6 +577,12 @@ struct StaticELFExecutionTests {
             // The direct entry advances to 0x1000; the bitmap then targets
             // the first byte beyond this fixture's PT_LOAD memory range.
             relrEntries = [0xFF8, 3, 0x600]
+        } else if outOfOrderTarget {
+            // The final direct target precedes the last bitmap target.
+            relrEntries = [0x600, 0b1011, 0x610]
+        } else if duplicateTarget {
+            // The final direct target repeats the last bitmap target.
+            relrEntries = [0x600, 0b1011, 0x618]
         } else {
             // Direct target 0x600; bitmap targets 0x608 and 0x618;
             // the next direct entry exercises bitmap cursor advancement.
@@ -582,6 +601,11 @@ struct StaticELFExecutionTests {
         }
         if overflowAddend {
             put64(UInt64.max - 0x400000 + 1, 0x600, &bytes)
+        }
+        if relaOverlap {
+            put64(0x600, 0xA00, &bytes) // RELA targets the first RELR slot.
+            put64(8, 0xA08, &bytes)     // R_X86_64_RELATIVE, symbol index zero.
+            put64(0x700, 0xA10, &bytes)
         }
         return Data(bytes)
     }
@@ -917,6 +941,12 @@ struct StaticELFExecutionTests {
                      "RELR must reject a bitmap target outside PT_LOAD")
         precondition(rejectsPIE(makePIEWithRELR(overflowAddend: true)),
                      "RELR must reject load-bias addition overflow")
+        precondition(rejectsPIE(makePIEWithRELR(outOfOrderTarget: true)),
+                     "RELR must reject out-of-order decoded relocation targets")
+        precondition(rejectsPIE(makePIEWithRELR(duplicateTarget: true)),
+                     "RELR must reject duplicate decoded relocation targets")
+        precondition(rejectsPIE(makePIEWithRELR(relaOverlap: true)),
+                     "RELA must reject a target already relocated by RELR")
 
         let failedURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + "-invalid-relr.pie")
@@ -932,7 +962,7 @@ struct StaticELFExecutionTests {
         }
         precondition(failedMemory.readUInt64(offset: 0x400FF8) == 0,
                      "A failed RELR load must clear partially relocated guest memory")
-        print("Static PIE RELR direct/bitmap decoding, bounds, overflow and transactional cleanup passed")
+        print("Static PIE RELR direct/bitmap decoding, ordering, overlap, bounds, overflow and transactional cleanup passed")
     }
 
     static func testFailedPIERelocationClearsGuestMemory() throws {
