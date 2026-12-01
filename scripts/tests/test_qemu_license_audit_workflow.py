@@ -47,6 +47,9 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("qemu-link-map-path.txt", package)
         self.assertIn('manifest.get("qemu_link_map_inventory_complete") is True', self.workflow)
         self.assertIn("complete = complete and link_maps_complete", self.workflow)
+        self.assertIn('manifest.get("qemu_link_map_source_inventory_complete") is True', self.workflow)
+        self.assertIn("complete = complete and link_map_sources_complete", self.workflow)
+        self.assertIn("linked-object source/license mapping", self.workflow)
 
     def test_workflow_tracks_audit_script(self):
         self.assertIn("scripts/audit_qemu_runtime_licenses.py", self.workflow)
