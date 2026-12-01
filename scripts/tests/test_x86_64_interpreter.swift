@@ -1790,7 +1790,10 @@ struct InterpreterTests {
             0xD0, 0xD0,
             0x0F, 0x0B
         ])
-        precondition(rcl8Exit == .unsupportedInstruction(address: 9))
+        precondition(
+            rcl8Exit == .unsupportedInstruction(address: 9),
+            "RCL8 exit=\(rcl8Exit), RIP=\(rcl8.instructionPointer), RAX=\(rcl8.registerValue(0) ?? 0), RFLAGS=\(rcl8.conditionFlags)"
+        )
         precondition(rcl8.registerValue(0) == 1)
         precondition(rcl8.conditionFlags & X86_64ALU.carry == 0)
 
@@ -1800,7 +1803,10 @@ struct InterpreterTests {
             0xD0, 0xD8,
             0x0F, 0x0B
         ])
-        precondition(rcr8Exit == .unsupportedInstruction(address: 9))
+        precondition(
+            rcr8Exit == .unsupportedInstruction(address: 9),
+            "RCR8 exit=\(rcr8Exit), RIP=\(rcr8.instructionPointer), RAX=\(rcr8.registerValue(0) ?? 0), RFLAGS=\(rcr8.conditionFlags)"
+        )
         precondition(rcr8.registerValue(0) == 0x80)
         precondition(rcr8.conditionFlags & X86_64ALU.carry == 0)
 
