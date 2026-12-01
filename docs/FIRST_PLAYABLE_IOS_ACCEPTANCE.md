@@ -1,3 +1,50 @@
+# Current snapshot — 2026-12-01 13:31 UTC
+
+**Status: PARTIALLY VERIFIED.** The static-ELF no-JIT execution path, selected SSE2 GuestMachine coverage, atomic memory operations and precise interpreter/AOT fault handling are implemented. No current IPA artifact or physical iPad guest execution is verified.
+
+## Canonical source and CI
+
+- Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu).
+- GitHub main: `860182bdfe3adc9ee3e1166e3052cbd84f9e8d03`; GitLab mirror main matches exactly.
+- Repository validation `46656944887`: workflow/config validation SUCCESS; **610 Python tests PASS**; Swift guest-runtime job `142675876443` QUEUED.
+- Kenran Butō AOT validation `46656944881`: QUEUED.
+- Core-only unsigned iOS IPA `46656944912`: QUEUED.
+- The latest platform compile and release runs remain queued on earlier source commits; no IPA has been produced or inspected.
+- The `xcode-27` GitHub-hosted runner is valid. The outstanding macOS jobs are waiting for runner capacity, not an invalid runner label.
+- QEMU/UTM full-system distribution remains blocked by the separate GPL-2.0-only compatibility review.
+
+## Kenran Butō execution path
+
+- The first-playable route is a bounded static x86-64 Linux ELF through `ELF64Loader`, `GuestMachine`, the Linux syscall subset, native guest memory and the x86-64 interpreter.
+- The interpreter remains the required stock-iOS no-JIT path. ARM64 AOT is optional, narrower than the interpreter, and must fail back safely when executable memory is unavailable.
+- AOT memory-fault exits now require `exitRip == instructionAddress + guestBytesConsumed`. Overflow or inconsistent native state fails closed; valid faults retain the exact faulting guest RIP. Regressions cover both valid and invalid executor reports.
+- The AOT translator ignores the legacy 66 operand-size prefix on BSWAP; REX.W alone selects 64-bit width. 32-bit and 64-bit encoded-output tests cover this.
+- CMPXCHG and XADD support 8/16/32/64-bit operands. Memory-form CMPXCHG performs a write cycle on both comparison outcomes: writable mismatch writes back the old destination and updates the accumulator; read-only mismatch faults without committing guest registers or flags. The native x86-64 oracle covers 11 cases.
+- Centralized interpreter memory-fault exits restore RIP to the faulting instruction. Read-only RMW, unmapped data-read and page-boundary instruction-fetch tests cover precise faults.
+- The read-only RMW regression table contains 34 cases, including dword NEG/INC/DEC/SHL/ADD/BTS/BTR/BTC/SHLD/SHRD variants.
+- The no-JIT GuestMachine static ELF fixture executes 24 packed SSE2 operations, including logical, arithmetic, shuffle, unpack and PCMPEQ/PCMPGT operations. It checks all 24 output slots, the stdout marker, zero native AOT invocations with JIT unavailable, and guest-page cleanup.
+- CPUID intentionally does not advertise SSE2 because the interpreter implements a selected subset rather than the complete SSE2 instruction set.
+
+## iOS readiness boundary
+
+- The app source contains the Import Game / Executable → My Games → Console route through `GameLauncher`, `LinuxELFRuntime` and `GuestMachine`, including stdout/stderr, stdin, pause, resume and stop.
+- StikDebug/LocalDevVPN acceleration is optional. It is not a stock-iOS prerequisite; no JIT/executable-memory capability must still run through the interpreter.
+- FEXCore has a verified iOS ARM64 static-library build but is not linked as an operational app backend. Box64 is not packaged as a verified runtime. Wine/Proton, Windows PE execution, general dynamic Linux loading, full guest signal/thread lifecycle, broad networking, general 3D graphics/audio and broad input remain incomplete.
+- QEMU/UTM full-system execution and distribution remain behind the separate licensing gate.
+
+## First-playable acceptance gates
+
+1. Produce and inspect a reproducible current Core-only iOS IPA.
+2. Sign and install it on the physical iPad through the supported sideloading route.
+3. Import and run a known-good static ELF with JIT unavailable; capture stdout and guest exit status.
+4. Verify stdin round-trip, pause/resume, stop, memory cleanup and repeated launches.
+5. Verify persistent guest-file state across launches without re-importing.
+6. Record device model, iPadOS version, IPA SHA-256, guest SHA-256, logs and independent evidence.
+
+**The 610 Python-test pass, native x86-64 oracle, queued Swift/AOT jobs, host-side GuestMachine tests and source-level JIT integration do not establish physical iOS guest execution.**
+
+---
+
 # Current snapshot — 2026-12-01 13:30 UTC
 
 **Status: PARTIALLY VERIFIED.** The no-JIT static-ELF path, selected SSE2 interpreter coverage, packed compare GuestMachine fixture, CMPXCHG/XADD and memory-fault precision work are implemented at source level. No current IPA or physical iPad guest execution is verified.
