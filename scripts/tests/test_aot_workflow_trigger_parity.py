@@ -32,6 +32,23 @@ class KenranButoWorkflowTriggerParityTests(unittest.TestCase):
         self.assertEqual(len(push), len(set(push)))
         self.assertEqual(len(pull_request), len(set(pull_request)))
 
+    def test_no_jit_static_elf_launch_contract_triggers_validation(self):
+        source = WORKFLOW.read_text(encoding="utf-8")
+        required_paths = (
+            "src/Steam/GameLauncher.swift",
+            "iSteam/ConsoleViewController.swift",
+            "iSteam/JITCoordinator.swift",
+            "iSteam/iSteam.entitlements",
+            "iSteam/Info.plist",
+            "scripts/tests/test_linux_elf_runtime_initialization.py",
+            "scripts/tests/test_ios_jit_memory_contract.py",
+        )
+        for event, next_event in (("push", "pull_request"),
+                                  ("pull_request", "workflow_dispatch")):
+            paths = paths_for(source, event, next_event)
+            for path in required_paths:
+                self.assertIn(path, paths, f"{path} must trigger AOT/no-JIT validation")
+
     def test_allocation_hot_path_regression_triggers_validation(self):
         source = WORKFLOW.read_text(encoding="utf-8")
         for event, next_event in (("push", "pull_request"),
