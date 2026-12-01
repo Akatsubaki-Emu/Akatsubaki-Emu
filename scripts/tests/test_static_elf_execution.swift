@@ -803,6 +803,82 @@ struct StaticELFExecutionTests {
         print("BSWAP EAX/R8D/R9 AOT execution, side-exit and RFLAGS tests passed")
     }
 
+    static func testSSE2InterpreterFallback() throws {
+        let memory = GuestMemory(size: 4096)
+        let initialLow: UInt64 = 0x0123456789ABCDEF
+        let initialHigh: UInt64 = 0xFEDCBA9876543210
+        precondition(memory.writeUInt64Pair(initialLow, initialHigh, offset: 0x100))
+
+        // AOT can translate the leading MOV, but must side-exit at MOVDQU.
+        let code: [UInt8] = [
+            0x48, 0xB8, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x6F, 0x00,
+            0x66, 0x0F, 0xEF, 0xC0,
+            0xF3, 0x0F, 0x7F, 0x40, 0x10,
+            0xF4
+        ]
+        precondition(memory.write(Data(code), offset: 0))
+
+#if KENRAN_BUTO_AOT_TESTS
+        let directAOTExecutor = KenranButoAOTExecutor()
+        precondition(directAOTExecutor.refreshAvailability(),
+                     "SSE2 AOT fallback test requires executable memory")
+        var directRegisters = [UInt64](repeating: 0, count: 16)
+        let directResult = directAOTExecutor.execute(
+            guestCode: Data(code),
+            registers: &directRegisters,
+            rip: 0,
+            rflags: 0x2,
+            fsBase: 0,
+            gsBase: 0,
+            memory: memory,
+            maximumInstructions: 4
+        )
+        precondition(directResult != nil, "AOT must execute the supported MOV prefix")
+        precondition(directResult!.guestBytesConsumed == 10,
+                     "AOT must side-exit exactly at the first MOVDQU")
+        precondition(directResult!.instructionCount == 1,
+                     "Only the leading MOV may execute in AOT")
+        precondition(directResult!.exitRip == 10 &&
+                     directResult!.exitReason == .unsupportedInstruction,
+                     "AOT must report the SSE2 instruction as unsupported")
+        precondition(directRegisters[0] == 0x100,
+                     "AOT prefix did not preserve the MOV RAX result")
+
+        let hybridAOTExecutor = KenranButoAOTExecutor()
+        precondition(hybridAOTExecutor.refreshAvailability())
+        let interpreter = X86_64Interpreter(memory: memory, aotExecutor: hybridAOTExecutor)
+#else
+        let interpreter = X86_64Interpreter(memory: memory)
+#endif
+        try interpreter.reset(entryPoint: 0)
+
+        let loadExit = try interpreter.run(maxInstructions: 2)
+        precondition(loadExit == .instructionLimit,
+                     "MOVDQU load should complete before the next interpreter budget")
+        precondition(interpreter.instructionCount == 2,
+                     "AOT MOV plus interpreter MOVDQU should execute two instructions")
+        precondition(interpreter.xmmRegisterValue(0) ==
+                     X86_64SIMD128(low: initialLow, high: initialHigh),
+                     "Interpreter fallback did not load the complete 128-bit SSE2 value")
+#if KENRAN_BUTO_AOT_TESTS
+        precondition(hybridAOTExecutor.blocksExecuted > 0,
+                     "Hybrid execution did not execute the supported AOT prefix")
+#endif
+
+        let finishExit = try interpreter.run(maxInstructions: 3)
+        precondition(finishExit == .halted,
+                     "PXOR/MOVDQU store did not complete through interpreter fallback")
+        precondition(interpreter.instructionCount == 5,
+                     "SSE2 fallback executed an unexpected instruction count")
+        precondition(interpreter.xmmRegisterValue(0) == .zero,
+                     "PXOR did not clear XMM0")
+        precondition(memory.readUInt64(offset: 0x110) == 0 &&
+                     memory.readUInt64(offset: 0x118) == 0,
+                     "MOVDQU store did not persist the zeroed XMM value")
+        print("SSE2 AOT side-exit and interpreter fallback tests passed")
+    }
+
     static func testRFlagsInstructions() throws {
         let stackMemory = GuestMemory(size: 4096)
         precondition(stackMemory.write(Data([0xF9, 0x9C, 0xF8, 0x9D, 0xF4]), offset: 0))
@@ -1517,6 +1593,7 @@ struct StaticELFExecutionTests {
         try testSignExtensionInstructions()
         try testByteImmediateInstructions()
         try testByteSwapInstructions()
+        try testSSE2InterpreterFallback()
         try testRFlagsInstructions()
         try testDescriptorBoundELFSnapshot()
         try testRejectsNonRegularELFSnapshot()
