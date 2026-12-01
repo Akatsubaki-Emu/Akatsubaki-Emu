@@ -62,6 +62,11 @@ write_files:
       printf 'AKATSUBAKI_VNC_INPUT=%s\n' "$marker" | sudo -n tee /dev/ttyS0 >/dev/null
       if [ "$marker" = "akatsubaki-vnc-shell-ready" ]; then
         printf 'AKATSUBAKI_VNC_SHELL_READY count=%s\n' "$count" | sudo -n tee /dev/ttyS0 >/dev/null
+        IFS= read -r keyboard_marker
+        printf 'AKATSUBAKI_VNC_KEYBOARD_INPUT=%s\n' "$keyboard_marker" | sudo -n tee /dev/ttyS0 >/dev/null
+        if [ "$keyboard_marker" = "akatsubaki-vnc-key-ok" ]; then
+          printf 'AKATSUBAKI_VNC_KEYBOARD_OK count=%s\n' "$count" | sudo -n tee /dev/ttyS0 >/dev/null
+        fi
       fi
 bootcmd:
   - |
@@ -92,6 +97,8 @@ if any("printf" in line and "\\\\n" in line for line in cloud_init.splitlines())
     raise SystemExit("cloud-init contains a double-escaped newline; persistent state would be corrupted")
 if "printf '%s\\n' \"$count\" > \"$state_file\"" not in cloud_init:
     raise SystemExit("cloud-init boot counter must be written as a newline-terminated integer")
+if "IFS= read -r keyboard_marker" not in cloud_init or "AKATSUBAKI_VNC_KEYBOARD_OK" not in cloud_init:
+    raise SystemExit("cloud-init login profile must verify a second VNC keyboard marker")
 PY
 cat > "$meta_data" <<METADATA
 instance-id: $instance_id
@@ -235,7 +242,7 @@ Guest account
 - Root SSH login and SSH password authentication are disabled.
 
 Verification
-The same writable QCOW2 overlay was booted three times. The cloud-init bootcmd module emitted persistent counter values 1, 2 and 3; each boot verified QMP running state, VNC framebuffer pixels, a VNC keyboard command echoed through `sudo tee /dev/ttyS0`, and ACPI shutdown. Each captured PPM is a host-QEMU screenshot from that boot. The overlay was flattened into the delivered QCOW2 image. This verifies guest repeat boot and persistent state on hosted Linux; it does not prove that QEMU is packaged in Akatsubaki or that the guest has run on a physical iPad.
+The same writable QCOW2 overlay was booted three times. The cloud-init bootcmd module emitted persistent counter values 1, 2 and 3; each boot verified QMP running state, VNC framebuffer pixels, a VNC keyboard token consumed by the guest login shell and forwarded to serial through passwordless sudo, and ACPI shutdown. Each captured PPM is a host-QEMU screenshot from that boot. The overlay was flattened into the delivered QCOW2 image. This verifies guest repeat boot and persistent state on hosted Linux; it does not prove that QEMU is packaged in Akatsubaki or that the guest has run on a physical iPad.
 README
 
 (
