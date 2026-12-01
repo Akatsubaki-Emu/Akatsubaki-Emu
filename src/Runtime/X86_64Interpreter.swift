@@ -178,6 +178,46 @@ struct X86_64SIMD128: Equatable {
         }
         return X86_64SIMD128(low: resultLow, high: resultHigh)
     }
+
+    func comparePacked(
+        _ other: X86_64SIMD128,
+        elementWidth: Int,
+        greaterThan: Bool
+    ) -> X86_64SIMD128 {
+        let laneCount = 128 / elementWidth
+        let laneMask = (UInt64(1) << elementWidth) - 1
+        var resultLow: UInt64 = 0
+        var resultHigh: UInt64 = 0
+
+        for lane in 0..<laneCount {
+            let left = packedLane(lane, elementWidth: elementWidth)
+            let right = other.packedLane(lane, elementWidth: elementWidth)
+            let matches: Bool
+            if greaterThan {
+                switch elementWidth {
+                case 8:
+                    matches = Int8(bitPattern: UInt8(truncatingIfNeeded: left)) >
+                        Int8(bitPattern: UInt8(truncatingIfNeeded: right))
+                case 16:
+                    matches = Int16(bitPattern: UInt16(truncatingIfNeeded: left)) >
+                        Int16(bitPattern: UInt16(truncatingIfNeeded: right))
+                default:
+                    matches = Int32(bitPattern: UInt32(truncatingIfNeeded: left)) >
+                        Int32(bitPattern: UInt32(truncatingIfNeeded: right))
+                }
+            } else {
+                matches = left == right
+            }
+            Self.setPackedLane(
+                matches ? laneMask : 0,
+                index: lane,
+                elementWidth: elementWidth,
+                low: &resultLow,
+                high: &resultHigh
+            )
+        }
+        return X86_64SIMD128(low: resultLow, high: resultHigh)
+    }
 }
 
 final class X86_64Interpreter: GuestCPUBackend {
@@ -1563,8 +1603,10 @@ final class X86_64Interpreter: GuestCPUBackend {
                         (second >= 0x90 && second <= 0x9F) ||
                         second == 0x10 || second == 0x11 ||
                         (second >= 0x60 && second <= 0x62) ||
+                        (second >= 0x64 && second <= 0x66) ||
                         (second >= 0x68 && second <= 0x6A) ||
-                        second == 0x6C || second == 0x6D ||
+                        (second >= 0x6C && second <= 0x6D) ||
+                        (second >= 0x74 && second <= 0x76) ||
                         second == 0x1F || second == 0x28 || second == 0x29 ||
                         second == 0x57 || second == 0x6E || second == 0x6F ||
                         second == 0x70 || second == 0x7E || second == 0x7F ||
@@ -1691,6 +1733,22 @@ final class X86_64Interpreter: GuestCPUBackend {
                     xmmRegisters[decoded.reg] = isAddition
                         ? destination.addPacked(source, elementWidth: elementWidth)
                         : destination.subtractPacked(source, elementWidth: elementWidth)
+                } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
+                    ((second >= 0x64 && second <= 0x66) || (second >= 0x74 && second <= 0x76)) {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard let source = readSIMDOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    let elementWidth = (second == 0x64 || second == 0x74) ? 8 :
+                        ((second == 0x65 || second == 0x75) ? 16 : 32)
+                    let destination = xmmRegisters[decoded.reg]
+                    xmmRegisters[decoded.reg] = destination.comparePacked(
+                        source,
+                        elementWidth: elementWidth,
+                        greaterThan: second >= 0x64 && second <= 0x66
+                    )
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
                     ((second >= 0x60 && second <= 0x62) || (second >= 0x68 && second <= 0x6A) || second == 0x6C || second == 0x6D) {
                     guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
