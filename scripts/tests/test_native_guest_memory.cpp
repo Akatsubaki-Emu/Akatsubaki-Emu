@@ -184,6 +184,20 @@ int main() {
     assert(isteam_guest_memory_read(exchangeMemory, pageSize - 4,
                                     exchangedBytes.data(), exchangedBytes.size()));
     assert(exchangedBytes == exchangeReplacement);
+
+    const std::array<uint8_t, 2> wordExchangeInitial{0x34, 0x12};
+    const std::array<uint8_t, 2> wordExchangeReplacement{0x78, 0x56};
+    assert(isteam_guest_memory_write(exchangeMemory, pageSize - 1,
+                                    wordExchangeInitial.data(), wordExchangeInitial.size()));
+    auto wordReplacement = wordExchangeReplacement;
+    assert(isteam_guest_memory_exchange(exchangeMemory, pageSize - 1,
+                                        wordReplacement.data(), wordReplacement.size()));
+    assert(wordReplacement == wordExchangeInitial);
+    std::array<uint8_t, 2> exchangedWord{};
+    assert(isteam_guest_memory_read(exchangeMemory, pageSize - 1,
+                                    exchangedWord.data(), exchangedWord.size()));
+    assert(exchangedWord == wordExchangeReplacement);
+
     assert(isteam_guest_memory_protect(exchangeMemory, 0, pageSize * 2, 1));
     auto rejectedReplacement = exchangeInitial;
     assert(!isteam_guest_memory_exchange(exchangeMemory, pageSize - 4,
