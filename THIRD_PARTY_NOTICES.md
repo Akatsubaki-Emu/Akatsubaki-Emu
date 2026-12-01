@@ -1,27 +1,41 @@
 # Third-party notices
 
-## UTM (reference implementation)
+This document distinguishes upstream code used in the build from projects consulted only as references. Copyright and licence terms for third-party material remain unchanged. Akatsubaki Emu does not relicense upstream code.
 
-`iSteam/QEMUNativeBridge.c` explicitly records that its QEMU lifecycle integration adapts UTM material. Preserve the Apache-2.0 attribution and applicable licence conditions for that upstream-derived material. The root GPL-3.0-or-later grant does not erase those conditions. If the adapted material is part of a combined application/runtime work, the GPLv2 option may not be available for that combined distribution; a GPLv3-compatible path, separate permission, or clean-room replacement requires review.
+## QEMU — GPL version 2 with file-level licensing
 
-Akatsubaki Emu's QEMU integration references and adapts lifecycle and launcher patterns from UTM:
+- Upstream: https://github.com/utmapp/qemu
+- Pinned source selected by UTM 5.0.9: QEMU 10.0.12-utm, `https://github.com/utmapp/qemu/releases/download/v10.0.12-utm/qemu-10.0.12-utm.tar.xz`
+- QEMU's root `README` states that QEMU as a whole is released under GNU GPL version 2. Its `LICENSE` describes file-level notices, the GPL-2.0-or-later default for unannotated files, and restricted GPL-2.0-only contribution paths. TCG contains BSD/MIT and other separately licensed files. Do not treat the root statement as a substitute for the exact linked-source/object inventory.
+- The build must preserve the complete corresponding QEMU source, all local patches, build instructions, file-level licences and dependency notices. The iOS runtime remains distribution-gated until the exact JIT/TCI link closure and bundled dependencies have been reviewed.
 
-- Project: https://github.com/utmapp/UTM
-- Relevant reference files: `Services/UTMQemuSystem.m`, `Configuration/UTMQemuConfiguration+Arguments.swift`, and `QEMULauncher/Bootstrap.c`
-- License for those UTM source files: Apache License 2.0
-- Copyright notice: Copyright © 2020–2022 osy and UTM contributors.
+## UTM — Apache License 2.0
 
-The pinned UTM build input is commit `3d4b8d8cb1ce93a8b1a9610695c12487685f0c15` (UTM 5.0.9); its repository-level `LICENSE` is Apache License 2.0. This top-level notice applies to UTM-authored material covered by it, not to QEMU or every third-party dependency in the UTM archive. The Apache License 2.0 text is available at https://www.apache.org/licenses/LICENSE-2.0. Adapted source retains an attribution comment in `iSteam/QEMUNativeBridge.c`.
+- Upstream: https://github.com/utmapp/UTM
+- Pinned build input: UTM 5.0.9, commit `3d4b8d8cb1ce93a8b1a9610695c12487685f0c15`
+- UTM's repository-level licence is Apache-2.0. This licence applies to UTM-authored material covered by that project licence; it does not relicense QEMU or UTM's separately licensed dependencies.
+- The UTM iOS archives are intermediate build inputs. Akatsubaki extracts the QEMU runtime framework, required dependency frameworks and firmware/data; it does not bundle UTM's Swift UI wrapper.
+- **Outstanding incompatibility:** `iSteam/QEMUNativeBridge.c` explicitly records that it adapts UTM lifecycle/launcher material. Its file-level provenance is therefore `Apache-2.0 AND GPL-2.0-only` in `.reuse/dep5`. Apache-2.0 is not compatible with GPL-2.0-only for a combined derivative work. The bridge must be replaced with independently authored code or the necessary upstream permission obtained before distributing an app that combines it with GPL-2.0-only code. Merely loading QEMU dynamically does not resolve this issue.
+- Copyright attribution for the referenced UTM source: Copyright © 2020–2022 osy and UTM contributors. Apache-2.0 text is included in `LICENSES/Apache-2.0.txt`.
 
-The UTM iOS archives are intermediate build inputs. Akatsubaki's packagers extract the QEMU dynamic library/framework, required dependency frameworks, and firmware/data; they do not bundle UTM's Swift UI wrapper. The extracted QEMU runtime is loaded in-process by Akatsubaki Emu. This packaging description is factual provenance, not a legal conclusion about whether a combined work is formed.
+## Reference-only projects — no upstream source copied
 
-## QEMU
+| Project | Upstream licence | Use in Akatsubaki Emu |
+|---|---|---|
+| [FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX) | MIT | Upstream SDK build/evaluation input only; no FEX engine source is vendored into or enabled in the app. Other forks' modifications may carry separate terms. |
+| [Box64](https://github.com/ptitSeb/box64) | MIT | Runtime architecture/reference only; no Box64 engine source is copied or shipped as an enabled backend. |
+| [DroidDeck](https://github.com/Droid-Deck/DroidDeck) | Apache-2.0 | Feature and architecture reference only; zero upstream source copied. |
+| [MeloNX](https://github.com/emuPlace/MeloNX) | Refer to upstream repository | Conceptual/architectural reference only; zero source code copied or integrated. |
+| [a32rt](https://github.com/zw3rk/a32rt) | Apache-2.0 | ARM32 candidate/reference only; no upstream source imported. |
+| [Wine](https://github.com/wine-mirror/wine) | LGPL family; check per-file | Windows compatibility research only; not integrated. |
+| [Proton](https://github.com/ValveSoftware/Proton) | Mixed; check submodules and components | Game-runtime research only; not integrated. |
 
-QEMU is a separate upstream project; this build uses the pinned UTM-maintained fork: https://github.com/utmapp/qemu.
+## JIT activation references
 
-- **Project-level license:** GNU GPL version 2. The pinned QEMU fork's [README](https://github.com/utmapp/qemu/blob/v10.0.12-utm/README.rst) states that QEMU as a whole is released under GPL version 2. Its [LICENSE](https://github.com/utmapp/qemu/blob/v10.0.12-utm/LICENSE) describes file-level notices and the default for files without a license header; its [COPYING](https://github.com/utmapp/qemu/blob/v10.0.12-utm/COPYING) contains the GPLv2 text. The LICENSE also records GPLv2-only contribution areas and notes that TCG is mostly BSD/MIT with some GPLv2 or other licensed parts. These project-level documents do not prove which files are linked into this iOS x86_64-softmmu archive; audit the actual selected source files and linked objects. Do not describe the entire build as a blanket GPLv2-or-later work.
-- **Pinned build input:** the pinned UTM 5.0.9 source revision selects the `qemu-10.0.12-utm.tar.xz` release asset. The build workflow verifies and records that exact URL in both JIT and TCI runtime artifacts.
-- **GPL-3.0-or-later compatibility:** Apache-2.0 is generally compatible with GPL-3.0-or-later. QEMU remains under its own GPLv2 project-level licence with file-level notices and exceptions. Any QEMU files marked GPL-2.0-only remain incompatible with GPLv3 in a combined derivative work; files marked GPL-2.0-or-later can be used under GPLv3. The exact QEMU linked source/object/dependency closure must be reviewed. `iSteam/QEMUNativeBridge.c` contains UTM-derived Apache-2.0 material and project-authored GPL-3.0-or-later changes; its dual provenance is recorded in `.reuse/dep5`.
-- **Distribution review:** Akatsubaki-authored code is licensed GPL-3.0-or-later; QEMU's project-level license is GPLv2 with file-level exceptions, and UTM-derived bridge material carries Apache-2.0 provenance. Because QEMU is loaded as an in-process shared library, perform a file-level and combined-work compatibility review before distributing an IPA. Do not assume that dynamic linking or a separate framework alone resolves compatibility. Preserve the exact QEMU source, UTM patches, configure options, linked dependency licenses and all notices; obtain qualified review or required permissions before public distribution.
+StikDebug and LocalDevVPN are external developer/JIT activation tools. Akatsubaki retains its own JIT coordinator, protocol glue and callback handling. The developer-provided `universal.js` remains attributed to its upstream distribution. These tools are not bundled with the application and do not grant universal JIT capability. Preserve their own notices and terms when redistributing or modifying their material.
 
-The project-authored files have been moved to GPL-3.0-or-later only where the project has the necessary rights; upstream-origin files retain their original terms.
+## Project licence and brand assets
+
+Project-authored software is GPL-2.0-only except where `.reuse/dep5` records separate third-party or mixed provenance. The UTM-derived bridge described above is not cleared for a GPL-2.0-only combined-app distribution.
+
+The “Akatsubaki Emu” name, logos, icons, screenshots and artwork in `Icons/` and `screenshots/` are reserved and licensed under `LicenseRef-AllRightsReserved`, not under the GPL. The project name and artwork may not be used to identify or promote modified forks without separate written permission.
