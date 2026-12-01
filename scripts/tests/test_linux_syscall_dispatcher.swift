@@ -760,7 +760,9 @@ struct LinuxSyscallDispatcherTests {
         guard case .returned(let scalarPID) = scalarIdentity else { preconditionFailure() }
         precondition(scalarPID == 1)
         precondition(dispatcher.dispatch(number: 39, arguments: [0]) == nil)
-        precondition(dispatcher.dispatch(number: 9999, arguments: [0, 0, 0, 0, 0, 0]) == nil)
+        let unknownSyscall = dispatcher.dispatch(number: 9999, arguments: [0, 0, 0, 0, 0, 0])!
+        guard case .returned(let unknownSyscallResult) = unknownSyscall else { preconditionFailure() }
+        precondition(unknownSyscallResult == UInt64(bitPattern: Int64(-38))) // Linux -ENOSYS
 
         dispatcher.reset()
         precondition(memory.readUInt64(offset: 0x40800) == nil)
