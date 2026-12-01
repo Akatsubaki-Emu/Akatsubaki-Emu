@@ -1497,13 +1497,6 @@ else:
             print(f"Swift runtime test script is missing {token!r}", file=sys.stderr)
             failed = True
 
-gitlab_ci = Path(".gitlab-ci.yml").read_text(encoding="utf-8")
-for token in ("swift-runtime-validation:", "image: swift:6.2.4-jammy",
-              "bash scripts/run-swift-runtime-tests.sh"):
-    if token not in gitlab_ci:
-        print(f"GitLab Swift validation job is missing {token!r}", file=sys.stderr)
-        failed = True
-
 # Catch the accidental literal backslash-n that previously entered Swift comments.
 builder = Path("src/QEMU/QEMUCommandBuilder.swift").read_text(encoding="utf-8")
 if r"\n" in builder:

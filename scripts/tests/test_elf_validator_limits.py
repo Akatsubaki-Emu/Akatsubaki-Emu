@@ -10,6 +10,7 @@ class ELFValidatorLimitTests(unittest.TestCase):
         cls.loader = (root / "src" / "Runtime" / "ELF64Loader.swift").read_text(encoding="utf-8")
         cls.swift_test = (root / "scripts" / "tests" / "test_elf_validator.swift").read_text(encoding="utf-8")
         cls.workflow = (root / ".github" / "workflows" / "validate-repository.yml").read_text(encoding="utf-8")
+        cls.swift_runtime_script = (root / "scripts" / "run-swift-runtime-tests.sh").read_text(encoding="utf-8")
 
     def test_validator_matches_loader_file_size_limit(self):
         self.assertIn("static let maximumFileSize = 512 * 1024 * 1024", self.validator)
@@ -43,7 +44,8 @@ class ELFValidatorLimitTests(unittest.TestCase):
         self.assertIn("makeImage(includeFiniArraySize: true)", self.swift_test)
         self.assertIn("makeImage(includeInterpreter: true)", self.swift_test)
         self.assertIn("makeMalformedProgramHeaderTable()", self.swift_test)
-        self.assertIn("test_elf_validator.swift", self.workflow)
+        self.assertIn("bash scripts/run-swift-runtime-tests.sh", self.workflow)
+        self.assertIn("scripts/tests/test_elf_validator.swift", self.swift_runtime_script)
 
     def test_validator_checks_program_header_table_before_accepting_import(self):
         self.assertIn("programHeaderCount > 0", self.validator)

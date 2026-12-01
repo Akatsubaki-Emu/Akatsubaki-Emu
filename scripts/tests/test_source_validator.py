@@ -655,9 +655,6 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn('$CI_COMMIT_BRANCH == "main"', gitlab_ci)
         self.assertIn("python3 scripts/validate-qemu-source.py", gitlab_ci)
         self.assertIn("python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v", gitlab_ci)
-        self.assertIn("swift-runtime-validation:", gitlab_ci)
-        self.assertIn("image: swift:6.2.4-jammy", gitlab_ci)
-        self.assertIn("bash scripts/run-swift-runtime-tests.sh", gitlab_ci)
         self.assertIn("scripts/build_hybrid_xchg_smoke_elf.py build/hybrid_xchg_smoke.elf", gitlab_ci)
         self.assertEqual(workflow.count("      - .gitlab-ci.yml"), 2)
 
