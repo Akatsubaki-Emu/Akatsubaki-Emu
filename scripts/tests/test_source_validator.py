@@ -1132,5 +1132,26 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertTrue(inline_call or separated_call)
 
 
+    def test_static_pie_relr_is_bounded_and_processed_before_rela(self):
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "src" / "Runtime" / "ELF64Loader.swift").read_text(encoding="utf-8")
+        relr = source.index("if let relrAddress, let relrSize")
+        rela = source.index("if let relaAddress, let relaSize")
+        self.assertLess(relr, rela, "ELF gABI requires DT_RELR processing before DT_RELA")
+        for token in (
+            "case 35:",
+            "case 36:",
+            "case 37:",
+            "relrEntrySize == 8",
+            "relrSize <= 16 * 1024 * 1024",
+            "entry & 1 == 0",
+            "addingReportingOverflow(63 * 8)",
+            "target & 7 == 0",
+            "containsGuestRange(target, byteCount: 8, in: orderedLoadSegments)",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, source)
+
+
 if __name__ == "__main__":
     unittest.main()
