@@ -1,4 +1,3 @@
-# Akatsubaki Emu
 
 <div align="center">
    <img width="217" height="217" src="./screenshots/akatsubaki-emu_icon.png" alt="Logo">
