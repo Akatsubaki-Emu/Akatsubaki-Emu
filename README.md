@@ -6,13 +6,24 @@
   <p>
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases">Downloads</a> ·
     <a href="https://akatsubaki-emu.github.io/docs/">Documentation</a> ·
-    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues & feedback</a>
-  </p>
-  <p>
-    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml"><img src="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg" alt="Build and release workflow"></a>
-    <a href="https://spdx.org/licenses/GPL-3.0-or-later.html"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg" alt="GPL-3.0-or-later"></a>
+    <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues & feedback</a> ·
+    <a href="https://akatsubaki-emu.github.io/?region=auto">Regional website</a>
   </p>
 </div>
+
+[![Build & release](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](https://spdx.org/licenses/GPL-3.0-or-later.html)
+[![Stars](https://img.shields.io/github/stars/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/stargazers)
+[![Forks](https://img.shields.io/github/forks/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/forks)
+[![Open issues](https://img.shields.io/github/issues/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
+[![Contributors](https://img.shields.io/github/contributors/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/graphs/contributors)
+[![Last commit](https://img.shields.io/github/last-commit/Akatsubaki-Emu/Akatsubaki-Emu/main)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
+[![Monthly commits](https://img.shields.io/github/commit-activity/m/Akatsubaki-Emu/Akatsubaki-Emu)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/commits/main)
+[![Latest release](https://img.shields.io/github/v/release/Akatsubaki-Emu/Akatsubaki-Emu?display_name=tag)](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
+
+![Repository activity overview](docs/metrics-overview.svg)
+
+<sub>Repository metrics describe GitHub activity only. They are not emulator compatibility, performance, or physical-device test measurements.</sub>
 
 > [!WARNING]
 > **Akatsubaki Emu is experimental and is not yet a ready-to-use PC emulator.** Current builds are development previews. Installing the app does not mean that a Windows game, Linux application or complete guest operating system can run. Back up important data before testing and do not use experimental builds as the only copy of any data.
@@ -53,52 +64,83 @@ The feature set is evolving. Some screens and settings are prototypes. Importing
 
 ## Kenran Butō — hybrid execution architecture
 
-**Kenran Butō** is the project's hybrid guest-execution architecture. Its goal is to combine translated ARM64 execution with an x86-64 interpreter, rather than requiring every guest instruction to be translated before a program can run.
+**Kenran Butō (絢爛舞踏)** is the project's hybrid guest-execution architecture. It combines translated ARM64 execution with an x86-64 interpreter, so unsupported instructions can be handled by a compatible fallback rather than requiring every guest instruction to be translated.
 
-At a high level, the custom user-mode path is:
+The custom user-mode execution path is organised around:
 
 1. **Load and validate:** inspect a supported ELF executable and establish its bounded guest-memory image.
 2. **Dispatch guest code:** identify executable guest blocks and select an available execution path.
-3. **Translate or interpret:** use the ARM64 AOT path for supported translated blocks when its execution facilities are available; use the x86-64 interpreter for unsupported instructions and fallback execution.
-4. **Mediate host interaction:** expose only the implemented guest-memory, syscall, file and console interfaces.
-5. **Stop and clean up:** release guest state and executable-memory resources when execution ends.
+3. **Translate or interpret:** use ARM64 AOT for supported translated blocks when the execution environment permits it; use the x86-64 interpreter for unsupported instructions and fallback execution.
+4. **Cache and route:** reuse eligible translated blocks and coordinate backend selection and side exits.
+5. **Mediate host interaction:** expose only the implemented guest-memory, syscall, file and console interfaces.
+6. **Stop and clean up:** release guest state and executable-memory resources when execution ends.
 
-The interpreter is designed to work without JIT entitlement. Optional accelerated execution has separate platform and entitlement requirements; a missing or unavailable acceleration facility must not be treated as permission to execute an invalid translated block.
+The interpreter is the required JIT-free fallback. AOT acceleration is optional and must not be a prerequisite for the first-playable guest. If AOT is unavailable, the interpreter remains the execution route; a block that may already have produced guest-visible side effects must not be blindly re-executed after a post-invocation validation failure.
 
-### Current execution boundaries
+### Current implementation scope
+
+- **Interpreter:** regression-covered integer instruction subsets include arithmetic/logic, shifts and rotates, bit scans, and bit-test/modify operations. An initial SSE2 subset includes selected XMM moves/XOR operations and scalar MOVSS/MOVSD register-merge, load and store semantics.
+- **AOT translator:** translates a bounded subset of x86-64 instructions into ARM64. Unsupported instructions side-exit to the interpreter; this is not complete x86-64 coverage.
+- **Hybrid dispatch:** AOT/interpreter handoff has regression coverage, including a translated scalar prefix followed by unsupported SSE2 instructions handled by the interpreter.
+- **Guest memory:** native C-backed guest memory has dense, sparse and zero-length regression coverage, including mutation-generation coherence.
+- **Static ELF runtime:** the diagnostic route connects `GameLauncher`, `LinuxELFRuntime`, `GuestMachine`, `ELF64Loader`, `LinuxProcessStackBuilder`, `LinuxSyscallDispatcher`, `X86_64Interpreter` and guest memory.
+- **Console:** the app has a text-oriented diagnostic console with stdout/stderr, standard input and execution controls.
+
+These components provide a bounded diagnostic execution environment, not a complete CPU, Linux kernel or general-purpose Linux distribution runtime. Dynamic linking, `PT_INTERP`, general shared-library loading, broad signal/thread/futex support, sockets/networking and many Linux syscalls remain unsupported.
+
+### Execution and platform boundaries
 
 | Area | Current scope |
 | --- | --- |
-| **Custom ELF path** | Bounded static x86-64 ELF user-mode execution; not a general Linux distribution runtime |
-| **Interpreter** | A growing, tested subset of x86-64 instructions; unsupported guest features remain unsupported |
-| **ARM64 AOT** | Translation and hybrid dispatch are under active development; exact-head CI and physical-device execution must be verified independently |
-| **Linux userland** | Selected loader, memory, syscall, file and console behaviour; dynamic linking and broad process/thread compatibility are incomplete |
-| **Full-system emulation** | QEMU standard TCI is the selected no-JIT direction for the first playable Linux guest, but its distributable runtime and iOS integration remain gated |
-| **Windows** | PE file inspection is not Windows execution; Win32/NT runtime, Wine and Proton are not integrated |
-| **Graphics and input** | Production guest display, audio, controller and touch integration are not yet accepted on physical hardware |
+| **Custom ELF path** | Bounded static x86-64 ELF user-mode execution; dynamic executables and general Linux applications are not supported |
+| **Interpreter** | JIT-free execution for the implemented instruction subset |
+| **ARM64 AOT** | Partial x86-64 translation; optional acceleration with interpreter fallback |
+| **Full-system emulation** | QEMU standard TCI is the planned no-JIT full-system route; iOS runtime distribution remains behind a licensing gate |
+| **Windows** | PE metadata inspection only; Windows execution, Win32/NT compatibility, Wine and Proton are not integrated |
+| **Dynamic translators** | FEXCore and Box64 are not currently verified, operational app backends |
+| **Graphics and audio** | Production 3D translation and a complete guest graphics/audio pipeline are not implemented |
+| **Input and networking** | Diagnostic console interaction exists; broad guest input and networking are not verified |
 
-The custom static-ELF diagnostic path is text-console oriented. It is not a full-system VM and does not establish compatibility with dynamically linked Linux applications. The QEMU full-system path is separate from this custom interpreter/AOT path.
+QEMU/UTM is separate from the custom interpreter/AOT path. Its iOS runtime distribution remains blocked pending a qualified file-level and combined-work licensing review. A successful compile or internal test is not approval to redistribute it. Third-party licences and notices must remain intact.
 
-For exact acceptance criteria and the current engineering checklist, see [First-playable iOS acceptance](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md). For the optional accelerated path, see [JIT activation](docs/JIT_ACTIVATION.md).
+### Current verification status
+
+**PARTIALLY VERIFIED — 1 December 2026.** Host-side regression coverage exists for interpreter semantics, AOT/interpreter side exits, guest-memory coherence and diagnostic guest programs. The latest AOT post-invocation fail-closed regression has been committed, but its exact-head CI result was still pending at the latest coordination update. Do not infer that queued tests have passed.
+
+The bounded static-ELF route has not yet been independently verified on a physical iPhone or iPad. No current-main IPA artifact or physical-device guest boot is claimed. Host tests, simulator builds, guest-image creation and dependency compilation do not satisfy physical-device acceptance.
+
+### First-playable iOS milestone
+
+The immediate first-playable target is intentionally narrower than general PC emulation:
+
+1. Produce a reproducible current-main Core-only iOS IPA without bundling the separately gated QEMU runtime.
+2. Sign and install it on a physical iPad.
+3. Import a known-good static x86-64 ELF once and execute it without depending on JIT.
+4. Verify console output, keyboard/stdin round-trip, pause/resume, clean stop and memory cleanup.
+5. Launch the same library entry again and verify persistent guest-file state.
+6. Record device model, OS version, IPA and guest hashes, logs and repeat-launch evidence.
+
+Only after this is independently verified should device-side performance measurements or broader graphics/input claims be published.
+
+See [First-playable iOS acceptance](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md) for the detailed checklist, evidence and current CI runs. See [JIT activation](docs/JIT_ACTIVATION.md) for the optional accelerated path and no-JIT behaviour.
 
 ## Platform status
 
 | Platform | Status |
 | --- | --- |
-| **iPhone and iPad** | Primary development target; experimental builds |
+| **iPhone and iPad** | Primary development target; experimental builds; physical-device guest execution not yet verified |
 | **Apple TV (tvOS)** | Early interface/build-target work; guest launching is not accepted |
 | **Apple Vision (visionOS)** | Experimental target; guest execution and interaction are not verified |
 
-### What “first playable” means
+## Performance
 
-The first playable milestone is not reached by compiling the app or running a guest on a development host. It requires a reproducible iOS build installed on a **physical iPad**, a known-good x86-64 Linux guest booting through the selected no-JIT QEMU TCI path, working guest display and input, persistent guest storage, reliable shutdown and repeat launches, and recorded evidence.
-
-No physical iPad guest boot is currently claimed. Host-side tests, simulator builds, guest-image creation and successful dependency compilation are useful development checks, but do not satisfy this acceptance milestone.
+No device-side throughput, frame-rate or compatibility figures are published. Host tests measure correctness on the host, not iPad performance. Device benchmarks will be reported only after guest execution has been independently verified on physical hardware.
 
 ## Documentation and help
 
 - [Official documentation](https://akatsubaki-emu.github.io/docs/)
 - [First-playable iOS acceptance and remaining work](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
+- [Kenran Butō hybrid runtime architecture](docs/HYBRID_RUNTIME_ARCHITECTURE.md)
 - [Ubuntu 24.04 x86-64 guest image](docs/UBUNTU_GUEST_IMAGE.md)
 - [JIT activation and no-JIT behaviour](docs/JIT_ACTIVATION.md)
 - [iOS memory entitlements](docs/IOS_ENTITLEMENTS.md)
@@ -106,8 +148,9 @@ No physical iPad guest boot is currently claimed. Host-side tests, simulator bui
 - [Troubleshooting and setup](https://akatsubaki-emu.github.io/docs/)
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 - [Contributing guide](CONTRIBUTING.md)
+- [Third-party notices and licensing](THIRD_PARTY_NOTICES.md)
 
-Regional guides: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md)
+Regional guides: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md). The [official website](https://akatsubaki-emu.github.io/?region=auto) selects a regional presentation using browser language preferences; GitHub displays this universal English README.
 
 ## Contributing
 
@@ -123,7 +166,7 @@ Please do not describe a feature as working on iOS based only on host or simulat
 
 ## Licence and acknowledgements
 
-Project-authored files are licensed under **GPL-3.0-or-later**, subject to file-level notices and exceptions in the repository. Third-party components retain their own licences and attribution requirements. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Project-authored files are licensed under **GPL-3.0-or-later**, subject to file-level notices and exceptions in the repository. Third-party components retain their own licences and attribution requirements. See [LICENSE](LICENSE), [REUSE/DEP5](.reuse/dep5) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Akatsubaki Emu is an independent project and is not affiliated with, endorsed by or sponsored by Valve Corporation. Steam is a trademark of Valve Corporation. Compatibility with any particular game, service or anti-cheat system is not guaranteed.
 
