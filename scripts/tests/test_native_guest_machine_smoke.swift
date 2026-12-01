@@ -561,8 +561,8 @@ struct NativeGuestMachineSmoke {
             return result
         }
 
-        func shuffleWords(_ source: [UInt8], high: Bool) -> [UInt8] {
-            var result = source
+        func shuffleWords(_ destination: [UInt8], _ source: [UInt8], high: Bool) -> [UInt8] {
+            var result = destination
             let start = high ? 8 : 0
             let words = (0..<4).map { index in
                 Array(source[(start + index * 2)..<(start + index * 2 + 2)])
@@ -586,8 +586,8 @@ struct NativeGuestMachineSmoke {
             packed(left, right, laneBytes: 4, subtract: true), // PSUBD memory source
             Array(right[12..<16]) + Array(right[8..<12]) +
                 Array(right[4..<8]) + Array(right[0..<4]), // PSHUFD 0x1B
-            shuffleWords(right, high: false), // PSHUFLW 0x1B
-            shuffleWords(right, high: true), // PSHUFHW 0x1B
+            shuffleWords(left, right, high: false), // PSHUFLW 0x1B
+            shuffleWords(left, right, high: true), // PSHUFHW 0x1B
             unpack(left, right, laneBytes: 8, high: false), // PUNPCKLQDQ
             unpack(left, right, laneBytes: 8, high: true), // PUNPCKHQDQ
             unpack(left, right, laneBytes: 1, high: false), // PUNPCKLBW
