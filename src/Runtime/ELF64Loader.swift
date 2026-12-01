@@ -174,6 +174,7 @@ final class ELF64Loader {
         var pending: [(Segment, Int)] = []
         var rawLoadSegments: [LoadSegmentMapping] = []
         var dynamicSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64)?
+        var relroSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64)?
         var tlsSegment: (virtualAddress: UInt64, fileOffset: UInt64, fileSize: UInt64, memorySize: UInt64, alignment: UInt64)?
         var total: UInt64 = 0
         var mappedProgramHeaderAddress: UInt64?
@@ -234,6 +235,18 @@ final class ELF64Loader {
                               fileSize: fileSize, memorySize: memorySize, alignment: alignment)
                 continue
             }
+            if type == 0x6474E552 { // PT_GNU_RELRO
+                let (relroEnd, endOverflow) = virtualAddress.addingReportingOverflow(memorySize)
+                guard relroSegment == nil, memorySize > 0, fileSize <= memorySize,
+                      fileOffset <= UInt64(data.count),
+                      fileSize <= UInt64(data.count) - fileOffset,
+                      memorySize <= 16 * 1024 * 1024, !endOverflow else {
+                    throw LoadError.invalidSegment
+                }
+                relroSegment = (virtualAddress: virtualAddress, fileOffset: fileOffset,
+                                fileSize: fileSize, memorySize: memorySize)
+                continue
+            }
             if type == 3 {
                 throw LoadError.unsupportedDynamicImage
             }
@@ -288,6 +301,21 @@ final class ELF64Loader {
                 return true
             }
             guard tlsIsMapped else { throw LoadError.unsupportedDynamicImage }
+        }
+
+        if let relroSegment {
+            let relroIsMapped = rawLoadSegments.contains { segment in
+                guard relroSegment.virtualAddress >= segment.virtualAddress else { return false }
+                let delta = relroSegment.virtualAddress - segment.virtualAddress
+                guard delta <= segment.memorySize,
+                      relroSegment.memorySize <= segment.memorySize - delta else { return false }
+                guard relroSegment.fileSize > 0 else { return true }
+                return relroSegment.fileOffset >= segment.fileOffset
+                    && relroSegment.fileOffset - segment.fileOffset == delta
+                    && delta <= segment.fileSize
+                    && relroSegment.fileSize <= segment.fileSize - delta
+            }
+            guard relroIsMapped else { throw LoadError.invalidSegment }
         }
 
         guard !segments.isEmpty else { throw LoadError.noLoadableSegments }
@@ -399,6 +427,21 @@ final class ELF64Loader {
         let initialTLS = try installInitialTLS(
             tlsSegment, data: data, imageMaximumAddress: imageMaximumGuestAddress, memory: memory
         )
+        if let relroSegment {
+            let (biasedStart, startOverflow) = relroSegment.virtualAddress.addingReportingOverflow(loadBias)
+            let (relroEnd, endOverflow) = biasedStart.addingReportingOverflow(relroSegment.memorySize)
+            guard !startOverflow, !endOverflow else { throw LoadError.invalidSegment }
+            // Match the ELF loader convention: protect only complete host guest
+            // pages within PT_GNU_RELRO, rounding both boundaries down.
+            let pageStart = biasedStart & ~(Self.pageSize - 1)
+            let pageEnd = relroEnd & ~(Self.pageSize - 1)
+            if pageEnd > pageStart {
+                guard memory.protect(offset: pageStart, length: pageEnd - pageStart,
+                                     permissions: 0x1) else {
+                    throw LoadError.memoryMappingFailed
+                }
+            }
+        }
         let maximumGuestAddress = initialTLS?.maximumGuestAddress ?? imageMaximumGuestAddress
         didCommitGuestMemory = true
         return Image(entryPoint: loadedEntryPoint, machine: machine, segments: segments, loadedByteCount: total,

@@ -38,6 +38,15 @@ final class GuestMemory {
         }
         return true
     }
+    func protect(offset: UInt64, length: UInt64, permissions: UInt8) -> Bool {
+        guard permissionsEnabled, offset % 4096 == 0, length > 0,
+              permissions & ~UInt8(7) == 0, offset <= size, length <= size - offset else { return false }
+        let first = offset / 4096
+        let last = (offset + length - 1) / 4096
+        guard (first...last).allSatisfy({ pagePermissions[$0] != nil }) else { return false }
+        for page in first...last { pagePermissions[page] = permissions }
+        return true
+    }
     func hasPermission(offset: UInt64, length: UInt64, required: UInt8) -> Bool {
         guard offset <= size, length <= size - offset else { return false }
         if !permissionsEnabled || length == 0 { return true }
@@ -107,7 +116,8 @@ struct ELFProgramHeaderTests {
     }
     static func makeELF(phdrAddress: UInt64 = 0x400040, phdrOffset: UInt64 = 64,
                         phdrFileSize: UInt64 = 112, phdrMemorySize: UInt64 = 112,
-                        includePHDR: Bool = true) -> Data {
+                        includePHDR: Bool = true, loadFlags: UInt32 = 5,
+                        loadMemorySize: UInt64 = 4096) -> Data {
         var bytes = [UInt8](repeating: 0, count: 4096)
         bytes[0] = 0x7F; bytes[1] = 0x45; bytes[2] = 0x4C; bytes[3] = 0x46
         bytes[4] = 2; bytes[5] = 1; bytes[6] = 1
@@ -116,10 +126,10 @@ struct ELFProgramHeaderTests {
         put16(64, 52, &bytes); put16(56, 54, &bytes)
         put16(includePHDR ? 2 : 1, 56, &bytes)
         let load = 64
-        put32(1, load, &bytes); put32(5, load + 4, &bytes)
+        put32(1, load, &bytes); put32(loadFlags, load + 4, &bytes)
         put64(0, load + 8, &bytes); put64(0x400000, load + 16, &bytes)
         put64(0, load + 24, &bytes); put64(4096, load + 32, &bytes)
-        put64(4096, load + 40, &bytes); put64(4096, load + 48, &bytes)
+        put64(loadMemorySize, load + 40, &bytes); put64(4096, load + 48, &bytes)
         if includePHDR {
             let phdr = load + 56
             put32(6, phdr, &bytes); put32(4, phdr + 4, &bytes)
@@ -135,8 +145,11 @@ struct ELFProgramHeaderTests {
                                                 address: UInt64 = 0x400300,
                                                 fileSize: UInt64 = 16,
                                                 memorySize: UInt64 = 32,
-                                                alignment: UInt64 = 16) -> Data {
-        var bytes = [UInt8](makeELF(phdrFileSize: 168, phdrMemorySize: 168))
+                                                alignment: UInt64 = 16,
+                                                loadFlags: UInt32 = 5,
+                                                loadMemorySize: UInt64 = 4096) -> Data {
+        var bytes = [UInt8](makeELF(phdrFileSize: 168, phdrMemorySize: 168,
+                                    loadFlags: loadFlags, loadMemorySize: loadMemorySize))
         put16(3, 56, &bytes)
         let header = 64 + 2 * 56
         put32(type, header, &bytes)
@@ -182,6 +195,30 @@ struct ELFProgramHeaderTests {
             _ = try load(makeELF(phdrMemorySize: 56))
             preconditionFailure("Truncated PT_PHDR memory size was accepted")
         } catch ELF64Loader.LoadError.invalidProgramHeaderTable {}
+        // PT_GNU_RELRO is applied only after all image relocations and TLS setup.
+        // Its unaligned range protects complete pages only, as the ELF loader does.
+        let (_, relroMemory) = try load(makeELFWithExtraProgramHeader(
+            type: 0x6474E552, offset: 0x800, address: 0x400800,
+            fileSize: 0x800, memorySize: 0x1800, alignment: 1,
+            loadFlags: 7, loadMemorySize: 0x3000
+        ))
+        precondition(relroMemory.hasPermission(offset: 0x400200, length: 1, required: 0x5))
+        precondition(!relroMemory.hasPermission(offset: 0x400200, length: 1, required: 0x2),
+                     "PT_GNU_RELRO did not remove write permission from the first covered page")
+        precondition(!relroMemory.hasPermission(offset: 0x401000, length: 1, required: 0x2),
+                     "PT_GNU_RELRO did not protect the complete interior page")
+        precondition(relroMemory.hasPermission(offset: 0x402000, length: 1, required: 0x2),
+                     "PT_GNU_RELRO protected the partial trailing page")
+
+        do {
+            _ = try load(makeELFWithExtraProgramHeader(
+                type: 0x6474E552, offset: 0x800, address: 0x500800,
+                fileSize: 0x800, memorySize: 0x800, alignment: 1,
+                loadFlags: 7, loadMemorySize: 0x3000
+            ))
+            preconditionFailure("PT_GNU_RELRO outside PT_LOAD was accepted")
+        } catch ELF64Loader.LoadError.invalidSegment {}
+
         // A static PT_TLS template may be present inside a mapped PT_LOAD segment.
         let (withTLS, _) = try load(makeELFWithExtraProgramHeader())
         precondition(withTLS.entryPoint == 0x400200)
@@ -209,6 +246,6 @@ struct ELFProgramHeaderTests {
             preconditionFailure("PT_INTERP was accepted by the static ELF loader")
         } catch ELF64Loader.LoadError.unsupportedDynamicImage {}
 
-        print("ELF PT_PHDR mapping, PT_TLS metadata validation and fallback tests passed")
+        print("ELF PT_PHDR, PT_TLS, PT_GNU_RELRO metadata, permission and fallback tests passed")
     }
 }
