@@ -1215,7 +1215,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             case 0x81, 0x83:
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
-                guard group == 0 || group == 1 || group == 4 || group == 5 || group == 6 || group == 7 else {
+                guard group == 0 || group == 1 || group == 2 || group == 3 || group == 4 || group == 5 || group == 6 || group == 7 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
