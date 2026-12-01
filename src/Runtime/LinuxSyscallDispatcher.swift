@@ -26,6 +26,9 @@ final class LinuxSyscallDispatcher {
     private var standardInputPauseRequested = false
     private var signalActions: [UInt64: Data] = [:]
     private var blockedSignalMask: UInt64 = 0
+    private var clearChildTIDAddress: UInt64 = 0
+    private var robustListHeadAddress: UInt64 = 0
+    private var robustListLength: UInt64 = 0
     private static let maximumStandardInputBytes = 65_536
     private static let kernelSignalActionSize = 32
     private static let kernelSignalSetSize: UInt64 = 8
@@ -70,6 +73,9 @@ final class LinuxSyscallDispatcher {
         standardDescriptorNonBlockingMask = 0
         signalActions.removeAll(keepingCapacity: true)
         blockedSignalMask = 0
+        clearChildTIDAddress = 0
+        robustListHeadAddress = 0
+        robustListLength = 0
         fileSystem.reset()
         resetStandardInputState()
     }
@@ -90,6 +96,9 @@ final class LinuxSyscallDispatcher {
         standardDescriptorNonBlockingMask = 0
         signalActions.removeAll(keepingCapacity: true)
         blockedSignalMask = 0
+        clearChildTIDAddress = 0
+        robustListHeadAddress = 0
+        robustListLength = 0
         fileSystem.reset()
         resetStandardInputState()
         let (rawCursor, overflow) = initialProgramBreak.addingReportingOverflow(0x10000)
@@ -446,6 +455,8 @@ final class LinuxSyscallDispatcher {
             return .returned(dispatchRTSigprocmask(how: arg0, setAddress: arg1, oldSetAddress: arg2, signalSetSize: arg3))
         case 127:
             return .returned(dispatchRTSigpending(setAddress: arg0, signalSetSize: arg1))
+        case 24: // sched_yield: the diagnostic runtime currently schedules one guest thread.
+            return .returned(0)
         case 28:
             return .returned(validateRange(address: arg0, length: arg1))
         case 39, 186:
@@ -477,14 +488,16 @@ final class LinuxSyscallDispatcher {
                     && self.memory.write(data, offset: arg1)
             }
             return .returned(UInt64(bitPattern: result))
-        case 218:
-            return .returned(1)
+        case 218: // set_tid_address
+            return .returned(setClearChildTID(address: arg0))
         case 228:
             return .returned(writeTimespec(clock: arg0, at: arg1))
         case 231, 60:
-            return .exited(Int32(arg0 & 0xFF))
-        case 273:
-            return .returned(0)
+            return .exited(terminateGuest(status: Int32(arg0 & 0xFF)))
+        case 273: // set_robust_list
+            return .returned(setRobustList(head: arg0, length: arg1))
+        case 274: // get_robust_list
+            return .returned(getRobustList(pid: arg0, headAddress: arg1, lengthAddress: arg2))
         case 302:
             return .returned(dispatchPrlimit64(pid: arg0, resource: arg1, newLimit: arg2, oldLimit: arg3))
         case 318:
@@ -500,6 +513,37 @@ final class LinuxSyscallDispatcher {
         }
     }
 
+
+    private func setClearChildTID(address: UInt64) -> UInt64 {
+        if address != 0 && !memory.canWrite(offset: address, length: 4) { return errno(14) }
+        clearChildTIDAddress = address
+        return 1
+    }
+
+    private func setRobustList(head: UInt64, length: UInt64) -> UInt64 {
+        guard length == 24 else { return errno(22) }
+        guard head != 0, memory.read(offset: head, length: 24) != nil else { return errno(14) }
+        robustListHeadAddress = head
+        robustListLength = length
+        return 0
+    }
+
+    private func getRobustList(pid: UInt64, headAddress: UInt64, lengthAddress: UInt64) -> UInt64 {
+        guard pid == 0 || pid == 1 else { return errno(3) }
+        guard memory.canWrite(offset: headAddress, length: 8),
+              memory.canWrite(offset: lengthAddress, length: 8) else { return errno(14) }
+        guard memory.writeUInt64(robustListHeadAddress, offset: headAddress),
+              memory.writeUInt64(robustListLength, offset: lengthAddress) else { return errno(14) }
+        return 0
+    }
+
+    private func terminateGuest(status: Int32) -> Int32 {
+        if clearChildTIDAddress != 0 {
+            _ = memory.writeUInt32(0, offset: clearChildTIDAddress)
+            clearChildTIDAddress = 0
+        }
+        return status
+    }
 
     private func dispatchFutex(address: UInt64, operationAndFlags: UInt64,
                                expectedValue: UInt64, bitset: UInt64) -> UInt64 {
