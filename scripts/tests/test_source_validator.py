@@ -805,8 +805,10 @@ class SourceValidatorTests(unittest.TestCase):
     def test_guest_machine_pause_works_between_bounded_execution_batches(self):
         root = Path(__file__).resolve().parents[2]
         source = (root / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
-        pause = source.split("func pause()", 1)[1].split("func stop()", 1)[0]
-        self.assertIn("_ = requestActivePause()", pause)
+        request_pause = source.split("func requestPause()", 1)[1].split("func pause()", 1)[0]
+        pause = source.split("func pause()", 1)[1].split("func requestStop()", 1)[0]
+        self.assertIn("_ = requestActivePause()", request_pause)
+        self.assertIn("requestPause()", pause)
         self.assertIn("if state == .configured", pause)
         self.assertIn("state = .paused", pause)
 
