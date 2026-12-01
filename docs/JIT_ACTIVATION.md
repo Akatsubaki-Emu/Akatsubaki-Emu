@@ -3,6 +3,7 @@
 - **Status:** Implemented at source level; not yet verified on a physical device.
 - **Scope:** General StikDebug JIT acquisition supports physical iOS 17.4+ devices. QEMU TCG specifically requires iOS 26+ and a recognised protocol (standard split-WX or TXM); simulator and Mac Catalyst are excluded from the device activation path.
 - **Owner:** `JITCoordinator` coordinates helper apps and readiness; `VMDisplayViewController` gates QEMU startup; the existing QEMU native bridge and allocator own executable-region preparation.
+- **Apple entitlement boundary:** Apple's [Hardened Runtime](https://developer.apple.com/documentation/security/hardened-runtime) and `com.apple.security.cs.allow-jit`/`MAP_JIT` guidance describes macOS executable-memory policy. It is not an iOS entitlement grant and must not be copied into the iOS provisioning profile as an assumed JIT solution. On iOS, the supported path is the app's verified `get-task-allow` state plus the StikDebug protocol and a confirmed ready process. If that path is unavailable, the bounded static-ELF interpreter remains the no-JIT bring-up path; QEMU's no-JIT TCI mode is a separate fallback and still requires its runtime artifact to load and boot successfully.
 
 ## Startup lifecycle
 
