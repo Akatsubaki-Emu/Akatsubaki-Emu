@@ -70,6 +70,23 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "true")
 
+    def test_core_only_scope_ignores_qemu_source_validator_changes(self):
+        self.commit_file("scripts/validate-qemu-source.py")
+        result = self.run_guard("core-only")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "true")
+
+    def test_core_only_scope_tracks_every_shipped_diagnostic_input(self):
+        for relative in (
+            "scripts/build_hybrid_fileio_smoke_elf.py",
+            "scripts/tests/test_hybrid_fileio_smoke_elf.py",
+            "scripts/tests/test_native_guest_machine_smoke.swift",
+        ):
+            self.commit_file(relative)
+            result = self.run_guard("core-only")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "false")
+
     def test_core_only_scope_marks_all_app_source_changes_stale(self):
         self.commit_file("src/Display/VMDisplayViewController.swift")
         result = self.run_guard("core-only")
