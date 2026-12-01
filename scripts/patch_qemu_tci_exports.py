@@ -69,7 +69,7 @@ def patch_tci_backend_source(source: str) -> str:
         if TCI_MARKER_BLOCK not in source:
             raise SystemExit("QEMU TCI source contains an unexpected backend marker definition")
         return source
-    return source.rstrip() + "\\n\\n" + TCI_MARKER_BLOCK + "\\n"
+    return source.rstrip() + "\n\n" + TCI_MARKER_BLOCK + "\n"
 
 
 def patch_file(path: Path) -> None:
@@ -84,7 +84,7 @@ def patch_file(path: Path) -> None:
         raise SystemExit(f"QEMU TCI target header is missing: {tci_header_path}")
 
     header = tci_header_path.read_text(encoding="utf-8")
-    if re.search(r"^\\s*#define\\s+TCG_TARGET_INTERPRETER\\s+1\\b", header, re.MULTILINE) is None:
+    if re.search(r"^\s*#define\s+TCG_TARGET_INTERPRETER\s+1\b", header, re.MULTILINE) is None:
         raise SystemExit("QEMU TCI target header does not define TCG_TARGET_INTERPRETER=1")
 
     symbols_source = path.read_text(encoding="utf-8")
