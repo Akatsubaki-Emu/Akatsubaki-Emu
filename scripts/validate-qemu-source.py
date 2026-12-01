@@ -1874,9 +1874,26 @@ for token in ("case 0x8D:", "case 0x98, 0x99:", "canTranslateLEAAtCurrentWindow"
               "case 0xC7:", "canTranslateRegisterImmediateMOVAtCurrentWindow",
               "operandSizeOverride", "instructionEnd <= pageRemaining",
               "instructionEnd = opcodeOffset + 2 + immediateBytes",
-              "case 0x88, 0x8A:"):
+              "case 0x88, 0x8A:", "case 0xF6, 0xF7:",
+              "canTranslateRegisterNOTAtCurrentWindow"):
     if token not in aot_eligibility:
         print(f"AOT eligibility regression missing {token!r}", file=sys.stderr)
+        failed = True
+not_register_translator = Path("src/Runtime/X86_64AOTTranslator.swift").read_text(encoding="utf-8")
+for token in ("case 0xF6, 0xF7:", "complementRegister", "0xAA2003E0", "0x2A2003E0"):
+    if token not in not_register_translator:
+        print(f"NOT register translator contract missing {token!r}", file=sys.stderr)
+        failed = True
+not_register_translator_tests = Path("scripts/tests/test_kenran_buto_aot_translator.swift").read_text(encoding="utf-8")
+for token in ("notAL", "notAH", "notSPL", "notEAX", "notR9", "notAX",
+              "notMemory", "notOtherExtension", "notREXR", "notTruncated"):
+    if token not in not_register_translator_tests:
+        print(f"NOT register translator test missing {token!r}", file=sys.stderr)
+        failed = True
+not_register_interpreter_tests = Path("scripts/tests/test_x86_64_interpreter.swift").read_text(encoding="utf-8")
+for token in ("notProgram", "blocksBeforeNOT", "notHybridExit"):
+    if token not in not_register_interpreter_tests:
+        print(f"NOT register interpreter test missing {token!r}", file=sys.stderr)
         failed = True
 for token in ("let rip:UInt64", "BlockKey(code:guestCode,rip:rip", "guestRIP:key.rip"):
     if token not in aot_execution:
