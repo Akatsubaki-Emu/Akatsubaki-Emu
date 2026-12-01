@@ -96,6 +96,25 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             4,
         )
 
+    def test_gpl2_project_notices_and_exact_qemu_source_are_required_in_the_app(self):
+        license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        package = (ROOT / "scripts/package-license-notices.sh").read_text(encoding="utf-8")
+        source_package = (ROOT / "scripts/package-qemu-corresponding-source.sh").read_text(encoding="utf-8")
+        legal_view = (ROOT / "iSteam/LegalNoticesViewController.swift").read_text(encoding="utf-8")
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+
+        self.assertIn("SPDX-License-Identifier: GPL-2.0-only", license_text)
+        self.assertIn('"$ROOT/LICENSE"', package)
+        self.assertIn('"$ROOT/THIRD_PARTY_NOTICES.md"', package)
+        self.assertIn('cp "$ROOT/LICENSE" "$LEGAL_DIR/LICENSE"', package)
+        self.assertIn('cp "$ROOT/THIRD_PARTY_NOTICES.md" "$LEGAL_DIR/THIRD_PARTY_NOTICES.md"', package)
+        self.assertIn('path: "Legal/LICENSE"', legal_view)
+        self.assertIn('path: "Legal/THIRD_PARTY_NOTICES.md"', legal_view)
+        self.assertIn("qemu-10.0.12-utm-patched-source.tar.gz", package)
+        self.assertIn('cp "$ROOT"/scripts/patch_qemu_*.py', source_package)
+        self.assertIn('bash scripts/package-license-notices.sh "$APP"', workflow)
+        self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP"', workflow)
+
     def test_only_release_publication_is_serialized(self):
         release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")

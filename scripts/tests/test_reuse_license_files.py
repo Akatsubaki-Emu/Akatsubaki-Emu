@@ -68,6 +68,28 @@ class ReuseLicenseFilesTests(unittest.TestCase):
                 self.assertFalse((ROOT / path).exists())
                 self.assertNotIn(path, dep5)
 
+    def test_project_docs_and_remaining_sources_are_classified_gpl2_only(self):
+        dep5 = DEP5.read_text(encoding="utf-8")
+        docs_group = next(
+            (block for block in dep5.split("\n\n") if "Files: docs/*" in block),
+            "",
+        )
+        self.assertIn("License: GPL-2.0-only", docs_group)
+        for path in (
+            "iSteam/LegalNoticesViewController.swift",
+            "scripts/build_fexcore_ios.sh",
+            "scripts/package-license-notices.sh",
+            "scripts/run-swift-runtime-tests.sh",
+            "scripts/tests/test_license_notice_packaging.py",
+            "scripts/tests/test_release_workflow_license_gate.py",
+            "src/QEMU/VNCPixelFormat.swift",
+            "src/Runtime/LinuxGuestFileSystem.swift",
+            "src/Runtime/LinuxRuntimeSmokeGuest.swift",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, dep5)
+                self.assertTrue((ROOT / path).is_file())
+
     def test_required_jit_activation_sources_remain(self):
         for path in (
             "iSteam/JITCoordinator.swift",

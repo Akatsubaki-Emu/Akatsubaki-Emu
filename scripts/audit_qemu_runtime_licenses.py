@@ -970,12 +970,33 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
         and bool(qemu_link_map_source_mapping)
         and all(item["complete"] for item in qemu_link_map_source_mapping.values())
     )
+    project_root = Path(__file__).resolve().parents[1]
     gpl2_policy_findings = check_gpl2_runtime_policy(
         package_root,
         qemu_link_map_source_mapping,
         package_files,
-        Path(__file__).resolve().parents[1],
+        project_root,
     )
+    project_license_path = project_root / "LICENSE"
+    project_license_text = (
+        project_license_path.read_text(encoding="utf-8", errors="replace")
+        if project_license_path.is_file()
+        else ""
+    )
+    if "SPDX-License-Identifier: GPL-2.0-only" not in project_license_text:
+        gpl2_policy_findings.append({
+            "kind": "incompatible_project_license",
+            "evidence": "LICENSE must declare SPDX-License-Identifier: GPL-2.0-only",
+            "source": "project root licence",
+        })
+    dep5_path = project_root / ".reuse" / "dep5"
+    dep5_text = dep5_path.read_text(encoding="utf-8", errors="replace") if dep5_path.is_file() else ""
+    if "GPL-3.0-only" in dep5_text or "GPL-3.0-or-later" in dep5_text:
+        gpl2_policy_findings.append({
+            "kind": "incompatible_project_license",
+            "evidence": ".reuse/dep5 still assigns GPLv3 to project files",
+            "source": "project REUSE metadata",
+        })
     gpl2_policy_compatible = not gpl2_policy_findings
     qemu_link_map_source_summary = {
         mode: {

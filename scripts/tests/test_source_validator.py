@@ -907,18 +907,40 @@ class SourceValidatorTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         settings = (root / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
         project = (root / "project.yml").read_text(encoding="utf-8")
-        for removed in ("EntitlementSettingsView", "AnisetteDataHelper",
-                        "EntitlementAnisetteKeychain", "StosSign_API",
-                        "StosSign_Auth", "StosSign_Common"):
+        pbxproj = (root / "iSteam.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
+        removed_symbols = (
+            "EntitlementSettingsView", "AnisetteDataHelper",
+            "EntitlementAnisetteKeychain", "StosSign_API",
+            "StosSign_Auth", "StosSign_Common", "OpenSSL-Bridge.c",
+        )
+        for removed in removed_symbols:
             with self.subTest(removed=removed):
                 self.assertNotIn(removed, settings)
                 self.assertNotIn(removed, project)
+                self.assertNotIn(removed, pbxproj)
+                for source_root in (root / "iSteam", root / "src"):
+                    for source in source_root.rglob("*"):
+                        if source.is_file() and source.suffix in {
+                            ".swift", ".c", ".h", ".m", ".mm", ".cpp", ".js"
+                        }:
+                            self.assertNotIn(
+                                removed,
+                                source.read_text(encoding="utf-8", errors="replace"),
+                                f"{removed} remains in {source.relative_to(root)}",
+                            )
         self.assertIn("#if os(iOS)\n        return 13\n#else\n        return 11\n#endif", settings)
         self.assertIn("#if os(iOS)\n        case 12: return AkatsubakiAppIcon.allCases.count\n#endif", settings)
         for preserved in ("JITCoordinator.swift", "JIT26Protocol.c",
                           "JIT26Protocol.h", "LocalDevVPNCallback.swift",
                           "universal.js"):
             self.assertTrue((root / "iSteam" / preserved).is_file(), preserved)
+
+    def test_root_project_license_is_gpl_2_only(self):
+        root = Path(__file__).resolve().parents[2]
+        license_text = (root / "LICENSE").read_text(encoding="utf-8")
+        self.assertIn("SPDX-License-Identifier: GPL-2.0-only", license_text)
+        self.assertNotIn("SPDX-License-Identifier: GPL-3.0", license_text)
+        self.assertIn("Copyright (c) 2026 Akatsubaki-Emu Contributors.", license_text)
 
     def test_console_uses_the_runtime_router_instead_of_direct_box64(self):
         root = Path(__file__).resolve().parents[2]

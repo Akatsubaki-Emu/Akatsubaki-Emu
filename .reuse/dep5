@@ -62,3 +62,14 @@ License: LicenseRef-AllRightsReserved
 Files: scripts/gpl2_runtime_license_policy.py scripts/package-qemu-corresponding-source.sh scripts/verify-ipa-legal-notices.sh scripts/tests/test_gpl2_runtime_license_policy.py scripts/tests/test_qemu_corresponding_source.py scripts/tests/test_reuse_license_files.py
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
+
+
+# Additional project-authored implementation, build and regression-test files.
+Files: iSteam/LegalNoticesViewController.swift scripts/build_fexcore_ios.sh scripts/build_hybrid_fileio_smoke_elf.py scripts/build_ubuntu_guest_image.sh scripts/package-license-notices.sh scripts/run-swift-runtime-tests.sh scripts/tests/fixtures/cmpxchg_readonly_hardware.c scripts/tests/test_aot_executable_arena.py scripts/tests/test_build_freshness.py scripts/tests/test_elf_validator.swift scripts/tests/test_fexcore_dual_map_contract.py scripts/tests/test_fexcore_ios_build_contract.py scripts/tests/test_guest_memory_cabi.swift scripts/tests/test_hybrid_fileio_smoke_elf.py scripts/tests/test_license_notice_packaging.py scripts/tests/test_linux_fileio_transactions.swift scripts/tests/test_native_guest_machine_workflow.py scripts/tests/test_platform_compile_workflow.py scripts/tests/test_qemu_vnc_private_socket.py scripts/tests/test_qemu_vnc_roundtrip.py scripts/tests/test_release_workflow_license_gate.py scripts/tests/test_retry_unstarted_macos_workflow.py scripts/tests/test_ubuntu_guest_image.py scripts/tests/test_vnc_pixel_format.swift scripts/tests/test_x86_hardware_rmw_semantics.py scripts/verify_qemu_vnc_roundtrip.py scripts/verify_ubuntu_guest_repeat_boot.sh src/QEMU/VNCPixelFormat.swift src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxRuntimeSmokeGuest.swift
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only
+
+# Project-authored documentation and generated project status artwork.
+Files: docs/*
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only
