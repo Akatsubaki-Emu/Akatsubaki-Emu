@@ -17,6 +17,14 @@ class LinuxMappingOrderTests(unittest.TestCase):
         self.assertIn("result.append(removed.upperBound..<range.upperBound)", source)
         self.assertIn("firstMappedRangeEnding(after: candidate)", source)
         self.assertIn("firstMappedRangeEnding(after: initialProgramBreak)", source)
+        self.assertIn("let stackGuard = stackBase >= 4096 ? stackBase - 4096 : 0", source)
+        self.assertIn(
+            "upperLimit = firstMapping.lowerBound < initialProgramBreak ? initialProgramBreak : min(firstMapping.lowerBound, stackGuard)",
+            source,
+        )
+        self.assertIn("guard requested >= initialProgramBreak, requested <= upperLimit", source)
+        self.assertIn("var candidate = Self.alignUp(max(start, programBreak))", source)
+        self.assertIn("mmapCursor = min(mmapCursor, address)", source)
         self.assertNotIn("mappedRanges.sorted", source)
         self.assertNotIn("mappedRanges.firstIndex(where:", source)
         self.assertIn("mmapCursor = max(mmapCursor, Self.alignUp(requested))", source)
