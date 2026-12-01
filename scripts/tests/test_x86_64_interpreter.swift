@@ -4144,6 +4144,38 @@ struct InterpreterTests {
         precondition(pxorMemory.read(offset: 0x2010, length: 16) == Data(repeating: 0, count: 16))
         precondition(pxorInterpreter.xmmRegisterValue(0) == X86_64SIMD128.zero)
 
+        let sse2BitwiseMemory = GuestMemory(size: 0x8000)
+        let sse2Left = Data(repeating: 0xF0, count: 16)
+        let sse2Right = Data(repeating: 0xCC, count: 16)
+        precondition(sse2BitwiseMemory.write(sse2Left, offset: 0x2000))
+        precondition(sse2BitwiseMemory.write(sse2Right, offset: 0x2010))
+        let sse2BitwiseProgram: [UInt8] = [
+            0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x6F, 0x06,
+            0xF3, 0x0F, 0x6F, 0x0F,
+            0x66, 0x0F, 0xDB, 0xC1,
+            0x48, 0xBF, 0x00, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x7F, 0x07,
+            0x66, 0x0F, 0xDF, 0xC1,
+            0x48, 0xBF, 0x10, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x7F, 0x07,
+            0x66, 0x0F, 0xEB, 0xC1,
+            0x48, 0xBF, 0x20, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x7F, 0x07,
+            0x0F, 0x0B
+        ]
+        precondition(sse2BitwiseMemory.write(Data(sse2BitwiseProgram), offset: 0x1000))
+        let sse2BitwiseInterpreter = X86_64Interpreter(memory: sse2BitwiseMemory)
+        try sse2BitwiseInterpreter.reset(entryPoint: 0x1000)
+        let sse2BitwiseExit = try sse2BitwiseInterpreter.run(maxInstructions: 32)
+        precondition(sse2BitwiseExit == .unsupportedInstruction(address: 0x1052))
+        precondition(sse2BitwiseMemory.read(offset: 0x2100, length: 16) == Data(repeating: 0xC0, count: 16))
+        precondition(sse2BitwiseMemory.read(offset: 0x2110, length: 16) == Data(repeating: 0x0C, count: 16))
+        precondition(sse2BitwiseMemory.read(offset: 0x2120, length: 16) == sse2Right)
+        precondition(sse2BitwiseInterpreter.xmmRegisterValue(0) ==
+            X86_64SIMD128(low: 0xCCCCCCCCCCCCCCCC, high: 0xCCCCCCCCCCCCCCCC))
+
         let movsdRegisterMemory = GuestMemory(size: 0x8000)
         let movsdRegisterSource = Data((0..<16).map { UInt8($0 + 1) })
         let movsdRegisterOther = Data((0..<16).map { UInt8($0 + 0x21) })
@@ -4295,6 +4327,6 @@ struct InterpreterTests {
         ])
         precondition(unsupportedMovsdStoreExit == .unsupportedInstruction(address: 0))
 
-        print("x86-64 interpreter register, SSE2 XMM moves/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        print("x86-64 interpreter register, SSE2 XMM moves/bitwise/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
