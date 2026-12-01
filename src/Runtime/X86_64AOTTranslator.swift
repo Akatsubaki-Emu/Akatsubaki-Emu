@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "13"
+    static let translatorVersion = "14"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -104,6 +104,11 @@ struct X86_64AOTTranslator {
             }
 
             let start = cursor
+            var operandSizeOverride = false
+            if cursor < bytes.count, bytes[cursor] == 0x66 {
+                operandSizeOverride = true
+                cursor += 1
+            }
             var rex: UInt8 = 0
             while cursor < bytes.count, (0x40...0x4F).contains(bytes[cursor]) {
                 rex = bytes[cursor]
@@ -126,6 +131,11 @@ struct X86_64AOTTranslator {
             let opcode = bytes[cursor]
             cursor += 1
             var words = EncodedWords()
+            if operandSizeOverride && !(0xB8...0xBF).contains(opcode)
+                && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B {
+                return fallback(output, consumed: start, instructions: instructions,
+                                reason: .unsupportedInstruction, opcode: bytes[start])
+            }
 
             switch opcode {
             case 0x90...0x97:
@@ -164,7 +174,8 @@ struct X86_64AOTTranslator {
             case 0xB8...0xBF:
                 let register = Int(opcode - 0xB8) | ((rex & 0x01) != 0 ? 8 : 0)
                 let is64Bit = (rex & 0x08) != 0
-                let immediateBytes = is64Bit ? 8 : 4
+                let is16Bit = operandSizeOverride && !is64Bit
+                let immediateBytes = is64Bit ? 8 : (is16Bit ? 2 : 4)
                 guard bytes.count - cursor >= immediateBytes else {
                     if bytes.count < guestCodeCount {
                         return result(output, consumed: start, instructions: instructions,
@@ -184,7 +195,13 @@ struct X86_64AOTTranslator {
                     immediate |= UInt64(bytes[cursor + index]) << (index * 8)
                 }
                 cursor += immediateBytes
-                words = Self.moveImmediate(immediate, to: register, is64Bit: is64Bit)
+                if is16Bit {
+                    words.append(Self.moveWide(UInt16(truncatingIfNeeded: immediate),
+                                                register: 16, half: 0, is64Bit: true, keep: false))
+                    words.append(Self.insertWord(from: 16, into: register))
+                } else {
+                    words = Self.moveImmediate(immediate, to: register, is64Bit: is64Bit)
+                }
 
             case 0xC7:
                 // MOV r/m32, imm32 and MOV r/m64, sign-extended imm32.
@@ -206,11 +223,14 @@ struct X86_64AOTTranslator {
                                     reason: .unsupportedInstruction, opcode: bytes[start])
                 }
                 let register = Int(modRM & 0x07) | ((rex & 0x01) != 0 ? 8 : 0)
-                guard cursor - start <= Self.maximumX86InstructionLength - 4 else {
+                let is64Bit = (rex & 0x08) != 0
+                let is16Bit = operandSizeOverride && !is64Bit
+                let immediateBytes = is16Bit ? 2 : 4
+                guard cursor - start <= Self.maximumX86InstructionLength - immediateBytes else {
                     return fallback(output, consumed: start, instructions: instructions,
                                     reason: .unsupportedInstruction, opcode: bytes[start])
                 }
-                guard bytes.count - cursor >= 4 else {
+                guard bytes.count - cursor >= immediateBytes else {
                     if bytes.count < guestCodeCount {
                         return result(output, consumed: start, instructions: instructions,
                                       reason: .inputLimit, fallbackOffset: start)
@@ -218,16 +238,21 @@ struct X86_64AOTTranslator {
                     return fallback(output, consumed: start, instructions: instructions,
                                     reason: .truncatedInstruction, opcode: bytes[start])
                 }
-                let immediate32 = UInt32(bytes[cursor])
-                    | (UInt32(bytes[cursor + 1]) << 8)
-                    | (UInt32(bytes[cursor + 2]) << 16)
-                    | (UInt32(bytes[cursor + 3]) << 24)
-                cursor += 4
-                let is64Bit = (rex & 0x08) != 0
-                let immediate = is64Bit
-                    ? UInt64(bitPattern: Int64(Int32(bitPattern: immediate32)))
-                    : UInt64(immediate32)
-                words = Self.moveImmediate(immediate, to: register, is64Bit: is64Bit)
+                var immediate: UInt64 = 0
+                for index in 0..<immediateBytes {
+                    immediate |= UInt64(bytes[cursor + index]) << (index * 8)
+                }
+                cursor += immediateBytes
+                if is16Bit {
+                    words.append(Self.moveWide(UInt16(truncatingIfNeeded: immediate),
+                                                register: 16, half: 0, is64Bit: true, keep: false))
+                    words.append(Self.insertWord(from: 16, into: register))
+                } else {
+                    let value = is64Bit
+                        ? UInt64(bitPattern: Int64(Int32(truncatingIfNeeded: immediate)))
+                        : immediate
+                    words = Self.moveImmediate(value, to: register, is64Bit: is64Bit)
+                }
 
             case 0x87:
                 // Only register operands are translated. Memory XCHG is implicitly locked.
@@ -318,7 +343,12 @@ struct X86_64AOTTranslator {
                 let destination = opcode == 0x89 ? rm : reg
                 let source = opcode == 0x89 ? reg : rm
                 let is64Bit = (rex & 0x08) != 0
-                words.append(Self.moveRegister(source, to: destination, is64Bit: is64Bit))
+                if operandSizeOverride && !is64Bit {
+                    // A 16-bit MOV preserves the destination's upper 48 bits.
+                    words.append(Self.insertWord(from: source, into: destination))
+                } else {
+                    words.append(Self.moveRegister(source, to: destination, is64Bit: is64Bit))
+                }
 
             case 0x8D:
                 // LEA computes an effective address but does not access guest
@@ -662,6 +692,11 @@ struct X86_64AOTTranslator {
             ? (keep ? 0xF2800000 : 0xD2800000)
             : (keep ? 0x72800000 : 0x52800000)
         return base | (UInt32(half) << 21) | (UInt32(immediate) << 5) | UInt32(register)
+    }
+
+    /// BFI Xd, Xn, #0, #16 preserves every guest register bit outside a word.
+    private static func insertWord(from source: Int, into destination: Int) -> UInt32 {
+        0xB3400000 | (UInt32(15) << 10) | (UInt32(source) << 5) | UInt32(destination)
     }
 
     /// BFI Xd, Xn, #lsb, #8 preserves every guest register bit outside the byte.
