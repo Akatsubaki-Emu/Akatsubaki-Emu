@@ -1268,7 +1268,10 @@ struct InterpreterTests {
         let imul16Register = X86_64Interpreter(memory: imul16RegisterMemory)
         try imul16Register.reset(entryPoint: 0)
         let imul16RegisterExit = try imul16Register.run(maxInstructions: 5)
-        precondition(imul16RegisterExit == .unsupportedInstruction(address: 17))
+        precondition(
+            imul16RegisterExit == .unsupportedInstruction(address: 17),
+            "16-bit IMUL exit=\(imul16RegisterExit), RIP=\(imul16Register.instructionPointer), RAX=\(imul16Register.registerValue(0) ?? 0), RFLAGS=\(imul16Register.conditionFlags)"
+        )
         precondition(imul16Register.registerValue(0)! & 0xFFFF_FFFF == 0x0002_FFFE)
         precondition(imul16Register.conditionFlags & X86_64ALU.carry != 0)
         precondition(imul16Register.conditionFlags & X86_64ALU.overflow != 0)
