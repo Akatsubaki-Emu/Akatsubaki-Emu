@@ -537,7 +537,47 @@ final class LinuxSyscallDispatcher {
         return 0
     }
 
+    private func releaseRobustFutex(at node: UInt64, futexOffset: Int64) {
+        let futexAddress: UInt64
+        if futexOffset >= 0 {
+            let (address, overflow) = node.addingReportingOverflow(UInt64(futexOffset))
+            guard !overflow else { return }
+            futexAddress = address
+        } else {
+            let magnitude = UInt64(-(futexOffset + 1)) + 1
+            guard node >= magnitude else { return }
+            futexAddress = node - magnitude
+        }
+        guard let value = memory.readUInt32(offset: futexAddress),
+              value & 0x3FFF_FFFF == 1 else { return }
+        let ownerDied = (value & 0x8000_0000) | 0x4000_0000
+        _ = memory.writeUInt32(ownerDied, offset: futexAddress)
+    }
+
+    private func cleanupRobustList() {
+        guard robustListHeadAddress != 0, robustListLength == 24,
+              let firstNode = memory.readUInt64(offset: robustListHeadAddress),
+              let offsetBits = memory.readUInt64(offset: robustListHeadAddress + 8),
+              let pendingNode = memory.readUInt64(offset: robustListHeadAddress + 16) else { return }
+        let listHead = robustListHeadAddress + 8
+        let futexOffset = Int64(bitPattern: offsetBits)
+        var node = firstNode
+        var visited = Set<UInt64>()
+        for _ in 0..<2048 {
+            if node == 0 || node == listHead || !visited.insert(node).inserted { break }
+            releaseRobustFutex(at: node, futexOffset: futexOffset)
+            guard let next = memory.readUInt64(offset: node) else { break }
+            node = next
+        }
+        if pendingNode != 0 && !visited.contains(pendingNode) {
+            releaseRobustFutex(at: pendingNode, futexOffset: futexOffset)
+        }
+        robustListHeadAddress = 0
+        robustListLength = 0
+    }
+
     private func terminateGuest(status: Int32) -> Int32 {
+        cleanupRobustList()
         if clearChildTIDAddress != 0 {
             _ = memory.writeUInt32(0, offset: clearChildTIDAddress)
             clearChildTIDAddress = 0
