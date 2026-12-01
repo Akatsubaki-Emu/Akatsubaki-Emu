@@ -584,8 +584,17 @@ final class ELF64Loader {
                 break
             }
             switch tag {
-            case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 32, 33:
+            case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 28, 32, 33:
+                // The bounded static-PIE loader does not run init/fini arrays.
+                // Reject both array pointers and their size tags rather than
+                // silently starting an image with skipped lifecycle callbacks.
                 throw LoadError.unsupportedDynamicImage
+            case 30:
+                // DT_FLAGS may request text relocations (DF_TEXTREL). This
+                // loader does not implement that permission transition.
+                guard value & 0x4 == 0 else {
+                    throw LoadError.unsupportedDynamicImage
+                }
             case 7:
                 guard relaAddress == nil else { throw LoadError.unsupportedDynamicImage }
                 relaAddress = value
