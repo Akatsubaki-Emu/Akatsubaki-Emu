@@ -30,7 +30,7 @@ The diagnostic guest exercises 32-bit accumulator `XCHG EAX,ECX`; 64-bit accumul
 
 - The IPA is unsigned. SideStore signing is still required.
 - The QEMU runtime is intentionally absent; full-system guest boot is unavailable in this build.
-- The ELF interpreter is a bounded diagnostic bring-up path, not a complete Linux ABI. Dynamic ELF dependencies, PT_INTERP, PT_TLS, broad syscalls, and general userspace compatibility remain incomplete.
+- The ELF interpreter is a bounded diagnostic bring-up path, not a complete Linux ABI. Dynamic ELF dependencies, PT_INTERP, dynamic TLS modules/DTV growth, broad syscalls, and general userspace compatibility remain incomplete. One static main-executable PT_TLS module is initialized with a bounded x86-64 TCB/DTV.
 - Each successful main-branch run publishes a uniquely tagged GitHub prerelease (`core-only-0.1.NNN-rN`) with the IPA and smoke kit. It does not replace the main/nightly combined release channels. The full Actions artifact is retained for seven days.
 - The separate GPL compatibility gate remains in force for any IPA or runtime that bundles QEMU.
 
