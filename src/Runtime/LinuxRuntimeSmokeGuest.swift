@@ -375,6 +375,100 @@ enum LinuxRuntimeSmokeGuest {
         return Data(bytes)
     }
 
+    static let atomicInstructionOutputText = "KENRAN_BUTO_ATOMIC_OK\\n"
+
+    static func makeAtomicInstructionELF() -> Data {
+        let output = Array(atomicInstructionOutputText.utf8)
+        let fileSize = 0x1100
+        let dataAddress: UInt64 = 0x401000
+        let markerAddress: UInt64 = 0x400300
+        var bytes = [UInt8](repeating: 0, count: fileSize)
+
+        bytes.replaceSubrange(0..<16, with: [
+            0x7F, 0x45, 0x4C, 0x46, 0x02, 0x01, 0x01, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        ])
+        store16(2, at: 16, in: &bytes)
+        store16(62, at: 18, in: &bytes)
+        store32(1, at: 20, in: &bytes)
+        store64(0x400200, at: 24, in: &bytes)
+        store64(64, at: 32, in: &bytes)
+        store16(64, at: 52, in: &bytes)
+        store16(56, at: 54, in: &bytes)
+        store16(2, at: 56, in: &bytes)
+        store16(64, at: 58, in: &bytes)
+
+        // RX code/marker page and a separate RW guest-data page.
+        store32(1, at: 64, in: &bytes)
+        store32(5, at: 68, in: &bytes)
+        store64(0, at: 72, in: &bytes)
+        store64(0x400000, at: 80, in: &bytes)
+        store64(0, at: 88, in: &bytes)
+        store64(0x1000, at: 96, in: &bytes)
+        store64(0x1000, at: 104, in: &bytes)
+        store64(0x1000, at: 112, in: &bytes)
+
+        store32(1, at: 120, in: &bytes)
+        store32(6, at: 124, in: &bytes)
+        store64(0x1000, at: 128, in: &bytes)
+        store64(dataAddress, at: 136, in: &bytes)
+        store64(0, at: 144, in: &bytes)
+        store64(0x100, at: 152, in: &bytes)
+        store64(0x100, at: 160, in: &bytes)
+        store64(0x1000, at: 168, in: &bytes)
+
+        var data = [UInt8](repeating: 0, count: 0x100)
+        store32(5, at: 0, in: &data)
+
+        func appendDisplacement(_ value: Int64, to code: inout [UInt8]) {
+            precondition(value >= Int64(Int32.min) && value <= Int64(Int32.max))
+            let bits = UInt32(bitPattern: Int32(value))
+            for index in 0..<4 {
+                code.append(UInt8(truncatingIfNeeded: bits >> (index * 8)))
+            }
+        }
+        func appendRIPRelative(_ opcode: [UInt8], target: UInt64, to code: inout [UInt8]) {
+            let nextInstruction = UInt64(0x400200 + code.count + opcode.count + 4)
+            code += opcode
+            appendDisplacement(Int64(target) - Int64(nextInstruction), to: &code)
+        }
+        func movImmediate(_ opcode: UInt8, _ value: UInt32) -> [UInt8] {
+            [opcode] + (0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
+        }
+
+        var code: [UInt8] = []
+        code += movImmediate(0xB8, 5) // EAX = expected value.
+        code += movImmediate(0xBB, 7) // EBX = replacement.
+        appendRIPRelative([0xF0, 0x0F, 0xB1, 0x1D], target: dataAddress, to: &code) // lock cmpxchg [data], ebx.
+        code += movImmediate(0xB9, 3) // ECX = addend.
+        appendRIPRelative([0xF0, 0x0F, 0xC1, 0x0D], target: dataAddress, to: &code) // lock xadd [data], ecx.
+        appendRIPRelative([0x89, 0x0D], target: dataAddress + 4, to: &code) // save old destination in ECX.
+        appendRIPRelative([0x89, 0x05], target: dataAddress + 8, to: &code) // save successful CMPXCHG accumulator.
+
+        code += movImmediate(0xB8, 0) // Force a mismatch.
+        code += movImmediate(0xBB, 9)
+        appendRIPRelative([0xF0, 0x0F, 0xB1, 0x1D], target: dataAddress, to: &code)
+        appendRIPRelative([0x89, 0x05], target: dataAddress + 12, to: &code) // CMPXCHG returns old memory in EAX.
+        appendRIPRelative([0x8B, 0x05], target: dataAddress, to: &code)
+        appendRIPRelative([0x89, 0x05], target: dataAddress + 16, to: &code) // Save final memory value.
+
+        code += movImmediate(0xB8, 1) // write(1, marker, length).
+        code += movImmediate(0xBF, 1)
+        let leaStart = UInt64(0x400200 + code.count)
+        code += [0x48, 0x8D, 0x35]
+        appendDisplacement(Int64(markerAddress) - Int64(leaStart + 7), to: &code)
+        code += movImmediate(0xBA, UInt32(output.count))
+        code += [0x0F, 0x05]
+        code += movImmediate(0xB8, 60) // exit(0).
+        code += [0x31, 0xFF, 0x0F, 0x05]
+        precondition(code.count < 0x100, "Atomic smoke code overlaps its marker")
+
+        bytes.replaceSubrange(0x200..<(0x200 + code.count), with: code)
+        bytes.replaceSubrange(0x300..<(0x300 + output.count), with: output)
+        bytes.replaceSubrange(0x1000..<0x1100, with: data)
+        return Data(bytes)
+    }
+
     private static func store16(_ value: UInt16, at offset: Int, in bytes: inout [UInt8]) {
         for index in 0..<2 { bytes[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8)) }
     }
