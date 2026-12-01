@@ -21,6 +21,14 @@
 > **Copyright (c) 2026 Akatsubaki-Emu Contributors.** Project-authored software in `iSteam/`, `src/`, `tvOSApp/`, `scripts/` and `docs/` is licensed under **GNU GPL-2.0-only**, subject to the mixed-provenance exception recorded in `.reuse/dep5`.
 >
 > **Branding is reserved.** The “Akatsubaki Emu” name and the logos, icons, screenshots and artwork in `Icons/` and `screenshots/` are **All Rights Reserved** and are not licensed under the GPL. Forks may modify and redistribute the GPL software, but must use a different name and their own branding unless written permission is granted.
+>
+> > [!CAUTION]
+> **Important Notice Regarding Third-Party Builds of Akatsubaki Emu**
+>
+> We have recently noticed the appearance of certain closed-source third-party builds of Akatsubaki Emu. Please be aware that all your apps are installed within Akatsubaki Emu, which means these third-party builds **have full access to your data, including sensitive information such as keychain items and login credentials**. 
+> 
+> Furthermore, please note that we do not provide any support for issues of these third-party builds.
+
 
 <p align="center">
   <img src="docs/metrics-overview.svg" alt="Repository activity overview">
@@ -188,6 +196,7 @@ Akatsubaki Emu uses, builds against, or studies several independent open-source 
 - **[a32rt](https://github.com/zw3rk/a32rt)** — Apache-2.0 ARM32 runtime candidate/reference; no upstream source is currently imported or integrated.
 - **[Wine](https://github.com/wine-mirror/wine)** and **[Proton](https://github.com/ValveSoftware/Proton)** — Windows API and game-runtime research references only; neither is an integrated working Windows stack.
 - **StikDebug** and **LocalDevVPN** — external JIT activation integrations. The JIT coordinator and callback implementation remain in this repository; the developer-provided StikDebug script retains its upstream provenance. These tools are not bundled and do not make JIT universally available.
+- **The Akatsubaki Emu team** - maintainers and contributors of Akatsubaki Emu
 
 These acknowledgements do not imply endorsement, affiliation, redistribution of upstream source, or an operational backend unless explicitly stated above. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for exact pinned revisions and licence boundaries.
 ## Licensing and project identity
