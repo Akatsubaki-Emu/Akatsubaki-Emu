@@ -2453,6 +2453,30 @@ struct InterpreterTests {
             precondition(wordFirstHybrid.registerValue(0) == 0x1234)
             precondition(executor.blocksExecuted == blocksBeforeWordFirst + 1)
 
+            // Operand-size-prefixed sign-extension instructions can begin AOT blocks.
+            for (name, program) in [
+                ("CBW", Data([0x66, 0x98, 0x0F, 0x0B])),
+                ("CWD", Data([0x66, 0x99, 0x0F, 0x0B]))
+            ] {
+                let memory = GuestMemory(size: 8192)
+                precondition(memory.write(program, offset: 0x1000))
+                let blocksBefore = executor.blocksExecuted
+                let baseline = X86_64Interpreter(memory: memory)
+                let hybrid = X86_64Interpreter(memory: memory, aotExecutor: executor)
+                try baseline.reset(entryPoint: 0x1000)
+                try hybrid.reset(entryPoint: 0x1000)
+                let baselineExit = try baseline.run(maxInstructions: 4)
+                let hybridExit = try hybrid.run(maxInstructions: 4)
+                precondition(hybridExit == baselineExit, "\\(name) AOT start-probe parity")
+                precondition(hybridExit == .unsupportedInstruction(address: 0x1002))
+                precondition(hybrid.instructionCount == baseline.instructionCount)
+                for index in 0..<16 {
+                    precondition(hybrid.registerValue(index) == baseline.registerValue(index))
+                }
+                precondition(executor.blocksExecuted == blocksBefore + 1,
+                             "\\(name) must enter the AOT executor at block start")
+            }
+
             let wordC7FirstProgram = Data([0x66, 0xC7, 0xC0, 0x78, 0x56, 0x0F, 0x0B])
             let wordC7FirstMemory = GuestMemory(size: 8192)
             precondition(wordC7FirstMemory.write(wordC7FirstProgram, offset: 0x1000))
