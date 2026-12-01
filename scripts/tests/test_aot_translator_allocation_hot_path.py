@@ -31,11 +31,18 @@ class AOTTranslatorAllocationHotPathTests(unittest.TestCase):
     def test_lea_encoder_uses_fixed_word_buffer_without_dynamic_arrays(self):
         lea = section("case 0x8D:", "case 0xF3:")
         self.assertIn("addShiftedRegister", lea)
-        self.assertIn("addImmediate", lea)
+        self.assertIn("addDisplacement", lea)
         self.assertNotIn("[UInt8]", lea)
         self.assertNotIn("[UInt32]", lea)
         self.assertNotIn("Data(", lea)
         self.assertNotIn("Array(", lea)
+
+        displacement = section("private static func addDisplacement(", "private static func complementRegister(")
+        self.assertIn("addImmediate", displacement)
+        self.assertIn("moveImmediate", displacement)
+        self.assertIn("addShiftedRegister", displacement)
+        self.assertIn("to: 16", displacement)
+        self.assertNotIn("[UInt32]", displacement)
 
     def test_xchg_uses_flag_neutral_eor_without_scratch_register(self):
         self.assertIn("private static func exchangeRegisters", SOURCE)
