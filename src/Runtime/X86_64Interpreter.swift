@@ -84,6 +84,26 @@ struct X86_64SIMD128: Equatable {
     func subtractPacked(_ other: X86_64SIMD128, elementWidth: Int) -> X86_64SIMD128 {
         packedArithmetic(other, elementWidth: elementWidth, subtract: true)
     }
+
+    func shuffleDwords(_ control: UInt8) -> X86_64SIMD128 {
+        func lane(_ index: Int) -> UInt32 {
+            switch index {
+            case 0: return UInt32(truncatingIfNeeded: low)
+            case 1: return UInt32(truncatingIfNeeded: low >> 32)
+            case 2: return UInt32(truncatingIfNeeded: high)
+            default: return UInt32(truncatingIfNeeded: high >> 32)
+            }
+        }
+
+        let first = lane(Int(control & 0x03))
+        let second = lane(Int((control >> 2) & 0x03))
+        let third = lane(Int((control >> 4) & 0x03))
+        let fourth = lane(Int((control >> 6) & 0x03))
+        return X86_64SIMD128(
+            low: UInt64(first) | (UInt64(second) << 32),
+            high: UInt64(third) | (UInt64(fourth) << 32)
+        )
+    }
 }
 
 final class X86_64Interpreter: GuestCPUBackend {
@@ -1600,6 +1620,15 @@ final class X86_64Interpreter: GuestCPUBackend {
                     case 0xDF: xmmRegisters[decoded.reg] = destination.andNot(source) // PANDN
                     default: xmmRegisters[decoded.reg] = destination.or(source) // POR
                     }
+                } else if operandSizeOverride && !repeatPrefix && !repnePrefix && second == 0x70 {
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex),
+                          let control = fetchByte() else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard let source = readSIMDOperand(decoded.operand) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
+                    xmmRegisters[decoded.reg] = source.shuffleDwords(control)
                 } else if !repeatPrefix && (second == 0x57 || second == 0xEF) {
                     guard second == 0x57 || operandSizeOverride else {
                         rip = instructionAddress
