@@ -4093,6 +4093,49 @@ struct InterpreterTests {
         precondition(pxorMemory.read(offset: 0x2010, length: 16) == Data(repeating: 0, count: 16))
         precondition(pxorInterpreter.xmmRegisterValue(0) == X86_64SIMD128.zero)
 
+        let movsdRegisterMemory = GuestMemory(size: 0x8000)
+        let movsdRegisterSource = Data((0..<16).map { UInt8($0 + 1) })
+        let movsdRegisterOther = Data((0..<16).map { UInt8($0 + 0x21) })
+        precondition(movsdRegisterMemory.write(movsdRegisterSource, offset: 0x2000))
+        precondition(movsdRegisterMemory.write(movsdRegisterOther, offset: 0x2010))
+        let movsdRegisterProgram: [UInt8] = [
+            0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF3, 0x0F, 0x6F, 0x06,
+            0xF3, 0x0F, 0x6F, 0x0F,
+            0xF2, 0x0F, 0x10, 0xC1,
+            0x0F, 0x0B
+        ]
+        precondition(movsdRegisterMemory.write(Data(movsdRegisterProgram), offset: 0x1000))
+        let movsdRegisterInterpreter = X86_64Interpreter(memory: movsdRegisterMemory)
+        try movsdRegisterInterpreter.reset(entryPoint: 0x1000)
+        let movsdRegisterExit = try movsdRegisterInterpreter.run(maxInstructions: 8)
+        precondition(movsdRegisterExit == .unsupportedInstruction(address: 0x1020))
+        let movsdRegisterResult = movsdRegisterInterpreter.xmmRegisterValue(0)
+        precondition(movsdRegisterResult?.low == 0x2827262524232221)
+        precondition(movsdRegisterResult?.high == 0x100F0E0D0C0B0A09)
+
+        let movsdMemory = GuestMemory(size: 0x8000)
+        precondition(movsdMemory.write(movsdRegisterSource, offset: 0x2000))
+        precondition(movsdMemory.write(Data(repeating: 0xAA, count: 16), offset: 0x2010))
+        let movsdProgram: [UInt8] = [
+            0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0xBF, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xF2, 0x0F, 0x10, 0x06,
+            0xF2, 0x0F, 0x11, 0x07,
+            0x0F, 0x0B
+        ]
+        precondition(movsdMemory.write(Data(movsdProgram), offset: 0x1000))
+        let movsdInterpreter = X86_64Interpreter(memory: movsdMemory)
+        try movsdInterpreter.reset(entryPoint: 0x1000)
+        let movsdExit = try movsdInterpreter.run(maxInstructions: 8)
+        precondition(movsdExit == .unsupportedInstruction(address: 0x101C))
+        precondition(movsdMemory.read(offset: 0x2010, length: 16) ==
+                     Data((0..<16).map { $0 < 8 ? UInt8($0 + 1) : 0xAA }))
+        let movsdResult = movsdInterpreter.xmmRegisterValue(0)
+        precondition(movsdResult?.low == 0x0807060504030201)
+        precondition(movsdResult?.high == 0)
+
         let movapsMemory = GuestMemory(size: 0x8000)
         precondition(movapsMemory.write(Data(simdSourceBytes), offset: 0x2000))
         let movapsProgram: [UInt8] = [
