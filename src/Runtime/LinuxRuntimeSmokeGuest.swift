@@ -78,7 +78,7 @@ enum LinuxRuntimeSmokeGuest {
         return Data(bytes)
     }
 
-    static let sse2FallbackOutputText = "KENRAN_BUTO_SSE2_FALLBACK_OK\\n"
+    static let sse2FallbackOutputText = "KENRAN_BUTO_SSE2_FALLBACK_OK\n"
 
     static func makeSSE2FallbackELF() -> Data {
         let output = Array(sse2FallbackOutputText.utf8)
@@ -134,7 +134,6 @@ enum LinuxRuntimeSmokeGuest {
         }
 
         var code: [UInt8] = []
-        code += movImmediate(0xB8, 0) // AOT-eligible scalar prologue: mov eax, 0.
         code += [0x66, 0x0F, 0xEF, 0xC0] // pxor xmm0, xmm0.
         let storeStart = UInt64(0x400200 + code.count)
         code += [0xF3, 0x0F, 0x7F, 0x05] // movdqu [rip + disp32], xmm0.

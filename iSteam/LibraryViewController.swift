@@ -169,7 +169,7 @@ final class LibraryViewController: UIViewController, UIDocumentPickerDelegate {
     private func runSSE2RuntimeSelfTest() {
         do {
             let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("AkatsubakiEmuSSE2SelfTest-\\(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent("AkatsubakiEmuSSE2SelfTest-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let executable = directory.appendingPathComponent("kenran-buto-sse2-fallback.elf")
             try LinuxRuntimeSmokeGuest.makeSSE2FallbackELF().write(to: executable, options: .atomic)

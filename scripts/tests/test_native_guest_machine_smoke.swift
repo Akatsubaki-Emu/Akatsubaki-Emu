@@ -344,7 +344,7 @@ struct NativeGuestMachineSmoke {
 
     private static func testBuiltInSSE2HybridFallback() throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("KenranButoSSE2Fallback-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("KenranButoSSE2Fallback-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
@@ -388,12 +388,12 @@ struct NativeGuestMachineSmoke {
                      "SSE2 fallback guest output did not match its marker")
         precondition(aot.availabilityChecks > 0,
                      "Hybrid runtime did not observe the available AOT executor")
-        precondition(aot.executeRIPs.contains(image.entryPoint),
-                     "AOT executor was not offered the scalar prologue")
-        precondition(!aot.executeRIPs.contains(image.entryPoint + 5),
+        precondition(!aot.executeRIPs.contains(image.entryPoint),
                      "AOT executor was offered the unsupported PXOR instruction")
-        precondition(!aot.executeRIPs.contains(image.entryPoint + 9),
+        precondition(!aot.executeRIPs.contains(image.entryPoint + 4),
                      "AOT executor was offered the unsupported MOVDQU instruction")
+        precondition(aot.executeRIPs.contains(image.entryPoint + 12),
+                     "AOT executor was not consulted for the following scalar instruction")
         for offset in 0..<16 {
             precondition(machine.memory.readByte(offset: 0x401000 + UInt64(offset)) == 0,
                          "SSE2 PXOR/MOVDQU did not zero the guest data vector")
