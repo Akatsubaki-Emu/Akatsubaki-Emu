@@ -201,6 +201,8 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
         self.assertIn("tci_guest_targets:", workflow)
         self.assertIn("default: x86_64-softmmu", workflow)
         self.assertIn("ISTEAM_QEMU_TCI_TARGET_LIST: $" + "{{ inputs.tci_guest_targets }}", workflow)
+        self.assertIn("patched build flags select the standard TCG interpreter", workflow)
+        self.assertNotIn("selects the threaded interpreter", workflow)
 
     def test_fresh_launch_defaults_to_ubuntu(self):
         root = Path(__file__).resolve().parents[2]
