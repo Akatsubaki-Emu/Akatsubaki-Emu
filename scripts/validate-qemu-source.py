@@ -866,10 +866,15 @@ required = {
         "required_symbols=(qemu_init qemu_main_loop qemu_cleanup qemu_system_shutdown_request)",
         "manifest_lines=\"$(awk 'END { print NR }' \"$package/QEMU/runtime-library-path.txt\")\"",
         '[[ "$manifest_lines" -eq 1 ]]',
-        'grep -Eq "[[:space:]]_?${symbol}$" "$JIT_DIR/exports.txt" || fail "JIT artifact is missing required export: $symbol"',
-        'grep -Eq "[[:space:]]_?${symbol}$" "$TCI_DIR/exports.txt" || fail "TCI artifact is missing required export: $symbol"',
+        'grep -Eq "[[:space:]]_?${symbol}$" "$JIT_DIR/exports.txt" || fail "JIT artifact is missing required export: ${symbol}"',
+        'grep -Eq "[[:space:]]_?${symbol}$" "$TCI_DIR/exports.txt" || fail "TCI artifact is missing required export: ${symbol}"',
         "grep -Eq '[[:space:]]_?isteam_qemu_set_jit_callbacks$' \"$JIT_DIR/exports.txt\"",
-        "if grep -Eq '[[:space:]]_?isteam_qemu_set_jit_callbacks
+        "if grep -Eq '[[:space:]]_?isteam_qemu_set_jit_callbacks$' \"$TCI_DIR/exports.txt\"; then",
+        '  fail "TCI artifact unexpectedly contains the StikJIT callback export"',
+        "grep -Eq '[[:space:]]_?isteam_qemu_tci_backend_marker$' \"$TCI_DIR/exports.txt\" || fail \"TCI artifact is missing the standard-TCI backend marker\"",
+        "if grep -Eq '[[:space:]]_?isteam_qemu_tci_backend_marker$' \"$JIT_DIR/exports.txt\"; then",
+        '  fail "JIT artifact unexpectedly contains the standard-TCI backend marker"',
+        'cp -a "$JIT_DIR/QEMU/JIT/." "$TEMP_OUT/QEMU/JIT/"',
         'cp -a "$TCI_DIR/QEMU/." "$TEMP_OUT/QEMU/TCI/"',
     ],
     "scripts/validate-qemu-runtime.sh": [
