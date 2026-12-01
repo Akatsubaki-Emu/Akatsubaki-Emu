@@ -1053,6 +1053,49 @@ struct InterpreterTests {
         precondition(imulImmediateExit == .unsupportedInstruction(address: 11))
         precondition(imulImmediate.registerValue(0) == 0xFFFF_FFF8)
 
+        // 16-bit IMUL r16,r/m16 preserves the upper EAX half and reports 16-bit overflow.
+        let imul16RegisterMemory = GuestMemory(size: 64)
+        precondition(imul16RegisterMemory.write(Data([0xB8, 0x00, 0x00, 0x02, 0x00,
+                                                      0x66, 0xB8, 0xFF, 0x7F,
+                                                      0x66, 0xBB, 0x02, 0x00,
+                                                      0x66, 0x0F, 0xAF, 0xC3,
+                                                      0x0F, 0x0B]), offset: 0))
+        let imul16Register = X86_64Interpreter(memory: imul16RegisterMemory)
+        try imul16Register.reset(entryPoint: 0)
+        let imul16RegisterExit = try imul16Register.run(maxInstructions: 5)
+        precondition(imul16RegisterExit == .unsupportedInstruction(address: 17))
+        precondition(imul16Register.registerValue(0)! & 0xFFFF_FFFF == 0x0002_FFFE)
+        precondition(imul16Register.conditionFlags & X86_64ALU.carry != 0)
+        precondition(imul16Register.conditionFlags & X86_64ALU.overflow != 0)
+
+        // 16-bit IMUL r16,r/m16,imm8 sign-extends imm8 and preserves upper EAX bits.
+        let imul16Immediate8Memory = GuestMemory(size: 64)
+        precondition(imul16Immediate8Memory.write(Data([0xB8, 0x00, 0x00, 0x03, 0x00,
+                                                        0x66, 0xBB, 0x03, 0x00,
+                                                        0x66, 0x6B, 0xC3, 0xFE,
+                                                        0x0F, 0x0B]), offset: 0))
+        let imul16Immediate8 = X86_64Interpreter(memory: imul16Immediate8Memory)
+        try imul16Immediate8.reset(entryPoint: 0)
+        let imul16Immediate8Exit = try imul16Immediate8.run(maxInstructions: 4)
+        precondition(imul16Immediate8Exit == .unsupportedInstruction(address: 13))
+        precondition(imul16Immediate8.registerValue(0)! & 0xFFFF_FFFF == 0x0003_FFFA)
+        precondition(imul16Immediate8.conditionFlags & X86_64ALU.carry == 0)
+        precondition(imul16Immediate8.conditionFlags & X86_64ALU.overflow == 0)
+
+        // 16-bit IMUL r16,r/m16,imm16 consumes only the 16-bit immediate.
+        let imul16Immediate16Memory = GuestMemory(size: 64)
+        precondition(imul16Immediate16Memory.write(Data([0xB8, 0x00, 0x00, 0x04, 0x00,
+                                                         0x66, 0xBB, 0x03, 0x00,
+                                                         0x66, 0x69, 0xC3, 0xFE, 0xFF,
+                                                         0x0F, 0x0B]), offset: 0))
+        let imul16Immediate16 = X86_64Interpreter(memory: imul16Immediate16Memory)
+        try imul16Immediate16.reset(entryPoint: 0)
+        let imul16Immediate16Exit = try imul16Immediate16.run(maxInstructions: 4)
+        precondition(imul16Immediate16Exit == .unsupportedInstruction(address: 14))
+        precondition(imul16Immediate16.registerValue(0)! & 0xFFFF_FFFF == 0x0004_FFFA)
+        precondition(imul16Immediate16.conditionFlags & X86_64ALU.carry == 0)
+        precondition(imul16Immediate16.conditionFlags & X86_64ALU.overflow == 0)
+
         let mul8Memory = GuestMemory(size: 32)
         precondition(mul8Memory.write(Data([0xB0, 0x10, 0xB3, 0x10, 0xF6, 0xE3, 0x0F, 0x0B]), offset: 0))
         let mul8 = X86_64Interpreter(memory: mul8Memory)
