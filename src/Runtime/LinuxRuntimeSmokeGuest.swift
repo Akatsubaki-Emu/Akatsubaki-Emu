@@ -355,7 +355,7 @@ enum LinuxRuntimeSmokeGuest {
         appendMemoryOperation([0x66, 0x0F, 0xFD, 0x05], source: dataAddress + 0x10, output: destinations[5], to: &code) // paddw
         appendMemoryOperation([0x66, 0x0F, 0xFA, 0x05], source: dataAddress + 0x10, output: destinations[6], to: &code) // psubd
         appendRegisterOperation([0x66, 0x0F, 0x70, 0xC1, 0x1B], output: destinations[7], to: &code) // pshufd
-        appendRegisterOperation([0x66, 0x0F, 0x70, 0xC1, 0x1B], output: destinations[8], to: &code) // pshuflw
+        appendRegisterOperation([0xF2, 0x0F, 0x70, 0xC1, 0x1B], output: destinations[8], to: &code) // pshuflw
         appendRegisterOperation([0xF3, 0x0F, 0x70, 0xC1, 0x1B], output: destinations[9], to: &code) // pshufhw
         appendRegisterOperation([0x66, 0x0F, 0x6C, 0xC1], output: destinations[10], to: &code) // punpcklqdq
         appendRegisterOperation([0x66, 0x0F, 0x6D, 0xC1], output: destinations[11], to: &code) // punpckhqdq
