@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 
 import subprocess
 import tempfile
@@ -32,12 +32,16 @@ class LicenseNoticePackagingTests(unittest.TestCase):
             legal = app / "Legal"
             self.assertEqual((legal / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
             self.assertEqual(
-                (legal / "Licenses" / "GPL-3.0-or-later.txt").read_bytes(),
-                (ROOT / "LICENSES" / "GPL-3.0-or-later.txt").read_bytes(),
+                (legal / "Licenses" / "GPL-2.0-only.txt").read_bytes(),
+                (ROOT / "LICENSES" / "GPL-2.0-only.txt").read_bytes(),
             )
             self.assertEqual(
                 (legal / "Licenses" / "Apache-2.0.txt").read_bytes(),
                 (ROOT / "LICENSES" / "Apache-2.0.txt").read_bytes(),
+            )
+            self.assertEqual(
+                (legal / "Licenses" / "LicenseRef-AllRightsReserved.txt").read_bytes(),
+                (ROOT / "LICENSES" / "LicenseRef-AllRightsReserved.txt").read_bytes(),
             )
             self.assertEqual(
                 (legal / "THIRD_PARTY_NOTICES.md").read_bytes(),
@@ -69,8 +73,9 @@ class LicenseNoticePackagingTests(unittest.TestCase):
 
             result = self.run_packager(app)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue((app / "Legal" / "Licenses" / "GPL-3.0-or-later.txt").is_file())
+            self.assertTrue((app / "Legal" / "Licenses" / "GPL-2.0-only.txt").is_file())
             self.assertTrue((app / "QEMU" / "Legal" / "ThirdParty" / "example" / "LICENSE").is_file())
+            self.assertTrue((app / "QEMU" / "Legal" / "Source" / "qemu-10.0.12-utm-patched-source.tar.gz").is_file())
 
     def test_interactive_targets_expose_appropriate_legal_notices(self):
         settings = (ROOT / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
@@ -80,6 +85,9 @@ class LicenseNoticePackagingTests(unittest.TestCase):
 
         self.assertIn('title: "Legal"', settings)
         self.assertIn("Copyright © 2026 Akatsubaki Emu contributors.", legal_view)
+        self.assertIn("GNU GPL version 2 only", legal_view)
+        self.assertIn("LicenseRef-AllRightsReserved.txt", legal_view)
+        self.assertIn("QEMU/Legal/Source/README.md", legal_view)
         self.assertIn("provided without warranty", legal_view)
         self.assertIn("Select the project licence below", legal_view)
         self.assertIn("Legal & Open Source", tvos_app)
