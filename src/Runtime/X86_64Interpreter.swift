@@ -1806,17 +1806,22 @@ final class X86_64Interpreter: GuestCPUBackend {
                         default:
                             comparisonFlags = X86_64ALU.subtract(accumulator, destination, width64: true, flags: flags).flags
                         }
+                        if case .memory(let address) = decoded.operand,
+                           !memory.canWrite(offset: address, length: width) {
+                            // CMPXCHG performs a destination write cycle regardless of
+                            // equality; a failed comparison writes the old value back.
+                            return .memoryFault(address: address)
+                        }
                         if accumulator == destination {
-                            // CMPXCHG only writes the destination on equality. A failed
-                            // comparison against readable, read-only memory is not a fault.
-                            if case .memory(let address) = decoded.operand,
-                               !memory.canWrite(offset: address, length: width) {
-                                return .memoryFault(address: address)
-                            }
                             guard writeSizedOperand(source, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
                                 return .memoryFault(address: operandAddress(decoded.operand))
                             }
                         } else {
+                            if case .memory = decoded.operand {
+                                guard writeSizedOperand(destination, to: decoded.operand, width: width, modrm: modrm, rex: rex) else {
+                                    return .memoryFault(address: operandAddress(decoded.operand))
+                                }
+                            }
                             writeSizedRegister(destination, index: 0, width: width, rex: rex)
                         }
                         flags = comparisonFlags
