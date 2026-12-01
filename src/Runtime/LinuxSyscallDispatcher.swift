@@ -1310,7 +1310,7 @@ final class LinuxSyscallDispatcher {
         let seconds = UInt64(max(0, interval))
         let microseconds = min(UInt64(999_999), UInt64(max(0, (interval - floor(interval)) * 1_000_000)))
         guard memory.writeUInt64Pair(seconds, microseconds, offset: address) else { return errno(14) }
-        if timezone != 0 && !memory.zero(offset: timezone, length: 8) { return errno(14) }
+        if timezone != 0 && !memory.writeUInt64(0, offset: timezone) { return errno(14) }
         return 0
     }
 
