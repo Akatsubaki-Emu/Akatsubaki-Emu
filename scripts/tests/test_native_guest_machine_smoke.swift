@@ -587,6 +587,14 @@ struct NativeGuestMachineSmoke {
             return result
         }
 
+        func moveMaskBytes(_ source: [UInt8]) -> [UInt8] {
+            let mask = source.enumerated().reduce(UInt32(0)) { partial, item in
+                (item.element & 0x80) != 0 ? partial | (UInt32(1) << item.offset) : partial
+            }
+            let maskBytes = (0..<4).map { UInt8(truncatingIfNeeded: mask >> ($0 * 8)) }
+            return maskBytes + [UInt8](repeating: 0xA5, count: 12)
+        }
+
         func shiftBytes(_ source: [UInt8], count: Int, left: Bool) -> [UInt8] {
             guard count < 16 else { return [UInt8](repeating: 0, count: 16) }
             if left {
@@ -649,7 +657,8 @@ struct NativeGuestMachineSmoke {
             comparePacked(left, right, laneBytes: 2, signedGreaterThan: false), // PCMPEQW
             comparePacked(left, right, laneBytes: 4, signedGreaterThan: false), // PCMPEQD
             shiftBytes(left, count: 3, left: true), // PSLLDQ
-            shiftBytes(left, count: 5, left: false) // PSRLDQ
+            shiftBytes(left, count: 5, left: false), // PSRLDQ
+            moveMaskBytes(right) // PMOVMSKB EAX, XMM1; store EAX
         ]
         for (index, bytes) in expected.enumerated() {
             let offset = UInt64(0x401020 + index * 0x10)
@@ -662,7 +671,7 @@ struct NativeGuestMachineSmoke {
         machine.stop()
         precondition(machine.memory.allocatedPageCount == 0,
                      "Packed SSE2 GuestMachine stop did not release guest pages")
-        print("GuestMachine verified 26 packed SSE2 logical, arithmetic, compare, shuffle, unpack and byte-shift operations with JIT unavailable")
+        print("GuestMachine verified 27 packed SSE2 logical, arithmetic, compare, shuffle, unpack, byte-shift and movemask operations with JIT unavailable")
     }
 
     private static func testBuiltInAtomicInstructionFallback() throws {
