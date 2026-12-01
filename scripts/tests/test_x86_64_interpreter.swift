@@ -4776,6 +4776,52 @@ struct InterpreterTests {
         precondition(readOnlyAtomicInterpreter.conditionFlags == 0x2)
         precondition(readOnlyAtomicMemory.readUInt32(offset: 0x2000) == 0x1122_3344)
 
+        let readOnlyAtomicFailureMemory = GuestMemory(size: 0x4000)
+        let readOnlyAtomicFailureProgram: [UInt8] = [
+            0x48, 0xBF, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xB8, 0xDD, 0xCC, 0xBB, 0xAA,
+            0xBB, 0x88, 0x77, 0x66, 0x55,
+            0xF0, 0x0F, 0xB1, 0x1F,
+            0xF4
+        ]
+        precondition(readOnlyAtomicFailureMemory.mapTransaction(
+            offset: 0x1000, length: 0x1000, permissions: 7, replaceExisting: false
+        ) == .success)
+        precondition(readOnlyAtomicFailureMemory.mapTransaction(
+            offset: 0x2000, length: 0x1000, permissions: 3, replaceExisting: false
+        ) == .success)
+        precondition(readOnlyAtomicFailureMemory.write(Data(readOnlyAtomicFailureProgram), offset: 0x1000))
+        precondition(readOnlyAtomicFailureMemory.writeUInt32(0x1122_3344, offset: 0x2000))
+        precondition(readOnlyAtomicFailureMemory.protect(offset: 0x1000, length: 0x1000, permissions: 5))
+        precondition(readOnlyAtomicFailureMemory.protect(offset: 0x2000, length: 0x1000, permissions: 1))
+        let readOnlyAtomicFailureInterpreter = X86_64Interpreter(memory: readOnlyAtomicFailureMemory)
+        try readOnlyAtomicFailureInterpreter.reset(entryPoint: 0x1000)
+        let readOnlyAtomicFailureExit = try readOnlyAtomicFailureInterpreter.run(maxInstructions: 32)
+        precondition(readOnlyAtomicFailureExit == .memoryFault(address: 0x2000))
+        precondition(readOnlyAtomicFailureInterpreter.registerValue(0) == 0xAABB_CCDD)
+        precondition(readOnlyAtomicFailureInterpreter.conditionFlags == 0x2)
+        precondition(readOnlyAtomicFailureMemory.readUInt32(offset: 0x2000) == 0x1122_3344)
+
+        let writableCmpxchgFailureMemory = GuestMemory(size: 0x4000)
+        let writableCmpxchgFailureProgram: [UInt8] = [
+            0x48, 0xBF, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0xB8, 0xDD, 0xCC, 0xBB, 0xAA,
+            0xBB, 0x88, 0x77, 0x66, 0x55,
+            0x0F, 0xB1, 0x1F,
+            0xF4
+        ]
+        precondition(writableCmpxchgFailureMemory.write(Data(writableCmpxchgFailureProgram), offset: 0x1000))
+        precondition(writableCmpxchgFailureMemory.writeUInt32(0x1122_3344, offset: 0x2000))
+        let writableCmpxchgGeneration = writableCmpxchgFailureMemory.mutationGeneration
+        let writableCmpxchgFailureInterpreter = X86_64Interpreter(memory: writableCmpxchgFailureMemory)
+        try writableCmpxchgFailureInterpreter.reset(entryPoint: 0x1000)
+        let writableCmpxchgFailureExit = try writableCmpxchgFailureInterpreter.run(maxInstructions: 32)
+        precondition(writableCmpxchgFailureExit == .halted)
+        precondition(writableCmpxchgFailureInterpreter.registerValue(0) == 0x1122_3344)
+        precondition(writableCmpxchgFailureInterpreter.conditionFlags & 0x40 == 0)
+        precondition(writableCmpxchgFailureMemory.readUInt32(offset: 0x2000) == 0x1122_3344)
+        precondition(writableCmpxchgFailureMemory.mutationGeneration == (writableCmpxchgGeneration &+ 1))
+
         let readOnlyXaddMemory = GuestMemory(size: 0x4000)
         let readOnlyXaddProgram: [UInt8] = [
             0x48, 0xBF, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
