@@ -359,7 +359,11 @@ struct InterpreterTests {
             ([0xB4, 0x80, 0xCC], 0, 0x8000),
             ([0x40, 0xB4, 0x42, 0xCC], 4, 0x42),
             ([0x41, 0xB4, 0x42, 0xCC], 12, 0x42),
-            ([0x44, 0xB4, 0x42, 0xCC], 4, 0x42)
+            ([0x44, 0xB4, 0x42, 0xCC], 4, 0x42),
+            ([0xC6, 0xC0, 0x7F, 0xCC], 0, 0x7F),
+            ([0xC6, 0xC4, 0x80, 0xCC], 0, 0x8000),
+            ([0x40, 0xC6, 0xC4, 0x42, 0xCC], 4, 0x42),
+            ([0x41, 0xC6, 0xC4, 0x42, 0xCC], 12, 0x42)
         ]
         for (program, register, expectedValue) in byteImmediateStartPrograms {
             let memory = GuestMemory(size: 64)
@@ -402,6 +406,42 @@ struct InterpreterTests {
         let byteTruncatedExit = try byteTruncatedInterpreter.run(maxInstructions: 1)
         precondition(byteTruncatedExit == .memoryFault(address: 1))
         precondition(byteTruncatedAOT.executeCalls == 0)
+        
+        // C6 /0 crossing a guest page must remain on the interpreter path.
+        let c6PageBoundaryMemory = GuestMemory(size: 8192)
+        precondition(c6PageBoundaryMemory.write(Data([0xC6, 0xC0, 0x7F, 0xCC]), offset: 0xFFE))
+        let c6PageBoundaryAOT = TestAOTExecutor(isAvailable: true)
+        let c6PageBoundaryInterpreter = X86_64Interpreter(
+            memory: c6PageBoundaryMemory, aotExecutor: c6PageBoundaryAOT
+        )
+        try c6PageBoundaryInterpreter.reset(entryPoint: 0xFFE)
+        let c6PageBoundaryExit = try c6PageBoundaryInterpreter.run(maxInstructions: 2)
+        precondition(c6PageBoundaryExit == .unsupportedInstruction(address: 0x1001))
+        precondition(c6PageBoundaryAOT.executeCalls == 0)
+        precondition(c6PageBoundaryInterpreter.registerValue(0) == 0x7F)
+
+        // REX.R is not a valid C6 group extension for AOT; the interpreter owns it.
+        let c6REXRMemory = GuestMemory(size: 64)
+        precondition(c6REXRMemory.write(Data([0x44, 0xC6, 0xC0, 0x7F, 0xCC]), offset: 0))
+        let c6REXRAOT = TestAOTExecutor(isAvailable: true)
+        let c6REXRInterpreter = X86_64Interpreter(memory: c6REXRMemory, aotExecutor: c6REXRAOT)
+        try c6REXRInterpreter.reset(entryPoint: 0)
+        let c6REXRExit = try c6REXRInterpreter.run(maxInstructions: 2)
+        precondition(c6REXRExit == .unsupportedInstruction(address: 4))
+        precondition(c6REXRAOT.executeCalls == 0)
+        precondition(c6REXRInterpreter.registerValue(0) == 0x7F)
+
+        // A truncated C6 immediate must not be offered to the AOT executor.
+        let c6TruncatedMemory = GuestMemory(size: 2)
+        precondition(c6TruncatedMemory.write(Data([0xC6, 0xC0]), offset: 0))
+        let c6TruncatedAOT = TestAOTExecutor(isAvailable: true)
+        let c6TruncatedInterpreter = X86_64Interpreter(
+            memory: c6TruncatedMemory, aotExecutor: c6TruncatedAOT
+        )
+        try c6TruncatedInterpreter.reset(entryPoint: 0)
+        let c6TruncatedExit = try c6TruncatedInterpreter.run(maxInstructions: 1)
+        precondition(c6TruncatedExit == .memoryFault(address: 2))
+        precondition(c6TruncatedAOT.executeCalls == 0)
 
         // REX.B accumulator XCHG must be offered to the AOT executor at block entry.
         let xchgStartMemory = GuestMemory(size: 64)
