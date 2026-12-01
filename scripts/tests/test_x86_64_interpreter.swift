@@ -2211,6 +2211,39 @@ struct InterpreterTests {
                 precondition(wordHybrid.registerValue(index) == wordBaseline.registerValue(index))
             }
 
+            // NOT /2 must enter AOT after an interpreter-only PUSH, including
+            // a 16-bit operand-size override and a following 32-bit write.
+            let notProgram = Data([
+                0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+                0x50,
+                0x66, 0xF7, 0xD0,
+                0xF7, 0xD0,
+                0x0F, 0x0B
+            ])
+            let notBaselineMemory = GuestMemory(size: 0x4000)
+            let notHybridMemory = GuestMemory(size: 0x4000)
+            precondition(notBaselineMemory.write(notProgram, offset: 0x1000))
+            precondition(notHybridMemory.write(notProgram, offset: 0x1000))
+            let notBaseline = X86_64Interpreter(memory: notBaselineMemory)
+            let notHybrid = X86_64Interpreter(memory: notHybridMemory, aotExecutor: executor)
+            try notBaseline.reset(entryPoint: 0x1000)
+            try notHybrid.reset(entryPoint: 0x1000)
+            try notBaseline.setInitialStackPointer(0x3000)
+            try notHybrid.setInitialStackPointer(0x3000)
+            let blocksBeforeNOT = executor.blocksExecuted
+            let notBaselineExit = try notBaseline.run(maxInstructions: 8)
+            let notHybridExit = try notHybrid.run(maxInstructions: 8)
+            precondition(notHybridExit == notBaselineExit)
+            precondition(notHybridExit == .unsupportedInstruction(address: 0x1010))
+            precondition(notHybrid.instructionCount == notBaseline.instructionCount)
+            precondition(notHybrid.registerValue(0) == 0x0000_0000_A999_7788)
+            precondition(notHybrid.conditionFlags == notBaseline.conditionFlags)
+            precondition(notHybridMemory.readUInt64(offset: 0x2FF8) == 0x1122_3344_5566_7788)
+            for index in 0..<16 {
+                precondition(notHybrid.registerValue(index) == notBaseline.registerValue(index))
+            }
+            precondition(executor.blocksExecuted == blocksBeforeNOT + 2)
+
             // A C7 instruction crossing the guest-page boundary must not start
             // an AOT block because the translator receives only the current page.
             let pageCrossingProgram = Data([0x48, 0xC7, 0xC0, 0x2A, 0x00, 0x00, 0x00, 0x0F, 0x0B])
