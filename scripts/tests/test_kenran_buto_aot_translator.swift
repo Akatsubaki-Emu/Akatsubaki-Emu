@@ -683,6 +683,15 @@ struct KenranButoAOTTranslatorTests {
         let movzxUnknown = translator.translate(Data([0x0F, 0x0B]))
         precondition(movzxUnknown.stopReason == .unsupportedInstruction && movzxUnknown.guestBytesConsumed == 0)
 
+        // SSE2 vector moves remain interpreter side exits until the AOT backend
+        // has a verified XMM-state emitter; never emit an incomplete native block.
+        for bytes in [[UInt8]([0x0F, 0x10, 0xC1]), [UInt8]([0x0F, 0x11, 0xC1])] {
+            let sse2MoveFallback = translator.translate(Data(bytes))
+            precondition(sse2MoveFallback.stopReason == .unsupportedInstruction)
+            precondition(sse2MoveFallback.guestBytesConsumed == 0)
+            precondition(sse2MoveFallback.fallbackOpcode == 0x0F)
+        }
+
         let xchgMemory = translator.translate(Data([0x48, 0x87, 0x08]))
         precondition(xchgMemory.stopReason == .unsupportedInstruction)
         precondition(xchgMemory.guestBytesConsumed == 0 && xchgMemory.fallbackOpcode == 0x48)
