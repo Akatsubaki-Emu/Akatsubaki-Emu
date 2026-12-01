@@ -333,6 +333,7 @@ required = {
     ],
     "scripts/tests/test_native_guest_memory.cpp": [
         "1ULL << 30",
+        "wordExchangeInitial",
         "isteam_guest_memory_allocated_pages",
         "constexpr uint64_t partialSize = pageSize + 17;",
         "isteam_guest_memory_zero(partial, pageSize, partialSize - pageSize)",
@@ -1011,6 +1012,8 @@ required = {
         "func writeUInt64Pair(_ first: UInt64, _ second: UInt64, offset: UInt64) -> Bool",
         "isteam_guest_memory_write(native, offset, base, 16)",
         "func writeByte(_ value: UInt8, offset: UInt64) -> Bool",
+        "func exchangeUInt16(_ value: UInt16, offset: UInt64) -> UInt16?",
+        "isteam_guest_memory_exchange(native, offset, base, 2)",
     ],
     "src/Runtime/GuestMachine.swift": [
         "func loadELFImage(at url: URL, arguments: [String] = [], environment: [String: String] = [:],",
@@ -1218,6 +1221,7 @@ required = {
     ],
     "iSteam/NativeGuestMemory.cpp": [
         "const uint64_t pageLength = std::min(pageSize, memory->size - pageStart);",
+        "length != 1 && length != 2 && length != 4 && length != 8",
         "static_cast<uint64_t>(amount) == pageLength",
     ],
     ".github/workflows/validate-repository.yml": [
@@ -1910,7 +1914,7 @@ for token in (translator_version_declaration, "case 0x87:", "case 0x90...0x97:",
         print(f"XCHG register translator contract missing {token!r}", file=sys.stderr)
         failed = True
 xchg_register_interpreter = Path("src/Runtime/X86_64Interpreter.swift").read_text(encoding="utf-8")
-for token in ("case 0x87:", "canTranslateRegisterXCHGAtCurrentWindow"):
+for token in ("case 0x87:", "canTranslateRegisterXCHGAtCurrentWindow", "width16", "memory.exchangeUInt16"):
     if token not in xchg_register_interpreter:
         print(f"XCHG register block-entry contract missing {token!r}", file=sys.stderr)
         failed = True
