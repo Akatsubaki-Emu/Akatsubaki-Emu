@@ -20,6 +20,16 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertEqual(packets[8:16], bytes((4, 0, 0, 0, 0, 0, 0, ord("a"))))
         self.assertEqual(packets[16:24], bytes((4, 1, 0, 0, 0, 0, 0xFF, 0x0D)))
 
+    def test_underscore_is_sent_as_shifted_minus_key_sequence(self):
+        packets = MODULE.text_key_events("_")
+        expected = (
+            MODULE.key_event(MODULE.KEYSYM_SHIFT_L, True)
+            + MODULE.key_event(MODULE.KEYSYM_MINUS, True)
+            + MODULE.key_event(MODULE.KEYSYM_MINUS, False)
+            + MODULE.key_event(MODULE.KEYSYM_SHIFT_L, False)
+        )
+        self.assertEqual(packets, expected)
+
     def test_vnc_ready_marker_is_required_for_the_expected_boot(self):
         with tempfile.TemporaryDirectory() as directory:
             serial_log = Path(directory) / "serial.log"

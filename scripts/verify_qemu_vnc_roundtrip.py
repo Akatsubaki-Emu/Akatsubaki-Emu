@@ -11,6 +11,8 @@ from pathlib import Path
 
 KEYSYM_RETURN = 0xFF0D
 KEYSYM_CTRL = 0xFFE3
+KEYSYM_SHIFT_L = 0xFFE1
+KEYSYM_MINUS = ord("-")
 KEYSYM_D = ord("d")
 KEY_MARKER = "AKATSUBAKI_VNC_KEY_OK"
 SHELL_READY_TOKEN = "akatsubaki_vnc_shell_ready"
@@ -33,9 +35,20 @@ def receive_exact(connection: socket.socket, length: int) -> bytes:
 def key_event(keysym: int, down: bool) -> bytes:
     return bytes((4, 1 if down else 0, 0, 0)) + struct.pack(">I", keysym)
 
-
-def text_key_events(text: str) -> bytes:
     packets = bytearray()
+    for character in text:
+        if character == "_":
+            # QEMU's guest keymap produces underscore as Shift+Minus, not
+            # from an unmodified underscore keysym.
+            packets.extend(key_event(KEYSYM_SHIFT_L, True))
+            packets.extend(key_event(KEYSYM_MINUS, True))
+            packets.extend(key_event(KEYSYM_MINUS, False))
+            packets.extend(key_event(KEYSYM_SHIFT_L, False))
+            continue
+        keysym = KEYSYM_RETURN if character == "\\n" else ord(character)
+        packets.extend(key_event(keysym, True))
+        packets.extend(key_event(keysym, False))
+    return bytes(packets)
     for character in text:
         keysym = KEYSYM_RETURN if character == "\n" else ord(character)
         packets.extend(key_event(keysym, True))
