@@ -95,6 +95,7 @@ targets:
     platform: tvOS
     sources:
       - path: tvOSApp
+      - path: iSteam/LegalNoticesViewController.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xthrx.isteam.tvos
