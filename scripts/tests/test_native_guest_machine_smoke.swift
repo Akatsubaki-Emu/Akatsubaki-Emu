@@ -134,6 +134,34 @@ private final class LogCapture: @unchecked Sendable {
     }
 }
 
+private final class NoJITFallbackAOTExecutor: KenranButoAOTExecuting {
+    private(set) var availabilityChecks = 0
+    private(set) var executeAttempts = 0
+
+    var isAvailable: Bool { false }
+
+    func refreshAvailability() -> Bool {
+        availabilityChecks += 1
+        return false
+    }
+
+    func execute(
+        guestCode: Data,
+        registers: inout [UInt64],
+        rip: UInt64,
+        rflags: UInt64,
+        fsBase: UInt64,
+        gsBase: UInt64,
+        memory: GuestMemory,
+        maximumInstructions: Int
+    ) -> KenranButoAOTExecutionResult? {
+        executeAttempts += 1
+        return nil
+    }
+
+    func invalidateAll() {}
+}
+
 @main
 struct NativeGuestMachineSmoke {
     private static func runToExit(_ machine: GuestMachine) throws -> GuestCPUExit {
@@ -599,9 +627,11 @@ struct NativeGuestMachineSmoke {
         precondition(!FileManager.default.fileExists(atPath: fixtureURL.path),
                      "File-I/O smoke guest must start without a companion sample.txt file")
 
+        let fileSystemAOT = NoJITFallbackAOTExecutor()
         let fileSystemMachine = GuestMachine(
             configuration: configuration,
-            memorySize: UInt64(64 * 1024 * 1024)
+            memorySize: UInt64(64 * 1024 * 1024),
+            aotExecutor: fileSystemAOT
         )
         precondition(fileSystemMachine.memory.isAvailable, "Native file-I/O GuestMemory initialization failed")
         let fileSystemImage = try fileSystemMachine.loadELFImage(
@@ -611,6 +641,10 @@ struct NativeGuestMachineSmoke {
         precondition(fileSystemImage.entryPoint == 0x401000, "Unexpected file-I/O smoke entry point")
         let fileSystemExit = try runToExit(fileSystemMachine)
         precondition(fileSystemExit == .exited(0), "Guest file-I/O smoke did not exit with status 0")
+        precondition(fileSystemAOT.availabilityChecks > 0,
+                     "GuestMachine did not check AOT availability on the no-JIT path")
+        precondition(fileSystemAOT.executeAttempts == 0,
+                     "GuestMachine attempted AOT execution after AOT reported unavailable")
         try capture.waitForMarker("KENRAN_BUTO_FILE_IO_CREATED", timeout: 5)
         precondition(capture.guestStdout().contains("KENRAN_BUTO_FILE_IO_CREATED\n"),
                      "First guest launch did not create its persistent file")
@@ -623,9 +657,11 @@ struct NativeGuestMachineSmoke {
         precondition(fileSystemMachine.memory.allocatedPageCount == 0,
                      "Guest file-I/O stop did not release native guest pages")
 
+        let persistenceAOT = NoJITFallbackAOTExecutor()
         let persistenceMachine = GuestMachine(
             configuration: configuration,
-            memorySize: UInt64(64 * 1024 * 1024)
+            memorySize: UInt64(64 * 1024 * 1024),
+            aotExecutor: persistenceAOT
         )
         precondition(persistenceMachine.memory.isAvailable,
                      "Native persistence GuestMemory initialization failed")
@@ -638,6 +674,10 @@ struct NativeGuestMachineSmoke {
         let persistenceExit = try runToExit(persistenceMachine)
         precondition(persistenceExit == .exited(0),
                      "Second guest launch did not read its persistent file successfully")
+        precondition(persistenceAOT.availabilityChecks > 0,
+                     "Second GuestMachine did not check AOT availability on the no-JIT path")
+        precondition(persistenceAOT.executeAttempts == 0,
+                     "Second GuestMachine attempted AOT execution after AOT reported unavailable")
         try capture.waitForMarker("KENRAN_BUTO_FILE_IO_PERSISTED", timeout: 5)
         let persistentOutput = capture.guestStdout()
         precondition(persistentOutput.contains("KENRAN_BUTO_FILE_IO_OK\n"),
@@ -651,6 +691,7 @@ struct NativeGuestMachineSmoke {
         precondition(persistenceMachine.memory.allocatedPageCount == 0,
                      "Second guest file-I/O stop did not release native guest pages")
         print("C-backed GuestMachine created a sandboxed file, then reopened and read it on a second launch")
+        print("Both file-I/O launches completed through interpreter fallback with AOT unavailable")
         print("Guest filesystem traversal and symlink escapes were rejected")
         print("C-backed GuestMachine paused and resumed blocked read(0) without delivering EINTR")
         print("C-backed GuestMachine loaded, ran twice, captured stdout and released guest pages")
