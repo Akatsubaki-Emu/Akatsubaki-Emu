@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "17"
+    static let translatorVersion = "18"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -135,7 +135,7 @@ struct X86_64AOTTranslator {
                 && !(0xB0...0xB7).contains(opcode) && !(0xB8...0xBF).contains(opcode)
                 && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
                 && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B
-                && opcode != 0xF6 && opcode != 0xF7 {
+                && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7 {
                 return fallback(output, consumed: start, instructions: instructions,
                                 reason: .unsupportedInstruction, opcode: bytes[start])
             }
@@ -599,6 +599,12 @@ struct X86_64AOTTranslator {
                 }
                 let secondOpcode = bytes[cursor]
                 cursor += 1
+                let is64Bit = (rex & 0x08) != 0
+                if operandSizeOverride && !is64Bit
+                    && secondOpcode != 0xB6 && secondOpcode != 0xBE {
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
+                }
                 if (0xC8...0xCF).contains(secondOpcode) {
                     let register = Int(secondOpcode - 0xC8) | ((rex & 0x01) != 0 ? 8 : 0)
                     words.append(Self.reverseBytes(register, is64Bit: (rex & 0x08) != 0))
@@ -635,10 +641,17 @@ struct X86_64AOTTranslator {
                         ? sourceField - 4
                         : sourceField | ((rex & 0x01) != 0 ? 8 : 0)
                     let sourceLSB = highByteRegister ? 8 : 0
-                    words.append(Self.extendRegister(source, to: destination,
-                                                     sourceBits: sourceBits, sourceLSB: sourceLSB,
-                                                     is64Bit: (rex & 0x08) != 0,
-                                                     signExtend: signExtend))
+                    if operandSizeOverride && !is64Bit {
+                        // MOVZX/MOVSX r16,r/m8 writes only the low destination word.
+                        words.append(Self.extendRegister(source, to: 16, sourceBits: sourceBits,
+                                                         sourceLSB: sourceLSB, is64Bit: true,
+                                                         signExtend: signExtend))
+                        words.append(Self.insertWord(from: 16, into: destination))
+                    } else {
+                        words.append(Self.extendRegister(source, to: destination,
+                                                         sourceBits: sourceBits, sourceLSB: sourceLSB,
+                                                         is64Bit: is64Bit, signExtend: signExtend))
+                    }
                 }
 
             case 0xF6, 0xF7:
