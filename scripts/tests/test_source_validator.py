@@ -625,20 +625,39 @@ class SourceValidatorTests(unittest.TestCase):
         workflow = (
             root / ".github" / "workflows" / "validate-repository.yml"
         ).read_text(encoding="utf-8")
-        self.assertIn("scripts/tests/test_execution_backend_router.swift", workflow)
-        self.assertIn("scripts/tests/test_elf_loader_program_headers.swift", workflow)
-        self.assertIn("scripts/tests/test_windows_pe_image.swift", workflow)
-        self.assertIn("scripts/tests/test_static_elf_execution.swift", workflow)
+        swift_runtime_script = (root / "scripts" / "run-swift-runtime-tests.sh").read_text(encoding="utf-8")
+        self.assertIn("bash scripts/run-swift-runtime-tests.sh", workflow)
+        for test_path in (
+            "scripts/tests/test_execution_backend_router.swift",
+            "scripts/tests/test_elf_loader_program_headers.swift",
+            "scripts/tests/test_windows_pe_image.swift",
+            "scripts/tests/test_static_elf_execution.swift",
+            "scripts/tests/test_vnc_key_state.swift",
+            "scripts/tests/test_vnc_pixel_format.swift",
+            "scripts/tests/test_qemu_command_builder.swift",
+            "scripts/tests/test_elf_validator.swift",
+            "scripts/tests/test_emulation_log_observer.swift",
+            "scripts/tests/test_kenran_buto_aot_translator.swift",
+            "scripts/tests/test_x86_64_interpreter.swift",
+            "scripts/tests/test_linux_process_stack.swift",
+            "scripts/tests/test_linux_syscall_dispatcher.swift",
+            "scripts/tests/test_kenran_buto_aot_cache.swift",
+            "scripts/tests/test_gpu_frame_region.swift",
+            "scripts/tests/test_touch_stick_math.swift",
+        ):
+            self.assertIn(test_path, swift_runtime_script)
         self.assertIn("scripts/tests/test_native_guest_memory.cpp", workflow)
         self.assertIn("clang++ -std=c++17 -Wall -Wextra -Werror", workflow)
         self.assertIn("cc -std=c11 -Wall -Wextra -Werror -pthread", workflow)
-        self.assertIn("scripts/tests/test_vnc_key_state.swift", workflow)
         self.assertIn("python -m unittest discover -s scripts/tests -p 'test_*.py'", workflow)
         gitlab_ci = (root / ".gitlab-ci.yml").read_text(encoding="utf-8")
         self.assertIn('CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"', gitlab_ci)
         self.assertIn('$CI_COMMIT_BRANCH == "main"', gitlab_ci)
         self.assertIn("python3 scripts/validate-qemu-source.py", gitlab_ci)
         self.assertIn("python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v", gitlab_ci)
+        self.assertIn("swift-runtime-validation:", gitlab_ci)
+        self.assertIn("image: swift:6.2.4-jammy", gitlab_ci)
+        self.assertIn("bash scripts/run-swift-runtime-tests.sh", gitlab_ci)
         self.assertIn("scripts/build_hybrid_xchg_smoke_elf.py build/hybrid_xchg_smoke.elf", gitlab_ci)
         self.assertEqual(workflow.count("      - .gitlab-ci.yml"), 2)
 

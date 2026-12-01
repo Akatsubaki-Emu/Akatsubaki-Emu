@@ -1267,14 +1267,10 @@ required = {
     ],
     ".github/workflows/validate-repository.yml": [
         "bash -n scripts/validate-qemu-runtime.sh",
-        "test_execution_backend_router.swift",
-        "test_elf_loader_program_headers.swift",
-        "test_static_elf_execution.swift",
+        "bash scripts/run-swift-runtime-tests.sh",
         "test_native_guest_memory.cpp",
         "clang++ -std=c++17 -Wall -Wextra -Werror",
         "cc -std=c11 -Wall -Wextra -Werror -pthread",
-        "test_vnc_key_state.swift",
-        "test_windows_pe_image.swift",
         "python -m unittest discover -s scripts/tests -p 'test_*.py'",
     ],
     ".github/workflows/build-core-only-ios.yml": [
@@ -1472,6 +1468,41 @@ for name, tokens in required.items():
         if token not in source:
             print(f"{name}: missing required integration {token!r}", file=sys.stderr)
             failed = True
+
+swift_runtime_script_path = Path("scripts/run-swift-runtime-tests.sh")
+if not swift_runtime_script_path.is_file():
+    print("Swift runtime test script is missing", file=sys.stderr)
+    failed = True
+else:
+    swift_runtime_script = swift_runtime_script_path.read_text(encoding="utf-8")
+    for token in (
+        "scripts/tests/test_elf_loader_program_headers.swift",
+        "scripts/tests/test_vnc_key_state.swift",
+        "scripts/tests/test_vnc_pixel_format.swift",
+        "scripts/tests/test_qemu_command_builder.swift",
+        "scripts/tests/test_windows_pe_image.swift",
+        "scripts/tests/test_elf_validator.swift",
+        "scripts/tests/test_static_elf_execution.swift",
+        "scripts/tests/test_emulation_log_observer.swift",
+        "scripts/tests/test_kenran_buto_aot_translator.swift",
+        "scripts/tests/test_x86_64_interpreter.swift",
+        "scripts/tests/test_linux_process_stack.swift",
+        "scripts/tests/test_linux_syscall_dispatcher.swift",
+        "scripts/tests/test_execution_backend_router.swift",
+        "scripts/tests/test_kenran_buto_aot_cache.swift",
+        "scripts/tests/test_gpu_frame_region.swift",
+        "scripts/tests/test_touch_stick_math.swift",
+    ):
+        if token not in swift_runtime_script:
+            print(f"Swift runtime test script is missing {token!r}", file=sys.stderr)
+            failed = True
+
+gitlab_ci = Path(".gitlab-ci.yml").read_text(encoding="utf-8")
+for token in ("swift-runtime-validation:", "image: swift:6.2.4-jammy",
+              "bash scripts/run-swift-runtime-tests.sh"):
+    if token not in gitlab_ci:
+        print(f"GitLab Swift validation job is missing {token!r}", file=sys.stderr)
+        failed = True
 
 # Catch the accidental literal backslash-n that previously entered Swift comments.
 builder = Path("src/QEMU/QEMUCommandBuilder.swift").read_text(encoding="utf-8")
