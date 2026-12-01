@@ -576,6 +576,75 @@ struct NativeGuestMachineSmoke {
         print("GuestMachine verified packed SSE2 logical, arithmetic, shuffle and unpack operations with JIT unavailable")
     }
 
+    private static func testBuiltInAtomicInstructionFallback() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KenranButoAtomicInstructionFallback-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let executable = directory.appendingPathComponent("kenran-buto-atomic-instructions.elf")
+        try LinuxRuntimeSmokeGuest.makeAtomicInstructionELF().write(to: executable, options: .atomic)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: 0o755)],
+            ofItemAtPath: executable.path
+        )
+
+        let capture = LogCapture()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .emulationLogDidWrite,
+            object: EmulationLog.shared,
+            queue: nil
+        ) { notification in
+            if let message = notification.userInfo?["message"] as? String {
+                capture.append(message)
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let noJIT = NoJITFallbackAOTExecutor()
+        let machine = GuestMachine(
+            configuration: VMConfiguration(architecture: .x86_64, memoryMB: 256),
+            memorySize: UInt64(64 * 1024 * 1024),
+            aotExecutor: noJIT
+        )
+        precondition(machine.memory.isAvailable, "Atomic GuestMachine memory initialization failed")
+        let image = try machine.loadELFImage(
+            at: executable,
+            arguments: [executable.lastPathComponent],
+            environment: ["PATH": "/bin"],
+            workingDirectory: directory
+        )
+        precondition(image.entryPoint == 0x400200, "Atomic guest entry point changed")
+        let exit = try runToExit(machine)
+        precondition(exit == .exited(0), "Atomic interpreter guest did not exit successfully")
+        try capture.waitForMarker("KENRAN_BUTO_ATOMIC_OK", timeout: 5)
+        precondition(
+            capture.guestStdout() == LinuxRuntimeSmokeGuest.atomicInstructionOutputText,
+            "Atomic guest output did not match its marker"
+        )
+
+        let dataAddress: UInt64 = 0x401000
+        precondition(machine.memory.read(offset: dataAddress, length: 4) == Data([10, 0, 0, 0]),
+                     "LOCK CMPXCHG/XADD did not leave the expected final memory value")
+        precondition(machine.memory.read(offset: dataAddress + 4, length: 4) == Data([7, 0, 0, 0]),
+                     "LOCK XADD did not return the previous memory value in ECX")
+        precondition(machine.memory.read(offset: dataAddress + 8, length: 4) == Data([5, 0, 0, 0]),
+                     "Successful LOCK CMPXCHG unexpectedly changed EAX")
+        precondition(machine.memory.read(offset: dataAddress + 12, length: 4) == Data([10, 0, 0, 0]),
+                     "Failed LOCK CMPXCHG did not copy the old memory value into EAX")
+        precondition(machine.memory.read(offset: dataAddress + 16, length: 4) == Data([10, 0, 0, 0]),
+                     "Failed LOCK CMPXCHG modified its memory destination")
+        precondition(noJIT.availabilityChecks > 0,
+                     "Atomic GuestMachine did not check AOT availability")
+        precondition(noJIT.executeAttempts == 0,
+                     "Atomic GuestMachine attempted native execution without JIT")
+
+        machine.stop()
+        precondition(machine.memory.allocatedPageCount == 0,
+                     "Atomic GuestMachine stop did not release guest pages")
+        print("GuestMachine verified LOCK CMPXCHG and XADD semantics with JIT unavailable")
+    }
+
     static func main() throws {
         guard CommandLine.arguments.count == 4 else {
             throw NSError(domain: "NativeGuestMachineSmoke", code: 1,
@@ -962,5 +1031,6 @@ struct NativeGuestMachineSmoke {
         try testBuiltInSSE2HybridFallback()
         try testBuiltInScalarSSEFallback()
         try testBuiltInPackedSSE2Fallback()
+        try testBuiltInAtomicInstructionFallback()
     }
 }
