@@ -548,6 +548,9 @@ final class ELF64Loader {
         var relaAddress: UInt64?
         var relaSize: UInt64?
         var relaEntrySize: UInt64?
+        var relrAddress: UInt64?
+        var relrSize: UInt64?
+        var relrEntrySize: UInt64?
         var foundTerminator = false
         let dynamicEntryCount = Int(fileSize / 16)
         for index in 0..<dynamicEntryCount {
@@ -560,7 +563,7 @@ final class ELF64Loader {
                 break
             }
             switch tag {
-            case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 32, 33, 35, 36, 37:
+            case 1, 2, 12, 13, 17, 18, 19, 20, 22, 23, 25, 26, 27, 32, 33:
                 throw LoadError.unsupportedDynamicImage
             case 7:
                 guard relaAddress == nil else { throw LoadError.unsupportedDynamicImage }
@@ -571,62 +574,125 @@ final class ELF64Loader {
             case 9:
                 guard relaEntrySize == nil else { throw LoadError.unsupportedDynamicImage }
                 relaEntrySize = value
+            case 35:
+                guard relrSize == nil else { throw LoadError.unsupportedDynamicImage }
+                relrSize = value
+            case 36:
+                guard relrAddress == nil else { throw LoadError.unsupportedDynamicImage }
+                relrAddress = value
+            case 37:
+                guard relrEntrySize == nil else { throw LoadError.unsupportedDynamicImage }
+                relrEntrySize = value
             default:
                 break
             }
         }
         guard foundTerminator else { throw LoadError.unsupportedDynamicImage }
-        guard let relaAddress, let relaSize else {
-            guard relaAddress == nil, relaSize == nil, relaEntrySize == nil else {
+        let orderedLoadSegments = loadSegments.sorted { $0.virtualAddress < $1.virtualAddress }
+
+        if let relaAddress, let relaSize {
+            guard relaEntrySize == 24, relaSize % 24 == 0,
+                  relaSize <= 16 * 1024 * 1024 else {
                 throw LoadError.unsupportedDynamicImage
             }
-            return
-        }
-        guard relaEntrySize == 24, relaSize % 24 == 0,
-              relaSize <= 16 * 1024 * 1024 else {
-            throw LoadError.unsupportedDynamicImage
-        }
-        guard relaSize > 0 else { return }
-
-        // PT_LOAD ranges are validated as non-overlapping before relocation.
-        // Sort once, then use binary search for each relocation instead of
-        // scanning every segment in the hot relocation loop.
-        let orderedLoadSegments = loadSegments.sorted { $0.virtualAddress < $1.virtualAddress }
-        guard let relaFileOffset = self.fileOffset(
-            forVirtualAddress: relaAddress,
-            byteCount: relaSize,
-            in: orderedLoadSegments
-        ),
-        relaFileOffset <= UInt64(data.count),
-        relaSize <= UInt64(data.count) - relaFileOffset else {
-            throw LoadError.unsupportedDynamicImage
-        }
-
-        let relocationCount = Int(relaSize / 24)
-        let relocationsApplied = data.withUnsafeBytes { raw -> Bool in
-            guard raw.baseAddress != nil else { return false }
-            for index in 0..<relocationCount {
-                let offset = Int(relaFileOffset) + index * 24
-                let target = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt64.self))
-                let information = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset + 8, as: UInt64.self))
-                let addendBits = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset + 16, as: UInt64.self))
-                let relocationType = UInt32(truncatingIfNeeded: information)
-                let symbolIndex = UInt32(information >> 32)
-                guard relocationType == 8, symbolIndex == 0,
-                      containsGuestRange(target, byteCount: 8, in: orderedLoadSegments) else {
-                    return false
+            if relaSize > 0 {
+                guard let relaFileOffset = self.fileOffset(
+                    forVirtualAddress: relaAddress,
+                    byteCount: relaSize,
+                    in: orderedLoadSegments
+                ),
+                relaFileOffset <= UInt64(data.count),
+                relaSize <= UInt64(data.count) - relaFileOffset else {
+                    throw LoadError.unsupportedDynamicImage
                 }
-                let (targetAddress, targetOverflow) = target.addingReportingOverflow(loadBias)
-                let (relocatedValue, valueOverflow) = Int64(bitPattern: loadBias)
-                    .addingReportingOverflow(Int64(bitPattern: addendBits))
-                guard !targetOverflow, !valueOverflow, relocatedValue >= 0,
-                      memory.writeUInt64(UInt64(relocatedValue), offset: targetAddress) else {
-                    return false
+                let relocationCount = Int(relaSize / 24)
+                let relocationsApplied = data.withUnsafeBytes { raw -> Bool in
+                    guard raw.baseAddress != nil else { return false }
+                    for index in 0..<relocationCount {
+                        let offset = Int(relaFileOffset) + index * 24
+                        let target = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt64.self))
+                        let information = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset + 8, as: UInt64.self))
+                        let addendBits = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset + 16, as: UInt64.self))
+                        let relocationType = UInt32(truncatingIfNeeded: information)
+                        let symbolIndex = UInt32(information >> 32)
+                        guard relocationType == 8, symbolIndex == 0,
+                              containsGuestRange(target, byteCount: 8, in: orderedLoadSegments) else {
+                            return false
+                        }
+                        let (targetAddress, targetOverflow) = target.addingReportingOverflow(loadBias)
+                        let (relocatedValue, valueOverflow) = Int64(bitPattern: loadBias)
+                            .addingReportingOverflow(Int64(bitPattern: addendBits))
+                        guard !targetOverflow, !valueOverflow, relocatedValue >= 0,
+                              memory.writeUInt64(UInt64(relocatedValue), offset: targetAddress) else {
+                            return false
+                        }
+                    }
+                    return true
+                }
+                guard relocationsApplied else { throw LoadError.unsupportedDynamicImage }
+            }
+        } else if relaAddress != nil || relaSize != nil || relaEntrySize != nil {
+            throw LoadError.unsupportedDynamicImage
+        }
+
+        if let relrAddress, let relrSize {
+            guard relrEntrySize == 8, relrSize % 8 == 0,
+                  relrSize <= 16 * 1024 * 1024 else {
+                throw LoadError.unsupportedDynamicImage
+            }
+            if relrSize > 0 {
+                guard let relrFileOffset = self.fileOffset(
+                    forVirtualAddress: relrAddress,
+                    byteCount: relrSize,
+                    in: orderedLoadSegments
+                ),
+                relrFileOffset <= UInt64(data.count),
+                relrSize <= UInt64(data.count) - relrFileOffset else {
+                    throw LoadError.unsupportedDynamicImage
+                }
+
+                func relocate(_ target: UInt64) -> Bool {
+                    guard target & 7 == 0,
+                          containsGuestRange(target, byteCount: 8, in: orderedLoadSegments) else {
+                        return false
+                    }
+                    let (targetAddress, targetOverflow) = target.addingReportingOverflow(loadBias)
+                    guard !targetOverflow, let original = memory.readUInt64(offset: targetAddress) else {
+                        return false
+                    }
+                    let (relocated, valueOverflow) = original.addingReportingOverflow(loadBias)
+                    return !valueOverflow && memory.writeUInt64(relocated, offset: targetAddress)
+                }
+
+                var nextAddress: UInt64?
+                let entryCount = Int(relrSize / 8)
+                for index in 0..<entryCount {
+                    guard let entry = u64(data, Int(relrFileOffset) + index * 8) else {
+                        throw LoadError.unsupportedDynamicImage
+                    }
+                    if entry & 1 == 0 {
+                        guard relocate(entry) else { throw LoadError.unsupportedDynamicImage }
+                        let (next, overflow) = entry.addingReportingOverflow(8)
+                        guard !overflow else { throw LoadError.unsupportedDynamicImage }
+                        nextAddress = next
+                    } else {
+                        guard let base = nextAddress else { throw LoadError.unsupportedDynamicImage }
+                        for bit in 1..<64 where entry & (UInt64(1) << bit) != 0 {
+                            let displacement = UInt64(bit - 1) * 8
+                            let (target, overflow) = base.addingReportingOverflow(displacement)
+                            guard !overflow, relocate(target) else {
+                                throw LoadError.unsupportedDynamicImage
+                            }
+                        }
+                        let (next, overflow) = base.addingReportingOverflow(63 * 8)
+                        guard !overflow else { throw LoadError.unsupportedDynamicImage }
+                        nextAddress = next
+                    }
                 }
             }
-            return true
+        } else if relrAddress != nil || relrSize != nil || relrEntrySize != nil {
+            throw LoadError.unsupportedDynamicImage
         }
-        guard relocationsApplied else { throw LoadError.unsupportedDynamicImage }
     }
 
     private func loadSegment(containing address: UInt64,
