@@ -645,6 +645,13 @@ struct KenranButoAOTTranslatorTests {
         precondition(bswapR9.isComplete && word(bswapR9.machineCode, 0) == 0xDAC00D29)
         let bswapR8D = translator.translate(Data([0x41, 0x0F, 0xC8]))
         precondition(bswapR8D.isComplete && word(bswapR8D.machineCode, 0) == 0x5AC00908)
+        // The 66 prefix is ignored by BSWAP; REX.W alone selects 64-bit width.
+        let bswap32WithIgnored66 = translator.translate(Data([0x66, 0x0F, 0xC8]))
+        precondition(bswap32WithIgnored66.isComplete && bswap32WithIgnored66.guestBytesConsumed == 3)
+        precondition(word(bswap32WithIgnored66.machineCode, 0) == 0x5AC00800)
+        let bswap64WithIgnored66 = translator.translate(Data([0x66, 0x48, 0x0F, 0xC8]))
+        precondition(bswap64WithIgnored66.isComplete && bswap64WithIgnored66.guestBytesConsumed == 4)
+        precondition(word(bswap64WithIgnored66.machineCode, 0) == 0xDAC00C00)
         let bswapTruncated = translator.translate(Data([0x0F]))
         precondition(bswapTruncated.stopReason == .truncatedInstruction && bswapTruncated.guestBytesConsumed == 0)
 
