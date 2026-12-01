@@ -431,6 +431,19 @@ struct InterpreterTests {
         precondition(c6REXRAOT.executeCalls == 0)
         precondition(c6REXRInterpreter.registerValue(0) == 0x7F)
 
+        // C6 memory destinations must remain on the interpreter path.
+        let c6MemoryOperandMemory = GuestMemory(size: 64)
+        precondition(c6MemoryOperandMemory.write(Data([0xC6, 0x00, 0x7F, 0xCC]), offset: 0))
+        let c6MemoryOperandAOT = TestAOTExecutor(isAvailable: true)
+        let c6MemoryOperandInterpreter = X86_64Interpreter(
+            memory: c6MemoryOperandMemory, aotExecutor: c6MemoryOperandAOT
+        )
+        try c6MemoryOperandInterpreter.reset(entryPoint: 0)
+        let c6MemoryOperandExit = try c6MemoryOperandInterpreter.run(maxInstructions: 2)
+        precondition(c6MemoryOperandExit == .unsupportedInstruction(address: 3))
+        precondition(c6MemoryOperandAOT.executeCalls == 0)
+        precondition(c6MemoryOperandMemory.readByte(offset: 0) == 0x7F)
+
         // A truncated C6 immediate must not be offered to the AOT executor.
         let c6TruncatedMemory = GuestMemory(size: 2)
         precondition(c6TruncatedMemory.write(Data([0xC6, 0xC0]), offset: 0))
