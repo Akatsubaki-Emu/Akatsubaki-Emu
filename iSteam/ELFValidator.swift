@@ -104,12 +104,18 @@ enum ELFValidator {
 
             var foundTerminator = false
             for dynamicOffset in stride(from: 0, to: dynamicData.count, by: 16) {
-                guard let tag = u64(dynamicData, at: dynamicOffset) else {
+                guard let tag = u64(dynamicData, at: dynamicOffset),
+                      let value = u64(dynamicData, at: dynamicOffset + 8) else {
                     throw ValidationError.unsupportedDynamicImage
                 }
                 if tag == 0 {
                     foundTerminator = true
                     break
+                }
+                // DT_FLAGS / DF_TEXTREL requires text-page permission changes
+                // that this static-only preflight and runtime do not implement.
+                if tag == 30 && (value & 0x4) != 0 {
+                    throw ValidationError.unsupportedDynamicImage
                 }
                 if Self.unsupportedDynamicTags.contains(tag) {
                     throw ValidationError.unsupportedDynamicImage
