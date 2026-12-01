@@ -8,6 +8,8 @@
     <a href="https://akatsubaki-emu.github.io/docs/">Documentation</a> ·
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues</a> ·
     <a href="CONTRIBUTING.md">Contributing</a> ·
+    <a href="README.zh-HK.md">繁體中文（香港粵語）</a> ·
+    <a href="README.ja.md">日本語</a> ·
     <a href="https://akatsubaki-emu.github.io/?region=auto">Regional website</a>
     
   </p>
@@ -181,7 +183,7 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 - [Contributing](CONTRIBUTING.md)
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 
-Regional READMEs: [繁體中文（香港）](README_HK.md) · [日本語](README_JP.md). The [official website](https://akatsubaki-emu.github.io/?region=auto) selects a regional presentation using browser language preferences; GitHub displays this universal English README.
+Translated READMEs: [繁體中文（香港粵語）](README.zh-HK.md) · [日本語](README.ja.md). Legacy copies remain available as [README_HK.md](README_HK.md) and [README_JP.md](README_JP.md). GitHub always renders `README.md` as the repository homepage README; use the language links above to open a translation. The [official website](https://akatsubaki-emu.github.io/?region=auto) can select its regional presentation using browser language preferences.
 
 ## Credits and upstream projects
 
