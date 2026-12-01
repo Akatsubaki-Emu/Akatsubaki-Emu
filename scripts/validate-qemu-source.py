@@ -1891,7 +1891,7 @@ for token in ("notAL", "notAH", "notSPL", "notEAX", "notR9", "notAX",
         print(f"NOT register translator test missing {token!r}", file=sys.stderr)
         failed = True
 not_register_interpreter_tests = Path("scripts/tests/test_x86_64_interpreter.swift").read_text(encoding="utf-8")
-for token in ("notProgram", "blocksBeforeNOT", "notHybridExit"):
+for token in ("notProgram", "blocksBeforeNOT", "notHybridExit", "0x0000_0000_AA99_7788"):
     if token not in not_register_interpreter_tests:
         print(f"NOT register interpreter test missing {token!r}", file=sys.stderr)
         failed = True
