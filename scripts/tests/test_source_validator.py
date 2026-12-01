@@ -950,7 +950,8 @@ class SourceValidatorTests(unittest.TestCase):
                 self.assertIn("THIRD_PARTY_NOTICES.md", resource_paths)
 
         settings = (root / "iSteam" / "SettingsViewController.swift").read_text(encoding="utf-8")
-        self.assertIn('UIBarButtonItem(title: "Legal"', settings)
+        self.assertIn('title: "Legal"', settings)
+        self.assertIn("action: #selector(showLegalNotices)", settings)
         self.assertIn("showLegalNotices", settings)
         self.assertIn("LegalNoticesViewController()", settings)
 
