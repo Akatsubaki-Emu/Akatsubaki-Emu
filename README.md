@@ -14,11 +14,13 @@
   <p>
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml"><img src="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/release.yml/badge.svg" alt="Build and release"></a>
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml"><img src="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml/badge.svg" alt="Core-only iOS build"></a>
-    <a href="https://spdx.org/licenses/GPL-3.0-or-later.html"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg" alt="GPL-3.0-or-later"></a>
+    <a href="https://spdx.org/licenses/GPL-2.0-only.html"><img src="https://img.shields.io/badge/License-GPL--2.0--only-blue.svg" alt="GPL-2.0-only"></a>
   </p>
 </div>
 
-
+> **Copyright (c) 2026 Akatsubaki-Emu Contributors.** Project-authored software in `iSteam/`, `src/`, `tvOSApp/`, `scripts/` and `docs/` is licensed under **GNU GPL-2.0-only**, subject to the mixed-provenance exception recorded in `.reuse/dep5`.
+>
+> **Branding is reserved.** The “Akatsubaki Emu” name and the logos, icons, screenshots and artwork in `Icons/` and `screenshots/` are **All Rights Reserved** and are not licensed under the GPL. Forks may modify and redistribute the GPL software, but must use a different name and their own branding unless written permission is granted.
 
 <p align="center">
   <img src="docs/metrics-overview.svg" alt="Repository activity overview">
@@ -175,29 +177,24 @@ Regional READMEs: [繁體中文（香港）](README_HK.md) · [日本語](README
 
 ## Credits and upstream projects
 
-Akatsubaki Emu builds on the work of the wider open-source emulation community. Upstream code, build inputs and reference implementations retain their own licences and attribution; they are not relicensed by the project's root licence.
+Akatsubaki Emu uses, builds against, or studies several independent open-source projects. The table distinguishes code actually used from reference-only projects. Upstream licences and copyright notices remain with their respective projects; none of these attributions grants permission to relicense upstream code.
 
-- **[QEMU](https://www.qemu.org/)** — virtualisation and emulation project used in the separate full-system integration/build work. QEMU has its own GPLv2 project licence and file-level licensing notices. Distribution of the combined QEMU runtime remains gated on a review of the exact linked files and dependencies.
-- **[UTM](https://github.com/utmapp/UTM)** — reference implementation for parts of the QEMU lifecycle and launcher integration. UTM-derived source retains its Apache-2.0 attribution and conditions.
-- **[FEX-Emu / FEX](https://github.com/FEX-Emu/FEX)** — ARM64/x86-64 compatibility research and previously built iOS archive inputs; not currently an operational Akatsubaki app backend.
-- **[Box64](https://github.com/ptitSeb/box64)** — compatibility-runtime research and bridge work; no verified enabled runtime is currently shipped.
-- **[a32rt](https://github.com/zw3rk/a32rt)** — ARM32 runtime reference; its upstream Apache-2.0 terms remain applicable to any reused material. It is not a complete integrated guest backend.
+- **[QEMU](https://www.qemu.org/)** — full-system emulator used by the separate iOS runtime integration. QEMU's project-level licence is GPL version 2, with file-level SPDX notices and permissively licensed TCG components. The exact JIT/TCI linked-object and dependency closure must still pass the distribution audit.
+- **[UTM](https://github.com/utmapp/UTM)** — pinned build system and QEMU integration source. UTM's repository-level licence is Apache-2.0. The existing native bridge explicitly contains UTM-derived material; its Apache-2.0 provenance is retained in `.reuse/dep5` and is a blocker for a GPL-2.0-only combined app until replaced or separately cleared.
+- **[FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX)** — upstream FEXCore is MIT-licensed. It is built and evaluated as a separate iOS SDK input, but is **not integrated as an Akatsubaki runtime backend** and no FEX engine source is vendored into the app. Third-party modifications in other FEX forks retain their own licences and are not assumed to be MIT.
+- **[Box64](https://github.com/ptitSeb/box64)** — upstream Box64 is MIT-licensed. It is an architectural/runtime reference; no Box64 engine source is copied into this repository or shipped as an enabled backend. Akatsubaki's bridge interfaces are project-authored.
+- **[DroidDeck](https://github.com/Droid-Deck/DroidDeck)** — Apache-2.0 upstream project, used as a feature and architecture reference only. No DroidDeck source code is copied into Akatsubaki Emu.
+- **[MeloNX](https://github.com/emuPlace/MeloNX)** — conceptual and architectural reference only. **Zero MeloNX source code is copied or integrated.**
+- **[a32rt](https://github.com/zw3rk/a32rt)** — Apache-2.0 ARM32 runtime candidate/reference; no upstream source is currently imported or integrated.
+- **[Wine](https://github.com/wine-mirror/wine)** and **[Proton](https://github.com/ValveSoftware/Proton)** — Windows API and game-runtime research references only; neither is an integrated working Windows stack.
+- **StikDebug** and **LocalDevVPN** — external JIT activation integrations. The JIT coordinator and callback implementation remain in this repository; the developer-provided StikDebug script retains its upstream provenance. These tools are not bundled and do not make JIT universally available.
 
-Additional ecosystem references and tooling:
-
-- **[Wine](https://github.com/wine-mirror/wine)** and **[Proton](https://github.com/ValveSoftware/Proton)** — Windows API compatibility and game-runtime research; neither is currently integrated as a working Akatsubaki Windows stack.
-- **[SideStore](https://github.com/SideStore/SideStore)** and **[AltStore](https://github.com/AltStore/AltStore)** — signing, installation and source-distribution ecosystem references.
-- **[LiveContainer](https://github.com/LiveContainer/LiveContainer)** and **[LiveExec32](https://github.com/LiveContainer/LiveExec32)** — iOS container and executable-loading research references.
-- **StikDebug** and **LocalDevVPN** — optional external developer/JIT workflow references. They are not bundled with the app, and their presence does not make JIT universally available or remove the no-JIT interpreter requirement.
-- **[DroidDeck](https://github.com/Droid-Deck/DroidDeck)** and **[MeloNX](https://github.com/emuPlace/MeloNX)** — interface, library and Apple-platform emulator implementation references; their Android runtime or guest graphics implementations are not part of Akatsubaki Emu.
-
-These acknowledgements identify research, tooling or reference use only. They do not imply code redistribution, a working backend, endorsement or affiliation.
-
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for provenance and licensing details. Please consult the relevant upstream projects for their full copyright and licence notices.
-
+These acknowledgements do not imply endorsement, affiliation, redistribution of upstream source, or an operational backend unless explicitly stated above. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for exact pinned revisions and licence boundaries.
 ## Licensing and project identity
 
-Project-authored files are licensed under **GNU GPL-3.0-or-later**, subject to file-level notices and exceptions. Third-party code and assets retain their original licences. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Project-authored software is licensed under **GNU GPL-2.0-only**, except for files with separate third-party or mixed-provenance terms recorded in [`.reuse/dep5`](.reuse/dep5). The UTM-derived native bridge remains mixed Apache-2.0/GPL-2.0-only and is not cleared for combined-app distribution; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The QEMU runtime publication gate remains closed pending complete dependency/link-closure review and qualified approval.
+
+The “Akatsubaki Emu” name and all project logos, icons, screenshots and artwork in `Icons/` and `screenshots/` are **All Rights Reserved** and are not GPL-licensed. Forks may redistribute modified GPL software under a different name and with original branding; use of the Akatsubaki Emu name or artwork requires separate written permission.
 
 Akatsubaki Emu is an independent project and is not affiliated with, endorsed by or sponsored by Valve Corporation. Steam is a trademark of Valve Corporation. Compatibility with any particular game, service or anti-cheat system is not guaranteed.
 
