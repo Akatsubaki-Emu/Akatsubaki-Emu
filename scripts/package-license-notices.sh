@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+if [ "$#" -ne 1 ]; then
+  echo "Usage: $0 <built-app-bundle>" >&2
+  exit 2
+fi
+
+APP_INPUT="$1"
+if [ ! -d "$APP_INPUT" ]; then
+  echo "Application bundle does not exist: $APP_INPUT" >&2
+  exit 1
+fi
+
+APP="$(cd "$APP_INPUT" && pwd -P)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+REQUIRED_FILES=(
+  "$ROOT/LICENSE"
+  "$ROOT/LICENSES/GPL-3.0-or-later.txt"
+  "$ROOT/LICENSES/Apache-2.0.txt"
+  "$ROOT/THIRD_PARTY_NOTICES.md"
+)
+
+for file in "${REQUIRED_FILES[@]}"; do
+  if [ ! -s "$file" ]; then
+    echo "Required legal source file is missing or empty: $file" >&2
+    exit 1
+  fi
+done
+
+LEGAL_DIR="$APP/Legal"
+LICENSE_DIR="$LEGAL_DIR/Licenses"
+mkdir -p "$LICENSE_DIR"
+cp "$ROOT/LICENSE" "$LEGAL_DIR/LICENSE"
+cp "$ROOT/LICENSES/GPL-3.0-or-later.txt" "$LICENSE_DIR/GPL-3.0-or-later.txt"
+cp "$ROOT/LICENSES/Apache-2.0.txt" "$LICENSE_DIR/Apache-2.0.txt"
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$LEGAL_DIR/THIRD_PARTY_NOTICES.md"
+
+cmp -s "$ROOT/LICENSE" "$LEGAL_DIR/LICENSE"
+cmp -s "$ROOT/LICENSES/GPL-3.0-or-later.txt" "$LICENSE_DIR/GPL-3.0-or-later.txt"
+cmp -s "$ROOT/LICENSES/Apache-2.0.txt" "$LICENSE_DIR/Apache-2.0.txt"
+cmp -s "$ROOT/THIRD_PARTY_NOTICES.md" "$LEGAL_DIR/THIRD_PARTY_NOTICES.md"
+
+# A QEMU-enabled app must carry the exact audit bundle generated from the
+# pinned UTM/QEMU source tree. A metadata-only report is not legal approval.
+if [ -d "$APP/QEMU" ]; then
+  QEMU_LEGAL="$APP/QEMU/Legal"
+  for file in license-review.md license-manifest.json license-files.txt spdx-summary.txt; do
+    if [ ! -s "$QEMU_LEGAL/$file" ]; then
+      echo "QEMU runtime legal evidence is missing: $QEMU_LEGAL/$file" >&2
+      exit 1
+    fi
+  done
+  THIRD_PARTY_DIR="$QEMU_LEGAL/ThirdParty"
+  if [ ! -d "$THIRD_PARTY_DIR" ] || [ -z "$(find "$THIRD_PARTY_DIR" -type f -size +0c -print -quit)" ]; then
+    echo "QEMU runtime third-party license texts are missing." >&2
+    exit 1
+  fi
+  grep -Fq "INVENTORY ONLY" "$QEMU_LEGAL/license-review.md" || {
+    echo "QEMU runtime legal report is missing its inventory-only qualification." >&2
+    exit 1
+  }
+fi
+
+echo "Packaged GPL-3.0-or-later, Apache-2.0 and third-party legal notices into $APP/Legal"
