@@ -50,7 +50,8 @@ for tool in curl sha256sum qemu-img qemu-system-x86_64 mkfs.vfat mcopy python3 p
 done
 
 printf 'Downloading the pinned official Ubuntu 24.04 amd64 cloud image...\n'
-curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 --retry-max-time 1800 \
+  --connect-timeout 30 --max-time 900 --progress-bar \
   "$image_url" -o "$work_dir/$image_name"
 printf '%s  %s\n' "$image_sha256" "$work_dir/$image_name" | sha256sum --check --status || {
   echo "The Ubuntu cloud image SHA-256 does not match the pinned official release." >&2

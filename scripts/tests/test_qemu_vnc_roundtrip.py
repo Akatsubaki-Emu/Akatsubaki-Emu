@@ -161,6 +161,16 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertNotIn("sha256sum host-toolchain.txt >> SHA256SUMS", step)
 
 
+    def test_ubuntu_cloud_image_download_has_bounded_retries(self):
+        script = (ROOT / "scripts" / "build_ubuntu_guest_image.sh").read_text(encoding="utf-8")
+        curl = script.split("curl --fail --location", 1)[1].split("printf", 1)[0]
+        self.assertIn("--retry-all-errors", curl)
+        self.assertIn("--retry-delay 5", curl)
+        self.assertIn("--retry-max-time 1800", curl)
+        self.assertIn("--connect-timeout 30", curl)
+        self.assertIn("--max-time 900", curl)
+        self.assertIn("--progress-bar", curl)
+
     def test_shell_ready_precedes_keyboard_marker_without_shell_command_or_ctrl_d(self):
         source = (ROOT / "scripts" / "verify_qemu_vnc_roundtrip.py").read_text(encoding="utf-8")
         main = source[source.index("def main() -> int:"):]
