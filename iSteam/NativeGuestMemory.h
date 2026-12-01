@@ -16,6 +16,7 @@ typedef enum ISteamGuestMemoryTransactionResult {
 ISteamGuestMemory *isteam_guest_memory_create(uint64_t size);
 void isteam_guest_memory_destroy(ISteamGuestMemory *memory);
 uint64_t isteam_guest_memory_size(const ISteamGuestMemory *memory);
+uint64_t isteam_guest_memory_generation(const ISteamGuestMemory *memory);
 bool isteam_guest_memory_begin_mapping(ISteamGuestMemory *memory);
 bool isteam_guest_memory_map(ISteamGuestMemory *memory, uint64_t offset, uint64_t length, uint8_t permissions, bool merge);
 bool isteam_guest_memory_protect(ISteamGuestMemory *memory, uint64_t offset, uint64_t length, uint8_t permissions);
