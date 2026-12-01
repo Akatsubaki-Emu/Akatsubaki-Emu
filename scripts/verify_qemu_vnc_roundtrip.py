@@ -35,6 +35,8 @@ def receive_exact(connection: socket.socket, length: int) -> bytes:
 def key_event(keysym: int, down: bool) -> bytes:
     return bytes((4, 1 if down else 0, 0, 0)) + struct.pack(">I", keysym)
 
+
+def text_key_events(text: str) -> bytes:
     packets = bytearray()
     for character in text:
         if character == "_":
@@ -45,11 +47,6 @@ def key_event(keysym: int, down: bool) -> bytes:
             packets.extend(key_event(KEYSYM_MINUS, False))
             packets.extend(key_event(KEYSYM_SHIFT_L, False))
             continue
-        keysym = KEYSYM_RETURN if character == "\\n" else ord(character)
-        packets.extend(key_event(keysym, True))
-        packets.extend(key_event(keysym, False))
-    return bytes(packets)
-    for character in text:
         keysym = KEYSYM_RETURN if character == "\n" else ord(character)
         packets.extend(key_event(keysym, True))
         packets.extend(key_event(keysym, False))
