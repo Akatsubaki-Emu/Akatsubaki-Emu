@@ -38,6 +38,15 @@ final class SettingsViewController: UIViewController {
         stack.addArrangedSubview(button)
     }
 
+    private func addButton(_ title: String, action: @escaping () -> Void) {
+        var configuration = UIButton.Configuration.filled()
+        configuration.title = title
+        configuration.buttonSize = .large
+        let button = UIButton(configuration: configuration)
+        button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
+        stack.addArrangedSubview(button)
+    }
+
     private func addLabel(_ text: String, size: CGFloat, weight: UIFont.Weight = .regular) {
         let label = UILabel()
         label.text = text
