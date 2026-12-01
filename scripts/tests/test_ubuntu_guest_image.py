@@ -36,6 +36,31 @@ class UbuntuGuestImageContractTests(unittest.TestCase):
         self.assertIn("KENRAN_BUTO_UBUNTU_BOOT_OK", script)
         self.assertIn("ssh_pwauth: false", script)
 
+    def test_repeat_boot_seed_parses_and_scopes_autologin_to_repeat_verification(self):
+        script = (ROOT / "scripts" / "verify_ubuntu_guest_repeat_boot.sh").read_text(encoding="utf-8")
+        match = re.search(
+            r"cat > \"\$user_data\" <<'USERDATA'\n(.*?)\nUSERDATA",
+            script,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        config = yaml.safe_load(match.group(1))
+        paths = [entry["path"] for entry in config["write_files"]]
+        self.assertEqual(
+            paths,
+            [
+                "/home/emu/.bash_profile",
+                "/etc/systemd/system/getty@tty1.service.d/override.conf",
+            ],
+        )
+        self.assertEqual(
+            config["runcmd"],
+            [
+                ["systemctl", "daemon-reload"],
+                ["systemctl", "restart", "getty@tty1.service"],
+            ],
+        )
+
     def test_boot_smoke_uses_the_app_q35_ahci_two_disk_topology(self):
         script = (ROOT / "scripts" / "build_ubuntu_guest_image.sh").read_text(encoding="utf-8")
         for token in (
