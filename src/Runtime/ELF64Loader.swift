@@ -608,6 +608,10 @@ final class ELF64Loader {
         guard foundTerminator else { throw LoadError.unsupportedDynamicImage }
         let orderedLoadSegments = loadSegments.sorted { $0.virtualAddress < $1.virtualAddress }
 
+        let maximumRelativeRelocationCount = 1_048_576
+        var relativeRelocationCount = 0
+        var relrTargets: [UInt64] = []
+
         // ELF gABI §8 requires DT_RELR processing before DT_REL/DT_RELA.
         if let relrAddress, let relrSize {
             guard relrEntrySize == 8, relrSize % 8 == 0,
@@ -625,9 +629,14 @@ final class ELF64Loader {
                     throw LoadError.unsupportedDynamicImage
                 }
 
+                relrTargets.reserveCapacity(min(Int(relrSize / 8), 65_536))
                 func relocate(_ target: UInt64) -> Bool {
-                    guard target & 7 == 0,
+                    guard relativeRelocationCount < maximumRelativeRelocationCount,
+                          target & 7 == 0,
                           containsGuestRange(target, byteCount: 8, in: orderedLoadSegments) else {
+                        return false
+                    }
+                    if let previousTarget = relrTargets.last, target <= previousTarget {
                         return false
                     }
                     let (targetAddress, targetOverflow) = target.addingReportingOverflow(loadBias)
@@ -635,7 +644,12 @@ final class ELF64Loader {
                         return false
                     }
                     let (relocated, valueOverflow) = original.addingReportingOverflow(loadBias)
-                    return !valueOverflow && memory.writeUInt64(relocated, offset: targetAddress)
+                    guard !valueOverflow, memory.writeUInt64(relocated, offset: targetAddress) else {
+                        return false
+                    }
+                    relrTargets.append(target)
+                    relativeRelocationCount += 1
+                    return true
                 }
 
                 var nextAddress: UInt64?
@@ -668,6 +682,20 @@ final class ELF64Loader {
             throw LoadError.unsupportedDynamicImage
         }
 
+        func relrContains(_ target: UInt64) -> Bool {
+            var lowerBound = 0
+            var upperBound = relrTargets.count
+            while lowerBound < upperBound {
+                let middle = lowerBound + (upperBound - lowerBound) / 2
+                if relrTargets[middle] < target {
+                    lowerBound = middle + 1
+                } else {
+                    upperBound = middle
+                }
+            }
+            return lowerBound < relrTargets.count && relrTargets[lowerBound] == target
+        }
+
         if let relaAddress, let relaSize {
             guard relaEntrySize == 24, relaSize % 24 == 0,
                   relaSize <= 16 * 1024 * 1024 else {
@@ -693,7 +721,9 @@ final class ELF64Loader {
                         let addendBits = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: offset + 16, as: UInt64.self))
                         let relocationType = UInt32(truncatingIfNeeded: information)
                         let symbolIndex = UInt32(information >> 32)
-                        guard relocationType == 8, symbolIndex == 0,
+                        guard relativeRelocationCount < maximumRelativeRelocationCount,
+                              relocationType == 8, symbolIndex == 0,
+                              !relrContains(target),
                               containsGuestRange(target, byteCount: 8, in: orderedLoadSegments) else {
                             return false
                         }
@@ -704,6 +734,7 @@ final class ELF64Loader {
                               memory.writeUInt64(UInt64(relocatedValue), offset: targetAddress) else {
                             return false
                         }
+                        relativeRelocationCount += 1
                     }
                     return true
                 }
