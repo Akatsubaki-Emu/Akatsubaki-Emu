@@ -1,9 +1,10 @@
 # Legacy feature parity and remaining Akatsubaki Emu requirements
 
-**Last audited:** 2026-11-30 21:46 UTC  
-**Canonical repository:** `Akatsubaki-Emu/Akatsubaki-Emu`  
-**Canonical write target:** GitHub `main`; GitLab `main` is a downstream mirror.  
-**Mirror status:** GitHub `main` was read at `981cb1f997af3e290aa68bc8108183e5aa24c7c8`; GitLab app mirror was last observed at `e555044afd83e08b0e321903121f0352d9e74e16` and is behind. Do not treat the mirror as synchronized until its ref is read back at the same SHA.
+**Last audited:** 2026-12-01 13:10 UTC  
+**Canonical repository:** Akatsubaki-Emu/Akatsubaki-Emu  
+**Canonical write target:** GitHub main; GitLab main is a downstream mirror.  
+**Observed GitHub main:** 90e604d1d370abe5ffc1ee615672c651fdad515f.  
+**Observed GitLab mirror main:** 5636571ac234bcecb324bf6f63fc09c2fcab9197; it includes the packed SSE2 arithmetic implementation and regression commit cd049685, but is behind GitHub main. Re-read both refs before assuming synchronization.
 
 This document consolidates long-running requests from older Akatsubaki Emu conversations. It separates code/UI presence, host/CI verification, IPA availability and physical-device execution. The older 2026-11-27 notes and feature table below are retained as historical context and are superseded by this current snapshot.
 
