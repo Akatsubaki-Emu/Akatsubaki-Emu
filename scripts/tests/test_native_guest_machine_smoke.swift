@@ -162,6 +162,34 @@ private final class NoJITFallbackAOTExecutor: KenranButoAOTExecuting {
     func invalidateAll() {}
 }
 
+private final class AvailableDecliningAOTExecutor: KenranButoAOTExecuting {
+    private(set) var availabilityChecks = 0
+    private(set) var executeRIPs: [UInt64] = []
+
+    var isAvailable: Bool { true }
+
+    func refreshAvailability() -> Bool {
+        availabilityChecks += 1
+        return true
+    }
+
+    func execute(
+        guestCode: Data,
+        registers: inout [UInt64],
+        rip: UInt64,
+        rflags: UInt64,
+        fsBase: UInt64,
+        gsBase: UInt64,
+        memory: GuestMemory,
+        maximumInstructions: Int
+    ) -> KenranButoAOTExecutionResult? {
+        executeRIPs.append(rip)
+        return nil
+    }
+
+    func invalidateAll() {}
+}
+
 @main
 struct NativeGuestMachineSmoke {
     private static func runToExit(_ machine: GuestMachine) throws -> GuestCPUExit {
@@ -312,6 +340,68 @@ struct NativeGuestMachineSmoke {
         precondition(machine.memory.readByte(offset: 0x400200) == 0,
                      "Built-in smoke code page was not cleared after stop")
         print("Built-in iOS Linux runtime self-test ELF executed through GuestMachine: uname, write, exit and cleanup passed")
+    }
+
+    private static func testBuiltInSSE2HybridFallback() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KenranButoSSE2Fallback-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let executable = directory.appendingPathComponent("kenran-buto-sse2-fallback.elf")
+        try LinuxRuntimeSmokeGuest.makeSSE2FallbackELF().write(to: executable, options: .atomic)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: 0o755)],
+            ofItemAtPath: executable.path
+        )
+
+        let capture = LogCapture()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .emulationLogDidWrite,
+            object: EmulationLog.shared,
+            queue: nil
+        ) { notification in
+            if let message = notification.userInfo?["message"] as? String {
+                capture.append(message)
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let aot = AvailableDecliningAOTExecutor()
+        let machine = GuestMachine(
+            configuration: VMConfiguration(architecture: .x86_64, memoryMB: 256),
+            memorySize: UInt64(64 * 1024 * 1024),
+            aotExecutor: aot
+        )
+        precondition(machine.memory.isAvailable, "SSE2 fallback GuestMemory initialization failed")
+        let image = try machine.loadELFImage(
+            at: executable,
+            arguments: [executable.lastPathComponent],
+            environment: ["PATH": "/bin"],
+            workingDirectory: directory
+        )
+        precondition(image.entryPoint == 0x400200, "SSE2 fallback guest entry point changed")
+        let exit = try runToExit(machine)
+        precondition(exit == .exited(0), "SSE2 interpreter fallback guest did not exit successfully")
+        try capture.waitForMarker("KENRAN_BUTO_SSE2_FALLBACK_OK", timeout: 5)
+        precondition(capture.guestStdout() == LinuxRuntimeSmokeGuest.sse2FallbackOutputText,
+                     "SSE2 fallback guest output did not match its marker")
+        precondition(aot.availabilityChecks > 0,
+                     "Hybrid runtime did not observe the available AOT executor")
+        precondition(aot.executeRIPs.contains(image.entryPoint),
+                     "AOT executor was not offered the scalar prologue")
+        precondition(!aot.executeRIPs.contains(image.entryPoint + 5),
+                     "AOT executor was offered the unsupported PXOR instruction")
+        precondition(!aot.executeRIPs.contains(image.entryPoint + 9),
+                     "AOT executor was offered the unsupported MOVDQU instruction")
+        for offset in 0..<16 {
+            precondition(machine.memory.readByte(offset: 0x401000 + UInt64(offset)) == 0,
+                         "SSE2 PXOR/MOVDQU did not zero the guest data vector")
+        }
+        machine.stop()
+        precondition(machine.memory.allocatedPageCount == 0,
+                     "SSE2 fallback GuestMachine did not release guest pages")
+        print("SSE2 PXOR/MOVDQU executed through interpreter fallback while AOT was available")
     }
 
     static func main() throws {
@@ -697,5 +787,6 @@ struct NativeGuestMachineSmoke {
         print("C-backed GuestMachine loaded, ran twice, captured stdout and released guest pages")
         try testBackendSwitchRestoresLinuxProcessContext()
         try testBuiltInLinuxRuntimeSelfTest()
+        try testBuiltInSSE2HybridFallback()
     }
 }

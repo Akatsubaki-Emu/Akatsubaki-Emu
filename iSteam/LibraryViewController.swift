@@ -117,6 +117,14 @@ final class LibraryViewController: UIViewController, UIDocumentPickerDelegate {
         ) { [weak self] in
             self?.runLinuxRuntimeSelfTest()
         })
+        stack.addArrangedSubview(makeButton(
+            "Run SSE2 Interpreter Fallback Test",
+            detail: "Execute a built-in SSE2 ELF through Kenran Butō's interpreter fallback",
+            symbol: "cpu",
+            primary: false
+        ) { [weak self] in
+            self?.runSSE2RuntimeSelfTest()
+        })
         stack.addArrangedSubview(makeButton("Steam Store", detail: "Browse the official Steam Store", symbol: "cart", primary: false) { [weak self] in self?.openSteamStore() })
         stack.addArrangedSubview(makeButton("Import Custom OS", detail: "Choose an OS image or disk file", symbol: "externaldrive.badge.plus", primary: false) { [weak self] in self?.importOperatingSystem() })
         stack.addArrangedSubview(makeButton("Browse External Drive", detail: "Open USB, SD card, or Files-provider storage", symbol: "externaldrive", primary: false) { [weak self] in self?.browseExternalDrive() })
@@ -155,6 +163,32 @@ final class LibraryViewController: UIViewController, UIDocumentPickerDelegate {
             navigationController.pushViewController(ConsoleViewController(game: game), animated: true)
         } catch {
             showMessage("Runtime self-test failed", error.localizedDescription)
+        }
+    }
+
+    private func runSSE2RuntimeSelfTest() {
+        do {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("AkatsubakiEmuSSE2SelfTest-\\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let executable = directory.appendingPathComponent("kenran-buto-sse2-fallback.elf")
+            try LinuxRuntimeSmokeGuest.makeSSE2FallbackELF().write(to: executable, options: .atomic)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: NSNumber(value: 0o755)],
+                ofItemAtPath: executable.path
+            )
+            let game = GameEntry(
+                name: "Kenran Butō SSE2 Interpreter Fallback Self-Test",
+                executablePath: executable.path,
+                workingDirectory: directory.path
+            )
+            guard let navigationController else {
+                showMessage("SSE2 self-test unavailable", "The launch screen is not attached to a navigation controller.")
+                return
+            }
+            navigationController.pushViewController(ConsoleViewController(game: game), animated: true)
+        } catch {
+            showMessage("SSE2 self-test failed", error.localizedDescription)
         }
     }
 
