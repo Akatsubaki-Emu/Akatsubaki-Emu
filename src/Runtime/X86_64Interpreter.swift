@@ -263,7 +263,7 @@ final class X86_64Interpreter: GuestCPUBackend {
     private var rip: UInt64 = 0
     // The 15-byte decode slice is refilled from a reusable 64-byte executable fetch window.
     private var instructionWindow = [UInt8](repeating: 0, count: 15)
-    private var instructionFetchWindow = [UInt8](repeating: 0, count: 64)
+    private var instructionFetchWindow = [UInt8](repeating: 0, count: 240)
     private var instructionFetchWindowAddress: UInt64 = 0
     private var instructionFetchWindowLength = 0
     private var instructionFetchWindowGeneration: UInt64 = .max
@@ -271,6 +271,7 @@ final class X86_64Interpreter: GuestCPUBackend {
     // 16 x86 instructions × the architectural 15-byte instruction limit.
     private static let maximumAOTInstructionBatch = 16
     private static let maximumX86InstructionLength = 15
+    private static let maximumInterpreterFetchWindowLength = 64
     private static let rflagsFixedBit: UInt64 = 1 << 1
     private static let rflagsCarryMask: UInt64 = 1 << 0
     private static let rflagsDirectionMask: UInt64 = 1 << 10
@@ -278,7 +279,6 @@ final class X86_64Interpreter: GuestCPUBackend {
     private static let rflagsVirtual8086Mask: UInt64 = 1 << 17
     private static let rflagsStatusMask: UInt64 = 0xD5
     private static let rflagsUserMutableMask: UInt64 = 0x0000_0000_0024_0DD5
-    private var aotInstructionWindow = [UInt8](repeating: 0, count: 240)
     private var instructionWindowLength = 0
     private var instructionWindowCursor = 0
     private var instructionLengthExceeded = false
@@ -424,25 +424,27 @@ final class X86_64Interpreter: GuestCPUBackend {
 
             let instructionAddress = rip
             instructionLengthExceeded = false
-            prepareInstructionWindow(at: instructionAddress)
+            // Bound both work and input: 16 x86 instructions consume at most
+            // 16 × 15 bytes. Never cross the current guest page.
+            let remaining = maxInstructions - executed
+            let budget = Int(min(remaining, UInt64(Self.maximumAOTInstructionBatch)))
+            let aotPageRemaining = 4096 - Int(instructionAddress & 0xFFF)
+            let maximumAOTBytes = min(
+                aotPageRemaining,
+                budget * Self.maximumX86InstructionLength
+            )
+            let fetchWindowLimit = aotIsAvailable && !aotDeclined
+                ? maximumAOTBytes
+                : Self.maximumInterpreterFetchWindowLength
+            prepareInstructionWindow(at: instructionAddress, maximumLength: fetchWindowLimit)
             if let aotExecutor, aotIsAvailable, !aotDeclined, canStartAOTBlock() {
-                // Bound both work and input: 16 x86 instructions consume at most
-                // 16 × 15 bytes. Never cross the current guest page.
-                let remaining = maxInstructions - executed
-                let budget = Int(min(remaining, UInt64(Self.maximumAOTInstructionBatch)))
-                let aotPageRemaining = 4096 - Int(instructionAddress & 0xFFF)
-                let maximumAOTBytes = min(
-                    aotPageRemaining,
-                    budget * Self.maximumX86InstructionLength
-                )
-                let aotWindowLength = memory.readPrefix(
-                    offset: instructionAddress,
-                    maximumLength: maximumAOTBytes,
-                    into: &aotInstructionWindow
-                ) ?? 0
+                let aotWindowOffset = Int(instructionAddress - instructionFetchWindowAddress)
+                let availableAOTBytes = max(0, instructionFetchWindowLength - aotWindowOffset)
+                let aotWindowLength = min(maximumAOTBytes, availableAOTBytes)
                 if aotWindowLength > 0 {
+                    let aotWindowEnd = aotWindowOffset + aotWindowLength
                     if let result = aotExecutor.execute(
-                        guestCode: Data(aotInstructionWindow.prefix(aotWindowLength)),
+                        guestCode: Data(instructionFetchWindow[aotWindowOffset..<aotWindowEnd]),
                         registers: &registers, rip: instructionAddress, rflags: flags,
                         fsBase: fsBase, gsBase: gsBase, memory: memory,
                         maximumInstructions: budget
@@ -2942,7 +2944,7 @@ final class X86_64Interpreter: GuestCPUBackend {
         return true
     }
 
-    private func prepareInstructionWindow(at address: UInt64) {
+    private func prepareInstructionWindow(at address: UInt64, maximumLength: Int) {
         let generation = memory.mutationGeneration
         if instructionFetchWindowGeneration == generation,
            address >= instructionFetchWindowAddress {
@@ -2964,18 +2966,18 @@ final class X86_64Interpreter: GuestCPUBackend {
             }
         }
 
-        // Read a larger executable prefix once, then reuse it for sequential
-        // instructions and branches within the cached range. A global mutation
-        // generation invalidates the window after guest writes or page changes.
+        // One executable-prefix read feeds both AOT translation and interpreter
+        // fallback. The mutation generation invalidates it after guest writes.
+        let fetchLimit = min(maximumLength, instructionFetchWindow.count)
         let fetched = memory.readPrefix(
             offset: address,
-            maximumLength: instructionFetchWindow.count,
+            maximumLength: fetchLimit,
             into: &instructionFetchWindow
         ) ?? 0
         instructionFetchWindowAddress = address
         instructionFetchWindowLength = fetched
         instructionFetchWindowGeneration = generation
-        instructionFetchWindowWasFull = fetched == instructionFetchWindow.count
+        instructionFetchWindowWasFull = fetched == fetchLimit
         let count = min(instructionWindow.count, fetched)
         if count > 0 {
             for index in 0..<count {
