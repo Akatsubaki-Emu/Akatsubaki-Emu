@@ -40,9 +40,12 @@ final class GuestMemory {
     private(set) var readPrefixCalls = 0
     private(set) var readUInt32Calls = 0
     private(set) var readUInt64Calls = 0
+    private(set) var mutationGeneration: UInt64 = 0
     private let pageSize: UInt64 = 4096
     private var permissionsEnabled = false
     private var pagePermissions: [UInt64: UInt8] = [:]
+
+    private func markMutation() { mutationGeneration &+= 1 }
 
     init(size: UInt64) {
         self.size = size
@@ -54,6 +57,7 @@ final class GuestMemory {
         bytes = [UInt8](repeating: 0, count: Int(size))
         pagePermissions.removeAll(keepingCapacity: true)
         permissionsEnabled = false
+        markMutation()
     }
 
 
@@ -72,6 +76,7 @@ final class GuestMemory {
     func beginMapping() -> Bool {
         pagePermissions.removeAll(keepingCapacity: true)
         permissionsEnabled = true
+        markMutation()
         return true
     }
 
@@ -84,6 +89,7 @@ final class GuestMemory {
             let old = pagePermissions[page] ?? 0
             pagePermissions[page] = merge ? old | permissions : permissions
         }
+        markMutation()
         return true
     }
 
@@ -95,6 +101,7 @@ final class GuestMemory {
         let last = (offset + length - 1) / pageSize
         for page in first...last where pagePermissions[page] == nil { return false }
         for page in first...last { pagePermissions[page] = permissions }
+        markMutation()
         return true
     }
 
@@ -112,6 +119,7 @@ final class GuestMemory {
                                       with: repeatElement(0, count: Int(end - start)))
             }
         }
+        markMutation()
         return true
     }
 
@@ -229,6 +237,7 @@ final class GuestMemory {
     func writeByte(_ value: UInt8, offset: UInt64) -> Bool {
         guard offset < size, hasPermission(offset: offset, length: 1, required: 2) else { return false }
         bytes[Int(offset)] = value
+        markMutation()
         return true
     }
 
@@ -255,11 +264,22 @@ final class GuestMemory {
         return completed
     }
 
+    func writeUInt16(_ value: UInt16, offset: UInt64) -> Bool {
+        guard offset <= size, size - offset >= 2,
+              hasPermission(offset: offset, length: 2, required: 2) else { return false }
+        let index = Int(offset)
+        bytes[index] = UInt8(truncatingIfNeeded: value)
+        bytes[index + 1] = UInt8(truncatingIfNeeded: value >> 8)
+        markMutation()
+        return true
+    }
+
     func writeUInt32(_ value: UInt32, offset: UInt64) -> Bool {
         guard offset <= size, size - offset >= 4,
               hasPermission(offset: offset, length: 4, required: 2) else { return false }
         let index = Int(offset)
         for shift in 0..<4 { bytes[index + shift] = UInt8(truncatingIfNeeded: value >> (shift * 8)) }
+        markMutation()
         return true
     }
 
@@ -268,6 +288,7 @@ final class GuestMemory {
               hasPermission(offset: offset, length: length, required: 2) else { return false }
         bytes.replaceSubrange(Int(offset)..<Int(offset + length),
                               with: repeatElement(0, count: Int(length)))
+        markMutation()
         return true
     }
 
@@ -279,6 +300,7 @@ final class GuestMemory {
             bytes[start + index] = UInt8(truncatingIfNeeded: first >> (index * 8))
             bytes[start + 8 + index] = UInt8(truncatingIfNeeded: second >> (index * 8))
         }
+        markMutation()
         return true
     }
 
@@ -287,6 +309,7 @@ final class GuestMemory {
               hasPermission(offset: offset, length: 8, required: 2) else { return false }
         let index = Int(offset)
         for shift in 0..<8 { bytes[index + shift] = UInt8(truncatingIfNeeded: value >> (shift * 8)) }
+        markMutation()
         return true
     }
 
@@ -294,6 +317,12 @@ final class GuestMemory {
     func exchangeByte(_ value: UInt8, offset: UInt64) -> UInt8? {
         guard let previous = readByte(offset: offset),
               writeByte(value, offset: offset) else { return nil }
+        return previous
+    }
+
+    func exchangeUInt16(_ value: UInt16, offset: UInt64) -> UInt16? {
+        guard let previous = readUInt16(offset: offset),
+              writeUInt16(value, offset: offset) else { return nil }
         return previous
     }
 
@@ -351,6 +380,7 @@ final class GuestMemory {
         guard offset <= size, UInt64(data.count) <= size - offset,
               hasPermission(offset: offset, length: UInt64(data.count), required: 2) else { return false }
         bytes.replaceSubrange(Int(offset)..<Int(offset) + data.count, with: data)
+        markMutation()
         return true
     }
 }

@@ -177,6 +177,15 @@ final class GuestMemory {
         return UInt16(bytes[index]) | UInt16(bytes[index + 1]) << 8
     }
 
+    func writeUInt16(_ value: UInt16, offset: UInt64) -> Bool {
+        guard offset <= size, size - offset >= 2 else { return false }
+        let index = Int(offset)
+        bytes[index] = UInt8(truncatingIfNeeded: value)
+        bytes[index + 1] = UInt8(truncatingIfNeeded: value >> 8)
+        markMutation()
+        return true
+    }
+
     func writeByte(_ value: UInt8, offset: UInt64) -> Bool {
         guard offset < size else { return false }
         bytes[Int(offset)] = value
@@ -186,6 +195,11 @@ final class GuestMemory {
 
     func exchangeByte(_ value: UInt8, offset: UInt64) -> UInt8? {
         guard let previous = readByte(offset: offset), writeByte(value, offset: offset) else { return nil }
+        return previous
+    }
+
+    func exchangeUInt16(_ value: UInt16, offset: UInt64) -> UInt16? {
+        guard let previous = readUInt16(offset: offset), writeUInt16(value, offset: offset) else { return nil }
         return previous
     }
 

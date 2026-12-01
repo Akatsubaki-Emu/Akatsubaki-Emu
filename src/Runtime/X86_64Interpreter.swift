@@ -905,7 +905,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                 }
                 let width64 = rex & 0x08 != 0
                 let width16 = operandSizeOverride && !width64
-                let immediateBytes = group == 0 ? (width16 ? 2 : 4) : 0
+                let immediateBytes: UInt8 = group == 0 ? (width16 ? 2 : 4) : 0
                 guard let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: immediateBytes) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
@@ -1185,7 +1185,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             case 0xC7:
                 let width64 = rex & 0x08 != 0
                 let width16 = operandSizeOverride && !width64
-                let immediateBytes = width16 ? 2 : 4
+                let immediateBytes: UInt8 = width16 ? 2 : 4
                 guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex, trailingImmediateBytes: immediateBytes) else {
                     return instructionFetchFailure(at: instructionAddress)
                 }
