@@ -7,6 +7,8 @@
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases">Downloads</a> ·
     <a href="https://akatsubaki-emu.github.io/docs/">Documentation</a> ·
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues</a> ·
+    <a href="LICENSE">License</a> ·
+    <a href="THIRD_PARTY_NOTICES.md">Third-party notices</a> ·
     <a href="CONTRIBUTING.md">Contributing</a> ·
     <a href="README.zh-HK.md">繁體中文（香港粵語）</a> ·
     <a href="README.ja.md">日本語</a> ·
@@ -201,7 +203,9 @@ Akatsubaki Emu uses, builds against, or studies several independent open-source 
 - **The Akatsubaki Emu team** - maintainers and contributors of Akatsubaki Emu
 
 These acknowledgements do not imply endorsement, affiliation, redistribution of upstream source, or an operational backend unless explicitly stated above. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for exact pinned revisions and licence boundaries.
-## Licensing and project identity
+## Credits & Licensing
+
+Read the complete [project licence](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md), including upstream attributions, SPDX identifiers, bundled/reference distinctions and GPLv2 Section 3 source-availability information. These documents are bundled in the iOS, tvOS and visionOS app targets and exposed through first-launch credits and Settings.
 
 Project-authored software is licensed under **GNU GPL-2.0-only**, except for files with separate third-party or mixed-provenance terms recorded in [`.reuse/dep5`](.reuse/dep5). The UTM-derived native bridge remains mixed Apache-2.0/GPL-2.0-only and is not cleared for combined-app distribution; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The QEMU runtime publication gate remains closed pending complete dependency/link-closure review and qualified approval. The GPL-2.0-only licence does not prohibit commercial distribution or charging for copies; distributors must comply with its licence terms, including the corresponding-source obligations for covered works. The separate branding restrictions protect the project name and artwork, not the GPL freedoms granted to the software.
 
