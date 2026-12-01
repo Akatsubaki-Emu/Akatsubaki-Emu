@@ -104,6 +104,27 @@ static void *qemu_thread_main(void *unused) {
     return NULL;
 }
 
+static bool qemu_runtime_mode_matches(bool requires_jit, bool has_jit_callbacks,
+                                         const char *tci_marker) {
+    const bool has_tci_marker = tci_marker != NULL;
+    const bool valid_tci_marker = has_tci_marker && strcmp(tci_marker, "standard-tci") == 0;
+    return requires_jit
+        ? (has_jit_callbacks && !has_tci_marker)
+        : (!has_jit_callbacks && valid_tci_marker);
+}
+
+static void write_qemu_runtime_mode_error(bool requires_jit,
+                                          char *error_buffer, int error_capacity) {
+    if (!error_buffer || error_capacity <= 0) return;
+    if (requires_jit) {
+        snprintf(error_buffer, (size_t)error_capacity,
+                 "QEMU runtime mode mismatch: JIT runtime must export isteam_qemu_set_jit_callbacks and must not export isteam_qemu_tci_backend_marker");
+    } else {
+        snprintf(error_buffer, (size_t)error_capacity,
+                 "QEMU runtime mode mismatch: TCI runtime must export isteam_qemu_tci_backend_marker=\\"standard-tci\\" and must not export isteam_qemu_set_jit_callbacks");
+    }
+}
+
 bool isteam_qemu_validate_library(const char *library_path, bool requires_jit,
                                   char *error_buffer, int error_capacity) {
     if (!library_path || !library_path[0]) {
@@ -128,6 +149,8 @@ bool isteam_qemu_validate_library(const char *library_path, bool requires_jit,
     bool has_cleanup = dlsym(library, "qemu_cleanup") != NULL;
     bool has_shutdown = dlsym(library, "qemu_system_shutdown_request") != NULL;
     bool has_jit_callbacks = dlsym(library, "isteam_qemu_set_jit_callbacks") != NULL;
+    const char *tci_marker = (const char *)dlsym(library, "isteam_qemu_tci_backend_marker");
+    bool jit_mode_matches = qemu_runtime_mode_matches(requires_jit, has_jit_callbacks, tci_marker);
     dlclose(library);
 
     if (!has_init || !has_main_loop || !has_cleanup || !has_shutdown) {
@@ -141,14 +164,8 @@ bool isteam_qemu_validate_library(const char *library_path, bool requires_jit,
         }
         return false;
     }
-    bool jit_mode_matches = requires_jit == has_jit_callbacks;
     if (!jit_mode_matches) {
-        if (error_buffer && error_capacity > 0) {
-            snprintf(error_buffer, (size_t)error_capacity,
-                     "QEMU runtime mode mismatch: %s runtime %s export isteam_qemu_set_jit_callbacks",
-                     requires_jit ? "JIT" : "TCI",
-                     requires_jit ? "must" : "must not");
-        }
+        write_qemu_runtime_mode_error(requires_jit, error_buffer, error_capacity);
         return false;
     }
 
@@ -215,6 +232,7 @@ bool isteam_qemu_start(int argc, const char * const *argv,
     qemu_shutdown_request_fn shutdown_fn = (qemu_shutdown_request_fn)dlsym(library, "qemu_system_shutdown_request");
     qemu_set_jit_callbacks_fn set_jit_callbacks = (qemu_set_jit_callbacks_fn)dlsym(library, "isteam_qemu_set_jit_callbacks");
     bool has_jit_callbacks = set_jit_callbacks != NULL;
+    const char *tci_marker = (const char *)dlsym(library, "isteam_qemu_tci_backend_marker");
     if (!init_fn || !loop_fn || !cleanup_fn || !shutdown_fn) {
         dlclose(library);
         if (error_buffer && error_capacity > 0) {
@@ -224,15 +242,10 @@ bool isteam_qemu_start(int argc, const char * const *argv,
         clear_starting();
         return false;
     }
-    bool jit_mode_matches = requires_jit == has_jit_callbacks;
+    bool jit_mode_matches = qemu_runtime_mode_matches(requires_jit, has_jit_callbacks, tci_marker);
     if (!jit_mode_matches) {
         dlclose(library);
-        if (error_buffer && error_capacity > 0) {
-            snprintf(error_buffer, (size_t)error_capacity,
-                     "QEMU runtime mode mismatch: %s runtime %s export isteam_qemu_set_jit_callbacks",
-                     requires_jit ? "JIT" : "TCI",
-                     requires_jit ? "must" : "must not");
-        }
+        write_qemu_runtime_mode_error(requires_jit, error_buffer, error_capacity);
         clear_starting();
         return false;
     }
