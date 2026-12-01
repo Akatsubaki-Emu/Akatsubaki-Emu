@@ -83,7 +83,7 @@ The core-only IPA build metadata and [test instructions](CORE_ONLY_IOS_TEST_BUIL
 - QEMU TCI is a JIT-free fallback but is expected to be slow; UTM's threaded TCI is a separate experimental variant and must be benchmarked before adoption.
 - FEXCore and Box64 are dynamic-recompiler/JIT-oriented projects, not drop-in no-JIT replacements for the current interpreter.
 - AOK VM's precompiled ARM64 gadget approach is a candidate for a future no-JIT acceleration backend. No code has been copied; file-level licence review and a measured integration prototype are still required.
-- The Apache-2.0 a32rt candidate targets ARM32 guest compatibility and is not a replacement for the current x86-64 first-playable path.
+- The verified Apache-2.0 candidate is [`zw3rk/a32rt`](https://github.com/zw3rk/a32rt) at commit `74f7e2e972de39ca344a3502189fdccd28b5c2ce`. It targets AArch32 Linux ELF and 32-bit iOS Mach-O guests; it is a separate ARM32 path, not a replacement for x86-64 QEMU TCI.
 - Wine/Proton and Windows guest support are not implemented. QEMU runtime distribution remains blocked by the separate GPL-2.0-only compatibility review; the QEMU path must not be bundled or published until that gate is resolved.
 
 ## Remaining first-playable acceptance gates
@@ -168,7 +168,7 @@ The earlier requirements audit still includes the AltSource aggregation/publishi
 2. **Complete a production x86-64 backend.** FEXCore still needs a guest-address-space adapter compatible with 16 KiB iOS host pages and 4 KiB Linux guest semantics, Linux syscall handling, signals, thread scheduling, TLS and futexes. Keep the existing AOT/interpreter path as the tested fallback.
 3. **Complete the QEMU license audit before distribution.** The current Xcode DerivedData scanner and JIT/TCI dependency-report paths are not yet independently validated. Keep the approval variable closed until the complete link closure is inventoried and reviewed.
 4. **Integrate graphics and input into the actual guest execution path**, including a usable framebuffer/display and basic interaction. Audio, gamepad and 3D acceleration remain separate work.
-5. **Keep Box64, Wine/Proton and `.a32rt` unavailable** until exact upstream sources, licences and executable adapters are validated. AnyPS5 is a PS5 relinker, not an ARM32 runtime, and is not integrated.
+5. **Keep Box64, Wine/Proton and `.a32rt` unavailable** until executable adapters are validated. The `.a32rt` source is now identified as `zw3rk/a32rt@74f7e2e` (Apache-2.0), but upstream host targets are AArch64 Linux/macOS, not iOS; its portable interpreter still needs a no-JIT iOS host memory/syscall adapter and guest corpus. AnyPS5 is a PS5 relinker, not an ARM32 runtime, and is not integrated.
 
 The current source and host/hosted regression evidence demonstrate a bounded static x86-64 Linux ELF diagnostic execution path. The available IPA #127 is not installation-ready, the replacement IPA is still queued, and no physical iPad guest execution has been independently verified. This is not a full PC emulator and does not establish Windows, Steam games, general dynamic Linux applications or full-system OS boot.
 
