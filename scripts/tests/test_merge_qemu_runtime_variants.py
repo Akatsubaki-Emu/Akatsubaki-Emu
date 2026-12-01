@@ -146,6 +146,7 @@ class MergeQEMURuntimeVariantsTests(unittest.TestCase):
         self.assertIn("has_tci_marker=false", package)
         self.assertIn("isteam_qemu_tci_backend_marker", package)
         self.assertIn('[ "$has_tci_marker" = true ]', package)
+        self.assertIn("isteam_qemu_tci_backend_marker$' > \"$OUT/exports.txt\"", package)
 
     def test_rejects_jit_callback_export_in_tci(self):
         tci = make_package(self.build / "bad-tci", "tci", callback=True)
