@@ -567,7 +567,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             case 0xF6: // TEST, NOT and NEG r/m8
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
-                guard group == 0 || group == 2 || group == 3 else {
+                guard group == 0 || group == 2 || group == 3 || group == 4 || group == 5 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -591,6 +591,8 @@ final class X86_64Interpreter: GuestCPUBackend {
                     guard writeByteOperand(UInt8(truncatingIfNeeded: result.value), to: decoded.operand, modrm: modrm, rex: rex) else {
                         return .memoryFault(address: operandAddress(decoded.operand))
                     }
+                case 4, 5:
+                    executeOneOperandMultiply(UInt64(source), width: 8, signed: group == 5)
                 default:
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
@@ -619,7 +621,7 @@ final class X86_64Interpreter: GuestCPUBackend {
             case 0xF7: // TEST, NOT and NEG r/m16/r/m32/r/m64
                 guard let modrm = fetchByte() else { return instructionFetchFailure(at: instructionAddress) }
                 let group = (modrm >> 3) & 7
-                guard group == 0 || group == 2 || group == 3 else {
+                guard group == 0 || group == 2 || group == 3 || group == 4 || group == 5 else {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
@@ -683,6 +685,18 @@ final class X86_64Interpreter: GuestCPUBackend {
                         guard writeOperand(result.value, to: decoded.operand, width64: width64) else {
                             return .memoryFault(address: operandAddress(decoded.operand))
                         }
+                    }
+                case 4, 5:
+                    if width16 {
+                        guard let source = readWordOperand(decoded.operand) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        executeOneOperandMultiply(UInt64(source), width: 16, signed: group == 5)
+                    } else {
+                        guard let source = readOperand(decoded.operand, width64: width64) else {
+                            return .memoryFault(address: operandAddress(decoded.operand))
+                        }
+                        executeOneOperandMultiply(source, width: width64 ? 64 : 32, signed: group == 5)
                     }
                 default:
                     rip = instructionAddress
@@ -1785,6 +1799,80 @@ final class X86_64Interpreter: GuestCPUBackend {
     private func prepareInstructionWindow(at address: UInt64) {
         instructionWindowLength = memory.readPrefix(offset: address, into: &instructionWindow) ?? 0
         instructionWindowCursor = 0
+    }
+
+    private func executeOneOperandMultiply(_ source: UInt64, width: Int, signed: Bool) {
+        var low: UInt64 = 0
+        var high: UInt64 = 0
+        let overflow: Bool
+        switch width {
+        case 8:
+            if signed {
+                let lhs = Int16(Int8(bitPattern: UInt8(truncatingIfNeeded: registers[0])))
+                let rhs = Int16(Int8(bitPattern: UInt8(truncatingIfNeeded: source)))
+                let product = lhs * rhs
+                low = UInt64(UInt16(bitPattern: product))
+                overflow = product < Int16(Int8.min) || product > Int16(Int8.max)
+            } else {
+                let product = UInt16(truncatingIfNeeded: registers[0]) * UInt16(truncatingIfNeeded: source)
+                low = UInt64(product)
+                overflow = product > UInt16(UInt8.max)
+            }
+            registers[0] = (registers[0] & ~UInt64(0xFFFF)) | low
+        case 16:
+            if signed {
+                let lhs = Int32(Int16(bitPattern: UInt16(truncatingIfNeeded: registers[0])))
+                let rhs = Int32(Int16(bitPattern: UInt16(truncatingIfNeeded: source)))
+                let product = lhs * rhs
+                let bits = UInt32(bitPattern: product)
+                low = UInt64(bits & 0xFFFF)
+                high = UInt64(bits >> 16)
+                overflow = product < Int32(Int16.min) || product > Int32(Int16.max)
+            } else {
+                let product = UInt32(truncatingIfNeeded: registers[0]) * UInt32(truncatingIfNeeded: source)
+                low = UInt64(product & 0xFFFF)
+                high = UInt64(product >> 16)
+                overflow = high != 0
+            }
+            registers[0] = (registers[0] & ~UInt64(0xFFFF)) | low
+            registers[2] = (registers[2] & ~UInt64(0xFFFF)) | high
+        case 32:
+            if signed {
+                let lhs = Int64(Int32(bitPattern: UInt32(truncatingIfNeeded: registers[0])))
+                let rhs = Int64(Int32(bitPattern: UInt32(truncatingIfNeeded: source)))
+                let product = lhs * rhs
+                let bits = UInt64(bitPattern: product)
+                low = bits & 0xFFFF_FFFF
+                high = bits >> 32
+                overflow = product != Int64(Int32(bitPattern: UInt32(truncatingIfNeeded: bits)))
+            } else {
+                let product = UInt64(UInt32(truncatingIfNeeded: registers[0])) * UInt64(UInt32(truncatingIfNeeded: source))
+                low = product & 0xFFFF_FFFF
+                high = product >> 32
+                overflow = high != 0
+            }
+            registers[0] = low
+            registers[2] = high
+        case 64:
+            if signed {
+                let product = Int64(bitPattern: registers[0]).multipliedFullWidth(by: Int64(bitPattern: source))
+                low = product.low
+                high = UInt64(bitPattern: product.high)
+                let expectedHigh: Int64 = low & (UInt64(1) << 63) == 0 ? 0 : -1
+                overflow = product.high != expectedHigh
+            } else {
+                let product = registers[0].multipliedFullWidth(by: source)
+                low = product.low
+                high = product.high
+                overflow = high != 0
+            }
+            registers[0] = low
+            registers[2] = high
+        default:
+            return
+        }
+        let multiplyFlags = X86_64ALU.carry | X86_64ALU.overflow
+        flags = (flags & ~multiplyFlags) | (overflow ? multiplyFlags : 0)
     }
 
     private func instructionFetchFailure(at instructionAddress: UInt64) -> GuestCPUExit {
