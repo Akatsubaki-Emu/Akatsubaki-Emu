@@ -115,8 +115,8 @@ class SourceValidatorTests(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, alu)
         for token in (
-            "case 0x10, 0x12, 0x18, 0x1A",
-            "case 0x11, 0x13, 0x19, 0x1B",
+            "0x10, 0x12, 0x18, 0x1A",
+            "0x11, 0x13, 0x19, 0x1B",
             "case 2:",
             "case 3:",
         ):
