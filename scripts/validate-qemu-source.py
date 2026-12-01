@@ -139,6 +139,7 @@ required = {
     "iSteam/ELFValidator.swift": [
         "fileType == 2 || fileType == 3",
         "unsupportedFileType",
+        "if tag == 30 && (value & 0x4) != 0",
     ],
     "iSteam/LaunchSetupViewController.swift": [
         "guestControl.selectedSegmentIndex = 2",
