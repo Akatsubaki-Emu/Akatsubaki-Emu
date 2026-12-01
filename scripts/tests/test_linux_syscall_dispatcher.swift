@@ -1459,6 +1459,32 @@ struct LinuxSyscallDispatcherTests {
         precondition(signalResult(127, [0x1570, 8, 0, 0, 0, 0]) == 0)
         precondition(memory.readUInt64(offset: 0x1570) == 0)
 
+        func returned(_ number: UInt64, _ arguments: [UInt64]) -> UInt64 {
+            guard case .returned(let value) = dispatcher.dispatch(number: number, arguments: arguments)! else {
+                preconditionFailure("Linux process metadata syscall unexpectedly changed process state")
+            }
+            return value
+        }
+        precondition(returned(24, [0, 0, 0, 0, 0, 0]) == 0) // sched_yield
+        let childTIDAddress: UInt64 = 0x1580
+        precondition(memory.writeUInt32(1, offset: childTIDAddress))
+        precondition(returned(218, [childTIDAddress, 0, 0, 0, 0, 0]) == 1)
+        let robustHead: UInt64 = 0x15A0
+        precondition(memory.writeUInt64(robustHead + 8, offset: robustHead))
+        precondition(memory.writeUInt64(0, offset: robustHead + 8))
+        precondition(memory.writeUInt64(0, offset: robustHead + 16))
+        precondition(returned(273, [robustHead, 24, 0, 0, 0, 0]) == 0)
+        precondition(returned(274, [0, 0x15D0, 0x15D8, 0, 0, 0]) == 0)
+        precondition(memory.readUInt64(offset: 0x15D0) == robustHead)
+        precondition(memory.readUInt64(offset: 0x15D8) == 24)
+        precondition(returned(274, [2, 0x15D0, 0x15D8, 0, 0, 0]) == UInt64(bitPattern: Int64(-3)))
+        precondition(returned(273, [robustHead, 16, 0, 0, 0, 0]) == UInt64(bitPattern: Int64(-22)))
+        guard case .exited(let exitStatus) = dispatcher.dispatch(
+            number: 60, arguments: [7, 0, 0, 0, 0, 0]
+        )! else { preconditionFailure("Linux exit did not terminate the guest") }
+        precondition(exitStatus == 7)
+        precondition(memory.readUInt32(offset: childTIDAddress) == 0)
+        print("Linux sched_yield, set_tid_address, robust-list registration/query and clear-child-tid exit tests passed")
         print("Linux x86-64 brk/mmap/munmap/mprotect/writev/time/random/uname/identity, fstat/newfstatat, symlink confinement, signal metadata and reset tests passed")
     }
 }
