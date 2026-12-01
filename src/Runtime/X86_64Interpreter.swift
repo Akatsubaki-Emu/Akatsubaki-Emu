@@ -428,7 +428,19 @@ final class X86_64Interpreter: GuestCPUBackend {
                         rip = result.exitRip
                         switch result.exitReason {
                         case .memoryReadFault, .memoryWriteFault:
-                            return memoryFaultExit(address: result.exitAddress, instructionRIP: result.exitRip)
+                            let (expectedFaultRIP, overflow) = instructionAddress.addingReportingOverflow(
+                                UInt64(result.guestBytesConsumed)
+                            )
+                            guard !overflow && result.exitRip == expectedFaultRIP else {
+                                rip = instructionAddress
+                                return .backendUnavailable(
+                                    "Kenran Butō AOT memory fault did not preserve exact guest RIP."
+                                )
+                            }
+                            return memoryFaultExit(
+                                address: result.exitAddress,
+                                instructionRIP: result.exitRip
+                            )
                         case .invalidState:
                             return .backendUnavailable("Kenran Butō AOT guest-state ABI validation failed.")
                         default: break
