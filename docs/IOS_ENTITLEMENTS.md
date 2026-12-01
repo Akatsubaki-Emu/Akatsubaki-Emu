@@ -30,6 +30,17 @@ Apple remains the authority: unsupported, unavailable, or account-ineligible ide
 - Extended Virtual Addressing remains declared in the entitlements file, but this GetMoreRam-compatible flow does not request it. Do not assume it is active until the signed app's effective entitlements and provisioning profile are inspected.
 - Apple Developer Services authentication is controlled by Apple and StosSign. Authentication failures (including Apple's `-80045` response) must be surfaced rather than treated as a successful capability update.
 
+## Dynamic executable memory on iOS and iPadOS
+
+Do not confuse macOS JIT entitlements with iOS capabilities:
+
+- Apple's `com.apple.security.cs.allow-jit` documentation explicitly lists macOS availability. It is not an entitlement that a normal iOS/iPadOS developer-signed app can add to obtain dynamic executable memory.
+- Apple's [iOS, iPadOS and visionOS runtime security guide](https://support.apple.com/en-al/guide/security/sec15bfe098e/web) documents Execute Never (XN) enforcement: writable-and-executable pages are restricted to apps holding Apple's Apple-only dynamic-code-signing entitlement. Safari is given this facility for its JavaScript JIT; ordinary third-party apps must not assume they can obtain it.
+- `get-task-allow` is a debugger-attach entitlement. It is not itself permission to create arbitrary executable pages. The optional StikDebug/TXM/SPTM path must independently complete its supported debugger protocol and executable-memory allocation checks.
+- The emulator must remain usable when no debugger/JIT session is available. Kenran Butō therefore retains its interpreter fallback; the full-system no-JIT target remains QEMU standard TCI. Never silently treat `MAP_JIT`, `mprotect(PROT_EXEC)`, or a macOS entitlement as a portable iOS solution.
+
+Apple references: [Allow execution of JIT-compiled code entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit) (macOS availability) and [Security of runtime process in iOS, iPadOS, and visionOS](https://support.apple.com/en-al/guide/security/sec15bfe098e/web).
+
 ## Validation
 
 The source-contract test is `scripts/tests/test_entitlement_management.py`. A successful API response means Apple accepted the App ID update; it is not proof that a later installed build carries the entitlement. Verify the effective entitlements in the reinstalled app's code signature and test memory headroom on a supported physical device.
