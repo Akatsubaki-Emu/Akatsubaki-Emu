@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "25"
+    static let translatorVersion = "26"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -135,7 +135,8 @@ struct X86_64AOTTranslator {
                 && !(0xB0...0xB7).contains(opcode) && !(0xB8...0xBF).contains(opcode)
                 && opcode != 0x86 && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
                 && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B
-                && opcode != 0x98 && opcode != 0x99 && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7 {
+                && opcode != 0x98 && opcode != 0x99 && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7
+                && opcode != 0x98 && opcode != 0x99 {
                 return fallback(output, consumed: start, instructions: instructions,
                                 reason: .unsupportedInstruction, opcode: bytes[start])
             }
