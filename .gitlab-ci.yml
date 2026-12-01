@@ -13,6 +13,8 @@ core-source-and-elf-validation:
     PYTHONDONTWRITEBYTECODE: "1"
     PYTHONUNBUFFERED: "1"
   timeout: 20m
+  before_script:
+    - python3 -m pip install --disable-pip-version-check --no-cache-dir 'PyYAML>=6,<7'
   script:
     - python3 --version
     - bash -n scripts/build_fexcore_ios.sh
