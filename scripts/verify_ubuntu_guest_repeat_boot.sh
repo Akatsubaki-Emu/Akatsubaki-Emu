@@ -49,32 +49,19 @@ cat > "$user_data" <<'USERDATA'
 #cloud-config
 users: []
 write_files:
-  - path: /usr/local/sbin/akatsubaki-vnc-ready
-    owner: root:root
-    permissions: '0755'
-    content: |
-      #!/bin/sh
-      sleep 2
-      count="$(cat /var/lib/akatsubaki/boot-count 2>/dev/null || echo 0)"
-      printf 'AKATSUBAKI_VNC_READY count=%s\n' "$count" > /dev/ttyS0
-  - path: /etc/systemd/system/akatsubaki-vnc-ready.service
-    owner: root:root
+  - path: /home/emu/.bash_profile
+    owner: emu:emu
     permissions: '0644'
     content: |
-      [Unit]
-      Description=Akatsubaki guest VNC console readiness marker
-      Wants=getty@tty1.service
-      After=getty@tty1.service
-
-      [Service]
-      Type=oneshot
-      ExecStart=/usr/local/sbin/akatsubaki-vnc-ready
-
-      [Install]
-      WantedBy=multi-user.target
-runcmd:
-  - [systemctl, daemon-reload]
-  - [systemctl, enable, --now, akatsubaki-vnc-ready.service]
+      if [ -r "$HOME/.profile" ]; then
+        . "$HOME/.profile"
+      fi
+      count="$(cat /var/lib/akatsubaki/boot-count 2>/dev/null || echo 0)"
+      printf 'AKATSUBAKI_VNC_READY count=%s\\n' "$count" | sudo -n tee /dev/ttyS0 >/dev/null
+      IFS= read -r marker
+      if [ "$marker" = "akatsubaki_vnc_key_ok" ]; then
+        printf '%s\\n' "$marker" | sudo -n tee /dev/ttyS0 >/dev/null
+      fi
 bootcmd:
   - |
     set -eu
@@ -89,10 +76,9 @@ bootcmd:
       ''|*[!0-9]*) count=0 ;;
     esac
     count=$((count + 1))
-    printf '%s\n' "$count" > "$state_file"
-    printf 'AKATSUBAKI_GUEST_BOOT_OK count=%s\n' "$count" > /dev/ttyS0 || true
+    printf '%s\\n' "$count" > "$state_file"
+    printf 'AKATSUBAKI_GUEST_BOOT_OK count=%s\\n' "$count" > /dev/ttyS0 || true
 USERDATA
-
 cat > "$meta_data" <<METADATA
 instance-id: $instance_id
 local-hostname: akatsubaki-guest
