@@ -57,3 +57,8 @@ License: Apache-2.0 AND GPL-2.0-only
 Files: Icons/* screenshots/*
 Copyright: 2026 Akatsubaki-Emu Contributors
 License: LicenseRef-AllRightsReserved
+
+# GPLv2 runtime compatibility policy, source archive and licensing regression tests.
+Files: scripts/gpl2_runtime_license_policy.py scripts/package-qemu-corresponding-source.sh scripts/verify-ipa-legal-notices.sh scripts/tests/test_gpl2_runtime_license_policy.py scripts/tests/test_qemu_corresponding_source.py scripts/tests/test_reuse_license_files.py
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only
