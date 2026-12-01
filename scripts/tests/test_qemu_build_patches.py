@@ -284,6 +284,10 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
         self.assertIn('bash "$SCRIPT_DIR/validate-qemu-runtime.sh" "$OUT/$runtime_relative" "$MODE"', jit_packager)
         tci_packager = (root / "scripts/package-utm-qemu-tci-runtime.sh").read_text(encoding="utf-8")
         self.assertIn('[ "$has_jit_callbacks" = false ]', tci_packager)
+        self.assertIn("has_tci_marker=false", tci_packager)
+        self.assertIn("has_lifecycle_exports=true", tci_packager)
+        self.assertIn("isteam_qemu_tci_backend_marker", tci_packager)
+        self.assertIn('[ "$has_tci_marker" = true ]', tci_packager)
         self.assertIn("QEMU-TCI.framework", tci_packager)
         softmmu_framework_branch = 'elif [[ "$relative" == qemu-*-softmmu.framework/* || "$relative" == */qemu-*-softmmu.framework/* ]]; then'
         self.assertIn(softmmu_framework_branch, jit_packager)
