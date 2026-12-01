@@ -71,6 +71,7 @@ class SourceValidatorTests(unittest.TestCase):
         interpreter = (root / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
         machine = (root / "src" / "Runtime" / "GuestMachine.swift").read_text(encoding="utf-8")
         fixture = (root / "scripts" / "tests" / "test_x86_64_interpreter.swift").read_text(encoding="utf-8")
+        static_fixture = (root / "scripts" / "tests" / "test_static_elf_execution.swift").read_text(encoding="utf-8")
         for token in (
             "executeOneOperandDivision",
             "case 6, 7:",
@@ -81,6 +82,7 @@ class SourceValidatorTests(unittest.TestCase):
                 self.assertIn(token, interpreter)
         self.assertIn("case divideError(address: UInt64)", machine)
         self.assertIn("case .unsupportedInstruction, .memoryFault, .divideError, .backendUnavailable:", machine)
+        self.assertIn("case divideError(address: UInt64)", static_fixture)
         for token in (
             "let (div8, div8Exit)",
             "let (idiv8, idiv8Exit)",
