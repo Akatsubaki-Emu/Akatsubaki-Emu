@@ -65,8 +65,8 @@ class QEMUVNCRoundTripTests(unittest.TestCase):
         self.assertEqual(
             connection.sent,
             [
-                MODULE.text_key_events(f"{MODULE.SHELL_READY_TOKEN}\\n"),
-                MODULE.text_key_events(f"{MODULE.KEYBOARD_TOKEN}\\n"),
+                MODULE.text_key_events(f"{MODULE.SHELL_READY_TOKEN}\n"),
+                MODULE.text_key_events(f"{MODULE.KEYBOARD_TOKEN}\n"),
             ],
         )
         self.assertEqual(
