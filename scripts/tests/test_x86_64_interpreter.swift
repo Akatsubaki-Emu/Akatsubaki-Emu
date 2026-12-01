@@ -4110,6 +4110,49 @@ struct InterpreterTests {
         precondition(movapsInterpreter.xmmRegisterValue(1) == X86_64SIMD128(data: Data(simdSourceBytes)))
         precondition(movapsInterpreter.xmmRegisterValue(0) == X86_64SIMD128.zero)
 
+        // Legacy scalar MOVSS: register merges preserve upper bits, memory loads clear
+        // the upper 96 bits, and memory stores write exactly four bytes.
+        let movssInitial = Data((0..<16).map { UInt8($0 + 0x10) })
+        let movssSource = Data((0..<16).map { UInt8($0 + 0xA0) })
+        let movssMemory = GuestMemory(size: 0x8000)
+        precondition(movssMemory.write(movssInitial, offset: 0x2000))
+        precondition(movssMemory.write(movssSource, offset: 0x2010))
+        precondition(movssMemory.write(Data(repeating: 0xCC, count: 16), offset: 0x2300))
+        let movssProgram: [UInt8] = [0x48, 0xbe, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x6f, 0x0e, 0x48, 0xbe, 0x10, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x6f, 0x06, 0xf3, 0x0f, 0x10, 0xc8, 0x48, 0xbf, 0x00, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x7f, 0x0f, 0xf3, 0x0f, 0x10, 0x16, 0x48, 0xbf, 0x00, 0x22, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x7f, 0x17, 0x48, 0xbf, 0x00, 0x23, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x11, 0x07, 0x0f, 0x0b]
+        precondition(movssMemory.write(Data(movssProgram), offset: 0x1000))
+        let movssInterpreter = X86_64Interpreter(memory: movssMemory)
+        try movssInterpreter.reset(entryPoint: 0x1000)
+        let movssExit = try movssInterpreter.run(maxInstructions: 64)
+        precondition(movssExit == .unsupportedInstruction(address: 0x1000 + UInt64(movssProgram.count - 2)))
+        let expectedMOVSSMerge = Data(Array(movssSource.prefix(4)) + Array(movssInitial.dropFirst(4)))
+        precondition(movssMemory.read(offset: 0x2100, length: 16) == expectedMOVSSMerge)
+        let expectedMOVSSLoad = Data(Array(movssSource.prefix(4)) + Array(repeating: 0, count: 12))
+        precondition(movssMemory.read(offset: 0x2200, length: 16) == expectedMOVSSLoad)
+        let expectedMOVSSStore = Data(Array(movssSource.prefix(4)) + Array(repeating: 0xCC, count: 12))
+        precondition(movssMemory.read(offset: 0x2300, length: 16) == expectedMOVSSStore)
+        precondition(movssInterpreter.conditionFlags == 0x2)
+
+        // Legacy scalar MOVSD uses the corresponding 64-bit merge/load/store rules.
+        let movsdInitial = Data((0..<16).map { UInt8($0 + 0x20) })
+        let movsdSource = Data((0..<16).map { UInt8($0 + 0xB0) })
+        let movsdMemory = GuestMemory(size: 0x8000)
+        precondition(movsdMemory.write(movsdInitial, offset: 0x3000))
+        precondition(movsdMemory.write(movsdSource, offset: 0x3010))
+        precondition(movsdMemory.write(Data(repeating: 0xDD, count: 16), offset: 0x3300))
+        let movsdProgram: [UInt8] = [0x48, 0xbe, 0x00, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x6f, 0x0e, 0x48, 0xbe, 0x10, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x6f, 0x06, 0xf2, 0x0f, 0x10, 0xc8, 0x48, 0xbf, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x7f, 0x0f, 0xf2, 0x0f, 0x10, 0x16, 0x48, 0xbf, 0x00, 0x32, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf3, 0x0f, 0x7f, 0x17, 0x48, 0xbf, 0x00, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf2, 0x0f, 0x11, 0x07, 0x0f, 0x0b]
+        precondition(movsdMemory.write(Data(movsdProgram), offset: 0x1000))
+        let movsdInterpreter = X86_64Interpreter(memory: movsdMemory)
+        try movsdInterpreter.reset(entryPoint: 0x1000)
+        let movsdExit = try movsdInterpreter.run(maxInstructions: 64)
+        precondition(movsdExit == .unsupportedInstruction(address: 0x1000 + UInt64(movsdProgram.count - 2)))
+        let expectedMOVSDMerge = Data(Array(movsdSource.prefix(8)) + Array(movsdInitial.dropFirst(8)))
+        precondition(movsdMemory.read(offset: 0x3100, length: 16) == expectedMOVSDMerge)
+        let expectedMOVSDLoad = Data(Array(movsdSource.prefix(8)) + Array(repeating: 0, count: 8))
+        precondition(movsdMemory.read(offset: 0x3200, length: 16) == expectedMOVSDLoad)
+        let expectedMOVSDStore = Data(Array(movsdSource.prefix(8)) + Array(repeating: 0xDD, count: 8))
+        precondition(movsdMemory.read(offset: 0x3300, length: 16) == expectedMOVSDStore)
+        precondition(movsdInterpreter.conditionFlags == 0x2)
+
         let misalignedDqaMemory = GuestMemory(size: 0x8000)
         let misalignedDqaProgram: [UInt8] = [
             0x48, 0xBE, 0x01, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,

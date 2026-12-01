@@ -318,7 +318,7 @@ final class X86_64Interpreter: GuestCPUBackend {
 
             let repnePrefix = repeatPrefix && !repeatWhileEqual
             let stringOperation = (0xA4...0xA7).contains(opcode) || (0xAA...0xAF).contains(opcode)
-            if repeatPrefix && !stringOperation && !(endbrPrefix && (opcode == 0x0F || opcode == 0x90)) {
+            if repeatPrefix && !stringOperation && !((endbrPrefix || repnePrefix) && opcode == 0x0F) && !(endbrPrefix && opcode == 0x90) {
                 rip = instructionAddress
                 return .unsupportedInstruction(address: instructionAddress)
             }
@@ -1453,6 +1453,18 @@ final class X86_64Interpreter: GuestCPUBackend {
                         }
                     }
 
+                } else if endbrPrefix && (second == 0x10 || second == 0x11) {
+                    guard !operandSizeOverride else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard moveScalarSIMD(decoded.operand, register: decoded.reg,
+                                         width64: false, loadToRegister: second == 0x10) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
                 } else if endbrPrefix {
                     guard second == 0x1E, rex == 0, activeSegmentBase == 0 else {
                         rip = instructionAddress
@@ -1464,10 +1476,17 @@ final class X86_64Interpreter: GuestCPUBackend {
                         return .unsupportedInstruction(address: instructionAddress)
                     }
                 } else if repnePrefix && (second == 0x10 || second == 0x11) {
-                    // F2 selects scalar MOVSD, not the packed MOVUPS/MOVUPD forms.
-                    // Scalar MOVSD is not implemented yet, so stop at this instruction.
-                    rip = instructionAddress
-                    return .unsupportedInstruction(address: instructionAddress)
+                    guard !operandSizeOverride else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard moveScalarSIMD(decoded.operand, register: decoded.reg,
+                                         width64: true, loadToRegister: second == 0x10) else {
+                        return .memoryFault(address: operandAddress(decoded.operand))
+                    }
                 } else if !repeatPrefix &&
                     (second == 0x10 || second == 0x11 || second == 0x28 ||
                      second == 0x29 || second == 0x6F || second == 0x7F) {
@@ -2127,6 +2146,49 @@ final class X86_64Interpreter: GuestCPUBackend {
             return true
         case .memory(let address):
             return memory.writeUInt64Pair(value.low, value.high, offset: address)
+        }
+    }
+
+    private func moveScalarSIMD(_ operand: Operand, register: Int,
+                                 width64: Bool, loadToRegister: Bool) -> Bool {
+        guard xmmRegisters.indices.contains(register) else { return false }
+        let mask = width64 ? UInt64.max : UInt64(UInt32.max)
+        if loadToRegister {
+            switch operand {
+            case .register(let sourceIndex):
+                guard xmmRegisters.indices.contains(sourceIndex) else { return false }
+                let destination = xmmRegisters[register]
+                let source = xmmRegisters[sourceIndex]
+                xmmRegisters[register] = X86_64SIMD128(
+                    low: (destination.low & ~mask) | (source.low & mask),
+                    high: destination.high
+                )
+                return true
+            case .memory(let address):
+                let value: UInt64?
+                if width64 {
+                    value = memory.readUInt64(offset: address)
+                } else {
+                    value = memory.readUInt32(offset: address).map(UInt64.init)
+                }
+                guard let value else { return false }
+                xmmRegisters[register] = X86_64SIMD128(low: value, high: 0)
+                return true
+            }
+        }
+        let source = xmmRegisters[register]
+        switch operand {
+        case .register(let destinationIndex):
+            guard xmmRegisters.indices.contains(destinationIndex) else { return false }
+            let destination = xmmRegisters[destinationIndex]
+            xmmRegisters[destinationIndex] = X86_64SIMD128(
+                low: (destination.low & ~mask) | (source.low & mask),
+                high: destination.high
+            )
+            return true
+        case .memory(let address):
+            if width64 { return memory.writeUInt64(source.low, offset: address) }
+            return memory.writeUInt32(UInt32(truncatingIfNeeded: source.low), offset: address)
         }
     }
 
