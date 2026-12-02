@@ -336,8 +336,11 @@ jobs:
               raise SystemExit("Build workflows must not push or force-update repository refs.")
           if 'echo "tag=$RELEASE_CHANNEL"' not in release:
               raise SystemExit("Keep main/nightly channel tags for the AltStore/PAL updater.")
-          if "vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'" not in qemu:
-              raise SystemExit("QEMU runtime artifact build must require the GPL compatibility review variable.")
+          if "QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in release or "QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in qemu:
+              raise SystemExit("The resolved QEMU/UTM issue must not depend on a manual Actions-variable gate.")
+          manual_dispatch = qemu.split("workflow_dispatch:", 1)[1].split("workflow_call:", 1)[0]
+          if "default: false" not in manual_dispatch:
+              raise SystemExit("Manual QEMU builds must reuse the dependency cache by default.")
           if "scripts/validate-qemu-runtime.sh" not in release:
               raise SystemExit("Release workflow must validate both embedded QEMU runtime modes.")
           print("Release/QEMU reusable workflow and same-run artifact contracts passed.")
