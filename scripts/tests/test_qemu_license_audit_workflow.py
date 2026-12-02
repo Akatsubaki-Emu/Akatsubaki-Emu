@@ -25,6 +25,10 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'", binary_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
+    def test_manual_dispatch_reuses_dependency_cache_by_default(self):
+        manual = self.workflow.split("  workflow_dispatch:", 1)[1].split("  workflow_call:", 1)[0]
+        self.assertIn("default: false", manual)
+
     def test_qemu_meson_inventory_gate_requires_both_runtime_modes(self):
         self.assertIn("id: qemu-meson-inventory", self.workflow)
         self.assertIn('counts.get("JIT", 0) > 0', self.workflow)
@@ -81,7 +85,8 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("build/qemu-runtime/QEMU/Legal/ThirdParty", self.workflow)
         self.assertIn("copied_license_count == license_count", self.workflow)
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
-        self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", binary_upload)
+        self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'", binary_upload)
+        self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
     def test_main_pushes_use_release_workflow_without_duplicate_qemu_build(self):
         event_header = self.workflow.split("  workflow_dispatch:", 1)[0]

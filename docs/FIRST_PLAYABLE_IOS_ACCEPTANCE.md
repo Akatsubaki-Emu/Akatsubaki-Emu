@@ -57,7 +57,7 @@
 - Current-head Kenran Butō AOT validation: `46656745994`, QUEUED.
 - Core-only unsigned IPA build: `46656679841`, QUEUED on app-source commit `9bd5182c`; subsequent `08acb88c` is an AOT translator test-only change.
 - Platform compile validation: `46656679919`, QUEUED on `9bd5182c`.
-- Full release workflow: `46656680155`, QUEUED on `9bd5182c`; QEMU/UTM distribution remains gated by the separate GPL-2.0-only compatibility review.
+- Full release workflow: `46656680155`, QUEUED on `9bd5182c`; The owner-confirmed QEMU/UTM licensing issue is resolved; automated source/dependency policy and runtime packaging validation remain required.
 - The latest successful repository Python suite ran **610 tests, OK** on `5eac4252`, including the native x86-64 CMPXCHG oracle. That result predates the current BSWAP AOT test commit; current-head validation is queued.
 - GitHub-hosted `xcode-27` is a valid runner image. The macOS jobs are waiting for runner capacity; this is not evidence of an invalid runner label.
 
@@ -254,7 +254,7 @@ The earlier requirements audit still includes the AltSource aggregation/publishi
 - The syscall/filesystem implementation is a diagnostic subset. General signal delivery, clone/thread scheduling, dynamic TLS module loading, DTV growth, per-thread TLS allocation, futexes, robust mutexes, sockets/networking and broad Linux ABI coverage remain absent.
 - FEXCore's seven iOS ARM64 static archives were built previously, but FEXCore is **not linked or operational** as an app backend. Its 16-KiB host-page/4-KiB guest-page adapter, allocator integration, syscall/signal/thread/TLS/futex bridge and dynamic loader are still required. Box64 remains an audited candidate, not an integrated fallback. Do not mark either backend available based on archive presence.
 - Windows PE inspection is not Windows execution. A usable Windows path still needs a PE/DLL loader, Win32/NT services, Wine/Proton and graphics translation. Wine/Proton and production 3D translation are not integrated.
-- The first full-system playable route remains QEMU's iOS ARM64 standard TCI no-JIT build. The QEMU artifact/publication gate remains closed pending a qualified file-level and combined-work licensing review. A compiled archive is not approval to distribute it.
+- The first full-system playable route remains QEMU's iOS ARM64 standard TCI no-JIT build. The owner confirmed the QEMU/UTM licensing issue resolved on 2026-12-02. Runtime publication still requires the generated GPL-2.0-only policy check, complete JIT/TCI source/object and linked-dependency inventories, corresponding-source packaging and IPA legal validation.
 - QEMU's VNC-to-Metal display and keyboard/controller routes are present in source; the custom static-ELF console is text-oriented. Neither path has current physical-iPad guest-boot/input evidence.
 - StikDebug/TXM JIT/AOT activation remains source-level only until a supported physical iPad session is recorded. A JIT-free interpreter/standard TCI path remains necessary.
 
@@ -338,7 +338,7 @@ The first playable physical-iOS guest is a known-good x86-64 Linux image booted 
 
 The custom `LinuxELFRuntime` and its two static ELF guests are diagnostic user-mode tests for Kenran Butō's interpreter/GuestMachine path. They are valuable regression tests, but they are **not** a bootable Linux OS and do not satisfy the first-playable emulator milestone. The separate core-only IPA workflow intentionally excludes QEMU and is diagnostic only.
 
-The repository has a manual QEMU runtime build workflow for JIT and TCI variants and a release workflow that embeds the combined runtime. The release workflow is gated by `QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED=true`; do not set this variable until qualified file-level and combined-work licensing review is complete. Without approval, the workflow may compile/validate but does not publish the QEMU runtime artifact or QEMU-enabled IPA.
+The repository has a manual QEMU runtime build workflow for JIT and TCI variants and a release workflow that embeds the combined runtime. The owner-confirmed QEMU/UTM licensing issue is resolved. The release workflow no longer uses a manual Actions approval variable; it publishes the QEMU runtime only after generated GPL-2.0-only policy, source/object inventory, corresponding-source and IPA legal checks pass.
 
 ## Current implementation boundary
 
@@ -360,7 +360,7 @@ This is a real, bounded execution path, not a complete PC emulator. It does not 
 - GitLab `main` was verified at `4596d94561b6182700dd9b8c0f5fd43d0de4d529`. At the last cross-remote comparison, GitHub `main` was a two-commit fast-forward descendant; the intervening changes were limited to the validation assertion and GuestMachine comments. GitLab API rate limiting prevented confirmation of mirror synchronization after that comparison.
 - The native GuestMachine smoke harness now covers repeated static-ELF execution, asynchronous stdin, stop while blocked in `read(0)`, and pause/resume while preserving guest memory and retrying the same syscall. The harness is wired into the Kenran Butō AOT validation workflow, but no current-head Xcode-runner result or physical-iPad result is recorded.
 - The latest recorded GitLab pipeline 1347 failed before runner allocation with `ci_quota_exceeded` on the preceding `76c4011d` commit; it did not validate `4596d945`. The native C/Swift smoke source and the executable-arena stress harness therefore remain unverified on the current head.
-- No current-head IPA, physical iPad installation, physical AOT/JIT execution, QEMU TCI runtime package, or full-system guest boot is claimed. The QEMU distribution gate remains closed pending qualified file-level and combined-work licensing review.
+- No current-head IPA, physical iPad installation, physical AOT/JIT execution, QEMU TCI runtime package, or full-system guest boot is claimed. The QEMU/UTM licensing issue is owner-confirmed resolved; current runtime build and package validation remain outstanding.
 
 
 ## Acceptance gates
@@ -421,9 +421,9 @@ QEMU has a disk-image path, but write persistence across physical-device restart
 
 ### Gate 6 — First playable: QEMU standard TCI full-system Linux boot (P0)
 
-- [ ] Complete the qualified file-level and combined-work QEMU/UTM licensing review.
-- [ ] Run the manual QEMU runtime build workflow and verify the `ios-tci` / `iOS-SE` TCI variant and its runtime manifest.
-- [ ] Only after the licensing review, set `QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED=true` and run the release workflow that embeds the QEMU TCI runtime into the iOS app.
+- [x] Record the owner-confirmed QEMU/UTM licensing resolution (2026-12-02).
+- [ ] Run the QEMU runtime build/release workflow and verify the `ios-tci` / `iOS-SE` TCI variant, JIT variant and runtime manifests. The workflow now relies on generated GPL-2.0-only policy and complete source/object inventory checks, not a manual Actions variable.
+- [ ] Confirm that the QEMU runtime artifact and QEMU-enabled iOS IPA are produced, pass runtime-manifest and legal-notice validators, and have recorded SHA-256 digests.
 - [ ] Confirm the resulting device IPA contains the TCI runtime, passes the runtime manifest and IPA validators, and has a recorded SHA-256.
 - [ ] Sign/install the IPA on a physical iPad through SideStore or another supported path.
 - [ ] Boot a known-good x86-64 Linux image through QEMU TCI with JIT disabled.

@@ -10,7 +10,7 @@ on:
         description: Rebuild UTM dependencies instead of reusing the runner cache
         type: boolean
         required: true
-        default: true
+        default: false
       tci_guest_targets:
         description: Comma-separated QEMU TCI guest targets; defaults to x86_64 for the first playable build
         type: string
@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   build-utm-runtime:
-    # Manual runs may compile locally in the ephemeral runner; artifact upload stays gated.
+    # Manual runs reuse cached dependencies by default; publication requires a fresh, fully audited build.
     runs-on: xcode-27
     timeout-minutes: 350
     steps:
@@ -463,8 +463,6 @@ jobs:
       - name: Enforce complete JIT and TCI QEMU Meson source/object inventory
         id: qemu-meson-inventory
         shell: bash
-        env:
-          QEMU_GPL_APPROVED: ${{ vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -494,12 +492,12 @@ jobs:
           print(f"Complete QEMU Meson inventory: {complete}")
           with open(__import__("os").environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("complete=" + ("true" if complete else "false") + chr(10))
-          if not complete and __import__("os").environ.get("QEMU_GPL_APPROVED") == "true":
-              raise SystemExit("Refusing QEMU runtime approval: both JIT and TCI require verified QEMU Meson source/object coverage and complete linked-object source/license mapping.")
+          if not complete:
+              raise SystemExit("Refusing QEMU runtime artifact: both JIT and TCI require verified QEMU Meson source/object coverage and complete linked-object source/license mapping.")
           PY
 
       - name: Upload verified QEMU runtime artifact
-        if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'
+        if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64

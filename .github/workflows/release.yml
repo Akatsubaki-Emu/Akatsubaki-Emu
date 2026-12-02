@@ -79,13 +79,11 @@ jobs:
             echo "A newer build-relevant commit exists; required build jobs will still execute."
           fi
 
-  # This reusable workflow builds the runtime and uploads its artifact only when
-  # the compatibility review allows it; platform jobs still execute on failure.
+  # The reusable workflow runs the generated GPL policy and complete JIT/TCI
+  # source/object checks before uploading a current runtime artifact.
   qemu-runtime:
     needs: [validate-release-channel, check-push-freshness]
-    # QEMU is GPL-2.0-only; gate public runtime artifacts pending compatibility review.
-    # Always invoke the reusable build; licensing controls artifact publication, not execution.
-    if: ${{ always() }}
+    # Always build the runtime; incompatible policy or incomplete inventory fails closed.    if: ${{ always() }}
     uses: ./.github/workflows/build-qemu-runtime.yml
     with:
       rebuild_dependencies: false
@@ -150,7 +148,7 @@ jobs:
           echo "Using Xcode $XCODE_VERSION at $XCODE_DEVELOPER_DIR"
           xcodebuild -version
       - name: Download required iOS QEMU runtime artifact from this run
-        if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true' && needs.check-platform-build-freshness.outputs.build == 'true'
+        if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true'
         uses: actions/download-artifact@v8
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
@@ -171,7 +169,7 @@ jobs:
         run: xcodegen generate --spec project.yml
 
       - name: Build and package iOS IPA
-        if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true' && needs.check-platform-build-freshness.outputs.build == 'true'
+        if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -282,7 +280,7 @@ jobs:
           bash scripts/validate-apple-package.sh build/iSteam-ios.ipa iSteam.app "$EXPECTED_BUNDLE"
           shasum -a 256 build/iSteam-ios.ipa > build/iSteam-ios.ipa.sha256
       - name: Build and package QEMU-free diagnostic iOS IPA
-        if: matrix.platform == 'iOS' && (vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' || needs.check-platform-build-freshness.outputs.build != 'true')
+        if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true')
         shell: bash
         run: |
           set -euo pipefail
@@ -362,7 +360,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: AkatsubakiEmu-${{ matrix.platform }}-${{ matrix.channel }}${{ matrix.platform == 'iOS' && (vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly' || '' }}
+          name: AkatsubakiEmu-${{ matrix.platform }}-${{ matrix.channel }}${{ matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly' || '' }}
           path: |
             build/iSteam-${{ matrix.platform == 'iOS' && 'ios' || matrix.platform == 'tvOS' && 'tvOS' || 'visionOS' }}.ipa
             build/iSteam-${{ matrix.platform == 'iOS' && 'ios' || matrix.platform == 'tvOS' && 'tvOS' || 'visionOS' }}.ipa.sha256
@@ -392,7 +390,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Validate build prerequisites and decide whether combined release is permitted
+      - name: Validate build prerequisites and authorize combined release
         id: preflight
         env:
           CHANNEL_VALIDATION_RESULT: ${{ needs.validate-release-channel.result }}
@@ -402,7 +400,6 @@ jobs:
           PLATFORM_CHECK_RESULT: ${{ needs.check-platform-build-freshness.result }}
           PLATFORM_FRESHNESS_OUTPUT: ${{ needs.check-platform-build-freshness.outputs.build }}
           PLATFORM_BUILD_RESULT: ${{ needs.build.result }}
-          QEMU_GPL_APPROVED: ${{ vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED }}
         shell: bash
         run: |
           set -euo pipefail
@@ -419,10 +416,6 @@ jobs:
               exit 1
             fi
           done
-          if [ "$QEMU_GPL_APPROVED" != "true" ]; then
-            echo "::notice::QEMU-free diagnostic iOS IPA built successfully. Combined release publication remains disabled until qualified QEMU/UTM licensing approval is recorded."
-            exit 0
-          fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Check that this run still targets the latest main commit
