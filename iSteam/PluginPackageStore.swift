@@ -129,7 +129,7 @@ enum AkatsubakiPackageContainer {
 
             let isDirectory = name.hasSuffix("/")
             var components = name.split(separator: "/", omittingEmptySubsequences: false)
-            if isDirectory { components = components.dropLast() }
+            if isDirectory { components.removeLast() }
             guard !components.isEmpty,
                   components.allSatisfy({ !$0.isEmpty }),
                   !components.contains(where: { $0 == "." || $0 == ".." }) else {
@@ -163,11 +163,11 @@ enum AkatsubakiPackageContainer {
 
         // A compressed manifest requires a real ZIP inflater. Do not guess at its contents:
         // retain it in quarantine and make the UI state that activation is unavailable.
-        if !manifestNeedsExtraction,
-           let bytes = storedManifestBytes(data, centralOffset: Int(centralOffset), count: entryCount) {
-            guard let object = try? JSONSerialization.jsonObject(with: bytes),
+        if !manifestNeedsExtraction {
+            guard let bytes = storedManifestBytes(data, centralOffset: Int(centralOffset), count: entryCount),
+                  let object = try? JSONSerialization.jsonObject(with: bytes),
                   let dictionary = object as? [String: Any] else {
-                throw PluginPackageError.invalidManifest("expected a JSON object")
+                throw PluginPackageError.invalidManifest("the stored root manifest could not be read as a JSON object")
             }
             guard let formatVersion = dictionary["formatVersion"] as? Int, formatVersion == 1,
                   let identifier = dictionary["identifier"] as? String, !identifier.isEmpty,
@@ -180,8 +180,6 @@ enum AkatsubakiPackageContainer {
             }
             _ = (identifier, name, version, minimumHostVersion, entryKind)
             manifest = dictionary
-        } else {
-            manifestNeedsExtraction = true
         }
 
         return Inspection(manifest: manifest, manifestNeedsExtraction: manifestNeedsExtraction)
