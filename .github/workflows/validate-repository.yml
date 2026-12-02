@@ -220,7 +220,7 @@ jobs:
           qemu_freshness = qemu.split("      - name: scripts/check-build-freshness.sh", 1)[1].split("      - name: Checkout UTM with submodules", 1)[0]
           if "refusing to consume an Xcode runner" not in qemu_freshness or "exit 1" not in qemu_freshness:
               raise SystemExit("Stale QEMU builds must fail before dependency compilation.")
-          if "push:" not in retry or "branches: [main]" not in retry:
+          if "push:" not in retry or "branches: [main]" not in retry or 'cron: "*/5 * * * *"' not in retry:
               raise SystemExit("Stale-run cleanup must run on every main push.")
           if "RUN_SHA: " not in retry or "Skipping stale workflow run" not in retry:
               raise SystemExit("macOS retry automation must skip runs whose SHA is no longer main.")

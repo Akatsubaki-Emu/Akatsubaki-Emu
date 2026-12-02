@@ -29,6 +29,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(trigger["types"], ["completed"])
         self.assertEqual(trigger["branches"], ["main"])
         self.assertEqual(self.workflow["on"]["push"]["branches"], ["main"])
+        self.assertEqual(self.workflow["on"]["schedule"][0]["cron"], "*/5 * * * *")
         self.assertEqual(set(trigger["workflows"]), EXPECTED_WORKFLOWS)
 
     def test_retry_runs_on_ubuntu_with_bounded_attempts_and_permissions(self):
