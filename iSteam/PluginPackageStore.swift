@@ -115,7 +115,7 @@ enum AkatsubakiPackageContainer {
                   expanded <= maximumEntryBytes,
                   compressed <= UInt64(maximumArchiveBytes),
                   expandedTotal <= maximumExpandedBytes - min(expanded, maximumExpandedBytes),
-                  expanded == 0 || (compressed > 0 && expanded / max(compressed, 1) <= maximumCompressionRatio) else {
+                  expanded == 0 || (compressed > 0 && expanded <= compressed * maximumCompressionRatio) else {
                 throw PluginPackageError.unsupportedArchive
             }
             guard let name = String(data: data.subdata(in: (cursor + 46)..<(cursor + 46 + nameLength)), encoding: .utf8),
@@ -128,8 +128,10 @@ enum AkatsubakiPackageContainer {
             }
 
             let isDirectory = name.hasSuffix("/")
-            let components = name.split(separator: "/", omittingEmptySubsequences: false)
-            guard components.allSatisfy({ !$0.isEmpty || isDirectory }),
+            var components = name.split(separator: "/", omittingEmptySubsequences: false)
+            if isDirectory { components = components.dropLast() }
+            guard !components.isEmpty,
+                  components.allSatisfy({ !$0.isEmpty }),
                   !components.contains(where: { $0 == "." || $0 == ".." }) else {
                 throw PluginPackageError.unsafeArchivePath(name)
             }
@@ -146,11 +148,7 @@ enum AkatsubakiPackageContainer {
 
             if name == "manifest.json" {
                 guard !isDirectory else { throw PluginPackageError.missingManifest }
-                if method == 0 {
-                    let start = cursor + recordLength
-                    _ = start
-                    manifestNeedsExtraction = true
-                } else {
+                if method == 8 {
                     manifestNeedsExtraction = true
                 }
             }
