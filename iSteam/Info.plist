@@ -12,7 +12,15 @@
 <key>LSRequiresIPhoneOS</key><true/>
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
-<key>LSApplicationQueriesSchemes</key><array><string>stikdebug</string><string>localdevvpn</string></array>
+<key>LSApplicationQueriesSchemes</key><array><string>stikdebug</string><string>localdevvpn</string></array><key>UTImportedTypeDeclarations</key><array><dict>
+<key>UTTypeIdentifier</key><string>com.akatsubaki-emu.plugin-package</string>
+<key>UTTypeDescription</key><string>Akatsubaki Plugin Package</string>
+<key>UTTypeConformsTo</key><array><string>public.zip-archive</string></array>
+<key>UTTypeTagSpecification</key><dict>
+<key>public.filename-extension</key><array><string>akatsubakiPI</string></array>
+<key>public.mime-type</key><string>application/zip</string>
+</dict></dict></array>
+
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string><key>CFBundleURLSchemes</key><array><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string></array></dict></array>
 <key>NSMotionUsageDescription</key><string>Akatsubaki Emu uses device motion for head-look input in Cardboard VR mode.</string>
 <key>UILaunchScreen</key><dict/>
