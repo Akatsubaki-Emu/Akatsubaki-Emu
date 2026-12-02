@@ -198,12 +198,19 @@ enum AkatsubakiPackageContainer {
             guard cursor + 46 + nameLength + extraLength + commentLength <= data.count,
                   let name = String(data: data.subdata(in: (cursor + 46)..<(cursor + 46 + nameLength)), encoding: .utf8) else { return nil }
             if name == "manifest.json" {
-                guard method == 0, localOffset + 30 <= data.count,
-                      read32(data, localOffset) == 0x04034b50 else { return nil }
+                guard method == 0, localOffset >= 0, localOffset + 30 <= centralOffset,
+                      read32(data, localOffset) == 0x04034b50,
+                      read16(data, localOffset + 8) == method else { return nil }
                 let localNameLength = Int(read16(data, localOffset + 26))
                 let localExtraLength = Int(read16(data, localOffset + 28))
-                let start = localOffset + 30 + localNameLength + localExtraLength
-                guard start >= 0, compressed <= data.count - start else { return nil }
+                let localNameStart = localOffset + 30
+                let localNameEnd = localNameStart + localNameLength
+                let start = localNameEnd + localExtraLength
+                guard localNameEnd <= centralOffset,
+                      start >= localNameEnd, start <= centralOffset,
+                      let localName = String(data: data.subdata(in: localNameStart..<localNameEnd), encoding: .utf8),
+                      localName == name,
+                      compressed <= centralOffset - start else { return nil }
                 return data.subdata(in: start..<(start + compressed))
             }
             cursor += 46 + nameLength + extraLength + commentLength
