@@ -175,6 +175,7 @@ jobs:
           release = Path(".github/workflows/release.yml").read_text()
           qemu = Path(".github/workflows/build-qemu-runtime.yml").read_text()
           platform_validation = Path(".github/workflows/validate-ios-build.yml").read_text()
+          retry = Path(".github/workflows/retry-unstarted-macos.yml").read_text()
           # Keep Actions expressions literal while this run block is expanded.
           required_release = [
               "platform: [iOS, tvOS, visionOS]",
@@ -200,13 +201,23 @@ jobs:
               raise SystemExit("Every main commit must trigger the release workflow; paths-ignore is not permitted.")
           if "'.github/workflows/validate-repository.yml'" not in release:
               raise SystemExit("Release must rerun when its repository workflow validator changes.")
+          if "'.github/workflows/retry-unstarted-macos.yml'" not in release:
+              raise SystemExit("Release must rerun when macOS retry orchestration changes.")
           always_if = "if: " + chr(36) + "{{ always() }}"
           if release.count(always_if) < 4:
               raise SystemExit("QEMU, platform freshness, platform builds and publication must always execute.")
           if "if: needs.check-push-freshness.outputs.build" in release:
               raise SystemExit("Push freshness must not skip the QEMU runtime job.")
-          if "if: needs.check-platform-build-freshness.outputs.build" in release:
+          build_job = release.split("\\n  build:\\n", 1)[1].split("\\n  release:\\n", 1)[0]
+          if "if: ${{ needs.check-platform-build-freshness.outputs.build" in build_job:
               raise SystemExit("Freshness must not skip the platform build matrix.")
+          if "if: needs.check-platform-build-freshness.outputs.build != 'true'" not in build_job or "refusing to consume an Xcode runner" not in build_job:
+              raise SystemExit("Stale platform builds must fail before checkout and Xcode setup.")
+          qemu_freshness = qemu.split("      - name: scripts/check-build-freshness.sh", 1)[1].split("      - name: Checkout UTM with submodules", 1)[0]
+          if "refusing to consume an Xcode runner" not in qemu_freshness or "exit 1" not in qemu_freshness:
+              raise SystemExit("Stale QEMU builds must fail before dependency compilation.")
+          if "RUN_SHA: " not in retry or "Skipping stale workflow run" not in retry:
+              raise SystemExit("macOS retry automation must skip runs whose SHA is no longer main.")
           if "if: needs.check-validation-freshness.outputs.current == 'true'" in platform_validation:
               raise SystemExit("Validation freshness must not skip simulator/device compilation.")
           if "enforce-no-skipped-jobs:" not in platform_validation:
