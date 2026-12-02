@@ -38,6 +38,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         )
         job = self.workflow["jobs"]["retry-unstarted-macos"]
         self.assertEqual(job["runs-on"], "ubuntu-latest")
+        self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup")
+        self.assertFalse(self.workflow["concurrency"]["cancel-in-progress"])
         self.assertNotIn("if", job)
         script = job["steps"][0]["run"]
         self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}", self.source)

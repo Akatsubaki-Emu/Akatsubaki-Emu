@@ -19,6 +19,10 @@ permissions:
   actions: write
   contents: read
 
+concurrency:
+  group: stale-macos-run-cleanup
+  cancel-in-progress: false
+
 jobs:
   retry-unstarted-macos:
     runs-on: ubuntu-latest
