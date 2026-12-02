@@ -26,7 +26,7 @@ concurrency:
 jobs:
   retry-unstarted-macos:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Retry only hosted macOS jobs cancelled before their first step
         env:

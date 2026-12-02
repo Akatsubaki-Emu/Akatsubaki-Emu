@@ -38,8 +38,9 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         )
         job = self.workflow["jobs"]["retry-unstarted-macos"]
         self.assertEqual(job["runs-on"], "ubuntu-latest")
+        self.assertEqual(job["timeout-minutes"], 10)
         self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup")
-        self.assertFalse(self.workflow["concurrency"]["cancel-in-progress"])
+        self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
         self.assertNotIn("if", job)
         script = job["steps"][0]["run"]
         self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}", self.source)
@@ -54,7 +55,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}', self.source)
         self.assertIn('if [ "$RUN_SHA" != "$current_main_sha" ]; then', script)
         self.assertIn("Skipping stale workflow run", script)
-        self.assertLess(script.index('if [ "$RUN_SHA"'), script.index("jobs_json="))
+        self.assertLess(script.index('if [ "$RUN_SHA"'), script.index("mapfile -t job_ids"))
         self.assertIn("actions/jobs/${stale_job_id}/cancel", script)
         self.assertIn("actions/runs/${stale_run_id}/cancel", script)
         self.assertIn("Cancelled stale workflow run", script)
