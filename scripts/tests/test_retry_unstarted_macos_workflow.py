@@ -59,7 +59,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertLess(script.index('if [ "$RUN_SHA"'), script.index("mapfile -t job_ids"))
         self.assertIn("actions/runs/${stale_run_id}/force-cancel", script)
         self.assertNotIn("actions/jobs/${stale_job_id}/cancel", script)
-        self.assertIn("Cancelled stale workflow run", script)
+        self.assertIn("Force-cancelled stale workflow run", script)
         self.assertNotIn("rerun-failed-jobs", script)
 
     def test_stale_queued_and_in_progress_build_runs_are_cancelled(self):
