@@ -198,6 +198,8 @@ jobs:
               raise SystemExit("Missing release requirements: " + ", ".join(missing))
           if "paths-ignore:" in release:
               raise SystemExit("Every main commit must trigger the release workflow; paths-ignore is not permitted.")
+          if "'.github/workflows/validate-repository.yml'" not in release:
+              raise SystemExit("Release must rerun when its repository workflow validator changes.")
           always_if = "if: " + chr(36) + "{{ always() }}"
           if release.count(always_if) < 4:
               raise SystemExit("QEMU, platform freshness, platform builds and publication must always execute.")

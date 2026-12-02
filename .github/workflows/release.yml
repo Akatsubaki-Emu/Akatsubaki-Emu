@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - '.github/workflows/build-qemu-runtime.yml'
+      - '.github/workflows/validate-repository.yml'
       - 'project.yml'
       - 'iSteam.xcodeproj/**'
       - 'iSteam/**'

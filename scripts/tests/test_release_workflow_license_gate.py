@@ -13,6 +13,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         for path in (
             "'.github/workflows/release.yml'",
             "'.github/workflows/build-qemu-runtime.yml'",
+            "'.github/workflows/validate-repository.yml'",
             "'src/**'",
             "'iSteam/**'",
             "'scripts/**'",
