@@ -28,6 +28,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         trigger = self.workflow["on"]["workflow_run"]
         self.assertEqual(trigger["types"], ["completed"])
         self.assertEqual(trigger["branches"], ["main"])
+        self.assertEqual(self.workflow["on"]["push"]["branches"], ["main"])
         self.assertEqual(set(trigger["workflows"]), EXPECTED_WORKFLOWS)
 
     def test_retry_runs_on_ubuntu_with_bounded_attempts_and_permissions(self):
@@ -39,7 +40,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(job["runs-on"], "ubuntu-latest")
         self.assertNotIn("if", job)
         script = job["steps"][0]["run"]
-        self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}", self.source)
+        self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}", self.source)
         self.assertIn("if (( RUN_ATTEMPT >= 5 )); then", script)
 
     def test_only_unstarted_cancelled_macos_jobs_are_retried(self):
@@ -48,7 +49,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('((.steps // []) | length) == 0', script)
         self.assertIn('any(.labels[]?; test("^(macos|xcode)-"))', script)
         self.assertIn('actions/jobs/${job_id}/rerun', script)
-        self.assertIn('RUN_SHA: ${{ github.event.workflow_run.head_sha }}', self.source)
+        self.assertIn('RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}', self.source)
         self.assertIn('if [ "$RUN_SHA" != "$current_main_sha" ]; then', script)
         self.assertIn("Skipping stale workflow run", script)
         self.assertLess(script.index('if [ "$RUN_SHA"'), script.index("jobs_json="))

@@ -1,6 +1,8 @@
 name: Retry unstarted hosted macOS jobs
 
 on:
+  push:
+    branches: [main]
   workflow_run:
     workflows:
       - "Build Core-Only iOS IPA"
@@ -26,9 +28,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_ID: ${{ github.event.workflow_run.id || 0 }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}
         shell: bash
         run: |
           set -euo pipefail
