@@ -219,6 +219,8 @@ jobs:
               raise SystemExit("Stale QEMU builds must fail before dependency compilation.")
           if "RUN_SHA: " not in retry or "Skipping stale workflow run" not in retry:
               raise SystemExit("macOS retry automation must skip runs whose SHA is no longer main.")
+          if "actions/runs/${stale_run_id}/cancel" not in retry:
+              raise SystemExit("macOS retry automation must cancel queued/in-progress stale main runs.")
           if "if: needs.check-validation-freshness.outputs.current == 'true'" in platform_validation:
               raise SystemExit("Validation freshness must not skip simulator/device compilation.")
           if "enforce-no-skipped-jobs:" not in platform_validation:

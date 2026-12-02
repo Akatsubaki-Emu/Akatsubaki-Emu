@@ -19,7 +19,6 @@ permissions:
 
 jobs:
   retry-unstarted-macos:
-    if: ${{ github.event.workflow_run.run_attempt < 5 }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,12 +28,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         shell: bash
         run: |
           set -euo pipefail
           sleep 10
 
           RUN_SHA="${RUN_SHA:?workflow_run.head_sha is required}"
+          RUN_ATTEMPT="${RUN_ATTEMPT:?workflow_run.run_attempt is required}"
           current_main_sha=""
           for attempt in 1 2 3; do
             if current_main_sha="$(gh api "repos/${GH_REPO}/commits/main" --jq .sha)"; then
@@ -47,6 +48,50 @@ jobs:
             sleep $((attempt * 10))
           done
 
+          # Cancel queued/in-progress build runs from older main commits. They cannot
+          # publish and otherwise occupy the limited Xcode runner pool.
+          for status in queued in_progress; do
+            runs_json=""
+            for attempt in 1 2 3; do
+              if runs_json="$(gh api "repos/${GH_REPO}/actions/runs?branch=main&status=${status}&per_page=100")"; then
+                break
+              fi
+              if (( attempt == 3 )); then
+                echo "Unable to list ${status} workflow runs for stale-run cleanup." >&2
+                exit 1
+              fi
+              sleep $((attempt * 10))
+            done
+            mapfile -t stale_run_ids < <(
+              jq -r --arg current_sha "$current_main_sha" --arg trigger_run_id "$RUN_ID" '
+                .workflow_runs[]
+                | select(.head_sha != $current_sha)
+                | select((.id | tostring) != $trigger_run_id)
+                | select(
+                    .name == "Build Core-Only iOS IPA"
+                    or .name == "FEXCore iOS ARM64 build"
+                    or .name == "Build UTM iOS QEMU runtime (manual)"
+                    or .name == "Akatsubaki Emu Build & Release"
+                    or .name == "Akatsubaki Emu platform compile validation"
+                    or .name == "Kenran Butō AOT validation"
+                    or .name == "Akatsubaki Emu GitHub Actions validation"
+                  )
+                | .id
+              ' <<< "$runs_json"
+            )
+            for stale_run_id in "${stale_run_ids[@]}"; do
+              if gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/cancel"; then
+                echo "Cancelled stale workflow run ${stale_run_id} (status=${status})."
+              else
+                echo "Stale workflow run ${stale_run_id} could not be cancelled; it may have completed."
+              fi
+            done
+          done
+
+          if (( RUN_ATTEMPT >= 5 )); then
+            echo "Retry limit reached for ${RUN_ID}; stale-run cleanup completed without another retry."
+            exit 0
+          fi
           if [ "$RUN_SHA" != "$current_main_sha" ]; then
             echo "Skipping stale workflow run ${RUN_ID}: source ${RUN_SHA} is not current main ${current_main_sha}."
             exit 0
