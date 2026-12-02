@@ -57,8 +57,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('if [ "$RUN_SHA" != "$current_main_sha" ]; then', script)
         self.assertIn("Skipping stale workflow run", script)
         self.assertLess(script.index('if [ "$RUN_SHA"'), script.index("mapfile -t job_ids"))
-        self.assertIn("actions/jobs/${stale_job_id}/cancel", script)
-        self.assertIn("actions/runs/${stale_run_id}/cancel", script)
+        self.assertIn("actions/runs/${stale_run_id}/force-cancel", script)
+        self.assertNotIn("actions/jobs/${stale_job_id}/cancel", script)
         self.assertIn("Cancelled stale workflow run", script)
         self.assertNotIn("rerun-failed-jobs", script)
 
@@ -67,8 +67,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("for status in queued in_progress; do", script)
         self.assertIn("actions/runs?branch=main&status=${status}&per_page=100", script)
         self.assertIn("head_sha != $current_sha", script)
-        self.assertIn("actions/jobs/${stale_job_id}/cancel", script)
-        self.assertIn("actions/runs/${stale_run_id}/cancel", script)
+        self.assertIn("actions/runs/${stale_run_id}/force-cancel", script)
+        self.assertNotIn("actions/jobs/${stale_job_id}/cancel", script)
         self.assertIn("][:5][]", script)
         self.assertIn("GitHub API rate limit reached", script)
 
