@@ -21,6 +21,7 @@ on:
       - 'THIRD_PARTY_NOTICES.md'
       - 'scripts/**'
       - '!scripts/tests/**'
+      - 'scripts/tests/test_retry_unstarted_macos_workflow.py'
       - '!scripts/build_fexcore_ios.sh'
       - '!scripts/build_hybrid_*_smoke_elf.py'
   schedule:

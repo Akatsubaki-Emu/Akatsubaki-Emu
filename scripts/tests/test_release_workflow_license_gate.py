@@ -22,6 +22,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         ):
             self.assertIn(path, push_paths)
         self.assertIn("'!scripts/tests/**'", push_paths)
+        self.assertIn("'scripts/tests/test_retry_unstarted_macos_workflow.py'", push_paths)
         self.assertIn("'!scripts/build_fexcore_ios.sh'", push_paths)
         self.assertIn("'!scripts/build_hybrid_*_smoke_elf.py'", push_paths)
         self.assertNotIn("docs/**", push_paths)
