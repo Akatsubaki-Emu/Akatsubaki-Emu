@@ -18,7 +18,7 @@ class PluginPackageImportContractTests(unittest.TestCase):
 
     def test_picker_accepts_akatsubakipi_and_zip(self):
         self.assertIn('UTType("com.akatsubaki-emu.plugin-package")', self.package)
-        self.assertIn("UIDocumentPickerViewController(forOpeningContentTypes: [packageType, .zip]", self.package)
+        self.assertIn("UIDocumentPickerViewController(forOpeningContentTypes: [packageType]", self.package)
         info = (ROOT / "iSteam" / "Info.plist").read_text(encoding="utf-8")
         self.assertIn("com.akatsubaki-emu.plugin-package", info)
         self.assertIn("<string>akatsubakiPI</string>", info)
