@@ -48,8 +48,8 @@ jobs:
               break
             fi
             if (( attempt == 3 )); then
-              echo "Unable to verify current main before retrying run ${RUN_ID}." >&2
-              exit 1
+              echo "::warning::Unable to verify current main before retrying run ${RUN_ID}; leaving queued runs untouched."
+              exit 0
             fi
             sleep $((attempt * 10))
           done
@@ -63,30 +63,39 @@ jobs:
                 break
               fi
               if (( attempt == 3 )); then
-                echo "Unable to list ${status} workflow runs for stale-run cleanup." >&2
-                exit 1
+                echo "::warning::Unable to list ${status} workflow runs for stale-run cleanup; a later pass will retry."
+                exit 0
               fi
               sleep $((attempt * 10))
             done
             mapfile -t stale_run_ids < <(
               jq -r --arg current_sha "$current_main_sha" --arg trigger_run_id "$RUN_ID" '
-                .workflow_runs[]
-                | select(.head_sha != $current_sha)
-                | select((.id | tostring) != $trigger_run_id)
-                | select(
-                    .name == "Build Core-Only iOS IPA"
-                    or .name == "FEXCore iOS ARM64 build"
-                    or .name == "Build UTM iOS QEMU runtime (manual)"
-                    or .name == "Akatsubaki Emu Build & Release"
-                    or .name == "Akatsubaki Emu platform compile validation"
-                    or .name == "Kenran Butō AOT validation"
-                    or .name == "Akatsubaki Emu GitHub Actions validation"
-                  )
-                | .id
+                [
+                  .workflow_runs[]
+                  | select(.head_sha != $current_sha)
+                  | select((.id | tostring) != $trigger_run_id)
+                  | select(
+                      .name == "Build Core-Only iOS IPA"
+                      or .name == "FEXCore iOS ARM64 build"
+                      or .name == "Build UTM iOS QEMU runtime (manual)"
+                      or .name == "Akatsubaki Emu Build & Release"
+                      or .name == "Akatsubaki Emu platform compile validation"
+                      or .name == "Kenran Butō AOT validation"
+                      or .name == "Akatsubaki Emu GitHub Actions validation"
+                    )
+                  | .id
+                ][:5][]
               ' <<< "$runs_json"
             )
             for stale_run_id in "${stale_run_ids[@]}"; do
-              jobs_json="$(gh api "repos/${GH_REPO}/actions/runs/${stale_run_id}/jobs?per_page=100")"
+              if ! jobs_json="$(gh api "repos/${GH_REPO}/actions/runs/${stale_run_id}/jobs?per_page=100" 2>&1)"; then
+                if grep -qi "rate limit" <<< "$jobs_json"; then
+                  echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
+                  break 2
+                fi
+                echo "Unable to inspect stale run ${stale_run_id}; it may have completed."
+                continue
+              fi
               mapfile -t stale_job_ids < <(
                 jq -r '
                   .jobs[]
@@ -96,14 +105,20 @@ jobs:
                 ' <<< "$jobs_json"
               )
               for stale_job_id in "${stale_job_ids[@]}"; do
-                if gh api --method POST "repos/${GH_REPO}/actions/jobs/${stale_job_id}/cancel"; then
+                if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/jobs/${stale_job_id}/cancel" 2>&1)"; then
                   echo "Cancelled stale macOS job ${stale_job_id} from run ${stale_run_id}."
+                elif grep -qi "rate limit" <<< "$cancel_output"; then
+                  echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
+                  break 3
                 else
                   echo "Stale macOS job ${stale_job_id} could not be cancelled; it may have completed."
                 fi
               done
-              if gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/cancel"; then
+              if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/cancel" 2>&1)"; then
                 echo "Cancelled stale workflow run ${stale_run_id} (status=${status})."
+              elif grep -qi "rate limit" <<< "$cancel_output"; then
+                echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
+                break 2
               else
                 echo "Stale workflow run ${stale_run_id} could not be cancelled; it may have completed."
               fi
@@ -125,8 +140,8 @@ jobs:
               break
             fi
             if (( attempt == 3 )); then
-              echo "Unable to inspect jobs for run ${RUN_ID} after retries." >&2
-              exit 1
+              echo "::warning::Unable to inspect jobs for run ${RUN_ID} after retries; skipping retry this pass."
+              exit 0
             fi
             sleep $((attempt * 10))
           done
@@ -155,8 +170,8 @@ jobs:
                 break
               fi
               if (( attempt == 3 )); then
-                echo "Unable to request retry for job ${job_id} after retries." >&2
-                exit 1
+                echo "::warning::Unable to request retry for job ${job_id} after retries; a later workflow completion may retry it."
+                exit 0
               fi
               sleep $((attempt * 15))
             done

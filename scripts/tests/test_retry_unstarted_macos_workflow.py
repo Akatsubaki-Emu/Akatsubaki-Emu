@@ -68,6 +68,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("head_sha != $current_sha", script)
         self.assertIn("actions/jobs/${stale_job_id}/cancel", script)
         self.assertIn("actions/runs/${stale_run_id}/cancel", script)
+        self.assertIn("][:5][]", script)
+        self.assertIn("GitHub API rate limit reached", script)
 
     def test_api_failures_are_retried(self):
         script = self.workflow["jobs"]["retry-unstarted-macos"]["steps"][0]["run"]
