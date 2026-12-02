@@ -8,6 +8,7 @@ on:
       - '.github/workflows/release.yml'
       - '.github/workflows/build-qemu-runtime.yml'
       - '.github/workflows/validate-repository.yml'
+      - '.github/workflows/retry-unstarted-macos.yml'
       - 'project.yml'
       - 'iSteam.xcodeproj/**'
       - 'iSteam/**'
@@ -128,6 +129,13 @@ jobs:
     env:
       RELEASE_CHANNEL: ${{ matrix.channel }}
     steps:
+      - name: Refuse stale platform build
+        if: needs.check-platform-build-freshness.outputs.build != 'true'
+        shell: bash
+        run: |
+          echo "::error::This platform build is stale; refusing to consume an Xcode runner for an artifact that cannot be published." >&2
+          exit 1
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0

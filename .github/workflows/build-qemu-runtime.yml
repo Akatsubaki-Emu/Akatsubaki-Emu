@@ -52,7 +52,8 @@ jobs:
           build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA")"
           echo "build=$build_current" >> "$GITHUB_OUTPUT"
           if [ "$build_current" != "true" ]; then
-            echo "This QEMU run is behind main; continuing with the runtime build."
+            echo "::error::This QEMU run is stale; refusing to consume an Xcode runner for a runtime that cannot be published." >&2
+            exit 1
           fi
 
       - name: Checkout UTM with submodules

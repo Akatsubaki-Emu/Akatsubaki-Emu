@@ -48,6 +48,10 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('((.steps // []) | length) == 0', script)
         self.assertIn('any(.labels[]?; test("^(macos|xcode)-"))', script)
         self.assertIn('actions/jobs/${job_id}/rerun', script)
+        self.assertIn('RUN_SHA: ${{ github.event.workflow_run.head_sha }}', self.source)
+        self.assertIn('if [ "$RUN_SHA" != "$current_main_sha" ]; then', script)
+        self.assertIn("Skipping stale workflow run", script)
+        self.assertLess(script.index('if [ "$RUN_SHA"'), script.index("jobs_json="))
         self.assertNotIn("rerun-failed-jobs", script)
 
     def test_api_failures_are_retried(self):

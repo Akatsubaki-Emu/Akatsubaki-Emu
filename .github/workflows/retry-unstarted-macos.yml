@@ -28,10 +28,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
           sleep 10
+
+          RUN_SHA="${RUN_SHA:?workflow_run.head_sha is required}"
+          current_main_sha=""
+          for attempt in 1 2 3; do
+            if current_main_sha="$(gh api "repos/${GH_REPO}/commits/main" --jq .sha)"; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo "Unable to verify current main before retrying run ${RUN_ID}." >&2
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
+
+          if [ "$RUN_SHA" != "$current_main_sha" ]; then
+            echo "Skipping stale workflow run ${RUN_ID}: source ${RUN_SHA} is not current main ${current_main_sha}."
+            exit 0
+          fi
 
           jobs_json=""
           for attempt in 1 2 3; do
