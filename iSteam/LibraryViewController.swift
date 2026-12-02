@@ -109,6 +109,9 @@ final class LibraryViewController: UIViewController, UIDocumentPickerDelegate {
         stack.addArrangedSubview(makeButton("My Games", detail: "Browse imported executables", symbol: "gamecontroller", primary: false) { [weak self] in
             self?.navigationController?.pushViewController(GameLibraryViewController(), animated: true)
         })
+        stack.addArrangedSubview(makeButton("Plugins", detail: "Import and manage .akatsubakiPI plugin packages", symbol: "puzzlepiece.extension", primary: false) { [weak self] in
+            self?.navigationController?.pushViewController(PluginLibraryViewController(), animated: true)
+        })
         stack.addArrangedSubview(makeButton(
             "Run Linux Runtime Self-Test",
             detail: "Launch a built-in static ELF through Kenran Butō and verify Linux syscalls",
