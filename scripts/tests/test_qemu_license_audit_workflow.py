@@ -11,7 +11,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
     def setUpClass(cls):
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    def test_metadata_report_upload_is_separate_from_binary_gate(self):
+    def test_metadata_report_and_binary_upload_require_a_complete_audit(self):
         self.assertIn("Generate QEMU runtime license review report", self.workflow)
         self.assertIn("Upload QEMU runtime license review report (metadata only)", self.workflow)
         report_upload = self.workflow.split(
@@ -22,14 +22,16 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("path: build/qemu-license-review/", report_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
-        self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", binary_upload)
+        self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'", binary_upload)
+        self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
     def test_qemu_meson_inventory_gate_requires_both_runtime_modes(self):
         self.assertIn("id: qemu-meson-inventory", self.workflow)
         self.assertIn('counts.get("JIT", 0) > 0', self.workflow)
         self.assertIn('counts.get("TCI", 0) > 0', self.workflow)
         self.assertIn('"qemu_meson_inventory_complete") is True', self.workflow)
-        self.assertIn("Refusing QEMU runtime approval", self.workflow)
+        self.assertIn("Refusing QEMU runtime artifact", self.workflow)
+        self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
     def test_workflow_packages_and_requires_both_qemu_link_maps(self):
         package = self.workflow.split(
@@ -67,11 +69,11 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "Upload verified QEMU runtime artifact", 1
         )[1]
         self.assertIn(
-            "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'",
+            "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'",
             binary_upload,
         )
         # Stale runs still build and validate, but must not upload a stale
-        # runtime artifact. Licence approval remains an independent gate.
+        # runtime artifact. The generated license-policy audit remains mandatory.
 
     def test_upstream_license_texts_are_bundled_and_required_for_qemu_upload(self):
         self.assertIn("Bundle upstream license texts into QEMU runtime", self.workflow)

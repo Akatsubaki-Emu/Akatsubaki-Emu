@@ -25,30 +25,34 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("docs/**", push_paths)
         self.assertIn("workflow_run:", workflow)
 
-    def test_qemu_artifact_is_only_downloaded_when_approved(self):
+    def test_qemu_artifact_is_downloaded_when_runtime_and_source_are_current(self):
         workflow = WORKFLOW.read_text()
-        self.assertIn(
-            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true' "
-            "&& needs.check-platform-build-freshness.outputs.build == 'true'\n"
-            "        uses: actions/download-artifact@v8",
-            workflow,
+        required_condition = (
+            "if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' "
+            "&& needs.check-platform-build-freshness.outputs.build == 'true'"
         )
         self.assertIn(
-            "if: matrix.platform == 'iOS' && vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true' "
-            "&& needs.check-platform-build-freshness.outputs.build == 'true'\n"
-            "        shell: bash",
+            required_condition + "\n        uses: actions/download-artifact@v8",
             workflow,
         )
+        self.assertIn(required_condition + "\n        shell: bash", workflow)
+        self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow)
 
-    def test_unapproved_build_produces_separately_named_core_only_ipa(self):
+    def test_core_only_diagnostic_is_used_only_when_runtime_or_source_is_unavailable(self):
         workflow = WORKFLOW.read_text()
+        fallback_condition = (
+            "if: matrix.platform == 'iOS' && "
+            "(needs.qemu-runtime.result != 'success' || "
+            "needs.check-platform-build-freshness.outputs.build != 'true')"
+        )
         self.assertIn("Build and package QEMU-free diagnostic iOS IPA", workflow)
+        self.assertIn(fallback_condition, workflow)
         self.assertIn(
-            "if: matrix.platform == 'iOS' && (vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' || needs.check-platform-build-freshness.outputs.build != 'true')",
+            "(needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly'",
             workflow,
         )
-        self.assertIn('ARCHS=arm64 archive', workflow)
-        self.assertIn("scripts/validate-apple-package.sh build/iSteam-ios.ipa", workflow)
+        self.assertIn("ARCHS=arm64 archive", workflow)
+        self.assertIn("bash scripts/validate-apple-package.sh build/iSteam-ios.ipa", workflow)
         full_system = workflow.split("Build and package iOS IPA", 1)[1].split(
             "Build and package QEMU-free diagnostic iOS IPA", 1
         )[0]
@@ -56,19 +60,11 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             "Build and package QEMU-free diagnostic iOS IPA", 1
         )[1].split("Build and package tvOS IPA", 1)[0]
         self.assertNotIn("validate-core-only-ipa.sh", full_system)
-        self.assertIn(
-            "bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa",
-            diagnostic,
-        )
+        self.assertIn("bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa", diagnostic)
 
-        self.assertIn(
-            "(vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED != 'true' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly'",
-            workflow,
-        )
-        self.assertIn("AkatsubakiEmu-qemu-runtime-ios-arm64", workflow)
-
-    def test_native_bridge_is_gpl2_and_qemu_release_remains_gated(self):
+    def test_native_bridge_and_generated_qemu_license_policy_remain_enforced(self):
         workflow = WORKFLOW.read_text()
+        qemu_workflow = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text()
         package = (ROOT / "scripts/package-license-notices.sh").read_text()
         dep5 = (ROOT / ".reuse/dep5").read_text()
         bridge = (ROOT / "iSteam/QEMUNativeBridge.c").read_text()
@@ -80,8 +76,9 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("UTM", bridge)
         self.assertNotIn("Apache-2.0", bridge)
         self.assertIn("IPA distribution blocked", package)
-        self.assertIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow)
-        self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", workflow)
+        self.assertIn("gpl2_distribution_policy_compatible", qemu_workflow)
+        self.assertIn("Enforce GPL-2.0-only runtime dependency policy", qemu_workflow)
+        self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow + qemu_workflow)
         self.assertIn('bash scripts/package-license-notices.sh "$APP_PATH"', core_only)
         self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"', core_only)
 
@@ -176,7 +173,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn('if [ "$freshness" != "true" ]; then', workflow)
         self.assertIn("enforce-no-skipped-jobs:", workflow)
         self.assertIn('if job.get("result") != "success"', workflow)
-        self.assertIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow)
+        self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow)
 
 
 if __name__ == "__main__":

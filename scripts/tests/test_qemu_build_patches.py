@@ -242,7 +242,7 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
         release = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertIn("push:\n    branches: [main]", release)
         self.assertIn("uses: ./.github/workflows/build-qemu-runtime.yml", release)
-        self.assertIn("vars.QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED == 'true'", source)
+        self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", source)
 
     def test_qemu_runtime_pr_workflow_calls_reusable_build(self):
         root = Path(__file__).resolve().parents[2]
