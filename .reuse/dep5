@@ -86,3 +86,8 @@ License: GPL-2.0-only
 Files: iSteam/LicensesViewController.swift iSteam/StartupCreditsPresenter.swift iSteam/WelcomeCreditsViewController.swift scripts/tests/test_bundled_credits_and_startup.py
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
+
+# GPL-2.0-only plugin package import and validation UI.
+Files: iSteam/PluginPackageStore.swift scripts/tests/test_plugin_package_import.py
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only
