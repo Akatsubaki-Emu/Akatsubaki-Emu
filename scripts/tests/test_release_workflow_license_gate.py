@@ -26,6 +26,17 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("docs/**", push_paths)
         self.assertIn("workflow_run:", workflow)
 
+    def test_stale_platform_build_fails_before_checkout_or_xcode_setup(self):
+        workflow = WORKFLOW.read_text()
+        build_job = workflow.split("\\n  build:\\n", 1)[1].split("\\n  release:\\n", 1)[0]
+        guard = build_job.split("      - name: Refuse stale platform build", 1)[1].split(
+            "      - uses: actions/checkout@v7", 1
+        )[0]
+        self.assertIn("if: needs.check-platform-build-freshness.outputs.build != 'true'", guard)
+        self.assertIn("refusing to consume an Xcode runner", guard)
+        self.assertIn("exit 1", guard)
+        self.assertLess(guard.index("exit 1"), len(guard))
+
     def test_qemu_artifact_is_downloaded_when_runtime_and_source_are_current(self):
         workflow = WORKFLOW.read_text()
         required_condition = (

@@ -60,15 +60,14 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
     def test_workflow_tracks_audit_script(self):
         self.assertIn("scripts/audit_qemu_runtime_licenses.py", self.workflow)
 
-    def test_stale_queued_run_never_skips_required_runtime_build_steps(self):
-        self.assertIn(
-            "This QEMU run is behind main; continuing with the runtime build.",
-            self.workflow,
-        )
-        required_build_steps = self.workflow.split(
-            "Upload verified QEMU runtime artifact", 1
-        )[0]
-        self.assertNotIn("if: steps.freshness.outputs.build", required_build_steps)
+    def test_stale_queued_run_fails_before_expensive_dependency_build(self):
+        freshness = self.workflow.split(
+            "      - name: scripts/check-build-freshness.sh", 1
+        )[1].split("      - name: Checkout UTM with submodules", 1)[0]
+        self.assertIn('if [ "$build_current" != "true" ]; then', freshness)
+        self.assertIn("refusing to consume an Xcode runner", freshness)
+        self.assertIn("exit 1", freshness)
+        self.assertNotIn("continuing with the runtime build", freshness)
         binary_upload = self.workflow.split(
             "Upload verified QEMU runtime artifact", 1
         )[1]
@@ -76,8 +75,6 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'",
             binary_upload,
         )
-        # Stale runs still build and validate, but must not upload a stale
-        # runtime artifact. The generated license-policy audit remains mandatory.
 
     def test_upstream_license_texts_are_bundled_and_required_for_qemu_upload(self):
         self.assertIn("Bundle upstream license texts into QEMU runtime", self.workflow)
