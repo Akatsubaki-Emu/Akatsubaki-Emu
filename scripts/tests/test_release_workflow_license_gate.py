@@ -38,6 +38,14 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("exit 1", guard)
         self.assertLess(guard.index("exit 1"), len(guard))
 
+    def test_cancelled_runs_do_not_launch_qemu_platform_or_release_jobs(self):
+        workflow = WORKFLOW.read_text()
+        qemu = workflow.split("  qemu-runtime:", 1)[1].split("  build:", 1)[0]
+        build = workflow.split("  build:", 1)[1].split("  release:", 1)[0]
+        release = workflow.split("  release:", 1)[1].split("  enforce-no-skipped-jobs:", 1)[0]
+        for job in (qemu, build, release):
+            self.assertIn("if: ${{ always() && !cancelled() }}", job)
+
     def test_qemu_artifact_is_downloaded_when_runtime_and_source_are_current(self):
         workflow = WORKFLOW.read_text()
         required_condition = (

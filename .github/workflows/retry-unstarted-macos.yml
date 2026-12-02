@@ -82,6 +82,22 @@ jobs:
               ' <<< "$runs_json"
             )
             for stale_run_id in "${stale_run_ids[@]}"; do
+              jobs_json="$(gh api "repos/${GH_REPO}/actions/runs/${stale_run_id}/jobs?per_page=100")"
+              mapfile -t stale_job_ids < <(
+                jq -r '
+                  .jobs[]
+                  | select(.status == "queued" or .status == "in_progress")
+                  | select(any(.labels[]?; test("^(macos|xcode)-")))
+                  | .id
+                ' <<< "$jobs_json"
+              )
+              for stale_job_id in "${stale_job_ids[@]}"; do
+                if gh api --method POST "repos/${GH_REPO}/actions/jobs/${stale_job_id}/cancel"; then
+                  echo "Cancelled stale macOS job ${stale_job_id} from run ${stale_run_id}."
+                else
+                  echo "Stale macOS job ${stale_job_id} could not be cancelled; it may have completed."
+                fi
+              done
               if gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/cancel"; then
                 echo "Cancelled stale workflow run ${stale_run_id} (status=${status})."
               else

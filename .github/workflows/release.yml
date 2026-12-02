@@ -85,7 +85,8 @@ jobs:
   # source/object checks before uploading a current runtime artifact.
   qemu-runtime:
     needs: [validate-release-channel, check-push-freshness]
-    # Always build the runtime; incompatible policy or incomplete inventory fails closed.    if: ${{ always() }}
+    # Always build the runtime; incompatible policy or incomplete inventory fails closed.
+    if: ${{ always() && !cancelled() }}
     uses: ./.github/workflows/build-qemu-runtime.yml
     with:
       rebuild_dependencies: false
@@ -117,7 +118,7 @@ jobs:
   build:
     needs: [qemu-runtime, check-platform-build-freshness]
     # Execute the platform matrix even when an upstream job fails; report failures explicitly.
-    if: ${{ always() }}
+    if: ${{ always() && !cancelled() }}
     name: Build ${{ matrix.platform }} (${{ matrix.channel }})
     runs-on: xcode-27
     timeout-minutes: 45
@@ -385,7 +386,7 @@ jobs:
       contents: write
     needs: [validate-release-channel, check-push-freshness, qemu-runtime, check-platform-build-freshness, build]
     # Run the publisher job on every workflow invocation, but fail closed before publishing.
-    if: ${{ always() }}
+    if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:

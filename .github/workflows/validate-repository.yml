@@ -204,7 +204,8 @@ jobs:
           if "'.github/workflows/retry-unstarted-macos.yml'" not in release:
               raise SystemExit("Release must rerun when macOS retry orchestration changes.")
           always_if = "if: " + chr(36) + "{{ always() }}"
-          if release.count(always_if) < 4:
+          always_if_not_cancelled = "if: " + chr(36) + "{{ always() && !cancelled() }}"
+          if release.count(always_if) + release.count(always_if_not_cancelled) < 4:
               raise SystemExit("QEMU, platform freshness, platform builds and publication must always execute.")
           if "if: needs.check-push-freshness.outputs.build" in release:
               raise SystemExit("Push freshness must not skip the QEMU runtime job.")
@@ -221,7 +222,7 @@ jobs:
               raise SystemExit("Stale-run cleanup must run on every main push.")
           if "RUN_SHA: " not in retry or "Skipping stale workflow run" not in retry:
               raise SystemExit("macOS retry automation must skip runs whose SHA is no longer main.")
-          if "actions/runs/${stale_run_id}/cancel" not in retry:
+          if "actions/jobs/${stale_job_id}/cancel" not in retry or "actions/runs/${stale_run_id}/cancel" not in retry:
               raise SystemExit("macOS retry automation must cancel queued/in-progress stale main runs.")
           if "if: needs.check-validation-freshness.outputs.current == 'true'" in platform_validation:
               raise SystemExit("Validation freshness must not skip simulator/device compilation.")
