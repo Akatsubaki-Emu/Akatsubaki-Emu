@@ -29,7 +29,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
 
     def test_stale_platform_build_fails_before_checkout_or_xcode_setup(self):
         workflow = WORKFLOW.read_text()
-        build_job = workflow.split("\\n  build:\\n", 1)[1].split("\\n  release:\\n", 1)[0]
+        build_job = workflow.split("  build:", 1)[1].split("  release:", 1)[0]
         guard = build_job.split("      - name: Refuse stale platform build", 1)[1].split(
             "      - uses: actions/checkout@v7", 1
         )[0]
