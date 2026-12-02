@@ -341,7 +341,7 @@ final class PluginLibraryViewController: UITableViewController, UIDocumentPicker
 
     @objc private func importPackage() {
         let packageType = UTType("com.akatsubaki-emu.plugin-package") ?? .zip
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [packageType, .zip], asCopy: false)
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [packageType], asCopy: false)
         picker.delegate = self
         picker.allowsMultipleSelection = true
         present(picker, animated: true)
