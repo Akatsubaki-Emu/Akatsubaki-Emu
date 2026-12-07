@@ -1269,7 +1269,8 @@ struct LinuxSyscallDispatcherTests {
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1A00, 0, 0, 0]
         )!
         guard case .returned(let escapingSymlinkValue) = escapingSymlink else { preconditionFailure() }
-        precondition(escapingSymlinkValue == UInt64(bitPattern: Int64(-2)))
+        // Symlink targets outside the guest root are rejected as ELOOP.
+        precondition(escapingSymlinkValue == UInt64(bitPattern: Int64(-40)))
         let noFollowEscape = dispatcher.dispatch(
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1A00, 0x100, 0, 0]
         )!
