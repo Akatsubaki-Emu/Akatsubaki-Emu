@@ -596,7 +596,9 @@ struct X86_64AOTTranslator {
                 if is64Bit {
                     words.append(Self.arithmeticShiftRight(0, to: 2, shift: 63, is64Bit: true))
                 } else if operandSizeOverride {
-                    words.append(Self.arithmeticShiftRight(0, to: 16, shift: 15, is64Bit: true))
+                    // CWD sign-extends only AX; higher EAX bits must not affect DX.
+                    words.append(Self.extendRegister(0, to: 16, sourceBits: 16,
+                        sourceLSB: 0, is64Bit: true, signExtend: true))
                     words.append(Self.insertWord(from: 16, into: 2))
                 } else {
                     words.append(Self.arithmeticShiftRight(0, to: 2, shift: 31, is64Bit: false))

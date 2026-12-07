@@ -503,7 +503,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(word(cbw.machineCode, 1) == 0xB3403E00) // BFI X0, X16, #0, #16
         let cwd = translator.translate(Data([0x66, 0x99]))
         precondition(cwd.isComplete && cwd.guestBytesConsumed == 2 && cwd.instructionCount == 1)
-        precondition(word(cwd.machineCode, 0) == 0x934FFC10) // ASR X16, X0, #15
+        precondition(word(cwd.machineCode, 0) == 0x93403C10) // SBFM X16, X0, #0, #15
         precondition(word(cwd.machineCode, 1) == 0xB3403E02) // BFI X2, X16, #0, #16
         let cdqeWithOperandOverride = translator.translate(Data([0x66, 0x48, 0x98]))
         precondition(cdqeWithOperandOverride.isComplete && cdqeWithOperandOverride.machineCode == cdqe.machineCode)
