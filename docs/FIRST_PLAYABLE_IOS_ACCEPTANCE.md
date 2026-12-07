@@ -1,37 +1,55 @@
-# Current snapshot — 2026-12-07 20:08 UTC
+# Current snapshot — 2026-12-07 20:30 UTC
 
-**Status: PARTIALLY VERIFIED.** Canonical GitHub main is `a39e1f749f5a45f66b14d9980df47ab37c283dc6` (documentation-only after runtime commit `27c6a910`). The first iOS milestone is a known-good static x86-64 Linux ELF executing through the existing no-JIT interpreter path; ARM64 AOT is optional. QEMU full-system emulation is a separate route, not a prerequisite for this first user-mode guest milestone. No physical iPad/iPhone installation or guest execution has been verified.
+**Status: PARTIALLY VERIFIED.** Canonical GitHub main at this snapshot is `22a96e3afa1c0579057a47fab8097da6510be041`, a documentation-only commit after runtime source `27c6a910`. Kenran Butō has demonstrated real static x86-64 guest execution through its hybrid interpreter/AOT test harness on a hosted ARM64 runner. The iOS ARM64 device target compiles and the QEMU-free diagnostic IPA builds. **No physical iPad/iPhone installation or guest execution has been verified.**
 
 ## Canonical source and CI evidence
 
 - Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu).
-- Current main: `a39e1f749f5a45f66b14d9980df47ab37c283dc6` (documentation-only after runtime source `27c6a910`).
+- Runtime source revision: `27c6a910a9cc3ee76fbd73e47ef63f265e177e02`; current docs-only main at this snapshot: `22a96e3afa1c0579057a47fab8097da6510be041`.
 - Repository validation: [run 47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) — **SUCCESS**.
   - Swift guest-runtime job [146934021124](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451/job/146934021124) — **SUCCESS**.
   - Swift/C++ guest-memory integration job [146934021750](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451/job/146934021750) — **SUCCESS**.
   - Workflow/package validation job [146934021711](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451/job/146934021711) — **SUCCESS**.
 - Core-only iOS IPA: [run 47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) — **SUCCESS**. Xcode 27.1 (Build 27A9275), marketing version 0.1.711, build number 711, iOS ARM64 device target, unsigned and QEMU-free.
 - Actions artifact: [artifact 16099023859](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859); ZIP SHA-256 `ea703b02e82bdb087f0c353f6735320b614998ec5ac0df639f4d040c6bdbb43a`.
-- IPA SHA-256: `a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`. The checksum was independently recalculated from the downloaded artifact. The ZIP digest also matches GitHub's uploaded-artifact digest.
-- IPA metadata inspection: ARM64 Mach-O executable; iPhone/iPad device family; minimum iOS 16.0; no provisioning profile/signature; no QEMU runtime.
-- The Core-only workflow uploaded the IPA and full smoke kit, but its release-publication step was skipped by the stale-build guard. The Actions artifact is available; no diagnostic prerelease is claimed.
-- Platform compile validation: [run 47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) passed iOS ARM64 device, iOS Simulator, tvOS Simulator and visionOS compilation.
-- Dedicated ARM64 AOT validation: earlier run [47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) was cancelled; fresh current-main run [47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) is queued. Repository validation passed AOT decoder/emission and interpreter-fallback tests, but a dedicated current-main native AOT result is not yet claimed.
-- GitHub-to-GitLab sync: [run 47906987396](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987396) — **SUCCESS**; its log confirms GitLab main equals the exact GitHub SHA above.
+- IPA SHA-256: `a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`. Both the IPA and artifact ZIP checksums were independently verified. IPA metadata: ARM64 Mach-O executable, iPhone/iPad device family, minimum iOS 16.0, unsigned and without a provisioning profile.
+- The Core-only workflow uploaded the IPA and full smoke kit, but the release object remains a draft; the stale-build guard prevented public prerelease publication.
+- Platform compile: [run 47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) — **SUCCESS** for iOS ARM64 device-target, iOS Simulator, tvOS Simulator and visionOS compilation.
+- Hosted ARM64 AOT validation: [run 47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) — **SUCCESS** on docs-only main `a39e1f7`, with runtime source unchanged at `27c6a910`. It ran a real static x86-64 ELF through the hybrid interpreter/AOT harness.
+- A fresh AOT rerun on current main, [run 47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817), remains queued. The successful run above is the verified evidence; the queued rerun is not counted.
+- GitHub-to-GitLab sync: [run 47911452632](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452632) — **SUCCESS**, synchronizing main to `22a96e3afa1c0579057a47fab8097da6510be041`.
+- GitHub Pages: [run 47911448382](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911448382) — **SUCCESS**.
+- QEMU Build & Release: [run 47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) — **CANCELLED**. No QEMU runtime artifact or full-system guest boot is verified.
+- FEXCore iOS ARM64 build: [run 47911452242](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452242) — **SUCCESS** as a private research build. It is not linked or shipped because GPL-3.0-or-later modifications inside the pinned core conflict with the app's GPL-2.0-only licence; 16 KiB iOS host-page/W^X integration is also incomplete.
+
+## Verified hosted guest execution
+
+The successful ARM64 AOT run [47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) verified:
+
+- Native AOT block execution, exact-RIP side exits, differential checks and JIT revocation.
+- A real static x86-64 ELF through the hybrid interpreter/AOT harness; unsupported syscall side exit returned to the interpreter.
+- No-JIT fallback to the x86-64 interpreter.
+- GuestMachine stop, pause/resume and cleanup.
+- Guest stdin wake-up, asynchronous echo and interruption of blocked reads.
+- Persistent sandbox file creation, close, reopen and readback across separate GuestMachine launches.
+- ELF loading, static PIE relocations, PT_TLS initialization and repeat startup.
+- Built-in Linux runtime self-test ELF: `uname`, `write`, `exit` and cleanup.
+
+This is real guest execution on an ARM64 CI host. It does not prove that the same binary has run inside the iOS app on a physical iPad.
 
 ## Current-main implementation and regression
 
 - Commit `2b7e6bda` added a regression proving x86-64 Linux `sched_getaffinity` must reject `cpusetsize` values 9 and 15, which are not multiples of `sizeof(unsigned long)`. The test-only commit failed at the new assertion, confirming the previous handler accepted invalid lengths.
 - Commit `27c6a910` fixes syscall 204 by requiring an 8-byte minimum and an 8-byte-aligned size. The exact-head Swift guest-runtime suite passed, including the new 9-byte/15-byte `EINVAL` checks and buffer-preservation assertions.
-- The same exact-head suite passed interpreter tests including MOVMSKPS/MOVMSKPD, CMOVcc width semantics, Linux topology/affinity syscalls, CLOCK_REALTIME pause handling, ELF loading and GuestMachine lifecycle checks.
+- MOVMSKPS/MOVMSKPD, one-vCPU CPUID/topology, Linux `getcpu` and affinity, CLOCK_REALTIME pause accounting, ELF loading and GuestMachine lifecycle regressions passed in host CI.
 - The virtual Linux topology remains one guest vCPU. `getcpu`, `sched_setaffinity` and `sched_getaffinity` are single-vCPU compatibility implementations; they do not add guest threads or SMP scheduling.
-- The current AOT cache version is 29. The AOT decoder/emitter is covered by exact-head repository validation; the dedicated native AOT workflow is still queued.
-- FEXCore remains private research only and must not be linked or shipped from the current pin: provenance analysis found GPL-3.0-or-later modifications inside the core, incompatible with the app's GPL-2.0-only licence. Its allocator also assumes 4 KiB pages and needs separate 16 KiB iOS host-page/W^X work.
-- QEMU/UTM full-system runtime packaging and distribution remain separate from this QEMU-free Core-only IPA and are not verified.
+- The AOT cache version is 29. Hosted ARM64 AOT block execution and interpreter side exits are verified by run 47908686226. The fresh rerun 47911452817 is still queued.
+- FEXCore remains private research only and must not be linked or shipped from the current pin. Its GPL-3.0-or-later modifications conflict with the app's GPL-2.0-only licence; the allocator also assumes 4 KiB pages and needs 16 KiB iOS host-page/W^X adaptation.
+- QEMU/UTM full-system runtime packaging and distribution remain separate from the QEMU-free Core-only IPA and are not verified.
 
 ## Smoke-kit contents
 
-The 0.1.711 Actions artifact bundle includes four static x86-64 Linux ELF guests and their builders/tests. No public prerelease was published because the final stale-build guard prevented release publication:
+The 0.1.711 artifact bundle includes four static x86-64 Linux ELF guests and their builders/tests:
 
 - XCHG smoke: `KENRAN_BUTO_XCHG_OK`.
 - Runtime uname/write/exit smoke: `Linuxx86_64KENRAN_BUTO_RUNTIME_OK`.
@@ -44,17 +62,17 @@ These are guest fixtures packaged with the IPA, not proof that they have execute
 
 | Acceptance gate | Current evidence | Status |
 | --- | --- | --- |
-| Current-main iOS ARM64 build | Core-only run 47906987527 built IPA from 27c6a910 | VERIFIED |
+| Current-main iOS ARM64 build | Core-only run 47906987527 built IPA from runtime source 27c6a910 | VERIFIED |
 | Reproducible unsigned IPA | Artifact 16099023859; IPA and ZIP checksums independently verified | VERIFIED |
-| Guest runtime/ABI regression suite | Exact-head Swift guest-runtime and Swift/C++ memory jobs passed | VERIFIED (host CI) |
-| Interpreter/AOT decoder-emission tests | Exact-head repository validation passed | VERIFIED (host CI; not native AOT guest execution) |
-| Dedicated current-head ARM64 native AOT workflow | Run 47906987389 cancelled; run 47908686226 queued | UNTESTED |
-| Guest executable loading and execution in the iOS app on device | No physical-device evidence | UNTESTED |
+| Guest runtime/ABI regression suite | Exact-source Swift guest-runtime and Swift/C++ memory jobs passed | VERIFIED (host CI) |
+| Native AOT block and hybrid static-ELF execution | ARM64-host run 47908686226 passed | VERIFIED (hosted ARM64; not physical iOS) |
+| Platform target compilation | iOS device, iOS Simulator, tvOS Simulator and visionOS all passed | VERIFIED (build only) |
+| Guest execution in the iOS app on a physical device | No physical-device evidence | UNTESTED |
 | Sign and install on physical iPad/iPhone | Not performed | UNTESTED |
 | Guest stdin/stdout, pause/resume, exit and cleanup on device | Not performed | UNTESTED |
 | Repeat launch and persistent guest-file state on device | Not performed | UNTESTED |
 
-Host-side tests, simulator builds, unsigned IPA packaging and successful guest-fixture generation are not substitutes for physical-device guest execution. The first-playable acceptance gate remains open until a known-good static guest executes on a physical iPad/iPhone and repeat-launch evidence is recorded.
+Host-side tests, simulator builds, hosted ARM64 guest execution and unsigned IPA packaging are not substitutes for physical-device acceptance. The first-playable acceptance gate remains open until a known-good static guest executes on a physical iPad/iPhone and repeat-launch evidence is recorded.
 
 ---
 

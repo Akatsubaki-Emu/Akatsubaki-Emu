@@ -23,17 +23,17 @@
 
 <kbd>PARTIALLY VERIFIED</kbd> <sub>狀態記錄：2026 年 12 月 7 日</sub>
 
-GitHub canonical main 係 `a39e1f749f5a45f66b14d9980df47ab37c283dc6`；呢個係 runtime commit `27c6a910` 之後嘅 docs-only commit，GitLab mirror 已同步。Exact-main runtime validation [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) 同 Core-only iOS build [run #47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) 通過。最新 unsigned iOS ARM64 diagnostic IPA 係 **0.1.711**；[GitHub Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) 可下載，IPA SHA-256：`a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`。Stale-build guard 阻止公開 prerelease；目前冇 public release。
+GitHub canonical main 係 `22a96e3afa1c0579057a47fab8097da6510be041`（docs-only；runtime source `27c6a910`）；呢個係 runtime commit `27c6a910` 之後嘅 docs-only commit，GitLab mirror 已同步。Exact-main runtime validation [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) 同 Core-only iOS build [run #47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) 通過。最新 unsigned iOS ARM64 diagnostic IPA 係 **0.1.711**；[GitHub Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) 可下載，IPA SHA-256：`a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`。Stale-build guard 阻止公開 prerelease；目前冇 public release。
 
 - **Interpreter：** MOVMSKPS/MOVMSKPD、CPUID one-vCPU topology 同 Linux affinity regression tests 通過。
 - **Linux syscall：** sched_getaffinity 嘅 cpusetsize 要按 x86-64 unsigned-long 8-byte 對齊；9/15-byte mask 喺 copyout 前回傳 EINVAL，唔會修改 guest memory。
 - **GuestMachine：** 內置 Linux static ELF self-test 喺 CI host harness 執行 uname、write、exit 同 cleanup；IPA 另附四個 x86-64 ELF smoke guests。
 - **平台編譯：** [run #47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) 嘅 iOS ARM64 device、iOS Simulator、tvOS Simulator 同 visionOS 編譯全部通過。
-- **AOT：** 舊 run [#47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) 已取消；新 current-main AOT run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) 排隊中。歷史 ARM64 macOS host run [#47753393063](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47753393063) 執行兩個 native AOT blocks 同 unsupported-syscall side exit，但唔係實體 iPad 證據。
-- **QEMU：** [run #47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) 正在編譯 UTM dependencies；未有 QEMU runtime artifact 或 guest boot。
+- **AOT：** ARM64-host AOT run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) 已成功，真實 static x86-64 ELF 經 hybrid interpreter/AOT harness 執行；native AOT blocks、exact-RIP side exits、differential checks、JIT revocation、GuestMachine stop/pause-resume、stdin 同 persistent sandbox I/O 全部通過。新 current-main rerun [#47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817) 仍排隊中。呢個係 hosted ARM64 證據，唔係實體 iPad 執行。
+- **QEMU：** [run #47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) 已取消；未有 QEMU runtime artifact 或 guest boot。
 - **FEXCore：** [run #47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908) 完成 iOS ARM64 static artifact (8 archives/155 objects) 同 consumer link probe，但 pinned core 有 GPL-3.0-or-later 修改，與 App GPL-2.0-only 不相容；私人研究 only，唔可以 link/ship。16 KiB host-page/W^X adapter 未完成。
 
-**實體 iPad 客體執行仍然未驗證。** IPA 未簽署、未喺實機安裝或執行；host、simulator、CI 同 IPA packaging 都唔可以代替實機驗收。
+**實體 iPad 客體執行仍然未驗證。** Hosted ARM64 guest execution 已驗證，但唔等於實體裝置執行。 IPA 未簽署、未喺實機安裝或執行；host、simulator、CI 同 IPA packaging 都唔可以代替實機驗收。
 
 ## Kenran Butō 混合执行架構
 

@@ -23,17 +23,17 @@
 
 <kbd>PARTIALLY VERIFIED</kbd> <sub>状況確認日：2026年12月7日</sub>
 
-GitHub canonical mainは `a39e1f749f5a45f66b14d9980df47ab37c283dc6` です。runtime commit `27c6a910` 以降のdocs-only commitで、GitLab mirrorも同期済みです。Exact-main runtime validation [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) と Core-only iOS build [run #47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) は成功しました。最新のunsigned iOS ARM64 diagnostic IPAは **0.1.711** です。[GitHub Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) から取得できます。IPA SHA-256：`a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`。Stale-build guardにより公開prereleaseは作成されていません。
+GitHub canonical mainは `22a96e3afa1c0579057a47fab8097da6510be041`（docs-only；runtime source `27c6a910`） です。runtime commit `27c6a910` 以降のdocs-only commitで、GitLab mirrorも同期済みです。Exact-main runtime validation [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) と Core-only iOS build [run #47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) は成功しました。最新のunsigned iOS ARM64 diagnostic IPAは **0.1.711** です。[GitHub Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) から取得できます。IPA SHA-256：`a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`。Stale-build guardにより公開prereleaseは作成されていません。
 
 - **Interpreter：** MOVMSKPS/MOVMSKPD、CPUID one-vCPU topology、Linux affinity regression testsが成功しました。
 - **Linux syscall：** sched_getaffinityのcpusetsizeはx86-64 unsigned longの8-byte境界が必要です。9/15-byte maskはcopyout前にEINVALとなり、guest memoryは変更されません。
 - **GuestMachine：** 組み込みLinux static ELF self-testがCI host harnessでuname、write、exit、cleanupを実行しました。IPAには4つのx86-64 ELF smoke guestも含まれます。
 - **Platform compile：** [run #47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) はiOS ARM64 device、iOS Simulator、tvOS Simulator、visionOSの全コンパイルに成功しました。
-- **AOT：** 旧run [#47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) はキャンセルされました。新しいcurrent-main AOT run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) はqueuedです。過去のARM64 macOS host run [#47753393063](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47753393063) はnative AOT blockを2つ実行しunsupported-syscall side exitを検証しましたが、実機iPadの証拠ではありません。
-- **QEMU：** [run #47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) はUTM dependenciesをビルド中です。QEMU runtime artifact/guest bootは未確認です。
+- **AOT：** ARM64 host AOT run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) は成功しました。実際のstatic x86-64 ELFをhybrid interpreter/AOT harnessで実行し、native AOT block、exact-RIP side exit、differential検証、JIT revocation、GuestMachineのstop/pause-resume、stdin、永続sandbox I/Oが通過しました。新しいcurrent-main rerun [#47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817) はqueuedです。これはhosted ARM64の証拠であり、実機iPadの実行ではありません。
+- **QEMU：** [run #47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) はキャンセルされました。QEMU runtime artifact/guest bootは未確認です。
 - **FEXCore：** [run #47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908) はiOS ARM64 static artifact（8 archives/155 objects）とconsumer link probeに成功しましたが、pinned core内のGPL-3.0-or-later変更はAppのGPL-2.0-onlyと非互換です。private research onlyでlink/ship禁止。16 KiB host-page/W^X adapterも未完成です。
 
-**実機iPadでのゲスト実行は未検証です。** IPAは未署名で、実機へのインストール・起動は行われていません。Host、simulator、CI、IPA packagingは実機受け入れ試験の代わりになりません。
+**実機iPadでのゲスト実行は未検証です。** Hosted ARM64でのguest executionは確認済みですが、実機実行とは異なります。 IPAは未署名で、実機へのインストール・起動は行われていません。Host、simulator、CI、IPA packagingは実機受け入れ試験の代わりになりません。
 
 ## Kenran Butō ハイブリッド実行アーキテクチャ
 
