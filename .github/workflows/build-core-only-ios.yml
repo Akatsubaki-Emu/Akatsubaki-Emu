@@ -135,6 +135,9 @@ jobs:
           clang -std=c11 -Wall -Wextra -Werror -pthread -IiSteam iSteam/AOTExecutableArena.c scripts/tests/test_aot_executable_arena.c -o /tmp/kenran-aot-arena-tests
           /tmp/kenran-aot-arena-tests
 
+      - name: Install Python test dependencies
+        run: python3 -m pip install --disable-pip-version-check pyyaml
+
       - name: Run Python regression tests
         shell: bash
         run: |

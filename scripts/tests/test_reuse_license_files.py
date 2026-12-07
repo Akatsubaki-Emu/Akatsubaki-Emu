@@ -58,8 +58,9 @@ class ReuseLicenseFilesTests(unittest.TestCase):
 
     def test_brand_assets_are_separately_reserved(self):
         dep5 = DEP5.read_text(encoding="utf-8")
-        self.assertIn("Files: Icons/* screenshots/*", dep5)
-        self.assertIn("License: LicenseRef-AllRightsReserved", dep5)
+        self.assertIn("Files: Icons/* iSteam/Icons/* screenshots/*", dep5)
+        brand_group = next(block for block in dep5.split("\\n\\n") if "Files: Icons/* iSteam/Icons/* screenshots/*" in block)
+        self.assertIn("License: LicenseRef-AllRightsReserved", brand_group)
         notice = (LICENSES / "LicenseRef-AllRightsReserved.txt").read_text(encoding="utf-8")
         self.assertIn("SPDX-License-Identifier: LicenseRef-AllRightsReserved", notice)
         self.assertIn("All rights reserved", notice)

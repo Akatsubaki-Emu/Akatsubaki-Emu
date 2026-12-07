@@ -23,10 +23,28 @@ class BundledCreditsAndStartupTests(unittest.TestCase):
             self.assertIn("- path: LICENSE", section, target)
             self.assertIn("- path: THIRD_PARTY_NOTICES.md", section, target)
 
-    def test_legacy_xcodeproj_resources_and_sources(self):
+    def test_legacy_xcodeproj_sources_and_targets(self):
         project = (ROOT / "iSteam.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
-        for token in ("LICENSE", "THIRD_PARTY_NOTICES.md", "WelcomeCreditsViewController.swift", "LicensesViewController.swift", "StartupCreditsPresenter.swift", "iSteamTV", "SDKROOT = appletvos", "tvOS Resources"):
+        for token in ("WelcomeCreditsViewController.swift", "LicensesViewController.swift", "StartupCreditsPresenter.swift", "iSteamTV", "SDKROOT = appletvos", "tvOS Resources"):
             self.assertIn(token, project)
+        self.assertNotIn("ExperimentsView.swift in Sources", project)
+
+    def test_unimplemented_experiments_view_is_excluded_from_all_app_targets(self):
+        project = (ROOT / "project.yml").read_text(encoding="utf-8")
+        targets = (("iSteam", "iSteamNightly"), ("iSteamNightly", "iSteamTV"), ("iSteamVision", None))
+        for target, following in targets:
+            start = project.index(f"  {target}:")
+            end = project.index(f"\\n  {following}:", start) if following else len(project)
+            self.assertIn("- ExperimentsView.swift", project[start:end], target)
+
+    def test_tvOS_legal_screens_use_platform_available_uikit_apis(self):
+        legal = (ROOT / "iSteam/LegalNoticesViewController.swift").read_text(encoding="utf-8")
+        welcome = (ROOT / "iSteam/WelcomeCreditsViewController.swift").read_text(encoding="utf-8")
+        self.assertIn("#if os(tvOS)\\n        view.backgroundColor = .black\\n#else", legal)
+        self.assertIn("#if !os(tvOS)\\n        textView.isEditable = false\\n#endif", legal)
+        self.assertIn("#if os(tvOS)\\n        view.backgroundColor = .black\\n#else", welcome)
+        self.assertIn('label("Akatsubaki Emu", .title1)', welcome)
+        self.assertNotIn(".largeTitle", welcome)
 
     def test_notices_exclude_stale_sideproject_attributions(self):
         notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")

@@ -10,7 +10,11 @@ final class WelcomeCreditsViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Welcome"
+#if os(tvOS)
+        view.backgroundColor = .black
+#else
         view.backgroundColor = .systemBackground
+#endif
         stack.axis = .vertical
         stack.spacing = 18
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -28,8 +32,8 @@ final class WelcomeCreditsViewController: UIViewController {
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
             stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -48)
         ])
-        let titleLabel = label("Akatsubaki Emu", .largeTitle)
-        titleLabel.font = .systemFont(ofSize: UIFont.preferredFont(forTextStyle: .largeTitle).pointSize, weight: .bold)
+        let titleLabel = label("Akatsubaki Emu", .title1)
+        titleLabel.font = .systemFont(ofSize: UIFont.preferredFont(forTextStyle: .title1).pointSize, weight: .bold)
         titleLabel.textAlignment = .center
         stack.addArrangedSubview(titleLabel)
         let copyright = label("Copyright (c) 2026 Akatsubaki-Emu Contributors", .subheadline)

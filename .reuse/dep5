@@ -57,7 +57,7 @@ Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
 
 # Reserved project branding; not covered by the software GPL.
-Files: Icons/* screenshots/*
+Files: Icons/* iSteam/Icons/* screenshots/*
 Copyright: 2026 Akatsubaki-Emu Contributors
 License: LicenseRef-AllRightsReserved
 

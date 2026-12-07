@@ -212,10 +212,16 @@ private final class LegalDocumentViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+#if os(tvOS)
+        view.backgroundColor = .black
+#else
         view.backgroundColor = .systemBackground
+#endif
 
         let textView = UITextView()
+#if !os(tvOS)
         textView.isEditable = false
+#endif
         textView.isSelectable = true
         textView.alwaysBounceVertical = true
         textView.font = .monospacedSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
