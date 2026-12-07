@@ -1,5 +1,4 @@
 import UIKit
-import SwiftUI
 
 final class SettingsViewController: UITableViewController {
     private let jitMethods = JITMethod.allCases
@@ -24,7 +23,7 @@ final class SettingsViewController: UITableViewController {
 
     override func numberOfSections(in tableView: UITableView) -> Int {
 #if os(iOS)
-        return 14
+        return 13
 #else
         return 11
 #endif
@@ -38,16 +37,16 @@ final class SettingsViewController: UITableViewController {
         case 3: return frameRates.count
         case 4: return vrModes.count + 2
         case 5: return jitMethods.count + 1
-        case 6, 7, 8, 9, 10, 11, 13: return 1
+        case 6, 7, 8, 9, 10, 12: return 1
 #if os(iOS)
-        case 12: return AkatsubakiAppIcon.allCases.count
+        case 11: return AkatsubakiAppIcon.allCases.count
 #endif
         default: return 0
         }
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        let sections = ["Windows Runtime", "VM / Hypervisor", "Resolution", "Display / FPS", "VR / Input", "JIT", "Diagnostics", "Performance", "Android Experiment", "Device Compatibility", "DroidDeck Port", "Experiments", "App Icon", "About & Licenses"]
+        let sections = ["Windows Runtime", "VM / Hypervisor", "Resolution", "Display / FPS", "VR / Input", "JIT", "Diagnostics", "Performance", "Android Experiment", "Device Compatibility", "DroidDeck Port", "App Icon", "About & Licenses"]
         return sections.indices.contains(section) ? sections[section] : nil
     }
 
@@ -129,18 +128,14 @@ final class SettingsViewController: UITableViewController {
             c.text = "DroidDeck feature status"
             c.secondaryText = "See which library, controller, storage, XR and guest-runtime features are implemented, partial or unavailable."
             cell.accessoryType = .disclosureIndicator
-        case 11:
-            c.text = "Add Anything"
-            c.secondaryText = "Request a custom capability for this app's App ID"
-            cell.accessoryType = .disclosureIndicator
 #if os(iOS)
-        case 12:
+        case 11:
             let icon = AkatsubakiAppIcon.allCases[indexPath.row]
             c.text = icon.title
             c.secondaryText = icon.detail
             cell.accessoryType = currentAppIconName == icon.rawValue ? .checkmark : .none
 #endif
-        case 13:
+        case 12:
             c.text = "Credits & Open-Source Licenses"
             c.secondaryText = "Project licence, third-party notices and source availability"
             cell.accessoryType = .disclosureIndicator
@@ -223,14 +218,10 @@ final class SettingsViewController: UITableViewController {
             present(alert, animated: true)
         case 10:
             navigationController?.pushViewController(DroidDeckPortStatusViewController(), animated: true)
-        case 13:
-            navigationController?.pushViewController(LicensesViewController(), animated: true)
-        case 11:
-#if os(iOS)
-            navigationController?.pushViewController(UIHostingController(rootView: ExperimentsView()), animated: true)
-#endif
-#if os(iOS)
         case 12:
+            navigationController?.pushViewController(LicensesViewController(), animated: true)
+#if os(iOS)
+        case 11:
             applyAppIcon(AkatsubakiAppIcon.allCases[indexPath.row])
 #endif
         default:
