@@ -72,6 +72,9 @@ jobs:
               "Akatsubaki Emu platform compile validation")
                 printf 'platform\n'
                 ;;
+              "Kenran Butō AOT validation")
+                printf 'aot\n'
+                ;;
               "Build UTM iOS QEMU runtime (manual)"|"Akatsubaki Emu Build & Release")
                 printf 'full\n'
                 ;;

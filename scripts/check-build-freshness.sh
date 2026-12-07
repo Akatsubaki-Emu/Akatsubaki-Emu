@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Return true when this run is still the newest build-relevant revision of main.
-# Scopes mirror the inputs of the release, diagnostic IPA, platform and FEXCore builds.
+# Scopes mirror release, Core-only IPA, FEXCore, platform and Kenran Butō AOT inputs.
 set -euo pipefail
 
 base_sha="${1:-${GITHUB_SHA:-}}"
@@ -10,9 +10,9 @@ if [ -z "$base_sha" ]; then
   exit 2
 fi
 case "$scope" in
-  full|core-only|fexcore|platform) ;;
+  full|core-only|fexcore|platform|aot) ;;
   *)
-    echo "Unknown build freshness scope: $scope (expected full, core-only, fexcore or platform)." >&2
+    echo "Unknown build freshness scope: $scope (expected full, core-only, fexcore, platform or aot)." >&2
     exit 2
     ;;
 esac
@@ -47,7 +47,7 @@ build_relevant_change=false
 while IFS= read -r -d '' path; do
   if [ "$scope" = "core-only" ]; then
     case "$path" in
-      .github/workflows/build-core-only-ios.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|Icons/*|scripts/prepare-app-icons.sh|scripts/build_hybrid_xchg_smoke_elf.py|scripts/build_hybrid_runtime_smoke_elf.py|scripts/build_hybrid_stdin_smoke_elf.py|scripts/build_hybrid_fileio_smoke_elf.py|scripts/tests/test_hybrid_xchg_smoke_elf.py|scripts/tests/test_hybrid_runtime_smoke_elf.py|scripts/tests/test_hybrid_stdin_smoke_elf.py|scripts/tests/test_hybrid_fileio_smoke_elf.py|scripts/tests/test_native_guest_machine_smoke.swift|scripts/tests/test_guest_memory_cabi.swift|scripts/tests/test_linux_fileio_transactions.swift|scripts/tests/test_static_elf_execution.swift|scripts/tests/test_x86_64_interpreter.swift|scripts/tests/test_core_only_workflow.py|scripts/tests/test_build_freshness.py|scripts/validate-core-only-ipa.sh|scripts/check-build-freshness.sh)
+      .github/workflows/build-core-only-ios.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|Icons/*|scripts/prepare-app-icons.sh|scripts/build_hybrid_xchg_smoke_elf.py|scripts/build_hybrid_runtime_smoke_elf.py|scripts/build_hybrid_stdin_smoke_elf.py|scripts/build_hybrid_fileio_smoke_elf.py|scripts/validate-core-only-ipa.sh)
         build_relevant_change=true
         break
         ;;
@@ -56,7 +56,7 @@ while IFS= read -r -d '' path; do
     esac
   elif [ "$scope" = "fexcore" ]; then
     case "$path" in
-      .github/workflows/build-fexcore-ios.yml|scripts/build_fexcore_ios.sh|docs/FEXCORE_IOS_FORK_BUILD.md)
+      .github/workflows/build-fexcore-ios.yml|scripts/build_fexcore_ios.sh)
         build_relevant_change=true
         break
         ;;
@@ -65,7 +65,17 @@ while IFS= read -r -d '' path; do
     esac
   elif [ "$scope" = "platform" ]; then
     case "$path" in
-      .github/workflows/validate-ios-build.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|tvOSApp/*|Icons/*|scripts/prepare-app-icons.sh|scripts/validate-qemu-source.py|scripts/check-validation-freshness.sh)
+      .github/workflows/validate-ios-build.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|tvOSApp/*|Icons/*|scripts/prepare-app-icons.sh|scripts/validate-qemu-source.py)
+        build_relevant_change=true
+        break
+        ;;
+      *)
+        ;;
+    esac
+  elif [ "$scope" = "aot" ]; then
+  elif [ "$scope" = "aot" ]; then
+    case "$path" in
+      .github/workflows/validate-kenran-buto-aot.yml|.github/workflows/retry-unstarted-macos.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/build-qemu-runtime.yml|scripts/check-build-freshness.sh|src/Runtime/X86_64AOTTranslator.swift|src/Core/EmulationLog.swift|src/Runtime/GuestMemory.swift|src/Runtime/LinuxSyscallDispatcher.swift|src/Runtime/LinuxGuestFileSystem.swift|src/Runtime/X86_64ALU.swift|iSteam/JIT26Protocol.c|src/Runtime/KenranButoAOTCompiler.swift|src/Runtime/KenranButoAOTExecution.swift|src/Runtime/X86_64Interpreter.swift|src/Runtime/GuestMachine.swift|src/Steam/GameLauncher.swift|iSteam/ConsoleViewController.swift|iSteam/JITCoordinator.swift|iSteam/iSteam.entitlements|iSteam/Info.plist|scripts/tests/test_linux_elf_runtime_initialization.py|scripts/tests/test_ios_jit_memory_contract.py|src/Core/VMConfiguration.swift|src/Core/VMConfigurationValidation.swift|src/QEMU/QEMUNativeRuntime.swift|iSteam/JIT26Protocol.h|iSteam/KenranButoAOTExecutableMemory.c|scripts/tests/test_x86_64_interpreter.swift|scripts/tests/test_vm_configuration_validation.swift|scripts/validate-qemu-source.py|scripts/tests/test_static_elf_execution.swift|scripts/build_hybrid_stdin_smoke_elf.py|scripts/build_hybrid_fileio_smoke_elf.py|scripts/tests/test_hybrid_stdin_smoke_elf.py|scripts/tests/test_hybrid_fileio_smoke_elf.py|src/Runtime/ELF64Loader.swift|src/Runtime/LinuxProcessStackBuilder.swift|src/Runtime/LinuxRuntimeSmokeGuest.swift|src/Runtime/RuntimeCapabilityRegistry.swift|docs/KENRAN_BUTO_AOT_ABI.md|src/Performance/TranslationCache.swift|scripts/tests/test_kenran_buto_aot_*.swift|scripts/tests/test_aot_translator_allocation_hot_path.py|scripts/tests/test_aot_workflow_trigger_parity.py|scripts/tests/test_source_validator.py|scripts/tests/test_aot_executable_arena.c|iSteam/AOTExecutableArena.c|scripts/tests/test_native_guest_machine_smoke.swift|scripts/tests/NativeGuestMachine-Bridging-Header.h|scripts/tests/test_native_guest_machine_workflow.py|scripts/build_hybrid_runtime_smoke_elf.py|iSteam/NativeGuestMemory.cpp|iSteam/NativeGuestMemory.h|scripts/tests/test_guest_memory_cabi.swift|scripts/tests/test_native_guest_memory.cpp|scripts/tests/test_x86_instruction_window.py|scripts/tests/test_x86_instruction_window_cursor.py|scripts/tests/test_linux_fileio_transactions.swift|src/Runtime/ExecutionBackendRouter.swift|scripts/tests/test_execution_backend_router.swift|scripts/tests/test_jit_protocol.py|scripts/tests/test_jit_coordinator.py|docs/FEXCORE_IOS_PORT_AUDIT.md|docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md|docs/HYBRID_RUNTIME_ARCHITECTURE.md|scripts/tests/test_kenran_buto_aot_docs.py)
         build_relevant_change=true
         break
         ;;
@@ -74,7 +84,7 @@ while IFS= read -r -d '' path; do
     esac
   else
     case "$path" in
-      .github/workflows/Update\ stats.yml|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/validate-kenran-buto-aot.yml|.github/workflows/build-fexcore-ios.yml|scripts/tests/*|scripts/build_fexcore_ios.sh|scripts/build_hybrid_*_smoke_elf.py|README.md|CONTRIBUTING.md|INSTALL.md|docs/*)
+      .github/workflows/Update\\ stats.yml|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/validate-kenran-buto-aot.yml|.github/workflows/build-fexcore-ios.yml|.github/workflows/retry-unstarted-macos.yml|scripts/check-build-freshness.sh|scripts/tests/*|scripts/build_fexcore_ios.sh|scripts/build_hybrid_*_smoke_elf.py|README.md|CONTRIBUTING.md|INSTALL.md|docs/*)
         # These paths are excluded by release.yml push.paths.
         ;;
       *)

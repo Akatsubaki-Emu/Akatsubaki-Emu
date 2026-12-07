@@ -78,13 +78,18 @@ class BuildFreshnessScopeTests(unittest.TestCase):
 
     def test_core_only_scope_tracks_every_shipped_diagnostic_input(self):
         for relative in (
+            ".github/workflows/build-core-only-ios.yml",
+            "project.yml",
+            "iSteam.xcodeproj/project.pbxproj",
+            "iSteam/Info.plist",
+            "src/Runtime/GuestMachine.swift",
+            "Icons/AppIcon.png",
+            "scripts/prepare-app-icons.sh",
+            "scripts/build_hybrid_xchg_smoke_elf.py",
+            "scripts/build_hybrid_runtime_smoke_elf.py",
+            "scripts/build_hybrid_stdin_smoke_elf.py",
             "scripts/build_hybrid_fileio_smoke_elf.py",
-            "scripts/tests/test_hybrid_fileio_smoke_elf.py",
-            "scripts/tests/test_native_guest_machine_smoke.swift",
-            "scripts/tests/test_guest_memory_cabi.swift",
-            "scripts/tests/test_linux_fileio_transactions.swift",
-            "scripts/tests/test_core_only_workflow.py",
-            "scripts/tests/test_build_freshness.py",
+            "scripts/validate-core-only-ipa.sh",
         ):
             self.commit_file(relative)
             result = self.run_guard("core-only")
@@ -98,21 +103,21 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "false")
 
     def test_core_only_scope_marks_shipped_smoke_guest_changes_stale(self):
-        self.commit_file("scripts/tests/test_hybrid_stdin_smoke_elf.py")
+        self.commit_file("scripts/build_hybrid_stdin_smoke_elf.py")
         result = self.run_guard("core-only")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "false")
 
     def test_all_scopes_ignore_unrelated_documentation_only_changes(self):
-        self.commit_file("docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md")
-        for scope in ("full", "core-only", "fexcore", "platform"):
+        self.commit_file("docs/ALTSTORE_INSTALL.md")
+        for scope in ("full", "core-only", "fexcore", "platform", "aot"):
             result = self.run_guard(scope)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "true")
 
     def test_full_and_platform_scopes_ignore_test_only_changes(self):
-        self.commit_file("scripts/tests/test_linux_fileio_transactions.swift")
-        for scope in ("full", "platform"):
+        self.commit_file("scripts/tests/test_build_freshness.py")
+        for scope in ("full", "core-only", "fexcore", "platform", "aot"):
             result = self.run_guard(scope)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "true")
@@ -121,7 +126,6 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         for relative in (
             ".github/workflows/build-fexcore-ios.yml",
             "scripts/build_fexcore_ios.sh",
-            "docs/FEXCORE_IOS_FORK_BUILD.md",
         ):
             self.commit_file(relative)
             result = self.run_guard("fexcore")
@@ -145,12 +149,58 @@ class BuildFreshnessScopeTests(unittest.TestCase):
             "Icons/AppIcon.png",
             "scripts/prepare-app-icons.sh",
             "scripts/validate-qemu-source.py",
-            "scripts/check-validation-freshness.sh",
         ):
             self.commit_file(relative)
             result = self.run_guard("platform")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "false")
+
+
+    def test_aot_scope_tracks_runtime_and_executable_memory_inputs(self):
+        for relative in (
+            ".github/workflows/validate-kenran-buto-aot.yml",
+            "src/Runtime/X86_64AOTTranslator.swift",
+            "src/Runtime/X86_64Interpreter.swift",
+            "src/Runtime/KenranButoAOTCompiler.swift",
+            "src/Runtime/KenranButoAOTExecution.swift",
+            "src/Runtime/GuestMemory.swift",
+            "src/Performance/TranslationCache.swift",
+            "iSteam/JIT26Protocol.h",
+            "iSteam/KenranButoAOTExecutableMemory.c",
+            "iSteam/NativeGuestMemory.cpp",
+            "scripts/tests/test_x86_64_interpreter.swift",
+            "docs/KENRAN_BUTO_AOT_ABI.md",
+            "docs/HYBRID_RUNTIME_ARCHITECTURE.md",
+            "scripts/tests/test_kenran_buto_aot_docs.py",
+            "scripts/check-build-freshness.sh",
+            ".github/workflows/retry-unstarted-macos.yml",
+        ):
+            self.commit_file(relative)
+            result = self.run_guard("aot")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "false")
+
+    def test_aot_scope_ignores_unrelated_docs_and_test_harness_changes(self):
+        self.commit_file("docs/ALTSTORE_INSTALL.md")
+        self.commit_file("scripts/tests/test_build_freshness.py")
+        self.commit_file("scripts/tests/test_retry_unstarted_macos_workflow.py")
+        result = self.run_guard("aot")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "true")
+
+    def test_core_only_scope_ignores_freshness_policy_only_changes(self):
+        self.commit_file("scripts/check-build-freshness.sh")
+        self.commit_file("scripts/tests/test_build_freshness.py")
+        result = self.run_guard("core-only")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "true")
+
+    def test_full_scope_ignores_freshness_policy_only_changes(self):
+        self.commit_file(".github/workflows/retry-unstarted-macos.yml")
+        self.commit_file("scripts/check-build-freshness.sh")
+        result = self.run_guard("full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "true")
 
     def test_invalid_scope_fails_closed(self):
         result = self.run_guard("not-a-scope")
