@@ -171,8 +171,22 @@ final class GuestMemory {
         return true
     }
 
-    func canWrite(offset: UInt64, length: Int) -> Bool {
-        hasPermission(offset: offset, length: length, required: 0x2)
+    func readByte(offset: UInt64) -> UInt8? {
+        guard let data = read(offset: offset, length: 1) else { return nil }
+        return data.first
+    }
+
+    func readUInt32(offset: UInt64) -> UInt32? {
+        guard let data = read(offset: offset, length: 4), data.count == 4 else { return nil }
+        return UInt32(data[0])
+            | (UInt32(data[1]) << 8)
+            | (UInt32(data[2]) << 16)
+            | (UInt32(data[3]) << 24)
+    }
+
+    func writeUInt32(_ value: UInt32, offset: UInt64) -> Bool {
+        let data = Data((0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) })
+        return write(data, offset: offset)
     }
 
     func write(_ data: Data, offset: UInt64) -> Bool {
