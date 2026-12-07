@@ -252,10 +252,30 @@ include_args+=(-I"$FEX_DIST_DIR/include/third_party/External/xxhash")
 xcrun --sdk iphoneos clang++ -target arm64-apple-ios16.0 -isysroot "$SDK_PATH" \
   -std=c++20 -fno-exceptions -fno-rtti "${include_args[@]}" -fsyntax-only "$probe"
 
+# The pinned FEXCore archive references the compiler-rt __clear_cache ABI.
+# Apple provides the equivalent operation as sys_icache_invalidate().
+clear_cache_shim="$FEX_BUILD_DIR/fexcore_ios_clear_cache_compat.c"
+clear_cache_object="$FEX_BUILD_DIR/fexcore_ios_clear_cache_compat.o"
+cat > "$clear_cache_shim" <<'C'
+#include <stddef.h>
+#include <stdint.h>
+#include <libkern/OSCacheControl.h>
+
+void __clear_cache(char *begin, char *end) {
+  const uintptr_t start_address = (uintptr_t)begin;
+  const uintptr_t end_address = (uintptr_t)end;
+  if (end_address > start_address) {
+    sys_icache_invalidate((void *)start_address, (size_t)(end_address - start_address));
+  }
+}
+C
+xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -isysroot "$SDK_PATH" \
+  -std=c11 -Wall -Wextra -Werror -c "$clear_cache_shim" -o "$clear_cache_object"
+
 link_probe="$FEX_BUILD_DIR/fexcore_ios_link_probe.dylib"
 xcrun --sdk iphoneos clang++ -target arm64-apple-ios16.0 -isysroot "$SDK_PATH" \
   -std=c++20 -fno-exceptions -fno-rtti -dynamiclib "${include_args[@]}" \
-  "$probe" "${libraries[@]}" -Wl,-undefined,error \
+  "$probe" "$clear_cache_object" "${libraries[@]}" -Wl,-undefined,error \
   -Wl,-install_name,@rpath/libfexcore-ios-link-probe.dylib -o "$link_probe"
 [[ -s "$link_probe" ]] || fail "FEXCore consumer link probe was not produced."
 xcrun lipo -info "$link_probe" | grep -q arm64 || fail "FEXCore consumer link probe is not arm64."
