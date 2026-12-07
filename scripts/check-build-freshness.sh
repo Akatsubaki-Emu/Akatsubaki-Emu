@@ -83,8 +83,8 @@ while IFS= read -r -d '' path; do
     esac
   else
     case "$path" in
-      .github/workflows/Update\\ stats.yml|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/validate-kenran-buto-aot.yml|.github/workflows/build-fexcore-ios.yml|.github/workflows/retry-unstarted-macos.yml|scripts/check-build-freshness.sh|scripts/tests/*|scripts/build_fexcore_ios.sh|scripts/build_hybrid_*_smoke_elf.py|README.md|CONTRIBUTING.md|INSTALL.md|docs/*)
-        # These paths are excluded by release.yml push.paths.
+      .github/workflows/Update\ stats.yml|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/validate-kenran-buto-aot.yml|.github/workflows/build-fexcore-ios.yml|.github/workflows/retry-unstarted-macos.yml|scripts/check-build-freshness.sh|scripts/tests/*|scripts/build_fexcore_ios.sh|scripts/build_hybrid_*_smoke_elf.py|README.md|CONTRIBUTING.md|INSTALL.md|docs/*)
+        # These paths change CI cleanup policy or do not affect release artifact contents.
         ;;
       *)
         build_relevant_change=true
