@@ -2879,7 +2879,7 @@ struct InterpreterTests {
         try windowInterpreter.reset(entryPoint: 0x20)
         let windowExit = try windowInterpreter.run(maxInstructions: 8)
         precondition(windowExit == .halted)
-        precondition(windowMemory.readPrefixCalls == 3)
+        precondition(windowMemory.readPrefixCalls == 1, "The three-instruction fetch window must be reused without another executable-prefix read.")
         precondition(windowMemory.readByteCalls == 0)
 
         let boundaryMemory = GuestMemory(size: 8192)
