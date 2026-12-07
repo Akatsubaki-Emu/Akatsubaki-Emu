@@ -642,6 +642,56 @@ struct LinuxSyscallDispatcherTests {
         precondition(remainingNanoseconds > 0 && remainingNanoseconds < 1_000_000_000)
         sleepDispatcher.clearStandardInputInterrupt()
 
+        // CLOCK_REALTIME absolute sleeps must retain paused guest time even though
+        // the pause interval is measured with the host monotonic clock.
+        let absoluteSleepDeadline = Date().timeIntervalSince1970 + 0.75
+        let absoluteSleepSeconds = UInt64(absoluteSleepDeadline)
+        let absoluteSleepNanoseconds = UInt64(
+            (absoluteSleepDeadline - floor(absoluteSleepDeadline)) * 1_000_000_000
+        )
+        let absoluteSleepRequest: UInt64 = 0x1340
+        precondition(memory.writeUInt64Pair(
+            absoluteSleepSeconds, absoluteSleepNanoseconds, offset: absoluteSleepRequest
+        ))
+        sleepDispatcher.pauseStandardInputRead()
+        let absoluteSleepPauseStartedAt = ProcessInfo.processInfo.systemUptime
+        let absoluteSleepDone = DispatchSemaphore(value: 0)
+        let absoluteSleepResult = LockedBox<LinuxSyscallDispatcher.Outcome>()
+        DispatchQueue.global().async {
+            absoluteSleepResult.set(sleepDispatcher.dispatch(
+                number: 230,
+                arguments: [0, 1, absoluteSleepRequest, 0, 0, 0]
+            )!)
+            absoluteSleepDone.signal()
+        }
+        precondition(absoluteSleepDone.wait(timeout: .now() + .seconds(1)) == .success)
+        guard case .paused? = absoluteSleepResult.get() else {
+            preconditionFailure("Expected paused CLOCK_REALTIME absolute sleep")
+        }
+        Thread.sleep(forTimeInterval: 0.25)
+        let absoluteSleepPauseEndedAt = ProcessInfo.processInfo.systemUptime
+        sleepDispatcher.clearStandardInputPause()
+        let absoluteSleepResumeStartedAt = Date().timeIntervalSince1970
+        let resumedAbsoluteSleep = sleepDispatcher.dispatch(
+            number: 230,
+            arguments: [0, 1, absoluteSleepRequest, 0, 0, 0]
+        )!
+        let resumedAbsoluteSleepDuration = Date().timeIntervalSince1970 - absoluteSleepResumeStartedAt
+        guard case .returned(let absoluteSleepValue) = resumedAbsoluteSleep else {
+            preconditionFailure("Expected CLOCK_REALTIME absolute sleep to finish")
+        }
+        let absoluteSleepPauseDuration = absoluteSleepPauseEndedAt - absoluteSleepPauseStartedAt
+        let expectedAbsoluteSleepRemaining = max(
+            0,
+            absoluteSleepDeadline + absoluteSleepPauseDuration - absoluteSleepResumeStartedAt
+        )
+        precondition(absoluteSleepValue == 0)
+        precondition(absoluteSleepPauseDuration >= 0.2)
+        precondition(
+            resumedAbsoluteSleepDuration >= expectedAbsoluteSleepRemaining - 0.05,
+            "CLOCK_REALTIME absolute sleep resumed for \(resumedAbsoluteSleepDuration)s; expected at least \(expectedAbsoluteSleepRemaining - 0.05)s after pause"
+        )
+
         // Closing stdin drains queued bytes before returning EOF.
         let beforeEOF = Data("end".utf8)
         precondition(outputDispatcher.enqueueStandardInput(beforeEOF) == beforeEOF.count)
