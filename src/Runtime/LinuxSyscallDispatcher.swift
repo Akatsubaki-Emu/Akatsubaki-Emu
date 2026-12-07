@@ -556,6 +556,21 @@ final class LinuxSyscallDispatcher {
             return .returned(dispatchRTSigpending(setAddress: arg0, signalSetSize: arg1))
         case 24: // sched_yield: the diagnostic runtime currently schedules one guest thread.
             return .returned(0)
+        case 203: // sched_setaffinity: the guest process has one available virtual CPU (CPU 0).
+            guard arg0 == 0 || arg0 == 1 else { return .returned(errno(3)) }
+            guard arg1 >= 8 else { return .returned(errno(22)) }
+            guard let requestedMask = memory.readUInt64(offset: arg2) else {
+                return .returned(errno(14))
+            }
+            // Match Linux cpuset intersection: unknown CPU bits are dropped, but
+            // a request with no available CPU is rejected.
+            guard requestedMask & 1 != 0 else { return .returned(errno(22)) }
+            return .returned(0)
+        case 204: // sched_getaffinity: expose the one-vCPU mask in Linux's 8-byte minimum.
+            guard arg0 == 0 || arg0 == 1 else { return .returned(errno(3)) }
+            guard arg1 >= 8 else { return .returned(errno(22)) }
+            guard memory.writeUInt64(1, offset: arg2) else { return .returned(errno(14)) }
+            return .returned(8)
         case 28:
             return .returned(validateRange(address: arg0, length: arg1))
         case 39, 186:
@@ -634,6 +649,18 @@ final class LinuxSyscallDispatcher {
             return .returned(getRobustList(pid: arg0, headAddress: arg1, lengthAddress: arg2))
         case 302:
             return .returned(dispatchPrlimit64(pid: arg0, resource: arg1, newLimit: arg2, oldLimit: arg3))
+        case 309: // getcpu: this isolated runtime exposes one virtual CPU on NUMA node zero.
+            guard (arg0 == 0 || memory.canWrite(offset: arg0, length: 4)),
+                  (arg1 == 0 || memory.canWrite(offset: arg1, length: 4)) else {
+                return .returned(errno(14))
+            }
+            if arg0 != 0 && !memory.writeUInt32(0, offset: arg0) {
+                return .returned(errno(14))
+            }
+            if arg1 != 0 && !memory.writeUInt32(0, offset: arg1) {
+                return .returned(errno(14))
+            }
+            return .returned(0)
         case 318:
             return .returned(getRandom(at: arg0, length: arg1, flags: arg2))
         case 257:
