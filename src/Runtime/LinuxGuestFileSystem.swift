@@ -718,12 +718,12 @@ final class LinuxGuestFileSystem {
     /// inspect the link itself before deciding whether to follow it.
     private static func lstatAttributes(atPath path: String) throws -> [FileAttributeKey: Any] {
 #if canImport(Darwin)
-        var info = stat()
-        let result = path.withCString { lstat($0, &info) }
+        var info = Darwin.stat()
+        let result = path.withCString { Darwin.lstat($0, &info) }
         let modificationSeconds = info.st_mtimespec.tv_sec
 #elseif canImport(Glibc)
-        var info = stat()
-        let result = path.withCString { lstat($0, &info) }
+        var info = Glibc.stat()
+        let result = path.withCString { Glibc.lstat($0, &info) }
         let modificationSeconds = info.st_mtim.tv_sec
 #else
         return try FileManager.default.attributesOfItem(atPath: path)
@@ -745,17 +745,17 @@ final class LinuxGuestFileSystem {
         default: fileType = .typeUnknown
         }
 
-        return [
-            .type: fileType,
-            .posixPermissions: NSNumber(value: mode & 0o7777),
-            .size: NSNumber(value: info.st_size),
-            .systemNumber: NSNumber(value: info.st_dev),
-            .systemFileNumber: NSNumber(value: info.st_ino),
-            .referenceCount: NSNumber(value: info.st_nlink),
-            .ownerAccountID: NSNumber(value: info.st_uid),
-            .groupOwnerAccountID: NSNumber(value: info.st_gid),
-            .modificationDate: Date(timeIntervalSince1970: TimeInterval(modificationSeconds))
-        ]
+        var attributes: [FileAttributeKey: Any] = [:]
+        attributes[.type] = fileType
+        attributes[.posixPermissions] = NSNumber(value: mode & 0o7777)
+        attributes[.size] = NSNumber(value: info.st_size)
+        attributes[.systemNumber] = NSNumber(value: info.st_dev)
+        attributes[.systemFileNumber] = NSNumber(value: info.st_ino)
+        attributes[.referenceCount] = NSNumber(value: info.st_nlink)
+        attributes[.ownerAccountID] = NSNumber(value: info.st_uid)
+        attributes[.groupOwnerAccountID] = NSNumber(value: info.st_gid)
+        attributes[.modificationDate] = Date(timeIntervalSince1970: TimeInterval(modificationSeconds))
+        return attributes
     }
 
     private static func guestURL(root: URL, components: [String]) -> URL {
