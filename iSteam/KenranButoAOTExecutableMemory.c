@@ -74,7 +74,7 @@ static bool restore_txm_alias_protections(void *execute, void *write, size_t map
  if (!execute || !write || !mapped) return false;
  kern_return_t execute_status = vm_protect(
   mach_task_self(), (vm_address_t)execute, (vm_size_t)mapped, FALSE,
-  VM_PROT_READ | VM_PROT_EXEC
+  VM_PROT_READ | VM_PROT_EXECUTE
  );
  if (execute_status != KERN_SUCCESS) return false;
  kern_return_t write_status = vm_protect(
