@@ -261,7 +261,7 @@ cat > "$clear_cache_shim" <<'C'
 #include <stdint.h>
 #include <libkern/OSCacheControl.h>
 
-void __clear_cache(char *begin, char *end) {
+void __clear_cache(void *begin, void *end) {
   const uintptr_t start_address = (uintptr_t)begin;
   const uintptr_t end_address = (uintptr_t)end;
   if (end_address > start_address) {
