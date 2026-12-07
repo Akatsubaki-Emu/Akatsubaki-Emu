@@ -19,9 +19,14 @@ class BundledCreditsAndStartupTests(unittest.TestCase):
             start = project.index(f"  {target}:")
             end = project.index(f"\n  {following}:", start)
             section = project[start:end]
-            self.assertIn("resources:", section, target)
-            self.assertIn("- path: LICENSE", section, target)
-            self.assertIn("- path: THIRD_PARTY_NOTICES.md", section, target)
+            self.assertIn("sources:", section, target)
+            for resource in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+                self.assertIn(
+                    f"      - path: {resource}\\n        buildPhase: resources",
+                    section,
+                    target,
+                )
+            self.assertNotIn("    resources:", section, target)
 
     def test_legacy_xcodeproj_sources_and_targets(self):
         project = (ROOT / "iSteam.xcodeproj/project.pbxproj").read_text(encoding="utf-8")

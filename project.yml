@@ -39,9 +39,7 @@ targets:
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
         group: Resources
-    resources:
-      - path: LICENSE
-      - path: THIRD_PARTY_NOTICES.md
+
     dependencies:
       - sdk: IOKit.framework
     settings:
@@ -77,9 +75,7 @@ targets:
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
         group: Resources
-    resources:
-      - path: LICENSE
-      - path: THIRD_PARTY_NOTICES.md
+
     dependencies:
       - sdk: IOKit.framework
     settings:
@@ -109,9 +105,7 @@ targets:
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
         group: tvOS Resources
-    resources:
-      - path: LICENSE
-      - path: THIRD_PARTY_NOTICES.md
+
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xthrx.isteam.tvos
@@ -140,9 +134,7 @@ targets:
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
         group: Resources
-    resources:
-      - path: LICENSE
-      - path: THIRD_PARTY_NOTICES.md
+
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xthrx.isteam.visionos
