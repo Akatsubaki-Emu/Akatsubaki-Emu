@@ -1739,12 +1739,12 @@ final class X86_64Interpreter: GuestCPUBackend {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
-                // F2/F3 are accepted for scalar MOV forms and ignored on SYSCALL for compatibility.
+                // F2/F3 are accepted for scalar MOV, PSHUFLW/PSHUFHW, and SYSCALL compatibility forms.
                 // F3 0F 6F/7F are the explicitly supported MOVDQU load/store forms;
                 // F3 0F 1E is reserved for the exact ENDBR64 landing pad.
                 // Keep other prefixed two-byte opcodes outside this allowlist.
-                if (endbrPrefix && second != 0x05 && second != 0x10 && second != 0x11 && second != 0x1E && second != 0x6F && second != 0x7F)
-                    || (repnePrefix && second != 0x05 && second != 0x10 && second != 0x11) {
+                if (endbrPrefix && second != 0x05 && second != 0x10 && second != 0x11 && second != 0x1E && second != 0x6F && second != 0x70 && second != 0x7F)
+                    || (repnePrefix && second != 0x05 && second != 0x10 && second != 0x11 && second != 0x70) {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
