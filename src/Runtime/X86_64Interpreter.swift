@@ -2160,6 +2160,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         ecx = 0x6C65746E // "ntel"
                     case 1:
                         eax = 0x00000663
+                        ebx = 1 << 16 // One addressable logical processor; APIC ID is zero.
                         edx = (1 << 4) | (1 << 15) // TSC and CMOV; no SIMD is advertised.
                     case 0x15:
                         eax = 1

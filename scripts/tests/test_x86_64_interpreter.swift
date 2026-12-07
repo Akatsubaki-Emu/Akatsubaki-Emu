@@ -4279,6 +4279,25 @@ struct InterpreterTests {
             precondition(cpuidLeafZero.registerValue(1) == 0x6C65746E)
             precondition(cpuidLeafZero.conditionFlags == 0x2)
 
+            // Leaf 1 must report the same one-logical-processor topology as Linux getcpu/affinity.
+            let cpuidLeafOneProgram = Data([
+                0xB8, 0x01, 0x00, 0x00, 0x00,
+                0xB9, 0x00, 0x00, 0x00, 0x00,
+                0x0F, 0xA2,
+                0x0F, 0x0B
+            ])
+            let cpuidLeafOneMemory = GuestMemory(size: 0x2000)
+            precondition(cpuidLeafOneMemory.write(cpuidLeafOneProgram, offset: 0x0850))
+            let cpuidLeafOne = X86_64Interpreter(memory: cpuidLeafOneMemory)
+            try cpuidLeafOne.reset(entryPoint: 0x0850)
+            let cpuidLeafOneExit = try cpuidLeafOne.run(maxInstructions: 8)
+            precondition(cpuidLeafOneExit == .unsupportedInstruction(address: 0x085C))
+            precondition(cpuidLeafOne.registerValue(0) == 0x0000_0663)
+            precondition(cpuidLeafOne.registerValue(3) == 0x0001_0000)
+            precondition(cpuidLeafOne.registerValue(1) == 0)
+            precondition(cpuidLeafOne.registerValue(2) == ((1 << 4) | (1 << 15)))
+            precondition(cpuidLeafOne.conditionFlags == 0x2)
+
             // Extended CPUID reports long mode, NX and SYSCALL, but never claims SSE/SSE2.
             let cpuidExtendedProgram = Data([
                 0xB8, 0x01, 0x00, 0x00, 0x80,
