@@ -568,7 +568,8 @@ final class LinuxSyscallDispatcher {
             return .returned(0)
         case 204: // sched_getaffinity: expose the one-vCPU mask in Linux's 8-byte minimum.
             guard arg0 == 0 || arg0 == 1 else { return .returned(errno(3)) }
-            guard arg1 >= 8 else { return .returned(errno(22)) }
+            // x86-64 Linux requires cpusetsize to be a whole unsigned-long word.
+            guard arg1 >= 8, (arg1 & 7) == 0 else { return .returned(errno(22)) }
             guard memory.writeUInt64(1, offset: arg2) else { return .returned(errno(14)) }
             return .returned(8)
         case 28:
