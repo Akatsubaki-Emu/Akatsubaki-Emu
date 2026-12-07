@@ -661,6 +661,21 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertTrue(complete["JIT"]["complete"])
 
 
+    def test_unverified_compiler_rt_paths_remain_unmapped(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            unrelated_archive = root / "OtherToolchain" / "libclang_rt.ios.a"
+            unrelated_archive.parent.mkdir(parents=True)
+            unrelated_archive.write_bytes(b"untrusted compiler runtime")
+            mapped = map_qemu_link_objects_to_sources(
+                root,
+                {"JIT": {"object_paths": [f"{unrelated_archive}(builtins.o)"]}},
+                [],
+            )
+            self.assertEqual(mapped["JIT"]["unmapped_count"], 1)
+            self.assertFalse(mapped["JIT"]["complete"])
+
+
     def test_qemu_link_maps_are_hash_verified_and_copied_to_review_bundle(self):
         import hashlib
 

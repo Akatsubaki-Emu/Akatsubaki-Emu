@@ -76,6 +76,23 @@ class GPL2RuntimePolicyTests(unittest.TestCase):
             findings = check_gpl2_runtime_policy(package, {}, [], project)
             self.assertIn("incompatible_project_bridge", {item["kind"] for item in findings})
 
+    def test_rejects_bundled_apple_system_libraries_and_sdk_stubs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp)
+            (package / "dependency-report.txt").write_text("no TLS dependency\\n", encoding="utf-8")
+            findings = check_gpl2_runtime_policy(
+                package, {}, [
+                    {"path": "QEMU/JIT/libsystem_c.dylib"},
+                    {"path": "QEMU/TCI/CoreFoundation.tbd"},
+                    {"path": "QEMU/JIT/libqemu.dylib"},
+                ], project
+            )
+            kinds = {item["kind"] for item in findings}
+            self.assertIn("bundled_apple_system_library", kinds)
+            self.assertIn("bundled_apple_sdk_stub", kinds)
+            self.assertNotIn("openssl_dependency", kinds)
+
+
     def test_fails_closed_when_dependency_report_is_missing(self):
         with tempfile.TemporaryDirectory() as temp:
             package, project = self.make_roots(temp)
