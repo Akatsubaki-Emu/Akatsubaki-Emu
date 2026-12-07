@@ -2751,10 +2751,14 @@ struct InterpreterTests {
             0x0F, 0x05,
             0x0F, 0x0B
         ]
+        precondition(
+            syscallMemory.mapTransaction(offset: 0, length: 0x1000, permissions: 7, replaceExisting: false) == .success,
+            "The syscall program page must be mapped writable before the test program is initialized."
+        )
         precondition(syscallMemory.write(Data(syscallProgram), offset: 0))
         precondition(
-            syscallMemory.mapTransaction(offset: 0, length: 0x1000, permissions: 5, replaceExisting: false) == .success,
-            "The syscall program page must be readable and executable once guest page permissions are enabled."
+            syscallMemory.protect(offset: 0, length: 0x1000, permissions: 5),
+            "The syscall program page must be read/execute before guest instruction fetch."
         )
         let syscallInterpreter = X86_64Interpreter(memory: syscallMemory)
         try syscallInterpreter.reset(entryPoint: 0)
