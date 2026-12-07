@@ -2476,7 +2476,7 @@ struct InterpreterTests {
         precondition(test64.conditionFlags & X86_64ALU.zero == 0)
 
         let unsupportedF7Memory = GuestMemory(size: 16)
-        precondition(unsupportedF7Memory.write(Data([0xF7, 0x25, 0x00, 0x10, 0x00, 0x00]), offset: 0))
+        precondition(unsupportedF7Memory.write(Data([0xF7, 0x0D, 0x00, 0x10, 0x00, 0x00]), offset: 0))
         let unsupportedF7 = X86_64Interpreter(memory: unsupportedF7Memory)
         try unsupportedF7.reset(entryPoint: 0)
         let unsupportedF7Exit = try unsupportedF7.run(maxInstructions: 1)
