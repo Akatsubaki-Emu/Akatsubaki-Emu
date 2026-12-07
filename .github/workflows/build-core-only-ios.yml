@@ -2,15 +2,6 @@ name: Build Core-Only iOS IPA
 
 on:
   workflow_dispatch:
-    inputs:
-      runner_image:
-        description: "Use xcode-27 for current Icon Composer .icon packages; macos-26 is a legacy runner and may not compile them."
-        required: true
-        type: choice
-        options:
-          - xcode-27
-          - macos-26
-        default: xcode-27
   push:
     branches:
       - main
@@ -58,7 +49,8 @@ permissions:
 jobs:
   build-core-only-ios:
     name: Build unsigned iOS IPA without QEMU
-    runs-on: ${{ inputs.runner_image || 'xcode-27' }}
+    # Icon Composer .icon packages require Xcode 27.1 or later.
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - name: Require main branch
@@ -92,21 +84,14 @@ jobs:
             exit 1
           fi
           XCODE_VERSION="$(xcodebuild -version | awk '/^Xcode / {print $2}')"
-          RUNNER_IMAGE="${{ inputs.runner_image || 'xcode-27' }}"
-          if [[ "$RUNNER_IMAGE" == "macos-26" ]]; then
-            MIN_XCODE_MAJOR=26
-            MIN_XCODE_MINOR=6
-            RUNNER_DESCRIPTION="macos-26 fallback runner"
-          else
-            MIN_XCODE_MAJOR=27
-            MIN_XCODE_MINOR=1
-            RUNNER_DESCRIPTION="xcode-27 runner"
-          fi
+          MIN_XCODE_MAJOR=27
+          MIN_XCODE_MINOR=1
+          RUNNER_DESCRIPTION="xcode-27 runner"
           if ! awk -v version="$XCODE_VERSION" -v min_major="$MIN_XCODE_MAJOR" -v min_minor="$MIN_XCODE_MINOR" 'BEGIN { split(version, p, "[.]"); major = p[1] + 0; minor = p[2] + 0; exit !(major > min_major || (major == min_major && minor >= min_minor)) }'; then
             echo "Expected Xcode $MIN_XCODE_MAJOR.$MIN_XCODE_MINOR or later on the $RUNNER_DESCRIPTION, selected $XCODE_VERSION." >&2
             exit 1
           fi
-          echo "Using $RUNNER_IMAGE with Xcode $XCODE_VERSION at $XCODE_DEVELOPER_DIR"
+          echo "Using xcode-27 with Xcode $XCODE_VERSION at $XCODE_DEVELOPER_DIR"
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
