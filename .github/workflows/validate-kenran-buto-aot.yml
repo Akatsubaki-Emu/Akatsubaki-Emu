@@ -188,8 +188,13 @@ jobs:
             scripts/tests/test_execution_backend_router.swift \
             -o "$RUNNER_TEMP/test-execution-backend-router"
           "$RUNNER_TEMP/test-execution-backend-router"
+      - name: Set up Python test runtime
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
       - name: Install Python test dependencies
-        run: python3 -m pip install --disable-pip-version-check pyyaml
+        run: python -m pip install --disable-pip-version-check pyyaml
 
       - name: Run repository source-contract tests
         shell: bash

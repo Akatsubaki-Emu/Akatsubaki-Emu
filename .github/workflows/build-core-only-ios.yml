@@ -135,8 +135,13 @@ jobs:
           clang -std=c11 -Wall -Wextra -Werror -pthread -IiSteam iSteam/AOTExecutableArena.c scripts/tests/test_aot_executable_arena.c -o /tmp/kenran-aot-arena-tests
           /tmp/kenran-aot-arena-tests
 
+      - name: Set up Python test runtime
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
       - name: Install Python test dependencies
-        run: python3 -m pip install --disable-pip-version-check pyyaml
+        run: python -m pip install --disable-pip-version-check pyyaml
 
       - name: Run Python regression tests
         shell: bash
