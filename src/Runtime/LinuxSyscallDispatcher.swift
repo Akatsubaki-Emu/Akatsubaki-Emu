@@ -1488,9 +1488,9 @@ final class LinuxSyscallDispatcher {
         } else {
             pendingSleep = nil
             if sleepPauseRequested {
-                // Preserve a pause requested before this sleep finished registering.
-                // If the sleep itself began during the pause, start accounting at syscall entry.
-                sleepPauseStartedAt = max(sleepPauseStartedAt ?? initialClock, initialClock)
+                // Pause intervals always use the host monotonic clock, regardless
+                // of whether the guest sleep deadline uses CLOCK_REALTIME or monotonic time.
+                sleepPauseStartedAt = sleepPauseStartedAt ?? ProcessInfo.processInfo.systemUptime
             } else {
                 sleepPauseStartedAt = nil
             }
