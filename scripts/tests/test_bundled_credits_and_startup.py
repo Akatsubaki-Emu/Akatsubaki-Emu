@@ -22,7 +22,7 @@ class BundledCreditsAndStartupTests(unittest.TestCase):
             self.assertIn("sources:", section, target)
             for resource in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
                 self.assertIn(
-                    f"      - path: {resource}\\n        buildPhase: resources",
+                    f"      - path: {resource}\n        buildPhase: resources",
                     section,
                     target,
                 )
