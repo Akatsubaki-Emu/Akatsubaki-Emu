@@ -3,6 +3,19 @@ import Foundation
 @main
 struct TranslationCacheTests {
     static func main() throws {
+        let sha256Vectors: [(Data, String)] = [
+            (Data(), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+            (Data("abc".utf8), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+            (
+                Data("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".utf8),
+                "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+            )
+        ]
+        for (input, expected) in sha256Vectors {
+            guard SHA256Hex.digest(input) == expected else {
+                fatalError("SHA-256 known-answer vector failed")
+            }
+        }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(
             "kenran-cache-tests-\(UUID().uuidString)", isDirectory: true
         )
