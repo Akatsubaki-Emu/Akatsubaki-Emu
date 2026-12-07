@@ -1297,10 +1297,14 @@ struct StaticELFExecutionTests {
             try interpreter.reset(entryPoint: 0)
             let exit = try interpreter.run(maxInstructions: 4)
             precondition(exit == .halted, "Sign-extension instruction sequence did not halt")
-            let actualRAX = interpreter.registerValue(0)
+            guard let actualRAX = interpreter.registerValue(0) else {
+                preconditionFailure("\(label): RAX register unavailable")
+            }
             precondition(actualRAX == expectedRAX,
                          "\(label): expected RAX=0x\(String(expectedRAX, radix: 16)), got 0x\(String(actualRAX, radix: 16))")
-            let actualRDX = interpreter.registerValue(2)
+            guard let actualRDX = interpreter.registerValue(2) else {
+                preconditionFailure("\(label): RDX register unavailable")
+            }
             precondition(actualRDX == expectedRDX,
                          "\(label): expected RDX=0x\(String(expectedRDX, radix: 16)), got 0x\(String(actualRDX, radix: 16))")
             precondition(interpreter.conditionFlags == 0x2, "\(label): sign-extension instructions modified RFLAGS")
