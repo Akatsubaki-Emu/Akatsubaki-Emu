@@ -22,6 +22,16 @@ OPENSSL_PATTERN = re.compile(
     r"(?i)(?:\bopenssl\b|\blibssl(?:[._-][a-z0-9]+)*\b|\blibcrypto(?:[._-][a-z0-9]+)*\b)"
 )
 
+APPLE_SYSTEM_LIBRARY_BASENAMES = {
+    "libcompiler_rt.dylib",
+    "libdispatch.dylib",
+    "libdyld.dylib",
+    "libsystem_c.dylib",
+    "libsystem_malloc.dylib",
+    "libsystem_pthread.dylib",
+    "libxpc.dylib",
+}
+
 
 def _has_gpl2_compatible_option(expression: str) -> bool:
     alternatives = re.split(r"\s+OR\s+", expression.strip())
@@ -94,6 +104,19 @@ def check_gpl2_runtime_policy(
         if package_openssl_pattern.search(relative):
             findings.append({
                 "kind": "openssl_dependency",
+                "evidence": relative,
+                "source": "runtime package inventory",
+            })
+        basename = Path(relative).name.casefold()
+        if basename in APPLE_SYSTEM_LIBRARY_BASENAMES:
+            findings.append({
+                "kind": "bundled_apple_system_library",
+                "evidence": relative,
+                "source": "runtime package inventory",
+            })
+        if relative.casefold().endswith(".tbd"):
+            findings.append({
+                "kind": "bundled_apple_sdk_stub",
                 "evidence": relative,
                 "source": "runtime package inventory",
             })
