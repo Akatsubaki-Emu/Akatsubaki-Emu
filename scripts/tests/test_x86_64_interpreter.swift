@@ -3948,11 +3948,14 @@ struct InterpreterTests {
                 0x66, 0x87, 0x08,
                 0x0F, 0x0B
             ])
-            let wordMemoryExchangeMemory = GuestMemory(size: 0x3000)
-            precondition(wordMemoryExchangeMemory.write(Data([0x78, 0x56]), offset: 0x2000))
-            precondition(wordMemoryExchangeMemory.write(wordMemoryExchangeProgram, offset: 0x1000))
-            let wordMemoryExchangeBaseline = X86_64Interpreter(memory: wordMemoryExchangeMemory)
-            let wordMemoryExchangeHybrid = X86_64Interpreter(memory: wordMemoryExchangeMemory, aotExecutor: executor)
+            let wordMemoryExchangeBaselineMemory = GuestMemory(size: 0x3000)
+            let wordMemoryExchangeHybridMemory = GuestMemory(size: 0x3000)
+            for memory in [wordMemoryExchangeBaselineMemory, wordMemoryExchangeHybridMemory] {
+                precondition(memory.write(Data([0x78, 0x56]), offset: 0x2000))
+                precondition(memory.write(wordMemoryExchangeProgram, offset: 0x1000))
+            }
+            let wordMemoryExchangeBaseline = X86_64Interpreter(memory: wordMemoryExchangeBaselineMemory)
+            let wordMemoryExchangeHybrid = X86_64Interpreter(memory: wordMemoryExchangeHybridMemory, aotExecutor: executor)
             try wordMemoryExchangeBaseline.reset(entryPoint: 0x1000)
             try wordMemoryExchangeHybrid.reset(entryPoint: 0x1000)
             let wordMemoryExchangeBaselineExit = try wordMemoryExchangeBaseline.run(maxInstructions: 8)
@@ -3961,7 +3964,8 @@ struct InterpreterTests {
             precondition(wordMemoryExchangeHybridExit == .unsupportedInstruction(address: 0x1017))
             precondition(wordMemoryExchangeHybrid.registerValue(0) == 0x2000)
             precondition(wordMemoryExchangeHybrid.registerValue(1) == 0x5678)
-            precondition(wordMemoryExchangeMemory.readUInt16(offset: 0x2000) == 0x1234)
+            precondition(wordMemoryExchangeBaselineMemory.readUInt16(offset: 0x2000) == 0x1234)
+            precondition(wordMemoryExchangeHybridMemory.readUInt16(offset: 0x2000) == 0x1234)
 
             // Operand-size MOVZX/MOVSX keeps the destination's upper 48 bits intact.
             let wordExtendFirstProgram = Data([0x66, 0x0F, 0xB6, 0xC4, 0x0F, 0x0B])
