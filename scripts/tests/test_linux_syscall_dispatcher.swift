@@ -1437,11 +1437,11 @@ struct LinuxSyscallDispatcherTests {
 
         // Linux getdents64: bounded directory records, correct d_type/d_off,
         // rewind support, descriptor-error precedence and transactional EFAULT.
-        let invalidDirectoryFD = dispatcher.dispatch(
+        let invalidGetdentsDirectoryFD = dispatcher.dispatch(
             number: 217, arguments: [999, 0x3F3000, 4096, 0, 0, 0]
         )!
-        guard case .returned(let invalidDirectoryFDValue) = invalidDirectoryFD else { preconditionFailure() }
-        precondition(invalidDirectoryFDValue == UInt64(bitPattern: Int64(-9)))
+        guard case .returned(let invalidGetdentsDirectoryFDValue) = invalidGetdentsDirectoryFD else { preconditionFailure() }
+        precondition(invalidGetdentsDirectoryFDValue == UInt64(bitPattern: Int64(-9)))
 
         let regularFileGetdents = dispatcher.dispatch(
             number: 217, arguments: [aliasFD, 0x3F3000, 4096, 0, 0, 0]
