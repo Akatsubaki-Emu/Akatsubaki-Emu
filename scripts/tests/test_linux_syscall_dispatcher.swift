@@ -580,7 +580,7 @@ struct LinuxSyscallDispatcherTests {
         // A paused nanosleep preserves its remaining guest duration across syscall re-execution.
         let sleepRequest: UInt64 = 0x1320
         let sleepRemaining: UInt64 = 0x1330
-        precondition(memory.writeUInt64Pair(0, 150_000_000, offset: sleepRequest))
+        precondition(memory.writeUInt64Pair(0, 1_000_000_000, offset: sleepRequest))
         let pausedSleepDone = DispatchSemaphore(value: 0)
         let pausedSleepResult = LockedBox<LinuxSyscallDispatcher.Outcome>()
         DispatchQueue.global().async {
@@ -590,9 +590,9 @@ struct LinuxSyscallDispatcherTests {
             pausedSleepDone.signal()
         }
         precondition(pausedSleepDone.wait(timeout: .now() + .milliseconds(25)) == .timedOut)
-        let sleepPauseRequestedAt = ProcessInfo.processInfo.systemUptime
         sleepDispatcher.pauseStandardInputRead()
-        precondition(pausedSleepDone.wait(timeout: .now() + .seconds(1)) == .success)
+        let sleepPauseRequestedAt = ProcessInfo.processInfo.systemUptime
+        precondition(pausedSleepDone.wait(timeout: .now() + .seconds(2)) == .success)
         guard case .paused? = pausedSleepResult.get() else { preconditionFailure() }
         Thread.sleep(forTimeInterval: 0.1)
         let sleepPauseClearedAt = ProcessInfo.processInfo.systemUptime
@@ -605,7 +605,7 @@ struct LinuxSyscallDispatcherTests {
         guard case .returned(let resumedSleepValue) = resumedSleep else { preconditionFailure() }
         precondition(resumedSleepValue == 0)
         precondition(
-            resumedSleepDuration >= 0.08,
+            resumedSleepDuration >= 0.9,
             "Resumed nanosleep lasted \(resumedSleepDuration)s after \(sleepPauseClearedAt - sleepPauseRequestedAt)s of pause"
         )
 
