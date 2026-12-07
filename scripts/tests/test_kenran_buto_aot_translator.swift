@@ -813,7 +813,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "27")
+        precondition(X86_64AOTTranslator.translatorVersion == "28")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,
@@ -822,6 +822,52 @@ struct KenranButoAOTTranslatorTests {
         precondition(oversizedBudgets.isComplete)
         precondition(oversizedBudgets.instructionCount == 3)
 
-        print("Kenran Butō AOT decoder, AArch64 emission, 15-byte bounds and interpreter fallback passed")
+
+        // Register-only CMOVcc covers every x86 condition code. The first word
+        // loads guest RFLAGS; branch words skip only the destination write.
+        let cmovFirstBranchWords: [UInt32] = [
+            0x36580050, 0x37580050, 0x36000050, 0x37000050,
+            0x36300050, 0x37300050, 0x37000050, 0x37000070,
+            0x36380050, 0x37380050, 0x36100050, 0x37100050,
+            0x36380070, 0x36380070, 0x373000B0, 0x373000D0
+        ]
+        let cmovWordCounts = [3,3,3,3,3,3,4,4,3,3,3,3,6,6,7,7]
+        for condition in 0..<16 {
+            let cmov = translator.translate(Data([
+                0x0F, UInt8(0x40 + condition), 0xC1, 0x0F, 0x0B
+            ]))
+            precondition(cmov.stopReason == .unsupportedInstruction)
+            precondition(cmov.guestBytesConsumed == 3 && cmov.instructionCount == 1)
+            precondition(cmov.fallbackOffset == 3 && cmov.fallbackOpcode == 0x0F)
+            precondition(cmov.machineCode.count == cmovWordCounts[condition] * 4)
+            precondition(word(cmov.machineCode, 0) == 0xF9400E30)
+            precondition(word(cmov.machineCode, 1) == cmovFirstBranchWords[condition])
+            precondition(word(cmov.machineCode, cmov.machineCode.count / 4 - 1) == 0x2A0103E0)
+        }
+
+        let cmov16 = translator.translate(Data([0x66,0x0F,0x45,0xC1,0x0F,0x0B]))
+        precondition(cmov16.guestBytesConsumed == 4 && cmov16.instructionCount == 1)
+        precondition(word(cmov16.machineCode, 2) == 0xB3403C20)
+        let cmov64 = translator.translate(Data([0x48,0x0F,0x45,0xC1,0x0F,0x0B]))
+        precondition(cmov64.guestBytesConsumed == 4 && cmov64.instructionCount == 1)
+        precondition(word(cmov64.machineCode, 2) == 0xAA0103E0)
+        let cmovExtended = translator.translate(Data([0x4D,0x0F,0x45,0xC1,0x0F,0x0B]))
+        precondition(cmovExtended.guestBytesConsumed == 4 && cmovExtended.instructionCount == 1)
+        precondition(word(cmovExtended.machineCode, 2) == 0xAA0903E8)
+        let cmovREXWOverrides66 = translator.translate(Data([0x66,0x48,0x0F,0x45,0xC1,0x0F,0x0B]))
+        precondition(cmovREXWOverrides66.guestBytesConsumed == 5)
+        precondition(word(cmovREXWOverrides66.machineCode, 2) == 0xAA0103E0)
+
+        let cmovMemorySource = translator.translate(Data([0x0F,0x45,0x01,0x0F,0x0B]))
+        precondition(cmovMemorySource.stopReason == .unsupportedInstruction)
+        precondition(cmovMemorySource.guestBytesConsumed == 0 && cmovMemorySource.instructionCount == 0)
+        let cmovTruncated = translator.translate(Data([0x0F,0x45]))
+        precondition(cmovTruncated.stopReason == .truncatedInstruction)
+        precondition(cmovTruncated.guestBytesConsumed == 0)
+        let cmovOverlong = translator.translate(Data(Array(repeating: UInt8(0x48), count: 13) + [0x0F,0x45,0xC1]))
+        precondition(cmovOverlong.stopReason == .unsupportedInstruction)
+        precondition(cmovOverlong.guestBytesConsumed == 0)
+
+        print("Kenran Butō AOT decoder, AArch64 emission, CMOVcc conditions and interpreter fallback passed")
     }
 }

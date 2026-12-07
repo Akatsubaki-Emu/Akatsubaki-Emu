@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "27"
+    static let translatorVersion = "28"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -633,7 +633,7 @@ struct X86_64AOTTranslator {
                 }
 
             case 0x0F:
-                // BSWAP and register-only MOVZX/MOVSX forms preserve x86 flags.
+                // BSWAP, register-only MOVZX/MOVSX and CMOVcc forms preserve x86 flags.
                 // Memory operands and unrelated 0F opcodes remain interpreter side exits.
                 guard cursor < bytes.count else {
                     if bytes.count < guestCodeCount {
@@ -648,6 +648,7 @@ struct X86_64AOTTranslator {
                 let is64Bit = (rex & 0x08) != 0
                 if operandSizeOverride && !is64Bit
                     && secondOpcode != 0x1F && secondOpcode != 0xB6 && secondOpcode != 0xBE
+                    && !(0x40...0x4F).contains(secondOpcode)
                     && !(0xC8...0xCF).contains(secondOpcode) {
                     return fallback(output, consumed: start, instructions: instructions,
                                     reason: .unsupportedInstruction, opcode: bytes[start])
@@ -707,6 +708,32 @@ struct X86_64AOTTranslator {
                     }
                     cursor += displacementBytes
                     words.append(0xD503201F)
+                } else if (0x40...0x4F).contains(secondOpcode) {
+                    guard cursor - start < Self.maximumX86InstructionLength else {
+                        return fallback(output, consumed: start, instructions: instructions,
+                                        reason: .unsupportedInstruction, opcode: bytes[start])
+                    }
+                    guard cursor < bytes.count else {
+                        if bytes.count < guestCodeCount {
+                            return result(output, consumed: start, instructions: instructions,
+                                          reason: .inputLimit, fallbackOffset: start)
+                        }
+                        return fallback(output, consumed: start, instructions: instructions,
+                                        reason: .truncatedInstruction, opcode: bytes[start])
+                    }
+                    let modRM = bytes[cursor]
+                    cursor += 1
+                    guard modRM >> 6 == 0b11 else {
+                        return fallback(output, consumed: start, instructions: instructions,
+                                        reason: .unsupportedInstruction, opcode: bytes[start])
+                    }
+                    let destination = Int((modRM >> 3) & 0x07) | ((rex & 0x04) != 0 ? 8 : 0)
+                    let source = Int(modRM & 0x07) | ((rex & 0x01) != 0 ? 8 : 0)
+                    words = Self.conditionalMove(
+                        source: source, destination: destination,
+                        condition: Int(secondOpcode & 0x0F),
+                        is64Bit: is64Bit, is16Bit: operandSizeOverride && !is64Bit
+                    )
                 } else if (0xC8...0xCF).contains(secondOpcode) {
                     let register = Int(secondOpcode - 0xC8) | ((rex & 0x01) != 0 ? 8 : 0)
                     words.append(Self.reverseBytes(register, is64Bit: (rex & 0x08) != 0))
@@ -1051,6 +1078,77 @@ struct X86_64AOTTranslator {
     }
 
     /// BSWAP is flag-neutral and maps directly to AArch64 REV.
+
+    /// Register-only CMOVcc reads guest RFLAGS at ABI offset 24.
+    /// TBZ/TBNZ test CF/PF/ZF/SF/OF without changing guest or host flags.
+    /// All branch targets are local to this instruction's emitted sequence.
+    private static func conditionalMove(
+        source: Int, destination: Int, condition: Int,
+        is64Bit: Bool, is16Bit: Bool
+    ) -> EncodedWords {
+        var words = EncodedWords()
+        words.append(0xF9400E30) // LDR X16, [X17, #24] (guest RFLAGS)
+        switch condition {
+        case 0x0: words.append(testBitBranch(11, whenSet: false, skipBytes: 8)) // O
+        case 0x1: words.append(testBitBranch(11, whenSet: true, skipBytes: 8))  // NO
+        case 0x2: words.append(testBitBranch(0, whenSet: false, skipBytes: 8))  // B/CF
+        case 0x3: words.append(testBitBranch(0, whenSet: true, skipBytes: 8))   // AE/!CF
+        case 0x4: words.append(testBitBranch(6, whenSet: false, skipBytes: 8))  // E/ZF
+        case 0x5: words.append(testBitBranch(6, whenSet: true, skipBytes: 8))   // NE/!ZF
+        case 0x6: // BE: CF || ZF
+            words.append(testBitBranch(0, whenSet: true, skipBytes: 8))
+            words.append(testBitBranch(6, whenSet: false, skipBytes: 8))
+        case 0x7: // A: !CF && !ZF
+            words.append(testBitBranch(0, whenSet: true, skipBytes: 12))
+            words.append(testBitBranch(6, whenSet: true, skipBytes: 8))
+        case 0x8: words.append(testBitBranch(7, whenSet: false, skipBytes: 8))  // S/SF
+        case 0x9: words.append(testBitBranch(7, whenSet: true, skipBytes: 8))   // NS/!SF
+        case 0xA: words.append(testBitBranch(2, whenSet: false, skipBytes: 8))  // P/PF
+        case 0xB: words.append(testBitBranch(2, whenSet: true, skipBytes: 8))   // NP/!PF
+        case 0xC: // L: SF != OF
+            words.append(testBitBranch(7, whenSet: false, skipBytes: 12))
+            words.append(testBitBranch(11, whenSet: true, skipBytes: 16))
+            words.append(unconditionalBranch(8))
+            words.append(testBitBranch(11, whenSet: false, skipBytes: 8))
+        case 0xD: // GE: SF == OF
+            words.append(testBitBranch(7, whenSet: false, skipBytes: 12))
+            words.append(testBitBranch(11, whenSet: false, skipBytes: 16))
+            words.append(unconditionalBranch(8))
+            words.append(testBitBranch(11, whenSet: true, skipBytes: 8))
+        case 0xE: // LE: ZF || (SF != OF)
+            words.append(testBitBranch(6, whenSet: true, skipBytes: 20))
+            words.append(testBitBranch(7, whenSet: false, skipBytes: 12))
+            words.append(testBitBranch(11, whenSet: true, skipBytes: 16))
+            words.append(unconditionalBranch(8))
+            words.append(testBitBranch(11, whenSet: false, skipBytes: 8))
+        case 0xF: // G: !ZF && (SF == OF)
+            words.append(testBitBranch(6, whenSet: true, skipBytes: 24))
+            words.append(testBitBranch(7, whenSet: false, skipBytes: 12))
+            words.append(testBitBranch(11, whenSet: false, skipBytes: 16))
+            words.append(unconditionalBranch(8))
+            words.append(testBitBranch(11, whenSet: true, skipBytes: 8))
+        default:
+            preconditionFailure("CMOVcc condition must be in the range 0...15")
+        }
+        if is16Bit {
+            words.append(insertWord(from: source, into: destination))
+        } else {
+            words.append(moveRegister(source, to: destination, is64Bit: is64Bit))
+        }
+        return words
+    }
+
+    private static func testBitBranch(_ bit: Int, whenSet: Bool, skipBytes: Int) -> UInt32 {
+        precondition((0...31).contains(bit) && skipBytes >= 0 && skipBytes % 4 == 0)
+        let opcode: UInt32 = whenSet ? 0x37000000 : 0x36000000 // TBNZ / TBZ
+        return opcode | (UInt32(bit) << 19) | (UInt32(skipBytes / 4) << 5) | 16
+    }
+
+    private static func unconditionalBranch(_ byteOffset: Int) -> UInt32 {
+        precondition(byteOffset >= 0 && byteOffset % 4 == 0)
+        return 0x14000000 | UInt32(byteOffset / 4) // B, relative to this instruction
+    }
+
     private static func reverseBytes(_ register: Int, is64Bit: Bool) -> UInt32 {
         let opcode: UInt32 = is64Bit ? 0xDAC00C00 : 0x5AC00800
         return opcode | (UInt32(register) << 5) | UInt32(register)

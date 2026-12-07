@@ -24,6 +24,8 @@ class KenranButoAOTDocumentationTests(unittest.TestCase):
             self.assertIn("MOV r8", document)
             self.assertIn("BSWAP", document)
             self.assertIn("0F C8", document)
+            self.assertIn("CMOVcc", document)
+            self.assertIn("0F 40", document)
         self.assertIn("0F 1F /0", architecture)
 
 

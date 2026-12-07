@@ -709,7 +709,8 @@ struct InterpreterTests {
             ([0x49, 0x0F, 0xC9, 0x0F, 0x0B], 3), // BSWAP R9
             ([0xF6, 0xD0, 0x0F, 0x0B], 2), // NOT AL
             ([0x66, 0xF7, 0xD0, 0x0F, 0x0B], 3), // NOT AX
-            ([0x49, 0xF7, 0xD1, 0x0F, 0x0B], 3) // NOT R9
+            ([0x49, 0xF7, 0xD1, 0x0F, 0x0B], 3), // NOT R9
+            ([0x0F, 0x45, 0xC1, 0x0F, 0x0B], 3) // CMOVNE EAX, ECX
         ]
         for (program, sideExitAddress) in extensionStartPrograms {
             let extensionMemory = GuestMemory(size: 64)
@@ -3567,6 +3568,118 @@ struct InterpreterTests {
             precondition(sideExit!.instructionCount == 2 && sideExit!.exitRip == 0x100A)
             precondition(sideExit!.exitReason == .unsupportedInstruction)
             precondition(regs[0] == 1 && regs[3] == 2)
+
+
+            // Exercise all sixteen CMOVcc predicates against an independent x86
+            // condition evaluator while executing the emitted ARM64 blocks.
+            func cmovConditionHolds(_ condition: UInt8, flags: UInt64) -> Bool {
+                let carry = flags & 0x01 != 0
+                let parity = flags & 0x04 != 0
+                let zero = flags & 0x40 != 0
+                let sign = flags & 0x80 != 0
+                let overflow = flags & 0x800 != 0
+                switch condition {
+                case 0x0: return overflow
+                case 0x1: return !overflow
+                case 0x2: return carry
+                case 0x3: return !carry
+                case 0x4: return zero
+                case 0x5: return !zero
+                case 0x6: return carry || zero
+                case 0x7: return !carry && !zero
+                case 0x8: return sign
+                case 0x9: return !sign
+                case 0xA: return parity
+                case 0xB: return !parity
+                case 0xC: return sign != overflow
+                case 0xD: return sign == overflow
+                case 0xE: return zero || (sign != overflow)
+                case 0xF: return !zero && (sign == overflow)
+                default: return false
+                }
+            }
+            let cmovFlagVectors: [UInt64] = [0x000, 0x085, 0x040, 0x800, 0x8C1, 0x884]
+            let cmovDestination: UInt64 = 0x1122334455667788
+            let cmovSource: UInt64 = 0xAABBCCDDEEFF0011
+            for condition in UInt8(0)...UInt8(15) {
+                let cmovCode = Data([0x0F, UInt8(0x40) &+ condition, 0xC1, 0x0F, 0x0B])
+                for flags in cmovFlagVectors {
+                    var registers = (0..<16).map { UInt64($0) + 0x1000 }
+                    registers[0] = cmovDestination
+                    registers[1] = cmovSource
+                    let original = registers
+                    let result = executor.execute(
+                        guestCode: cmovCode, registers: &registers,
+                        rip: 0x1800, rflags: flags, fsBase: 0, gsBase: 0,
+                        memory: hybridMemory, maximumInstructions: 8
+                    )
+                    precondition(result != nil)
+                    precondition(result!.guestBytesConsumed == 3 && result!.instructionCount == 1)
+                    precondition(result!.exitRip == 0x1803)
+                    precondition(result!.exitReason == .unsupportedInstruction)
+                    let expected = cmovConditionHolds(condition, flags: flags)
+                        ? cmovSource : cmovDestination
+                    precondition(registers[0] == expected,
+                                 "CMOV condition \\(condition) disagreed with x86 flag semantics")
+                    for index in 1..<16 {
+                        precondition(registers[index] == original[index],
+                                     "CMOV condition \\(condition) clobbered guest register \\(index)")
+                    }
+                }
+            }
+
+            func assertCMOVWidth(
+                _ bytes: [UInt8], instructionLength: Int,
+                destinationRegister: Int, sourceRegister: Int,
+                expectedWhenTrue: UInt64
+            ) {
+                var registers = (0..<16).map { UInt64($0) + 0x1000 }
+                registers[destinationRegister] = cmovDestination
+                registers[sourceRegister] = cmovSource
+                let original = registers
+                let result = executor.execute(
+                    guestCode: Data(bytes + [0x0F,0x0B]), registers: &registers,
+                    rip: 0x1900, rflags: 0, fsBase: 0, gsBase: 0,
+                    memory: hybridMemory, maximumInstructions: 8
+                )
+                precondition(result != nil)
+                precondition(result!.guestBytesConsumed == instructionLength)
+                precondition(result!.instructionCount == 1 &&
+                             result!.exitRip == 0x1900 + UInt64(instructionLength))
+                precondition(registers[destinationRegister] == expectedWhenTrue)
+                for index in 0..<16 where index != destinationRegister {
+                    precondition(registers[index] == original[index])
+                }
+                var falseRegisters = original
+                let falseResult = executor.execute(
+                    guestCode: Data(bytes + [0x0F,0x0B]), registers: &falseRegisters,
+                    rip: 0x1900, rflags: 0x40, fsBase: 0, gsBase: 0,
+                    memory: hybridMemory, maximumInstructions: 8
+                )
+                precondition(falseResult != nil)
+                precondition(falseRegisters == original,
+                             "CMOVNE false condition must preserve every guest register")
+            }
+            assertCMOVWidth(
+                [0x66,0x0F,0x45,0xC1], instructionLength: 4,
+                destinationRegister: 0, sourceRegister: 1,
+                expectedWhenTrue: 0x1122334455660011
+            )
+            assertCMOVWidth(
+                [0x0F,0x45,0xC1], instructionLength: 3,
+                destinationRegister: 0, sourceRegister: 1,
+                expectedWhenTrue: 0x00000000EEFF0011
+            )
+            assertCMOVWidth(
+                [0x48,0x0F,0x45,0xC1], instructionLength: 4,
+                destinationRegister: 0, sourceRegister: 1,
+                expectedWhenTrue: cmovSource
+            )
+            assertCMOVWidth(
+                [0x4D,0x0F,0x45,0xC1], instructionLength: 4,
+                destinationRegister: 8, sourceRegister: 9,
+                expectedWhenTrue: cmovSource
+            )
 
             let multiProgram = Data([
                 0xB8,0x01,0,0,0, 0xBB,0x02,0,0,0,
