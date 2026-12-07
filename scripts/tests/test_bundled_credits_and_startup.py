@@ -34,15 +34,15 @@ class BundledCreditsAndStartupTests(unittest.TestCase):
         targets = (("iSteam", "iSteamNightly"), ("iSteamNightly", "iSteamTV"), ("iSteamVision", None))
         for target, following in targets:
             start = project.index(f"  {target}:")
-            end = project.index(f"\\n  {following}:", start) if following else len(project)
+            end = project.index(f"\n  {following}:", start) if following else len(project)
             self.assertIn("- ExperimentsView.swift", project[start:end], target)
 
     def test_tvOS_legal_screens_use_platform_available_uikit_apis(self):
         legal = (ROOT / "iSteam/LegalNoticesViewController.swift").read_text(encoding="utf-8")
         welcome = (ROOT / "iSteam/WelcomeCreditsViewController.swift").read_text(encoding="utf-8")
-        self.assertIn("#if os(tvOS)\\n        view.backgroundColor = .black\\n#else", legal)
-        self.assertIn("#if !os(tvOS)\\n        textView.isEditable = false\\n#endif", legal)
-        self.assertIn("#if os(tvOS)\\n        view.backgroundColor = .black\\n#else", welcome)
+        self.assertIn("#if os(tvOS)\n        view.backgroundColor = .black\n#else", legal)
+        self.assertIn("#if !os(tvOS)\n        textView.isEditable = false\n#endif", legal)
+        self.assertIn("#if os(tvOS)\n        view.backgroundColor = .black\n#else", welcome)
         self.assertIn('label("Akatsubaki Emu", .title1)', welcome)
         self.assertNotIn(".largeTitle", welcome)
 
