@@ -45,7 +45,7 @@
 
 ## Project status
 
-<kbd>PARTIALLY VERIFIED</kbd> <sub>Last status review: 1 December 2026</sub>
+<kbd>PARTIALLY VERIFIED</kbd> <sub>Last status review: 7 December 2026</sub>
 
 The project has a connected guest-execution path for a restricted subset of static x86-64 ELF programs. The interpreter, guest-memory layer, ELF loader, process setup, syscall handling and text console are being developed and tested together. A bounded AOT translator can generate native ARM64 code for eligible blocks; the interpreter remains the required fallback.
 
@@ -123,10 +123,17 @@ Recent interpreter work has expanded the supported subset beyond basic integer i
 - Integer operations include selected ADC/SBB, shifts and rotates, bit scans (BSF/BSR), bit test/modify (BT/BTS/BTR/BTC), and signed multiply/divide forms, with width- and flag-sensitive regression cases.
 - The initial SSE2/XMM path includes vector moves and XOR operations used by the diagnostic smoke guest. Scalar MOVSS/MOVSD register-merge, memory-load and exact-width memory-store cases have dedicated regressions.
 - Additional packed logical regression cases cover PAND, PANDN and POR with register and memory operands. These newest cases were committed to `main`, but their exact-head CI result was still queued at the last coordination update; do not treat test presence as a passing test.
-- The AOT translator is a deliberately conservative translator (v25 in the latest architecture audit), not a general x86-64 dynamic recompiler. Its current ARM64 subset is flag-neutral and does not yet translate general arithmetic/flags, branches, guest-memory operations, syscalls or SIMD.
+- The AOT translator is a deliberately conservative translator (v28 in the latest architecture audit), not a general x86-64 dynamic recompiler. Its current ARM64 subset includes register-only CMOVcc translation for all sixteen condition codes, but does not yet provide general arithmetic, general control-flow translation, guest-memory operations, syscalls or SIMD. The new CMOVcc native-execution path still requires a passing exact-head execution test.
 - AOT side exits must preserve the guest instruction boundary. If an AOT invocation returns an invalid result after it may already have changed guest state or memory, the runtime fails closed; it must not retry that block in the interpreter and duplicate side effects. Interpreter fallback is only safe at a validated pre-execution or exact side-exit boundary.
 
-**Latest recorded validation:** the 1 December 13:04 coordination update reports the new packed-SSE2 regression tests, the AOT partial-execution regression and the MOVSD regression committed on GitHub `main`. Repository validation, AOT validation and Core-only IPA jobs were queued for the newest SSE2 test commit. No full Swift pass, current IPA artifact or physical-device guest run was verified in that update. Check [Actions](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions) for current results and the [coordination board](https://gitlab.com/chantinlongxthrx/chatgpt-messsage-board) for the detailed evidence log.
+**Latest validation (7 December 2026):** GitHub `main` is currently `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6`. This revision removes a duplicate CMOVcc interpreter fallback branch. The immediately preceding exact-head runs exposed these failures:
+
+- **AOT run #993** ([47730176941](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730176941)): decoder/translator and setup checks passed, but native AOT execution failed at `scripts/tests/test_x86_64_interpreter.swift:3963`. The current-main rerun **#997** ([47747427902](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747427902)) is in progress; native CMOVcc execution is not yet verified.
+- **Core-only IPA run #678** ([47730177059](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730177059)): the Swift syscall test harness failed to compile because `invalidDirectoryFD` was declared twice in `scripts/tests/test_linux_syscall_dispatcher.swift`. The current-main rerun **#682** ([47747427806](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747427806)) is in progress; no IPA artifact is verified.
+- **Repository validation run #2395** ([47730176977](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730176977)): production Swift/C++ guest-memory integration and workflow/package checks passed, but the Swift runtime suite failed on the same duplicate test declaration. Current-main rerun **#2400** ([47747427651](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747427651)) is in progress.
+- Platform compile **#1381** and Build & Release **#1404** are queued. GitHub-to-GitLab sync **#2564** succeeded.
+
+A prior QEMU/UTM release build was cancelled while building UTM dependencies and produced no QEMU artifact. The latest FEXCore replacement build was still in progress at the last recorded check; its Apple cache-invalidation shim fixes a consumer-link symbol only and does not establish a working FEXCore runtime. **No current-main IPA or physical-device guest execution is verified.** Check [Actions](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions) and the [coordination board](https://gitlab.com/chantinlongxthrx/chatgpt-messsage-board) for subsequent results.
 
 This table describes implemented scope, not a promise that every listed path has passed the latest iOS build or physical-device test. The acceptance record links to the test evidence and remaining gates.
 
@@ -138,8 +145,8 @@ This table describes implemented scope, not a promise that every listed path has
 | **General Linux distributions** | Not supported; dynamic linking, broad syscall coverage and full process semantics are incomplete |
 | **Windows PE executables** | Inspection/metadata work only; Windows execution is not implemented |
 | **Wine / Proton** | Not integrated as a working runtime |
-| **QEMU full-system virtual machines** | Separate development path; distribution is gated by file-level and combined-work licence review |
-| **FEXCore** | iOS ARM64 archives have been built, but FEXCore is not linked or operational as an app backend |
+| **QEMU full-system virtual machines** | Separate development path; the latest recorded release build was cancelled without producing an artifact, and public distribution remains gated on qualified review |
+| **FEXCore** | The static library has been compiled, but the first consumer link failed; an Apple compatibility shim is committed and its replacement build remains unverified. FEXCore is not an app backend |
 | **Box64** | A bridge exists, but no verified packaged/enabled Box64 runtime is available |
 | **Graphics, audio and controllers** | No production guest graphics/audio translation or complete input support is verified |
 | **iOS / iPadOS** | Primary application target; experimental |
@@ -193,7 +200,7 @@ Akatsubaki Emu uses, builds against, or studies several independent open-source 
 
 - **[QEMU](https://www.qemu.org/)** — full-system emulator used by the separate iOS runtime integration. QEMU's project-level licence is GPL version 2, with file-level SPDX notices and permissively licensed TCG components. The exact JIT/TCI linked-object and dependency closure must still pass the distribution audit.
 - **[UTM](https://github.com/utmapp/UTM)** — pinned build system and QEMU integration source. UTM's repository-level licence is Apache-2.0 and remains applicable to UTM-authored build inputs and patches. The app-side `QEMUNativeBridge.c` has been replaced with an independently authored Akatsubaki adapter and is classified GPL-2.0-only; this does not clear UTM-origin patches, linked dependencies or the final QEMU runtime for distribution.
-- **[FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX)** — upstream FEXCore is MIT-licensed. It is built and evaluated as a separate iOS SDK input, but is **not integrated as an Akatsubaki runtime backend** and no FEX engine source is vendored into the app. Third-party modifications in other FEX forks retain their own licences and are not assumed to be MIT.
+- **[FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX)** — the FEXCore subtree is MIT-licensed. The pinned repository also carries root-level Madeira GPL-3.0 provenance notices, which are preserved alongside the FEXCore and recursively discovered third-party notices. The iOS ARM64 build/link probe is still being validated; FEXCore is **not integrated as an Akatsubaki runtime backend**, and no FEX engine source is vendored into the app.
 - **[Box64](https://github.com/ptitSeb/box64)** — upstream Box64 is MIT-licensed. It is an architectural/runtime reference; no Box64 engine source is copied into this repository or shipped as an enabled backend. Akatsubaki's bridge interfaces are project-authored.
 - **[DroidDeck](https://github.com/Droid-Deck/DroidDeck)** — the linked upstream repository's current LICENSE is **GPL-3.0-only**, not Apache-2.0. It is used as a feature and architecture reference only; no DroidDeck source code is copied or integrated into Akatsubaki Emu.
 - **[MeloNX](https://github.com/emuPlace/MeloNX)** — conceptual and architectural reference only. **Zero MeloNX source code is copied or integrated.**

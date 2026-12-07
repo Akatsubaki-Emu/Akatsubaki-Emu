@@ -21,9 +21,17 @@
 
 ## 目前開發進度
 
-<kbd>PARTIALLY VERIFIED</kbd> <sub>狀态記錄：2026 年 12 月 1 日</sub>
+<kbd>PARTIALLY VERIFIED</kbd> <sub>狀態記錄：2026 年 12 月 7 日</sub>
 
 而家項目已经連通一条有限度嘅静态 x86-64 ELF 客體执行流程。解譯器、客體記憶體、ELF Loader、程序啟動环境、係統調用處理同文字主控臺会一齐開發同测試。
+
+截至 2026 年 12 月 7 日，GitHub `main` 為 `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6`。較早一輪精確提交測試結果如下：
+- AOT run #993 的原生執行測試喺 `scripts/tests/test_x86_64_interpreter.swift:3963` 失敗；新一輪 #997 正在執行，CMOVcc 原生執行仍未確認。
+- Core-only IPA run #678 因為 `scripts/tests/test_linux_syscall_dispatcher.swift` 重複宣告 `invalidDirectoryFD` 而編譯失敗；新一輪 #682 正在執行，未有已確認 IPA。
+- Repository validation #2395 亦因同一個 Swift 測試宣告問題而失敗；新一輪 #2400 正在執行。Guest-memory Swift/C++ 整合測試同 workflow/package 檢查通過。
+- Platform compile #1381 同 Build & Release #1404 排隊中；GitHub→GitLab sync #2564 成功。
+
+最近一次 QEMU/UTM 發佈構建喺建立 UTM 依賴時取消，冇產生 QEMU 套件。FEXCore 替代構建上次檢查時仍在進行；Apple shim 只處理指令快取符號，唔代表 FEXCore Runtime 已經可用。實體 iPad 客體執行仍未驗證。
 
 - **x86-64 Interpreter：** 支援一部分整數、位元操作同 SSE2 指令；未支援嘅指令仍然要继續补齐。
 - **ARM64 AOT：** 可以将符合条件嘅部分客體指令区块翻譯成 ARM64 原生代碼；呢条路径仍然有限製，Interpreter 继續负責后備执行。
@@ -69,8 +77,8 @@ AOT 只係优化選項，唔係执行嘅必要条件。遇到唔支援嘅指令�
 | 一般 Linux 發行版 | 未支援；動态連結、係統調用同程序語義仍然未完整 |
 | Windows PE 程式 | 目前以檢查及中继資料為主；未有 Windows 执行环境 |
 | Wine／Proton | 未整合成可用嘅 Windows Runtime |
-| QEMU 全係統虚拟機 | 独立開發路径；發佈前仍要完成第三方授權及依赖審查 |
-| FEXCore | 有構建 iOS ARM64 SDK 輸入，但未成為 App 入面可用嘅执行后端 |
+| QEMU 全係統虚拟機 | 獨立開發路徑；最近一次發佈構建已取消，未產生套件；公開發佈仍須通過合資格審查 |
+| FEXCore | 靜態庫已編譯，但首次 consumer link 失敗；Apple 相容 shim 已提交，替代構建仍未驗證，未成為 App 後端 |
 | Box64 | 有桥接接口，但未有经過驗證并随 App 啟用嘅 Runtime |
 | 圖像、聲音及控製器 | 未确認有完整客體圖像／聲音转换或者輸入支援 |
 | iOS／iPadOS | 主要開發目標，仍属實驗阶段 |
@@ -159,9 +167,9 @@ Akatsubaki Emu 会使用、構建或者研究多個独立開源項目。以下�
 
 - **QEMU：** 用于独立嘅全係統模拟器整合路径；完整依赖及链接對象授權審查未完成。
 - **UTM：** QEMU 構建及整合相關來源。UTM 自身的構建輸入及補丁仍按 Apache-2.0 等原有授權處理；App 內的原生橋接已改為 Akatsubaki 獨立編寫，並分類為 GPL-2.0-only。
-- **FEXCore：** MIT 授權上游項目；有独立 iOS ARM64 SDK 構建，但未整合成可用后端。
+- **FEXCore：** FEXCore 子目錄採用 MIT 授權；固定版本嘅上游 Repository 亦有 Madeira GPL-3.0 根目錄來源聲明，兩者及第三方授權檔案都會保留。iOS ARM64 構建／連結測試仍在驗證，未整合成可用後端。
 - **Box64：** MIT 授權上游項目；目前係架構參考，未有已啟用嘅 Box64 Runtime。
-- **DroidDeck：** Apache-2.0 項目，作為功能及架構參考。
+- **DroidDeck：** 上游 Repository 採用 GPL-3.0-only，只作功能及架構參考；冇複製或整合其源代碼。
 - **MeloNX：** 只作概念及架構參考；冇復製或者整合其源代碼。
 - **a32rt：** Apache-2.0 ARM32 Runtime 候選項目／參考。
 - **Wine 同 Proton：** Windows API 同游戏 Runtime 研究參考，未整合成完整 Windows 执行环境。
