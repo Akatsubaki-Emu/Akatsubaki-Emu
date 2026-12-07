@@ -178,7 +178,7 @@ final class GuestMemory {
     }
 
     func writeUInt16(_ value: UInt16, offset: UInt64) -> Bool {
-        guard offset <= size, size - offset >= 2 else { return false }
+        guard offset <= size, size - offset >= 2, canWrite(offset: offset, length: 2) else { return false }
         let index = Int(offset)
         bytes[index] = UInt8(truncatingIfNeeded: value)
         bytes[index + 1] = UInt8(truncatingIfNeeded: value >> 8)
@@ -187,7 +187,7 @@ final class GuestMemory {
     }
 
     func writeByte(_ value: UInt8, offset: UInt64) -> Bool {
-        guard offset < size else { return false }
+        guard offset < size, canWrite(offset: offset, length: 1) else { return false }
         bytes[Int(offset)] = value
         markMutation()
         return true
@@ -255,7 +255,7 @@ final class GuestMemory {
     }
 
     func writeUInt32(_ value: UInt32, offset: UInt64) -> Bool {
-        guard offset <= size, size - offset >= 4 else { return false }
+        guard offset <= size, size - offset >= 4, canWrite(offset: offset, length: 4) else { return false }
         let index = Int(offset)
         for shift in 0..<4 {
             bytes[index + shift] = UInt8(truncatingIfNeeded: value >> (shift * 8))
@@ -265,14 +265,15 @@ final class GuestMemory {
     }
 
     func zero(offset: UInt64, length: UInt64) -> Bool {
-        guard offset <= size, length <= size - offset, length <= UInt64(Int.max) else { return false }
+        guard offset <= size, length <= size - offset, length <= UInt64(Int.max),
+              canWrite(offset: offset, length: Int(length)) else { return false }
         bytes.replaceSubrange(Int(offset)..<Int(offset + length), with: repeatElement(0, count: Int(length)))
         markMutation()
         return true
     }
 
     func writeUInt64Pair(_ first: UInt64, _ second: UInt64, offset: UInt64) -> Bool {
-        guard offset <= size, size - offset >= 16 else { return false }
+        guard offset <= size, size - offset >= 16, canWrite(offset: offset, length: 16) else { return false }
         let start = Int(offset)
         for index in 0..<8 {
             bytes[start + index] = UInt8(truncatingIfNeeded: first >> (index * 8))
@@ -283,7 +284,7 @@ final class GuestMemory {
     }
 
     func writeUInt64(_ value: UInt64, offset: UInt64) -> Bool {
-        guard offset <= size, size - offset >= 8 else { return false }
+        guard offset <= size, size - offset >= 8, canWrite(offset: offset, length: 8) else { return false }
         let index = Int(offset)
         for shift in 0..<8 {
             bytes[index + shift] = UInt8(truncatingIfNeeded: value >> (shift * 8))
@@ -325,7 +326,8 @@ final class GuestMemory {
     }
 
     func write(_ data: Data, offset: UInt64) -> Bool {
-        guard offset <= size, UInt64(data.count) <= size - offset else { return false }
+        guard offset <= size, UInt64(data.count) <= size - offset,
+              canWrite(offset: offset, length: data.count) else { return false }
         bytes.replaceSubrange(Int(offset)..<Int(offset) + data.count, with: data)
         markMutation()
         return true
