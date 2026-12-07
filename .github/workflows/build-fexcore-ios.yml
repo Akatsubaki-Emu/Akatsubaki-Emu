@@ -8,6 +8,9 @@ on:
       - '.github/workflows/build-fexcore-ios.yml'
       - 'scripts/build_fexcore_ios.sh'
       - 'docs/FEXCORE_IOS_FORK_BUILD.md'
+      - 'docs/FEXCORE_IOS_PORT_AUDIT.md'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'scripts/tests/test_fexcore_*.py'
 
 permissions:
   contents: read
