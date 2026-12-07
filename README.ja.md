@@ -25,7 +25,7 @@
 
 限定された静的x86-64 ELFプログラム向けに、ゲスト実行までつながる経路を開発しています。インタープリター、ゲストメモリ、ELFローダー、プロセス初期化、システムコール処理、テキストコンソールを連携させて検証しています。
 
-2026年12月7日時点のGitHub `main` は `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` です。直前の同一コミット検証では次の結果でした。
+以下のCI結果はソースrevision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` に対して収集されました。このREADMEはその後に更新した状況記録であり、今回の文書更新ではRuntimeコードを変更していません。直前の同一コミット検証では次の結果でした。
 - AOT run #993 は `scripts/tests/test_x86_64_interpreter.swift:3963` のネイティブ実行テストで失敗しました。新しい #997 は実行中で、CMOVccのネイティブ実行は未検証です。
 - Core-only IPA run #678 は `scripts/tests/test_linux_syscall_dispatcher.swift` 内の `invalidDirectoryFD` 二重宣言によりコンパイルに失敗しました。新しい #682 は実行中で、IPA成果物は未確認です。
 - Repository validation #2395 も同じSwiftテスト宣言エラーで失敗しました。新しい #2400 は実行中です。GuestMemoryのSwift/C++統合テストとworkflow/package検査は成功しました。

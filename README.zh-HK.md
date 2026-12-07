@@ -25,7 +25,7 @@
 
 而家項目已经連通一条有限度嘅静态 x86-64 ELF 客體执行流程。解譯器、客體記憶體、ELF Loader、程序啟動环境、係統調用處理同文字主控臺会一齐開發同测試。
 
-截至 2026 年 12 月 7 日，GitHub `main` 為 `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6`。較早一輪精確提交測試結果如下：
+以下 CI 結果係針對 source revision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` 收集；呢份 README 係之後更新嘅狀態紀錄，文件更新冇改 Runtime code。較早一輪精確提交測試結果如下：
 - AOT run #993 的原生執行測試喺 `scripts/tests/test_x86_64_interpreter.swift:3963` 失敗；新一輪 #997 正在執行，CMOVcc 原生執行仍未確認。
 - Core-only IPA run #678 因為 `scripts/tests/test_linux_syscall_dispatcher.swift` 重複宣告 `invalidDirectoryFD` 而編譯失敗；新一輪 #682 正在執行，未有已確認 IPA。
 - Repository validation #2395 亦因同一個 Swift 測試宣告問題而失敗；新一輪 #2400 正在執行。Guest-memory Swift/C++ 整合測試同 workflow/package 檢查通過。
