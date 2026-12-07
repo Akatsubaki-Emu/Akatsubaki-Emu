@@ -943,7 +943,12 @@ class SourceValidatorTests(unittest.TestCase):
         project = yaml.safe_load((root / "project.yml").read_text(encoding="utf-8"))
         for target_name in ("iSteam", "iSteamNightly", "iSteamTV", "iSteamVision"):
             with self.subTest(target=target_name):
-                resources = project["targets"][target_name].get("resources", [])
+                target = project["targets"][target_name]
+                resources = list(target.get("resources", []))
+                resources.extend(
+                    entry for entry in target.get("sources", [])
+                    if isinstance(entry, dict) and entry.get("buildPhase") == "resources"
+                )
                 resource_paths = {
                     entry.get("path") for entry in resources if isinstance(entry, dict)
                 }
