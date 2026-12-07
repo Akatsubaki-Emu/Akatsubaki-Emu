@@ -930,9 +930,11 @@ class SourceValidatorTests(unittest.TestCase):
                                 source.read_text(encoding="utf-8", errors="replace"),
                                 f"{removed} remains in {source.relative_to(root)}",
                             )
-        self.assertIn("#if os(iOS)\n        return 14\n#else\n        return 11\n#endif", settings)
-        self.assertIn("#if os(iOS)\n        case 12: return AkatsubakiAppIcon.allCases.count\n#endif", settings)
-        self.assertIn("13: return 1", settings)
+        self.assertIn("#if os(iOS)\n        return 13\n#else\n        return 11\n#endif", settings)
+        self.assertIn("#if os(iOS)\n        case 11: return AkatsubakiAppIcon.allCases.count\n#endif", settings)
+        self.assertIn("case 6, 7, 8, 9, 10, 12: return 1", settings)
+        self.assertNotIn("Add Anything", settings)
+        self.assertNotIn("UIHostingController(rootView: ExperimentsView())", settings)
         for preserved in ("JITCoordinator.swift", "JIT26Protocol.c",
                           "JIT26Protocol.h", "LocalDevVPNCallback.swift",
                           "universal.js"):
