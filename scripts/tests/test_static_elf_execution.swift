@@ -1284,7 +1284,7 @@ struct StaticELFExecutionTests {
     }
 
     static func testSignExtensionInstructions() throws {
-        func run(_ code: Data, expectedRAX: UInt64, expectedRDX: UInt64) throws {
+        func run(_ code: Data, label: String, expectedRAX: UInt64, expectedRDX: UInt64) throws {
             let memory = GuestMemory(size: 4096)
             precondition(memory.write(code, offset: 0))
 #if KENRAN_BUTO_AOT_TESTS
@@ -1297,30 +1297,36 @@ struct StaticELFExecutionTests {
             try interpreter.reset(entryPoint: 0)
             let exit = try interpreter.run(maxInstructions: 4)
             precondition(exit == .halted, "Sign-extension instruction sequence did not halt")
-            precondition(interpreter.registerValue(0) == expectedRAX, "Incorrect CWDE/CDQE result")
-            precondition(interpreter.registerValue(2) == expectedRDX, "Incorrect CDQ/CQO result")
-            precondition(interpreter.conditionFlags == 0x2, "Sign-extension instructions must preserve RFLAGS")
+            let actualRAX = interpreter.registerValue(0)
+            precondition(actualRAX == expectedRAX,
+                         "\(label): expected RAX=0x\(String(expectedRAX, radix: 16)), got 0x\(String(actualRAX, radix: 16))")
+            let actualRDX = interpreter.registerValue(2)
+            precondition(actualRDX == expectedRDX,
+                         "\(label): expected RDX=0x\(String(expectedRDX, radix: 16)), got 0x\(String(actualRDX, radix: 16))")
+            precondition(interpreter.conditionFlags == 0x2, "\(label): sign-extension instructions modified RFLAGS")
 #if KENRAN_BUTO_AOT_TESTS
-            precondition(aotExecutor.blocksExecuted > 0, "Sign-extension block did not execute through AOT")
+            precondition(aotExecutor.blocksExecuted > 0, "\(label): sign-extension block did not execute through AOT")
 #endif
         }
 
         // CWDE: sign-extend AX into EAX, then CDQ: sign-extend EAX into EDX.
-        try run(Data([0xB8, 0x00, 0x80, 0x00, 0x00, 0x98, 0x99, 0xF4]),
+        try run(Data([0xB8, 0x00, 0x80, 0x00, 0x00, 0x98, 0x99, 0xF4]), label: "CWDE/CDQ",
                 expectedRAX: 0x00000000FFFF8000,
                 expectedRDX: 0x00000000FFFFFFFF)
         // CDQE: sign-extend EAX into RAX, then CQO: sign-extend RAX into RDX.
-        try run(Data([0xB8, 0x00, 0x00, 0x00, 0x80, 0x48, 0x98, 0x48, 0x99, 0xF4]),
+        try run(Data([0xB8, 0x00, 0x00, 0x00, 0x80, 0x48, 0x98, 0x48, 0x99, 0xF4]), label: "CDQE/CQO",
                 expectedRAX: 0xFFFFFFFF80000000,
                 expectedRDX: UInt64.max)
         // CBW writes only AX: upper RAX bits must survive the 8-to-16-bit extension.
-        try run(Data([0xB8, 0x80, 0x00, 0xAD, 0xDE, 0x66, 0x98, 0xF4]),
+        try run(Data([0xB8, 0x80, 0x00, 0xAD, 0xDE, 0x66, 0x98, 0xF4]), label: "CBW",
                 expectedRAX: 0x00000000DEADFF80, expectedRDX: 0)
-        // CWD writes only DX: upper RDX bits must survive the 16-to-32-bit extension.
-        try run(Data([0xB8, 0x00, 0x80, 0x34, 0x12, 0xBA, 0x34, 0x12, 0xCD, 0xAB, 0x66, 0x99, 0xF4]),
+        // CWD copies AX bit 15 into DX and preserves RDX bits above bit 15.
+        try run(Data([0xB8, 0x00, 0x80, 0x34, 0x12, 0xBA, 0x34, 0x12, 0xCD, 0xAB, 0x66, 0x99, 0xF4]), label: "CWD-negative",
                 expectedRAX: 0x0000000012348000, expectedRDX: 0x00000000ABCDFFFF)
+        try run(Data([0xB8, 0x34, 0x12, 0x00, 0x00, 0xBA, 0x34, 0x12, 0xCD, 0xAB, 0x66, 0x99, 0xF4]), label: "CWD-positive",
+                expectedRAX: 0x0000000000001234, expectedRDX: 0x00000000ABCD0000)
         // REX.W overrides 0x66 and retains the 64-bit CDQE/CQO forms.
-        try run(Data([0xB8, 0x00, 0x00, 0x00, 0x80, 0x66, 0x48, 0x98, 0x66, 0x48, 0x99, 0xF4]),
+        try run(Data([0xB8, 0x00, 0x00, 0x00, 0x80, 0x66, 0x48, 0x98, 0x66, 0x48, 0x99, 0xF4]), label: "REX.W-over-66",
                 expectedRAX: 0xFFFFFFFF80000000, expectedRDX: UInt64.max)
 
         // 16-bit operand-size override selects AX arithmetic and preserves upper RAX bits.
