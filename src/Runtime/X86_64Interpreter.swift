@@ -1759,7 +1759,7 @@ final class X86_64Interpreter: GuestCPUBackend {
                         (second >= 0x6C && second <= 0x6D) ||
                         (second >= 0x74 && second <= 0x76) ||
                         second == 0x1F || second == 0x28 || second == 0x29 ||
-                        second == 0x57 || second == 0x6E || second == 0x6F ||
+                        second == 0x50 || second == 0x57 || second == 0x6E || second == 0x6F ||
                         second == 0x70 || second == 0x73 || second == 0x7E || second == 0x7F || second == 0xD7 ||
                         second == 0xA2 ||
                         second == 0xA3 || second == 0xA4 || second == 0xA5 || second == 0xAB || second == 0xAF ||
@@ -1859,6 +1859,26 @@ final class X86_64Interpreter: GuestCPUBackend {
                             return memoryFaultExit(address: operandAddress(decoded.operand), instructionRIP: instructionAddress)
                         }
                     }
+                } else if second == 0x50 && !repeatPrefix && !repnePrefix && !endbrPrefix {
+                    // MOVMSKPS/MOVMSKPD require a register XMM source and zero-extend the sign mask.
+                    guard let modrm = fetchByte(), let decoded = decodeRM(modrm, rex: rex) else {
+                        return instructionFetchFailure(at: instructionAddress)
+                    }
+                    guard case let .register(sourceIndex) = decoded.operand else {
+                        rip = instructionAddress
+                        return .unsupportedInstruction(address: instructionAddress)
+                    }
+                    let source = xmmRegisters[sourceIndex]
+                    let mask: UInt64
+                    if operandSizeOverride {
+                        mask = ((source.low >> 63) & 1) | (((source.high >> 63) & 1) << 1)
+                    } else {
+                        mask = ((source.low >> 31) & 1) |
+                            (((source.low >> 63) & 1) << 1) |
+                            (((source.high >> 31) & 1) << 2) |
+                            (((source.high >> 63) & 1) << 3)
+                    }
+                    registers[decoded.reg] = mask
                 } else if operandSizeOverride && !repeatPrefix && !repnePrefix &&
                     (second == 0xD4 || second == 0xF8 || second == 0xF9 || second == 0xFA ||
                      second == 0xFB || second == 0xFC || second == 0xFD || second == 0xFE) {

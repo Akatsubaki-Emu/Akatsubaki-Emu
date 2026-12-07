@@ -5042,6 +5042,83 @@ struct InterpreterTests {
         }
         try runSSE2PMOVMSKB()
 
+        func runSSE2MOVMSK() throws {
+            let psSource = Data([
+                0x00, 0x00, 0x00, 0x80, 0xFF, 0xFF, 0xFF, 0x7F,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80
+            ])
+            let psMemory = GuestMemory(size: 0x8000)
+            precondition(psMemory.write(psSource, offset: 0x2000))
+            let psProgram: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x0E,
+                0x0F, 0x50, 0xC1,
+                0x0F, 0x0B
+            ]
+            precondition(psMemory.write(Data(psProgram), offset: 0x1000))
+            let psInterpreter = X86_64Interpreter(memory: psMemory)
+            try psInterpreter.reset(entryPoint: 0x1000)
+            let psExit = try psInterpreter.run(maxInstructions: 32)
+            precondition(psExit == .unsupportedInstruction(address: 0x1000 + UInt64(psProgram.count - 2)))
+            precondition(psInterpreter.registerValue(0) == 9)
+            precondition(psInterpreter.xmmRegisterValue(1) == X86_64SIMD128(data: psSource))
+            precondition(psInterpreter.conditionFlags == 0x2)
+
+            let pdSource = Data([
+                0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7F,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80
+            ])
+            let pdMemory = GuestMemory(size: 0x8000)
+            precondition(pdMemory.write(pdSource, offset: 0x2000))
+            let pdProgram: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0xF3, 0x0F, 0x6F, 0x0E,
+                0x66, 0x0F, 0x50, 0xC1,
+                0x0F, 0x0B
+            ]
+            precondition(pdMemory.write(Data(pdProgram), offset: 0x1000))
+            let pdInterpreter = X86_64Interpreter(memory: pdMemory)
+            try pdInterpreter.reset(entryPoint: 0x1000)
+            let pdExit = try pdInterpreter.run(maxInstructions: 32)
+            precondition(pdExit == .unsupportedInstruction(address: 0x1000 + UInt64(pdProgram.count - 2)))
+            precondition(pdInterpreter.registerValue(0) == 2)
+            precondition(pdInterpreter.xmmRegisterValue(1) == X86_64SIMD128(data: pdSource))
+            precondition(pdInterpreter.conditionFlags == 0x2)
+
+            let extendedMemory = GuestMemory(size: 0x8000)
+            precondition(extendedMemory.write(psSource, offset: 0x2000))
+            let extendedProgram: [UInt8] = [
+                0x48, 0xBE, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x49, 0xB9, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                0xF3, 0x44, 0x0F, 0x6F, 0x06,
+                0x45, 0x0F, 0x50, 0xC8,
+                0x0F, 0x0B
+            ]
+            precondition(extendedMemory.write(Data(extendedProgram), offset: 0x1000))
+            let extendedInterpreter = X86_64Interpreter(memory: extendedMemory)
+            try extendedInterpreter.reset(entryPoint: 0x1000)
+            let extendedExit = try extendedInterpreter.run(maxInstructions: 32)
+            precondition(extendedExit == .unsupportedInstruction(address: 0x1000 + UInt64(extendedProgram.count - 2)))
+            precondition(extendedInterpreter.registerValue(9) == 9)
+            precondition(extendedInterpreter.xmmRegisterValue(8) == X86_64SIMD128(data: psSource))
+            precondition(extendedInterpreter.conditionFlags == 0x2)
+
+            let invalidMemory = GuestMemory(size: 0x8000)
+            let invalidProgram: [UInt8] = [
+                0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+                0x0F, 0x50, 0x00,
+                0x0F, 0x0B
+            ]
+            precondition(invalidMemory.write(Data(invalidProgram), offset: 0x1000))
+            let invalidInterpreter = X86_64Interpreter(memory: invalidMemory)
+            try invalidInterpreter.reset(entryPoint: 0x1000)
+            let invalidExit = try invalidInterpreter.run(maxInstructions: 8)
+            precondition(invalidExit == .unsupportedInstruction(address: 0x1000 + 10))
+            precondition(invalidInterpreter.registerValue(0) == 0x1122334455667788)
+            precondition(invalidInterpreter.conditionFlags == 0x2)
+        }
+        try runSSE2MOVMSK()
+
         // PSHUFD selects each destination dword from any source dword via imm8.
         let sse2ShuffleSource = Data((0..<16).map { UInt8($0 + 0x10) })
         func runSSE2ShuffleDwords(_ control: UInt8, memorySource: Bool) throws {
@@ -5577,6 +5654,6 @@ struct InterpreterTests {
         precondition(xaddAliasExit == .halted)
         precondition(xaddAlias.registerValue(0) == 10)
 
-        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/packed compare/PMOVMSKB/PSLLDQ/PSRLDQ/PSHUFD/PSHUFLW/PSHUFHW/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
+        print("x86-64 interpreter register, CMPXCHG/XADD, SSE2 XMM moves/bitwise/packed arithmetic/packed compare/MOVMSKPS/MOVMSKPD/PMOVMSKB/PSLLDQ/PSRLDQ/PSHUFD/PSHUFLW/PSHUFHW/PUNPCKBWDQ/XOR/MOVD/MOVQ, memory addressing, REP MOVS/CMPS/STOS/LODS/SCAS, FS/GS arch_prctl, 16-bit operand reads, ALU flags, stack frames, indirect control flow, instruction windows, brk syscall, budget and fault tests passed")
     }
 }
