@@ -1,4 +1,54 @@
-# Current snapshot — 2026-12-07 04:52 UTC
+# Current snapshot — 2026-12-07 19:40 UTC
+
+**Status: PARTIALLY VERIFIED.** The latest available Core-only iOS ARM64 IPA is version **0.1.704**, built from commit `6113e89ce439c2036056f60f1bc6927f585e8460`, not current main `6b04644db9ecf9fdd0b479b1b90811609f07a2e0`. The IPA and smoke-kit artifact were downloaded and inspected. Current main includes a CLOCK_REALTIME pause regression/fix, single-vCPU Linux topology/affinity syscalls, and QEMU Apple-linker inventory hardening/tests; no exact-head repository/AOT/Core-only workflow run or IPA was available at this snapshot. **No physical iPad/iPhone installation or guest execution has been verified.**
+
+## Canonical source and CI evidence
+
+- Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu).
+- Current main: `6b04644db9ecf9fdd0b479b1b90811609f07a2e0`.
+- Latest available IPA source: `6113e89ce439c2036056f60f1bc6927f585e8460`.
+- Repository validation: [run 47754103868](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103868) — SUCCESS. Swift guest-runtime job [146413429728](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103868/job/146413429728) passed AOT decoder/AArch64 emission/CMOVcc tests, interpreter regressions, Linux syscall tests, ELF loader and GuestMachine checks. This is host CI, not physical-device execution.
+- Core-only iOS IPA: [run 47754103924](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924) — SUCCESS.
+- Actions artifact: [artifact 16031347477](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924) — full smoke-kit ZIP.
+- Published diagnostic prerelease: [core-only-0.1.704-r1](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/core-only-0.1.704-r1); the workflow log confirms the release was ready after verifying `draft=false`.
+- Xcode: 27.1 (Build 27A9275); marketing version 0.1.704; build number 704.
+- IPA SHA-256: `0316f7104ea59bbfc726f5bc682b298eeb68f20e6e4468ea1114373ab1dc8a5e`.
+- Artifact ZIP SHA-256: `03ce500956fc11d2af99e79172f7baa4e458c77fd7c4d3541b5a3b1e207f29fd`.
+- IPA metadata inspection: ARM64 Mach-O, iPhone/iPad device family, minimum iOS 16.0, unsigned, and no QEMU runtime. It must be signed before installation.
+- Current-main workflow lookup for `6b04644d` returned only the Pages deployment workflow; exact-head repository/AOT/Core-only validation is **UNTESTED**.
+
+## Changes present on current main but not in the IPA
+
+- `62a1194` adds a regression for pause-before-registration of `clock_nanosleep(CLOCK_REALTIME, TIMER_ABSTIME)`; `c1ab9dc` fixes the host-monotonic pause timestamp domain.
+- `f1ff208` adds `getcpu`, `sched_setaffinity` and `sched_getaffinity` for the runtime's single virtual CPU/NUMA node, with pointer/error-path regressions. This does not implement guest threads or general CPU topology.
+- `187c229` and `619f360` extend and then harden QEMU Apple linker-input inventory. `6b04644` adds regressions rejecting bundled Apple system libraries/SDK stubs and keeping unverified compiler-rt paths unmapped. This is not completion of the QEMU dependency-closure review or approval to distribute a full-system runtime.
+- None of these current-main changes is covered by the 0.1.704 IPA or by exact-head CI at this snapshot.
+
+## Verified host-side execution
+
+- Repository validation on `6113e89` passed the Swift guest-runtime job, including AOT decoder/emission and interpreter-fallback checks, x86-64 interpreter instruction coverage, Linux syscall/ELF-loader tests, and GuestMachine startup/cleanup checks.
+- The Core-only artifact contains four static x86-64 ELF64 ET_EXEC smoke guests: XCHG, uname/write/exit, interactive stdin/echo, and persistent sandbox file I/O.
+- Their bundled builder tests passed locally (5 tests); the runtime smoke ELF also executed on the local x86-64 Linux host. These checks validate the smoke fixtures, **not** Kenran Butō execution.
+- The IPA is QEMU-free. It does not establish a full-system Linux boot, Windows/Proton support, or an operational FEXCore backend.
+
+## Physical-device acceptance boundary
+
+| Acceptance gate | Current evidence | Status |
+| --- | --- | --- |
+| Current-main iOS ARM64 build | No IPA built from current main `6b04644d` | UNTESTED |
+| Latest reproducible unsigned IPA | Run 47754103924, source `6113e89`, SHA-256 inspected | VERIFIED (earlier source) |
+| Guest runtime/ABI tests | Repository validation run 47754103868 | VERIFIED (host CI) |
+| Current-main regression tests | Commits `62a1194` and `f1ff208` not run in exact-head CI | UNTESTED |
+| Guest execution through the iOS app on device | No physical-device evidence | UNTESTED |
+| Sign and install on physical iPad/iPhone | Not performed | UNTESTED |
+| Guest stdin/stdout, pause/resume, exit and cleanup on device | Not performed | UNTESTED |
+| Repeat launch and persistent guest-file state on device | Not performed | UNTESTED |
+
+The 0.1.704 IPA is a candidate for physical smoke testing, but it predates commits `62a1194`, `c1ab9dc`, `f1ff208`, `619f360` and `6b04644`; do not label it a current-main build. Host-side execution, simulator tests and IPA packaging do not substitute for physical-device acceptance.
+
+---
+
+# Previous snapshot — 2026-12-07 04:52 UTC
 
 **Status: PARTIALLY VERIFIED.** A current-main unsigned iOS ARM64 Core-only IPA (0.1.699) has been built, packaged and inspected. Its Actions artifact is available from run 47751551521; the associated GitHub prerelease remains a draft from the previous workflow revision. ARM64 host CI also executed the bounded static x86-64 ELF path through the interpreter/AOT hybrid runtime. **No physical iPad/iPhone installation or guest execution has been verified.**
 
