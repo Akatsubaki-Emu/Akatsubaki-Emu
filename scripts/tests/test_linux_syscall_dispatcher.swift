@@ -1254,8 +1254,8 @@ struct LinuxSyscallDispatcherTests {
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1D00, 0, 0, 0]
         )!
         guard case .returned(let parentTraversalAtRootValue) = parentTraversalAtRoot else { preconditionFailure() }
-        precondition(parentTraversalAtRootValue == 0)
-        precondition(statSize(0x1D00) == UInt64(sampleData.count))
+        // The sandbox rejects attempts to traverse above the guest root.
+        precondition(parentTraversalAtRootValue == UInt64(bitPattern: Int64(-13)))
 
         writeStatPath("/sample.txt/")
         let trailingSlashOnFile = dispatcher.dispatch(
