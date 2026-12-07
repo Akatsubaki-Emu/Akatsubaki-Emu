@@ -1685,7 +1685,8 @@ final class LinuxSyscallDispatcher {
             writeLittleEndianUInt64(old.base, into: &data, at: 0)
             writeLittleEndianUInt32(old.flags, into: &data, at: 8)
             writeLittleEndianUInt64(old.size, into: &data, at: 16)
-            guard memory.canWrite(offset: oldStackAddress, length: data.count),
+            let dataLength = data.endIndex - data.startIndex
+            guard memory.canWrite(offset: oldStackAddress, length: dataLength),
                   memory.write(data, offset: oldStackAddress) else {
                 return errno(14)
             }
