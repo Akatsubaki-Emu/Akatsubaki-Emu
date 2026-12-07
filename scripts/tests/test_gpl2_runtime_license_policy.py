@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from gpl2_runtime_license_policy import check_gpl2_runtime_policy
+from gpl2_runtime_license_policy import check_gpl2_runtime_policy, _has_gpl2_compatible_option
 
 
 class GPL2RuntimePolicyTests(unittest.TestCase):
@@ -81,6 +81,32 @@ class GPL2RuntimePolicyTests(unittest.TestCase):
             package, project = self.make_roots(temp)
             findings = check_gpl2_runtime_policy(package, {}, [], project)
             self.assertIn("missing_dependency_report", {item["kind"] for item in findings})
+
+    def test_accepts_explicit_llvm_exception_for_gplv2_linkage(self):
+        self.assertTrue(_has_gpl2_compatible_option("Apache-2.0 WITH LLVM-exception"))
+        self.assertFalse(_has_gpl2_compatible_option("Apache-2.0"))
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp)
+            (package / "dependency-report.txt").write_text("no TLS dependency\\n", encoding="utf-8")
+            mapping = {
+                "JIT": {
+                    "objects": [
+                        {"status": "mapped_external_toolchain", "linked_object": "libclang_rt.ios.a(builtins.o)",
+                         "effective_license": "Apache-2.0 WITH LLVM-exception",
+                         "license_basis": "LLVM_COMPILER_RT_APACHE_2_WITH_LLVM_EXCEPTION",
+                         "license_url": "https://llvm.org/docs/DeveloperPolicy.html"},
+                        {"status": "platform_link_stub", "linked_object": "CoreFoundation.tbd",
+                         "license_basis": "APPLE_IOS_SDK_STUB_NOT_REDISTRIBUTED",
+                         "license_url": "https://developer.apple.com/documentation/xcode"},
+                        {"status": "platform_dynamic_library", "linked_object": "/usr/lib/system/libsystem_c.dylib",
+                         "license_basis": "APPLE_IOS_SYSTEM_LIBRARY_NOT_REDISTRIBUTED",
+                         "license_url": "https://developer.apple.com/documentation/xcode"},
+                    ]
+                }
+            }
+            findings = check_gpl2_runtime_policy(package, mapping, [], project)
+            self.assertEqual(findings, [])
+
 
     def test_fails_closed_when_linked_object_license_is_unresolved(self):
         with tempfile.TemporaryDirectory() as temp:

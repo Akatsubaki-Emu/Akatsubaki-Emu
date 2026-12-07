@@ -614,6 +614,53 @@ class QEMULicenseAuditTests(unittest.TestCase):
             )
             self.assertTrue(complete["JIT"]["complete"])
 
+    def test_qemu_link_map_classifies_apple_sdk_inputs_and_hashes_compiler_rt(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = (
+                root / "Applications" / "Xcode_27.1.app" / "Contents" / "Developer"
+                / "Toolchains" / "XcodeDefault.xctoolchain" / "usr" / "lib"
+                / "clang" / "21" / "lib" / "darwin" / "libclang_rt.ios.a"
+            )
+            archive.parent.mkdir(parents=True)
+            archive.write_bytes(b"verified compiler-rt archive fixture")
+            sdk_stub = (
+                "/Applications/Xcode_27.1.app/Contents/Developer/Platforms/"
+                "iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/usr/lib/libSystem.tbd"
+            )
+            system_library = "/usr/lib/system/libsystem_c.dylib"
+            unknown = "/tmp/unreviewed-third-party.o"
+            link_maps = {
+                "JIT": {
+                    "object_paths": [
+                        f"{archive}(outline_atomic_ldset1_1.S.o)",
+                        sdk_stub,
+                        system_library,
+                        unknown,
+                    ]
+                }
+            }
+            mapped = map_qemu_link_objects_to_sources(root, link_maps, [])
+            result = mapped["JIT"]
+            self.assertEqual(result["external_toolchain_runtime_count"], 1)
+            self.assertEqual(result["platform_link_stub_count"], 1)
+            self.assertEqual(result["platform_dynamic_library_count"], 1)
+            self.assertEqual(result["unmapped_count"], 1)
+            compiler_rt = result["objects"][0]
+            self.assertEqual(compiler_rt["status"], "mapped_external_toolchain")
+            self.assertEqual(compiler_rt["effective_license"], "Apache-2.0 WITH LLVM-exception")
+            self.assertEqual(
+                compiler_rt["archive_sha256"],
+                __import__("hashlib").sha256(archive.read_bytes()).hexdigest(),
+            )
+            self.assertFalse(result["complete"])
+
+            complete = map_qemu_link_objects_to_sources(
+                root, {"JIT": {"object_paths": [f"{archive}(outline_atomic_ldset1_1.S.o)", sdk_stub, system_library]}}, []
+            )
+            self.assertTrue(complete["JIT"]["complete"])
+
+
     def test_qemu_link_maps_are_hash_verified_and_copied_to_review_bundle(self):
         import hashlib
 

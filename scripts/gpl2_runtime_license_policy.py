@@ -26,7 +26,12 @@ OPENSSL_PATTERN = re.compile(
 def _has_gpl2_compatible_option(expression: str) -> bool:
     alternatives = re.split(r"\s+OR\s+", expression.strip())
     for alternative in alternatives:
-        identifiers = set(re.findall(r"[A-Za-z0-9][A-Za-z0-9.+-]*", alternative))
+        normalized = " ".join(alternative.split())
+        # LLVM's explicit exception permits compiled LLVM components to be
+        # combined/linked with GPLv2 software; plain Apache-2.0 remains blocked.
+        if normalized == "Apache-2.0 WITH LLVM-exception":
+            return True
+        identifiers = set(re.findall(r"[A-Za-z0-9][A-Za-z0-9.+-]*", normalized))
         if not identifiers.intersection(INCOMPATIBLE_IDS):
             return True
     return False
@@ -96,7 +101,11 @@ def check_gpl2_runtime_policy(
     for mode, mapping in sorted(link_map_source_mapping.items()):
         for linked in mapping.get("objects", []):
             status = linked.get("status")
-            if status != "mapped":
+            if status in ("platform_link_stub", "platform_dynamic_library"):
+                # These entries are iOS SDK stubs or OS-owned dynamic libraries,
+                # not code copied into the redistributed QEMU runtime package.
+                continue
+            if status not in ("mapped", "mapped_external_toolchain"):
                 findings.append({
                     "kind": "unresolved_linked_license",
                     "mode": mode,

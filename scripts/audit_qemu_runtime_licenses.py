@@ -687,6 +687,58 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
 
 
 
+def classify_external_apple_linker_input(linked_path: str) -> dict[str, Any] | None:
+    """Classify narrowly allowlisted Apple platform inputs and Xcode compiler-rt.
+
+    SDK .tbd files are linker stubs, and /usr/lib/system dylibs are supplied by
+    iOS rather than redistributed in the QEMU runtime package. The one static
+    Xcode archive accepted here is compiler-rt's iOS builtins archive, whose
+    LLVM exception explicitly permits combination with GPLv2 software.
+    """
+    normalized = linked_path.replace("\\", "/")
+
+    sdk_stub = re.fullmatch(
+        r"/Applications/[^/]+\.app/Contents/Developer/Platforms/iPhoneOS\.platform/"
+        r"Developer/SDKs/iPhoneOS[^/]+/(?:System/Library/Frameworks/.+\.tbd|usr/lib/.+\.tbd)",
+        normalized,
+    )
+    if sdk_stub:
+        return {
+            "status": "platform_link_stub",
+            "source_path": "Apple iPhoneOS SDK linker stub",
+            "license_basis": "APPLE_IOS_SDK_STUB_NOT_REDISTRIBUTED",
+            "license_url": "https://developer.apple.com/documentation/xcode",
+        }
+
+    if re.fullmatch(r"/usr/lib/system/[^/]+\.dylib", normalized):
+        return {
+            "status": "platform_dynamic_library",
+            "source_path": "Apple iOS system dynamic library",
+            "license_basis": "APPLE_IOS_SYSTEM_LIBRARY_NOT_REDISTRIBUTED",
+            "license_url": "https://developer.apple.com/documentation/xcode",
+        }
+
+    archive_match = re.fullmatch(r"(.+?)\(([^()]+)\)", normalized)
+    if archive_match:
+        archive_path = Path(archive_match.group(1))
+        compiler_rt_path = re.fullmatch(
+            r".*/Toolchains/XcodeDefault\.xctoolchain/usr/lib/clang/[^/]+/"
+            r"lib/darwin/libclang_rt\.ios\.a",
+            archive_path.as_posix(),
+        )
+        if compiler_rt_path and archive_path.is_file():
+            return {
+                "status": "mapped_external_toolchain",
+                "source_path": "Apple Xcode Clang compiler-rt iOS builtins",
+                "archive_member": archive_match.group(2),
+                "effective_license": "Apache-2.0 WITH LLVM-exception",
+                "license_basis": "LLVM_COMPILER_RT_APACHE_2_WITH_LLVM_EXCEPTION",
+                "license_url": "https://llvm.org/docs/DeveloperPolicy.html",
+                "archive_sha256": sha256_file(archive_path),
+            }
+    return None
+
+
 def map_qemu_link_objects_to_sources(
     root: Path,
     link_maps: dict[str, dict[str, Any]],
@@ -783,31 +835,54 @@ def map_qemu_link_objects_to_sources(
                     }),
                 })
             else:
-                objects.append({
-                    "linked_object": linked_path,
-                    "archive_path": archive_path,
-                    "archive_member": member_path,
-                    "status": "unmapped",
-                    "match_method": None,
-                    "candidate_source_paths": [],
-                })
+                external = classify_external_apple_linker_input(linked_path)
+                if external is not None:
+                    objects.append({
+                        "linked_object": linked_path,
+                        "archive_path": archive_path,
+                        "archive_member": member_path,
+                        "match_method": "audited_apple_platform_or_toolchain_input",
+                        "candidate_source_paths": [],
+                        **external,
+                    })
+                else:
+                    objects.append({
+                        "linked_object": linked_path,
+                        "archive_path": archive_path,
+                        "archive_member": member_path,
+                        "status": "unmapped",
+                        "match_method": None,
+                        "candidate_source_paths": [],
+                    })
 
-        mapped_count = sum(item["status"] in ("mapped", "mapped_license_unresolved") for item in objects)
+        mapped_count = sum(item["status"] in ("mapped", "mapped_license_unresolved", "mapped_external_toolchain") for item in objects)
         ambiguous_count = sum(item["status"] == "ambiguous" for item in objects)
         unmapped_count = sum(item["status"] == "unmapped" for item in objects)
         license_unmapped_count = sum(item["status"] == "mapped_license_unresolved" for item in objects)
-        complete = bool(objects) and all(
-            item["status"] == "mapped"
-            and item.get("source_sha256")
-            and item.get("object_sha256")
-            for item in objects
-        )
+        def has_complete_provenance(item: dict[str, Any]) -> bool:
+            status = item.get("status")
+            if status == "mapped":
+                return bool(item.get("source_sha256") and item.get("object_sha256"))
+            if status == "mapped_external_toolchain":
+                return bool(
+                    item.get("archive_sha256")
+                    and item.get("license_url")
+                    and item.get("license_basis") == "LLVM_COMPILER_RT_APACHE_2_WITH_LLVM_EXCEPTION"
+                )
+            if status in ("platform_link_stub", "platform_dynamic_library"):
+                return bool(item.get("license_basis") and item.get("license_url"))
+            return False
+
+        complete = bool(objects) and all(has_complete_provenance(item) for item in objects)
         result[mode] = {
             "object_count": len(objects),
             "mapped_count": mapped_count,
             "ambiguous_count": ambiguous_count,
             "unmapped_count": unmapped_count,
             "license_unmapped_count": license_unmapped_count,
+            "external_toolchain_runtime_count": sum(item["status"] == "mapped_external_toolchain" for item in objects),
+            "platform_link_stub_count": sum(item["status"] == "platform_link_stub" for item in objects),
+            "platform_dynamic_library_count": sum(item["status"] == "platform_dynamic_library" for item in objects),
             "complete": complete,
             "objects": objects,
         }
@@ -1003,7 +1078,9 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
             key: item[key]
             for key in (
                 "object_count", "mapped_count", "ambiguous_count",
-                "unmapped_count", "license_unmapped_count", "complete"
+                "unmapped_count", "license_unmapped_count",
+                "external_toolchain_runtime_count", "platform_link_stub_count",
+                "platform_dynamic_library_count", "complete"
             )
         }
         for mode, item in qemu_link_map_source_mapping.items()
