@@ -2410,6 +2410,10 @@ final class X86_64Interpreter: GuestCPUBackend {
                         } else {
                             registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: source))
                         }
+                    } else if !width64 && !width16 {
+                        // A 32-bit CMOV in 64-bit mode zero-extends the destination
+                        // even when its condition is false.
+                        registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: registers[decoded.reg]))
                     }
                 } else if second >= 0x90 && second <= 0x9F {
                     // SETcc writes one byte and preserves legacy AH/BH/CH/DH selection.

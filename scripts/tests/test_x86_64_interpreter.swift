@@ -945,6 +945,22 @@ struct InterpreterTests {
         precondition(falseConditionExit == .unsupportedInstruction(address: 18))
         precondition(falseCondition.registerValue(0) == 0x105)
 
+        // In 64-bit mode, a false 32-bit CMOV still zero-extends its destination.
+        let falseDwordMemory = GuestMemory(size: 256)
+        let falseDwordProgram: [UInt8] = [
+            0x48, 0xB8, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
+            0x48, 0xBB, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x48, 0x39, 0xC0,
+            0x0F, 0x45, 0xC3,
+            0x0F, 0x0B
+        ]
+        precondition(falseDwordMemory.write(Data(falseDwordProgram), offset: 0))
+        let falseDword = X86_64Interpreter(memory: falseDwordMemory)
+        try falseDword.reset(entryPoint: 0)
+        let falseDwordExit = try falseDword.run(maxInstructions: 8)
+        precondition(falseDwordExit == .unsupportedInstruction(address: 26))
+        precondition(falseDword.registerValue(0) == 0x0000000055667788)
+
         // A 16-bit CMOV updates AX while preserving the upper 48 bits of RAX.
         let wordConditionalMemory = GuestMemory(size: 256)
         let wordConditionalProgram: [UInt8] = [
@@ -3654,7 +3670,7 @@ struct InterpreterTests {
             func assertCMOVWidth(
                 _ bytes: [UInt8], instructionLength: Int,
                 destinationRegister: Int, sourceRegister: Int,
-                expectedWhenTrue: UInt64
+                expectedWhenTrue: UInt64, expectedWhenFalse: UInt64
             ) {
                 var registers = (0..<16).map { UInt64($0) + 0x1000 }
                 registers[destinationRegister] = cmovDestination
@@ -3680,28 +3696,36 @@ struct InterpreterTests {
                     memory: hybridMemory, maximumInstructions: 8
                 )
                 precondition(falseResult != nil)
-                precondition(falseRegisters == original,
-                             "CMOVNE false condition must preserve every guest register")
+                precondition(falseRegisters[destinationRegister] == expectedWhenFalse,
+                             "CMOVNE false condition produced an incorrect destination value")
+                for index in 0..<16 where index != destinationRegister {
+                    precondition(falseRegisters[index] == original[index],
+                                 "CMOVNE false condition clobbered guest register \(index)")
+                }
             }
             assertCMOVWidth(
                 [0x66,0x0F,0x45,0xC1], instructionLength: 4,
                 destinationRegister: 0, sourceRegister: 1,
-                expectedWhenTrue: 0x1122334455660011
+                expectedWhenTrue: 0x1122334455660011,
+                expectedWhenFalse: cmovDestination
             )
             assertCMOVWidth(
                 [0x0F,0x45,0xC1], instructionLength: 3,
                 destinationRegister: 0, sourceRegister: 1,
-                expectedWhenTrue: 0x00000000EEFF0011
+                expectedWhenTrue: 0x00000000EEFF0011,
+                expectedWhenFalse: 0x0000000055667788
             )
             assertCMOVWidth(
                 [0x48,0x0F,0x45,0xC1], instructionLength: 4,
                 destinationRegister: 0, sourceRegister: 1,
-                expectedWhenTrue: cmovSource
+                expectedWhenTrue: cmovSource,
+                expectedWhenFalse: cmovDestination
             )
             assertCMOVWidth(
                 [0x4D,0x0F,0x45,0xC1], instructionLength: 4,
                 destinationRegister: 8, sourceRegister: 9,
-                expectedWhenTrue: cmovSource
+                expectedWhenTrue: cmovSource,
+                expectedWhenFalse: cmovDestination
             )
 
             let multiProgram = Data([

@@ -831,7 +831,7 @@ struct KenranButoAOTTranslatorTests {
             0x36380050, 0x37380050, 0x36100050, 0x37100050,
             0x36380070, 0x36380070, 0x373000B0, 0x373000D0
         ]
-        let cmovWordCounts = [3,3,3,3,3,3,4,4,3,3,3,3,6,6,7,7]
+        let cmovWordCounts = [4,4,4,4,4,4,5,5,4,4,4,4,7,7,8,8]
         for condition in 0..<16 {
             let cmov = translator.translate(Data([
                 0x0F, UInt8(0x40 + condition), 0xC1, 0x0F, 0x0B
@@ -840,8 +840,9 @@ struct KenranButoAOTTranslatorTests {
             precondition(cmov.guestBytesConsumed == 3 && cmov.instructionCount == 1)
             precondition(cmov.fallbackOffset == 3 && cmov.fallbackOpcode == 0x0F)
             precondition(cmov.machineCode.count == cmovWordCounts[condition] * 4)
-            precondition(word(cmov.machineCode, 0) == 0xF9400E30)
-            precondition(word(cmov.machineCode, 1) == cmovFirstBranchWords[condition])
+            precondition(word(cmov.machineCode, 0) == 0x2A0003E0) // MOV W0, W0: unconditional zero-extension
+            precondition(word(cmov.machineCode, 1) == 0xF9400E30)
+            precondition(word(cmov.machineCode, 2) == cmovFirstBranchWords[condition])
             precondition(word(cmov.machineCode, cmov.machineCode.count / 4 - 1) == 0x2A0103E0)
         }
 

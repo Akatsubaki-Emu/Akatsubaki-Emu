@@ -1087,6 +1087,10 @@ struct X86_64AOTTranslator {
         is64Bit: Bool, is16Bit: Bool
     ) -> EncodedWords {
         var words = EncodedWords()
+        if !is64Bit && !is16Bit {
+            // Default 32-bit CMOV zero-extends its destination even when false.
+            words.append(moveRegister(destination, to: destination, is64Bit: false))
+        }
         words.append(0xF9400E30) // LDR X16, [X17, #24] (guest RFLAGS)
         switch condition {
         case 0x0: words.append(testBitBranch(11, whenSet: false, skipBytes: 8)) // O
