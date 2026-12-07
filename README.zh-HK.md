@@ -25,13 +25,15 @@
 
 而家項目已经連通一条有限度嘅静态 x86-64 ELF 客體执行流程。解譯器、客體記憶體、ELF Loader、程序啟動环境、係統調用處理同文字主控臺会一齐開發同测試。
 
-以下 CI 結果係針對 source revision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` 收集；呢份 README 係之後更新嘅狀態紀錄，文件更新冇改 Runtime code。較早一輪精確提交測試結果如下：
-- AOT run #993 的原生執行測試喺 `scripts/tests/test_x86_64_interpreter.swift:3963` 失敗；新一輪 #997 正在執行，CMOVcc 原生執行仍未確認。
-- Core-only IPA run #678 因為 `scripts/tests/test_linux_syscall_dispatcher.swift` 重複宣告 `invalidDirectoryFD` 而編譯失敗；新一輪 #682 正在執行，未有已確認 IPA。
-- Repository validation #2395 亦因同一個 Swift 測試宣告問題而失敗；新一輪 #2400 正在執行。Guest-memory Swift/C++ 整合測試同 workflow/package 檢查通過。
-- Platform compile #1381 同 Build & Release #1404 排隊中；GitHub→GitLab sync #2564 成功。
+以下失敗嘅 CI 結果係針對 source revision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` 收集。之後嘅 source commit `05fee430` 已移除未實作嘅 Experiments 設定路徑同 SwiftUI 依賴；`9a80f521` 加入 Linux coarse `clock_gettime` ID。新一輪驗證已針對較新 source revision 排隊，排隊唔代表通過。
 
-最近一次 QEMU/UTM 發佈構建喺建立 UTM 依賴時取消，冇產生 QEMU 套件。FEXCore 替代構建上次檢查時仍在進行；Apple shim 只處理指令快取符號，唔代表 FEXCore Runtime 已經可用。實體 iPad 客體執行仍未驗證。
+- **AOT validation：** run #993 喺 `scripts/tests/test_x86_64_interpreter.swift:3963` 嘅原生執行 precondition 失敗。跟進 #997 編譯 static ELF hybrid smoke harness 時，`src/Runtime/X86_64Interpreter.swift:411` 搵唔到 `GuestCPUExit` 型別；最新 #998 正在排隊。原生 AOT／CMOVcc 客體執行仍未驗證。
+- **Core-only IPA：** run #678 因為 `scripts/tests/test_linux_syscall_dispatcher.swift` 重複宣告 `invalidDirectoryFD` 而編譯失敗；#682 上次檢查仍在進行，最新 #684 排隊中，未有已確認 IPA。
+- **Repository validation：** run #2395 因重複宣告失敗。跟進 #2400 嘅 production Swift/C++ guest-memory 整合同 workflow/package 檢查通過，但 Swift runtime suite 喺 `test-linux-syscalls` 遇到 illegal-instruction trap，整體驗證失敗；最新 #2402 排隊中。
+- **Platform compile：** run #1381 嘅 iOS target 搵唔到 `ExperimentsView`，iOS Simulator static-ELF 測試喺 `LinuxSyscallDispatcher.swift:135` 搵唔到 `GuestEngineError`；tvOS 同 visionOS Simulator job 通過。之後嘅 `05fee430` 已移除未實作嘅 Experiments 路徑；最新 #1383 排隊中。
+- **Build & Release：** run #1404 已取消；最新 #1406 排隊中。GitHub→GitLab sync #2568 成功。
+
+之前嘅 QEMU/UTM 發佈構建喺建立 UTM 依賴時取消，冇產生 QEMU 套件。FEXCore 替代構建上次記錄仍在進行；Apple shim 只處理 consumer-link 指令快取符號，唔代表 FEXCore Runtime 已經可用。**目前未有已確認 IPA，亦未驗證實體 iPad 客體執行。**
 
 - **x86-64 Interpreter：** 支援一部分整數、位元操作同 SSE2 指令；未支援嘅指令仍然要继續补齐。
 - **ARM64 AOT：** 可以将符合条件嘅部分客體指令区块翻譯成 ARM64 原生代碼；呢条路径仍然有限製，Interpreter 继續负責后備执行。

@@ -25,13 +25,15 @@
 
 限定された静的x86-64 ELFプログラム向けに、ゲスト実行までつながる経路を開発しています。インタープリター、ゲストメモリ、ELFローダー、プロセス初期化、システムコール処理、テキストコンソールを連携させて検証しています。
 
-以下のCI結果はソースrevision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` に対して収集されました。このREADMEはその後に更新した状況記録であり、今回の文書更新ではRuntimeコードを変更していません。直前の同一コミット検証では次の結果でした。
-- AOT run #993 は `scripts/tests/test_x86_64_interpreter.swift:3963` のネイティブ実行テストで失敗しました。新しい #997 は実行中で、CMOVccのネイティブ実行は未検証です。
-- Core-only IPA run #678 は `scripts/tests/test_linux_syscall_dispatcher.swift` 内の `invalidDirectoryFD` 二重宣言によりコンパイルに失敗しました。新しい #682 は実行中で、IPA成果物は未確認です。
-- Repository validation #2395 も同じSwiftテスト宣言エラーで失敗しました。新しい #2400 は実行中です。GuestMemoryのSwift/C++統合テストとworkflow/package検査は成功しました。
-- Platform compile #1381 と Build & Release #1404 はキュー待ちです。GitHubからGitLabへの同期 #2564 は成功しました。
+失敗したCI結果はソースrevision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` に対して収集されました。その後のsource commit `05fee430` で未実装のExperiments設定経路とSwiftUI依存を削除し、`9a80f521` でLinux coarse `clock_gettime` IDを追加しました。新しい検証runは後続revision向けにキュー待ちであり、成功を意味しません。
 
-直近のQEMU/UTMリリースビルドはUTM依存関係のビルド中にキャンセルされ、QEMU成果物は生成されませんでした。FEXCoreの代替ビルドは前回確認時に実行中でした。Apple shimは命令キャッシュ関連シンボルのみを補うもので、FEXCore Runtimeの動作を証明しません。実機iPadでのゲスト実行は未検証です。
+- **AOT validation：** run #993 は `scripts/tests/test_x86_64_interpreter.swift:3963` のネイティブ実行preconditionで失敗しました。続く#997はstatic ELF hybrid smoke harnessのコンパイル時に `src/Runtime/X86_64Interpreter.swift:411` で `GuestCPUExit` 型が見つからず失敗しました。最新#998はキュー待ちです。ネイティブAOT／CMOVccゲスト実行は未検証です。
+- **Core-only IPA：** run #678 は `scripts/tests/test_linux_syscall_dispatcher.swift` 内の `invalidDirectoryFD` 二重宣言でコンパイルに失敗しました。#682は前回確認時点で実行中、最新#684はキュー待ちです。確認済みIPA成果物はありません。
+- **Repository validation：** run #2395 は二重宣言で失敗しました。続く#2400ではproduction Swift/C++ guest-memory統合とworkflow/package検査は成功しましたが、Swift runtime suiteの `test-linux-syscalls` 中にillegal-instruction trapが発生し、必須検証ゲートは失敗しました。最新#2402はキュー待ちです。
+- **Platform compile：** run #1381ではiOS targetに `ExperimentsView` がなく、iOS Simulatorのstatic-ELFテストでは `LinuxSyscallDispatcher.swift:135` に `GuestEngineError` がありませんでした。tvOSとvisionOS Simulator jobは成功。その後の `05fee430` で未実装Experiments経路を削除し、最新#1383はキュー待ちです。
+- **Build & Release：** run #1404はキャンセルされ、最新#1406はキュー待ちです。GitHubからGitLabへの同期#2568は成功しました。
+
+以前のQEMU/UTMリリースビルドはUTM依存関係のビルド中にキャンセルされ、QEMU成果物は生成されませんでした。FEXCoreの代替ビルドは前回確認時に実行中でした。Apple shimはconsumer-link用の命令キャッシュシンボルのみを補い、FEXCore Runtimeの動作を証明しません。**確認済みIPAはなく、実機iPadでのゲスト実行も未検証です。**
 
 - **x86-64インタープリター：** 一部の整数命令、ビット操作命令、SSE2命令を実装・検証中です。未対応命令は引き続き追加が必要です。
 - **ARM64 AOT：** 条件を満たす一部のゲスト命令ブロックをネイティブARM64コードへ変換できます。対応範囲は限定的で、インタープリターが引き続きフォールバックを担当します。
