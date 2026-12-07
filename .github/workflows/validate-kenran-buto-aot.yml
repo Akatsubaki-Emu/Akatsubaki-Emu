@@ -38,6 +38,8 @@ on:
       - "src/Runtime/ELF64Loader.swift"
       - "src/Runtime/LinuxProcessStackBuilder.swift"
       - "src/Runtime/LinuxRuntimeSmokeGuest.swift"
+      - "src/Runtime/GuestMachine.swift"
+      - "iSteam/ELFValidator.swift"
       - "src/Runtime/RuntimeCapabilityRegistry.swift"
       - "docs/KENRAN_BUTO_AOT_ABI.md"
       - "docs/HYBRID_RUNTIME_ARCHITECTURE.md"
@@ -107,6 +109,8 @@ on:
       - "src/Runtime/ELF64Loader.swift"
       - "src/Runtime/LinuxProcessStackBuilder.swift"
       - "src/Runtime/LinuxRuntimeSmokeGuest.swift"
+      - "src/Runtime/GuestMachine.swift"
+      - "iSteam/ELFValidator.swift"
       - "src/Runtime/RuntimeCapabilityRegistry.swift"
       - "docs/KENRAN_BUTO_AOT_ABI.md"
       - "docs/HYBRID_RUNTIME_ARCHITECTURE.md"
@@ -339,7 +343,8 @@ jobs:
           python3 scripts/build_hybrid_xchg_smoke_elf.py "$RUNNER_TEMP/hybrid_xchg_smoke.elf"
           python3 scripts/build_hybrid_runtime_smoke_elf.py "$RUNNER_TEMP/hybrid_runtime_smoke.elf"
           python3 scripts/build_hybrid_stdin_smoke_elf.py "$RUNNER_TEMP/hybrid_stdin_smoke.elf"
-          swiftc -parse-as-library -swift-version 5 -D KENRAN_BUTO_AOT_TESTS \
+          swiftc -parse-as-library -swift-version 5 \
+            -D KENRAN_BUTO_AOT_TESTS -D GUEST_MACHINE_TLS_TESTS -D LINUX_RUNTIME_SMOKE_GUEST_TESTS \
             -Xcc -DKENRAN_BUTO_AOT_TESTS \
             -import-objc-header iSteam/JIT26Protocol.h \
             src/Performance/TranslationCache.swift \
@@ -352,7 +357,9 @@ jobs:
             src/Runtime/ELF64Loader.swift \
             src/Runtime/LinuxProcessStackBuilder.swift \
             src/Runtime/LinuxRuntimeSmokeGuest.swift \
+            iSteam/ELFValidator.swift \
             src/Runtime/X86_64Interpreter.swift \
+            src/Runtime/GuestMachine.swift \
             scripts/tests/test_static_elf_execution.swift \
             "$RUNNER_TEMP/kenran-buto-aot-memory.o" \
             -o "$RUNNER_TEMP/test-static-elf-aot"
