@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Return true when this run is still the newest build-relevant revision of main.
-# Scope defaults to the full release; CoreOnly uses its narrower app/diagnostic inputs.
+# Scopes mirror the inputs of the release, diagnostic IPA, platform and FEXCore builds.
 set -euo pipefail
 
 base_sha="${1:-${GITHUB_SHA:-}}"
@@ -10,9 +10,9 @@ if [ -z "$base_sha" ]; then
   exit 2
 fi
 case "$scope" in
-  full|core-only) ;;
+  full|core-only|fexcore|platform) ;;
   *)
-    echo "Unknown build freshness scope: $scope (expected full or core-only)." >&2
+    echo "Unknown build freshness scope: $scope (expected full, core-only, fexcore or platform)." >&2
     exit 2
     ;;
 esac
@@ -48,6 +48,24 @@ while IFS= read -r -d '' path; do
   if [ "$scope" = "core-only" ]; then
     case "$path" in
       .github/workflows/build-core-only-ios.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|Icons/*|scripts/prepare-app-icons.sh|scripts/build_hybrid_xchg_smoke_elf.py|scripts/build_hybrid_runtime_smoke_elf.py|scripts/build_hybrid_stdin_smoke_elf.py|scripts/build_hybrid_fileio_smoke_elf.py|scripts/tests/test_hybrid_xchg_smoke_elf.py|scripts/tests/test_hybrid_runtime_smoke_elf.py|scripts/tests/test_hybrid_stdin_smoke_elf.py|scripts/tests/test_hybrid_fileio_smoke_elf.py|scripts/tests/test_native_guest_machine_smoke.swift|scripts/tests/test_guest_memory_cabi.swift|scripts/tests/test_linux_fileio_transactions.swift|scripts/tests/test_static_elf_execution.swift|scripts/tests/test_x86_64_interpreter.swift|scripts/tests/test_core_only_workflow.py|scripts/tests/test_build_freshness.py|scripts/validate-core-only-ipa.sh|scripts/check-build-freshness.sh)
+        build_relevant_change=true
+        break
+        ;;
+      *)
+        ;;
+    esac
+  elif [ "$scope" = "fexcore" ]; then
+    case "$path" in
+      .github/workflows/build-fexcore-ios.yml|scripts/build_fexcore_ios.sh|docs/FEXCORE_IOS_FORK_BUILD.md)
+        build_relevant_change=true
+        break
+        ;;
+      *)
+        ;;
+    esac
+  elif [ "$scope" = "platform" ]; then
+    case "$path" in
+      .github/workflows/validate-ios-build.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|tvOSApp/*|Icons/*|scripts/prepare-app-icons.sh|scripts/validate-qemu-source.py|scripts/check-validation-freshness.sh)
         build_relevant_change=true
         break
         ;;

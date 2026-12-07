@@ -103,12 +103,54 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "false")
 
-    def test_both_scopes_ignore_documentation_only_changes(self):
+    def test_all_scopes_ignore_unrelated_documentation_only_changes(self):
         self.commit_file("docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md")
-        for scope in ("full", "core-only"):
+        for scope in ("full", "core-only", "fexcore", "platform"):
             result = self.run_guard(scope)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "true")
+
+    def test_full_and_platform_scopes_ignore_test_only_changes(self):
+        self.commit_file("scripts/tests/test_linux_fileio_transactions.swift")
+        for scope in ("full", "platform"):
+            result = self.run_guard(scope)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "true")
+
+    def test_fexcore_scope_tracks_only_its_build_inputs(self):
+        for relative in (
+            ".github/workflows/build-fexcore-ios.yml",
+            "scripts/build_fexcore_ios.sh",
+            "docs/FEXCORE_IOS_FORK_BUILD.md",
+        ):
+            self.commit_file(relative)
+            result = self.run_guard("fexcore")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "false")
+
+    def test_fexcore_scope_ignores_application_source_changes(self):
+        self.commit_file("src/Runtime/GuestMachine.swift")
+        result = self.run_guard("fexcore")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "true")
+
+    def test_platform_scope_tracks_its_compile_inputs(self):
+        for relative in (
+            ".github/workflows/validate-ios-build.yml",
+            "project.yml",
+            "iSteam.xcodeproj/project.pbxproj",
+            "iSteam/GuestMemory.c",
+            "src/Runtime/GuestMachine.swift",
+            "tvOSApp/RuntimeViewController.swift",
+            "Icons/AppIcon.png",
+            "scripts/prepare-app-icons.sh",
+            "scripts/validate-qemu-source.py",
+            "scripts/check-validation-freshness.sh",
+        ):
+            self.commit_file(relative)
+            result = self.run_guard("platform")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "false")
 
     def test_invalid_scope_fails_closed(self):
         result = self.run_guard("not-a-scope")

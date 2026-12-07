@@ -32,6 +32,13 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(self.workflow["on"]["schedule"][0]["cron"], "*/5 * * * *")
         self.assertEqual(set(trigger["workflows"]), EXPECTED_WORKFLOWS)
 
+    def retry_script(self):
+        return next(
+            step["run"]
+            for step in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if "run" in step
+        )
+
     def test_retry_runs_on_ubuntu_with_bounded_attempts_and_permissions(self):
         self.assertEqual(
             self.workflow["permissions"],
@@ -43,37 +50,57 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup")
         self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
         self.assertNotIn("if", job)
-        script = job["steps"][0]["run"]
+        self.assertEqual(job["steps"][0]["uses"], "actions/checkout@v7")
+        self.assertEqual(str(job["steps"][0]["with"]["fetch-depth"]), "1")
+        script = self.retry_script()
         self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}", self.source)
+        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.name || '' }}", self.source)
         self.assertIn("if (( RUN_ATTEMPT >= 5 )); then", script)
 
     def test_only_unstarted_cancelled_macos_jobs_are_retried(self):
-        script = self.workflow["jobs"]["retry-unstarted-macos"]["steps"][0]["run"]
+        script = self.retry_script()
         self.assertIn('.conclusion == "cancelled"', script)
         self.assertIn('((.steps // []) | length) == 0', script)
         self.assertIn('any(.labels[]?; test("^(macos|xcode)-"))', script)
         self.assertIn('actions/jobs/${job_id}/rerun', script)
         self.assertIn('RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}', self.source)
-        self.assertIn('if [ "$RUN_SHA" != "$current_main_sha" ]; then', script)
+        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.name || '' }}", self.source)
+        self.assertIn('run_is_current "$RUN_SHA" "$RUN_NAME"', script)
         self.assertIn("Skipping stale workflow run", script)
-        self.assertLess(script.index('if [ "$RUN_SHA"'), script.index("mapfile -t job_ids"))
+        self.assertLess(script.index('if run_is_current "$RUN_SHA"'), script.index("mapfile -t job_ids"))
         self.assertIn("actions/runs/${stale_run_id}/force-cancel", script)
         self.assertNotIn("actions/jobs/${stale_job_id}/cancel", script)
         self.assertIn("Force-cancelled stale workflow run", script)
         self.assertNotIn("rerun-failed-jobs", script)
 
     def test_stale_queued_and_in_progress_build_runs_are_cancelled(self):
-        script = self.workflow["jobs"]["retry-unstarted-macos"]["steps"][0]["run"]
+        script = self.retry_script()
         self.assertIn("for status in queued in_progress; do", script)
         self.assertIn("actions/runs?branch=main&status=${status}&per_page=100", script)
         self.assertIn("head_sha != $current_sha", script)
+        self.assertIn("| [.id, .head_sha, .name] | @tsv", script)
+        self.assertIn('run_is_current "$stale_run_sha" "$stale_run_name"', script)
         self.assertIn("actions/runs/${stale_run_id}/force-cancel", script)
         self.assertNotIn("actions/jobs/${stale_job_id}/cancel", script)
         self.assertIn("][:5][]", script)
         self.assertIn("GitHub API rate limit reached", script)
+        self.assertLess(script.index('if run_is_current "$stale_run_sha"'), script.index("actions/runs/${stale_run_id}/force-cancel"))
+
+    def test_build_workflows_use_their_own_freshness_scope(self):
+        script = self.retry_script()
+        self.assertIn('"Build Core-Only iOS IPA")', script)
+        self.assertIn("printf 'core-only\\n'", script)
+        self.assertIn('"FEXCore iOS ARM64 build")', script)
+        self.assertIn("printf 'fexcore\\n'", script)
+        self.assertIn('"Akatsubaki Emu platform compile validation")', script)
+        self.assertIn("printf 'platform\\n'", script)
+        self.assertIn('"Akatsubaki Emu Build & Release")', script)
+        self.assertIn("printf 'full\\n'", script)
+        self.assertIn('bash scripts/check-build-freshness.sh "$run_sha" "$scope"', script)
+        self.assertIn("Keeping stale-head workflow run", script)
 
     def test_api_failures_are_retried(self):
-        script = self.workflow["jobs"]["retry-unstarted-macos"]["steps"][0]["run"]
+        script = self.retry_script()
         self.assertGreaterEqual(script.count("for attempt in 1 2 3"), 2)
         self.assertIn("sleep $((attempt * 10))", script)
         self.assertIn("sleep $((attempt * 15))", script)

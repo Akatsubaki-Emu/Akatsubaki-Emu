@@ -30,12 +30,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Checkout build-freshness policy
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
       - name: Retry only hosted macOS jobs cancelled before their first step
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id || 0 }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          RUN_NAME: ${{ github.event.workflow_run.name || '' }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}
         shell: bash
         run: |
@@ -56,8 +61,51 @@ jobs:
             sleep $((attempt * 10))
           done
 
-          # Cancel queued/in-progress build runs from older main commits. They cannot
-          # publish and otherwise occupy the limited Xcode runner pool.
+          workflow_scope() {
+            case "$1" in
+              "Build Core-Only iOS IPA")
+                printf 'core-only\n'
+                ;;
+              "FEXCore iOS ARM64 build")
+                printf 'fexcore\n'
+                ;;
+              "Akatsubaki Emu platform compile validation")
+                printf 'platform\n'
+                ;;
+              "Build UTM iOS QEMU runtime (manual)"|"Akatsubaki Emu Build & Release")
+                printf 'full\n'
+                ;;
+              *)
+                printf 'exact\n'
+                ;;
+            esac
+          }
+
+          run_is_current() {
+            local run_sha="$1"
+            local run_name="$2"
+            local scope
+            scope="$(workflow_scope "$run_name")"
+            if [ "$scope" = "exact" ]; then
+              if [ "$run_sha" = "$current_main_sha" ]; then
+                return 0
+              fi
+              return 1
+            fi
+
+            local freshness=""
+            if ! freshness="$(bash scripts/check-build-freshness.sh "$run_sha" "$scope")"; then
+              echo "::warning::Unable to evaluate build freshness for ${run_name} at ${run_sha}." >&2
+              return 2
+            fi
+            if [ "$freshness" = "true" ]; then
+              return 0
+            fi
+            return 1
+          }
+
+          # Cancel only runs whose build inputs have actually been superseded.
+          # Reusable QEMU/FEXCore outputs survive unrelated commits.
           for status in queued in_progress; do
             runs_json=""
             for attempt in 1 2 3; do
@@ -70,7 +118,7 @@ jobs:
               fi
               sleep $((attempt * 10))
             done
-            mapfile -t stale_run_ids < <(
+            mapfile -t stale_run_records < <(
               jq -r --arg current_sha "$current_main_sha" --arg trigger_run_id "$RUN_ID" '
                 [
                   .workflow_runs[]
@@ -85,11 +133,22 @@ jobs:
                       or .name == "Kenran Butō AOT validation"
                       or .name == "Akatsubaki Emu GitHub Actions validation"
                     )
-                  | .id
+                  | [.id, .head_sha, .name] | @tsv
                 ][:5][]
               ' <<< "$runs_json"
             )
-            for stale_run_id in "${stale_run_ids[@]}"; do
+            for stale_run_record in "${stale_run_records[@]}"; do
+              IFS=$'\t' read -r stale_run_id stale_run_sha stale_run_name <<< "$stale_run_record"
+              if run_is_current "$stale_run_sha" "$stale_run_name"; then
+                echo "Keeping stale-head workflow run ${stale_run_id} (${stale_run_name}): no build-relevant changes superseded ${stale_run_sha}."
+                continue
+              else
+                freshness_status=$?
+                if (( freshness_status == 2 )); then
+                  echo "::warning::Unable to verify freshness for run ${stale_run_id}; leaving it untouched."
+                  continue
+                fi
+              fi
               if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/force-cancel" 2>&1)"; then
                 echo "Force-cancelled stale workflow run ${stale_run_id} (status=${status})."
               elif grep -qi "rate limit" <<< "$cancel_output"; then
@@ -105,8 +164,15 @@ jobs:
             echo "Retry limit reached for ${RUN_ID}; stale-run cleanup completed without another retry."
             exit 0
           fi
-          if [ "$RUN_SHA" != "$current_main_sha" ]; then
-            echo "Skipping stale workflow run ${RUN_ID}: source ${RUN_SHA} is not current main ${current_main_sha}."
+          if run_is_current "$RUN_SHA" "$RUN_NAME"; then
+            :
+          else
+            freshness_status=$?
+            if (( freshness_status == 2 )); then
+              echo "::warning::Unable to verify build freshness for workflow run ${RUN_ID}; skipping retry."
+              exit 0
+            fi
+            echo "Skipping stale workflow run ${RUN_ID}: source ${RUN_SHA} is no longer build-current for ${RUN_NAME:-unknown workflow}."
             exit 0
           fi
 
