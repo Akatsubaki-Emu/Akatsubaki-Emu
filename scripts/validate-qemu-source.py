@@ -1786,9 +1786,9 @@ for token in ("var endbrPrefix = false", "second == 0x1E", "modrm == 0xFA"):
     if token not in x86_interpreter_source:
         print(f"x86-64 interpreter: missing ENDBR64 decoder contract {token!r}", file=sys.stderr)
         failed = True
-for token in ("endbr64Memory", "malformedEndbr64Memory", "truncatedEndbr64Memory", "unprefixedEndbr64Memory", "invalidF3Memory"):
+for token in ("endbr64Memory", "malformedEndbr64Memory", "truncatedEndbr64Memory", "unprefixedEndbr64Memory", "prefixedSyscallMemory", "prefixedSyscallF2Memory"):
     if token not in x86_interpreter_tests:
-        print(f"x86-64 interpreter tests: missing ENDBR64 prefix regression {token!r}", file=sys.stderr)
+        print(f"x86-64 interpreter tests: missing instruction-prefix regression {token!r}", file=sys.stderr)
         failed = True
 
 
