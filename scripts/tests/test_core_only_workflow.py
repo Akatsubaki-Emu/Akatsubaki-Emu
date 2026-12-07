@@ -61,6 +61,8 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn("test_guest_memory_native_integration.swift", workflow)
         self.assertIn("test_guest_memory_cabi.swift", workflow)
         self.assertIn("guest-memory-cabi-integration", workflow)
+        self.assertIn("test_linux_fileio_transactions.swift", workflow)
+        self.assertIn("linux-fileio-transactions", workflow)
         self.assertIn("actions/checkout@v7", workflow)
         self.assertLess(workflow.index("Checkout"), workflow.index("Reject stale Core-Only build before expensive work"))
         self.assertLess(workflow.index("Reject stale Core-Only build before expensive work"), workflow.index("Select Xcode"))

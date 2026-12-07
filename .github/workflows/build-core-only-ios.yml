@@ -245,6 +245,21 @@ jobs:
             -o "$RUNNER_TEMP/akatsubaki-core-tests/guest-memory-cabi-integration"
           "$RUNNER_TEMP/akatsubaki-core-tests/guest-memory-cabi-integration"
 
+      - name: Run Linux file-I/O syscall transaction tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc -parse-as-library -swift-version 5 \\
+            -import-objc-header iSteam/NativeGuestMemory.h \\
+            src/Core/EmulationLog.swift \\
+            src/Runtime/GuestMemory.swift \\
+            src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \\
+            scripts/tests/test_linux_fileio_transactions.swift \\
+            "$RUNNER_TEMP/akatsubaki-core-tests/native-guest-memory.o" \\
+            -Xlinker -lc++ \\
+            -o "$RUNNER_TEMP/akatsubaki-core-tests/linux-fileio-transactions"
+          "$RUNNER_TEMP/akatsubaki-core-tests/linux-fileio-transactions"
+
       - name: Build diagnostic static Linux guests
         shell: bash
         run: |
