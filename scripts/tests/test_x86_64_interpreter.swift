@@ -3602,7 +3602,7 @@ struct InterpreterTests {
                 default: return false
                 }
             }
-            let cmovFlagVectors: [UInt64] = [0x000, 0x085, 0x040, 0x800, 0x8C1, 0x884]
+            let cmovFlagVectors: [UInt64] = [0x002, 0x087, 0x042, 0x802, 0x8C3, 0x886]
             let cmovDestination: UInt64 = 0x1122334455667788
             let cmovSource: UInt64 = 0xAABBCCDDEEFF0011
             for condition in UInt8(0)...UInt8(15) {
@@ -3643,7 +3643,7 @@ struct InterpreterTests {
                 let original = registers
                 let result = executor.execute(
                     guestCode: Data(bytes + [0x0F,0x0B]), registers: &registers,
-                    rip: 0x1900, rflags: 0, fsBase: 0, gsBase: 0,
+                    rip: 0x1900, rflags: 0x2, fsBase: 0, gsBase: 0,
                     memory: hybridMemory, maximumInstructions: 8
                 )
                 precondition(result != nil)
@@ -3657,7 +3657,7 @@ struct InterpreterTests {
                 var falseRegisters = original
                 let falseResult = executor.execute(
                     guestCode: Data(bytes + [0x0F,0x0B]), registers: &falseRegisters,
-                    rip: 0x1900, rflags: 0x40, fsBase: 0, gsBase: 0,
+                    rip: 0x1900, rflags: 0x42, fsBase: 0, gsBase: 0,
                     memory: hybridMemory, maximumInstructions: 8
                 )
                 precondition(falseResult != nil)
