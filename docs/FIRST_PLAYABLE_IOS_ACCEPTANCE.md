@@ -1,50 +1,47 @@
-# Current snapshot — 2026-12-07 19:40 UTC
+# Current snapshot — 2026-12-07
 
-**Status: PARTIALLY VERIFIED.** The latest available Core-only iOS ARM64 IPA is version **0.1.704**, built from commit `6113e89ce439c2036056f60f1bc6927f585e8460`, not current main `6b04644db9ecf9fdd0b479b1b90811609f07a2e0`. The IPA and smoke-kit artifact were downloaded and inspected. Current main includes a CLOCK_REALTIME pause regression/fix, single-vCPU Linux topology/affinity syscalls, and QEMU Apple-linker inventory hardening/tests; no exact-head repository/AOT/Core-only workflow run or IPA was available at this snapshot. **No physical iPad/iPhone installation or guest execution has been verified.**
+**Status: PARTIALLY VERIFIED.** Canonical GitHub main is `9b0a9b2c339e140e1332b2ef5d5bdacadedde90c`. The custom x86-64 interpreter has a bounded static-ELF execution path verified on an ARM64 macOS host through the interpreter/AOT hybrid. This is diagnostic user-mode execution, not a full-system Linux boot. The first-playable target remains QEMU standard TCI on a physical iPad with JIT disabled. No physical-device installation or guest execution is verified.
 
-## Canonical source and CI evidence
+The latest available Core-only iOS ARM64 IPA is version **0.1.704**, built from `6113e89ce439c2036056f60f1bc6927f585e8460`, not current main. The current-main MOVMSKPS/MOVMSKPD interpreter change has regression fixtures but has not run in exact-head CI. FEXCore remains private research only: later GPL-3.0-or-later source modifications conflict with the app's GPL-2.0-only licence, and its 4 KiB protection assumptions are not adapted for 16 KiB iOS host pages.
+
+## Canonical source and build evidence
 
 - Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu).
-- Current main: `6b04644db9ecf9fdd0b479b1b90811609f07a2e0`.
-- Latest available IPA source: `6113e89ce439c2036056f60f1bc6927f585e8460`.
-- Repository validation: [run 47754103868](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103868) — SUCCESS. Swift guest-runtime job [146413429728](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103868/job/146413429728) passed AOT decoder/AArch64 emission/CMOVcc tests, interpreter regressions, Linux syscall tests, ELF loader and GuestMachine checks. This is host CI, not physical-device execution.
-- Core-only iOS IPA: [run 47754103924](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924) — SUCCESS.
-- Actions artifact: [artifact 16031347477](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924) — full smoke-kit ZIP.
-- Published diagnostic prerelease: [core-only-0.1.704-r1](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/core-only-0.1.704-r1); the workflow log confirms the release was ready after verifying `draft=false`.
-- Xcode: 27.1 (Build 27A9275); marketing version 0.1.704; build number 704.
-- IPA SHA-256: `0316f7104ea59bbfc726f5bc682b298eeb68f20e6e4468ea1114373ab1dc8a5e`.
-- Artifact ZIP SHA-256: `03ce500956fc11d2af99e79172f7baa4e458c77fd7c4d3541b5a3b1e207f29fd`.
-- IPA metadata inspection: ARM64 Mach-O, iPhone/iPad device family, minimum iOS 16.0, unsigned, and no QEMU runtime. It must be signed before installation.
-- Current-main workflow lookup for `6b04644d` returned only the Pages deployment workflow; exact-head repository/AOT/Core-only validation is **UNTESTED**.
-
-## Changes present on current main but not in the IPA
-
-- `62a1194` adds a regression for pause-before-registration of `clock_nanosleep(CLOCK_REALTIME, TIMER_ABSTIME)`; `c1ab9dc` fixes the host-monotonic pause timestamp domain.
-- `f1ff208` adds `getcpu`, `sched_setaffinity` and `sched_getaffinity` for the runtime's single virtual CPU/NUMA node, with pointer/error-path regressions. This does not implement guest threads or general CPU topology.
-- `187c229` and `619f360` extend and then harden QEMU Apple linker-input inventory. `6b04644` adds regressions rejecting bundled Apple system libraries/SDK stubs and keeping unverified compiler-rt paths unmapped. This is not completion of the QEMU dependency-closure review or approval to distribute a full-system runtime.
-- None of these current-main changes is covered by the 0.1.704 IPA or by exact-head CI at this snapshot.
+- Current main: `9b0a9b2c339e140e1332b2ef5d5bdacadedde90c`.
+- Latest available IPA: [Core-only run 47754103924](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924), artifact [16031347477](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924); source `6113e89ce439c2036056f60f1bc6927f585e8460`, unsigned, QEMU-free, SHA-256 `0316f7104ea59bbfc726f5bc682b298eeb68f20e6e4468ea1114373ab1dc8a5e`.
+- Repository validation [run 47754103868](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103868) — SUCCESS on source `6113e89`, not current main.
+- ARM64 AOT validation [run 47753393063](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47753393063) — SUCCESS on source `6c83e1e86d0116413343a5c20750a807225abf14`, not current main.
+- The current-main Actions lookup for `9b0a9b2` returned no associated source-validation, AOT or Core-only run. Exact-head tests and IPA build are **UNTESTED**.
 
 ## Verified host-side execution
 
-- Repository validation on `6113e89` passed the Swift guest-runtime job, including AOT decoder/emission and interpreter-fallback checks, x86-64 interpreter instruction coverage, Linux syscall/ELF-loader tests, and GuestMachine startup/cleanup checks.
-- The Core-only artifact contains four static x86-64 ELF64 ET_EXEC smoke guests: XCHG, uname/write/exit, interactive stdin/echo, and persistent sandbox file I/O.
-- Their bundled builder tests passed locally (5 tests); the runtime smoke ELF also executed on the local x86-64 Linux host. These checks validate the smoke fixtures, **not** Kenran Butō execution.
-- The IPA is QEMU-free. It does not establish a full-system Linux boot, Windows/Proton support, or an operational FEXCore backend.
+- AOT run 47753393063, job [146411168692](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47753393063/job/146411168692), ran on ARM64 macOS. Its logs report native AOT block execution, exact guest-RIP side exits, differential checks and JIT revocation passing.
+- The same run executed a real static ELF guest through the hybrid path and logged `STATIC_ELF_AOT blocks=2 unsupported_syscall_side_exit=verified`. Unsupported syscall execution returned to the interpreter as expected.
+- The AOT translator, compiler, executable-block implementation and static-ELF test fixture are unchanged between `6c83e1e` and the later source snapshot `2f04674`. The interpreter and Linux syscall dispatcher changed after `6c83e1e`; therefore this historical result does not verify the current-main interpreter/syscall integration or the new MOVMSK implementation.
+- Repository validation run 47754103868 on `6113e89` passed its host Swift guest-runtime job, including AOT emission, interpreter, syscall, ELF-loader and GuestMachine tests. It is earlier-source host CI, not physical-device execution.
+- The MOVMSKPS/MOVMSKPD change in `9b0a9b2` implements register-source sign-mask extraction, 66-prefixed MOVMSKPD selection, REX register extension, zero-extension and invalid memory-form side exit. Regression tests cover lane masks, XMM8/R9D and unchanged flags; exact-head execution remains untested.
+
+## Changes on current main but absent from the IPA
+
+- `62a1194` / `c1ab9dc`: CLOCK_REALTIME absolute-sleep pause regression and monotonic pause-duration correction.
+- `f1ff208` / `8174be46`: single-vCPU getcpu/affinity syscalls and matching CPUID topology.
+- `187c229`, `619f360`, `6b04644`: QEMU Apple linker-input provenance and fail-closed contract tests; the QEMU runtime has not been rebuilt or approved for distribution.
+- `5a5795af` / `2f04674f`: FEXCore licence provenance and fail-closed integration guard. The run-14 static SDK is GPL-3.0-or-later-affected and remains unlinked; the 16 KiB host-page/W^X adaptation is also unresolved.
+- `9b0a9b2`: MOVMSKPS/MOVMSKPD interpreter implementation and regression fixtures. No current-main test run is available.
 
 ## Physical-device acceptance boundary
 
 | Acceptance gate | Current evidence | Status |
 | --- | --- | --- |
-| Current-main iOS ARM64 build | No IPA built from current main `6b04644d` | UNTESTED |
-| Latest reproducible unsigned IPA | Run 47754103924, source `6113e89`, SHA-256 inspected | VERIFIED (earlier source) |
-| Guest runtime/ABI tests | Repository validation run 47754103868 | VERIFIED (host CI) |
-| Current-main regression tests | Commits `62a1194` and `f1ff208` not run in exact-head CI | UNTESTED |
-| Guest execution through the iOS app on device | No physical-device evidence | UNTESTED |
-| Sign and install on physical iPad/iPhone | Not performed | UNTESTED |
-| Guest stdin/stdout, pause/resume, exit and cleanup on device | Not performed | UNTESTED |
-| Repeat launch and persistent guest-file state on device | Not performed | UNTESTED |
+| Current-main iOS ARM64 build | No IPA built from `9b0a9b2` | UNTESTED |
+| Reproducible unsigned IPA | Run 47754103924, source `6113e89`, checksum inspected | VERIFIED (earlier source) |
+| Static ELF/AOT guest execution | ARM64 macOS host run 47753393063 | VERIFIED (earlier source; bounded diagnostic path) |
+| Current-main interpreter regression suite | MOVMSK tests added; no exact-head run | UNTESTED |
+| Full-system QEMU TCI Linux boot | No current runtime artifact or guest boot | UNTESTED |
+| Sign/install and guest execution on physical iPad/iPhone | No device evidence | UNTESTED |
+| Device logs, clean exit and repeat launches | No physical-device evidence | UNTESTED |
 
-The 0.1.704 IPA is a candidate for physical smoke testing, but it predates commits `62a1194`, `c1ab9dc`, `f1ff208`, `619f360` and `6b04644`; do not label it a current-main build. Host-side execution, simulator tests and IPA packaging do not substitute for physical-device acceptance.
+A host-side static ELF guest, native AOT block, simulator run or unsigned IPA does not satisfy the physical-device acceptance gate. The 0.1.704 IPA is a candidate for diagnostic smoke testing only and must not be described as a current-main build.
 
 ---
 
