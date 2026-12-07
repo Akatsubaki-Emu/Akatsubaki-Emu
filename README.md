@@ -47,7 +47,7 @@
 
 <kbd>PARTIALLY VERIFIED</kbd> <sub>Last status review: 7 December 2026, 04:52 UTC</sub>
 
-The current AOT translation-cache version is **29**. On main commit `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`, the ARM64 AOT workflow [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473), repository validation [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507), and Core-only iOS build [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) all passed. The Core-only workflow produced an unsigned iOS ARM64 IPA **0.1.699** using Xcode 27.1. It includes static x86-64 ELF smoke guests for XCHG, Linux uname/write/exit, interactive stdin, and persistent sandbox file I/O. QEMU is intentionally absent.
+The current AOT translation-cache version is **29**. On main commit `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`, the ARM64 AOT workflow [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473), repository validation [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507), and Core-only iOS build [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) all passed. The Core-only workflow produced an unsigned iOS ARM64 IPA **0.1.699** using Xcode 27.1. It includes static x86-64 ELF smoke guests for XCHG, Linux uname/write/exit, interactive stdin, and persistent sandbox file I/O. The IPA SHA-256 is `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`; download the IPA and full smoke kit from [Actions run #47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521). QEMU is intentionally absent.
 
 **No physical iPad guest execution is verified.** The IPA has not been signed, installed or run on physical hardware. Host-side ARM64 execution and IPA packaging do not establish physical-device execution.
 
@@ -74,7 +74,7 @@ These are conservative engineering-scope estimates, not code coverage. Only impl
 | --- | --- | --- |
 | **Main** | Designated release channel | [Main releases](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main) |
 | **Nightly** | Latest development snapshot; may be unstable | [Nightly builds](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly) |
-| **Core-only diagnostic** | QEMU-free iOS ARM64 diagnostic build | [Latest 0.1.699 prerelease](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00) · [Build workflow](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml) |
+| **Core-only diagnostic** | QEMU-free iOS ARM64 diagnostic build | [0.1.699 Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) · [Build workflow](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml) |
 
 Release and diagnostic IPA packages are unsigned unless a release explicitly says otherwise. Sign them with a compatible sideloading workflow before installation. Signing, entitlements, memory limits and compatibility depend on the device, OS version, Apple account and installation method. A package being available does not guarantee that it will launch or execute a guest successfully.
 
@@ -145,7 +145,7 @@ Recent interpreter work has expanded the supported subset beyond basic integer i
 
 - **ARM64 AOT validation:** [run #47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) passed native AOT block execution, static ELF/PIE checks, exact-RIP side exits, interpreter fallback, guest I/O and pause/resume regressions.
 - **Repository validation:** [run #47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) passed workflow/package checks, production Swift/C++ guest-memory integration, syscall, filesystem, cache, TLS, stack and interpreter regressions.
-- **Core-only iOS IPA:** [run #47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) built and validated unsigned iOS ARM64 IPA 0.1.699 with Xcode 27.1. [Published diagnostic release](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00).
+- **Core-only iOS IPA:** [run #47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) built and validated unsigned iOS ARM64 IPA 0.1.699 with Xcode 27.1. The Actions artifact is available from that run; the associated GitHub prerelease remains draft.
 - **Artifact integrity:** IPA SHA-256 `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`.
 - **Runtime boundary:** QEMU is not embedded in this diagnostic IPA. Full-system QEMU/UTM execution is a separate, not-yet-verified target. FEXCore's iOS link shim does not establish an operational FEXCore runtime.
 

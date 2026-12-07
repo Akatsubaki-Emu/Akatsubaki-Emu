@@ -1,6 +1,6 @@
 # Current snapshot — 2026-12-07 04:52 UTC
 
-**Status: PARTIALLY VERIFIED.** A current-main unsigned iOS ARM64 Core-only IPA (0.1.699) has been built, packaged, inspected and published. ARM64 host CI also executed the bounded static x86-64 ELF path through the interpreter/AOT hybrid runtime. **No physical iPad/iPhone installation or guest execution has been verified.**
+**Status: PARTIALLY VERIFIED.** A current-main unsigned iOS ARM64 Core-only IPA (0.1.699) has been built, packaged and inspected. Its Actions artifact is available from run 47751551521; the associated GitHub prerelease remains a draft from the previous workflow revision. ARM64 host CI also executed the bounded static x86-64 ELF path through the interpreter/AOT hybrid runtime. **No physical iPad/iPhone installation or guest execution has been verified.**
 
 ## Canonical source and CI evidence
 
@@ -9,7 +9,7 @@
 - ARM64 AOT validation: [run 47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) — SUCCESS.
 - Repository validation: [run 47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) — SUCCESS.
 - Core-only iOS IPA: [run 47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) — SUCCESS.
-- Published diagnostic release: [Core-Only iOS Diagnostic Build 0.1.699](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00).
+- Actions artifact: [run 47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) (full smoke-kit ZIP; the associated release is still draft).
 - Xcode: 27.1 (Build 27A9275); marketing version 0.1.699; build number 699.
 - IPA SHA-256: `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`.
 - The IPA is unsigned and QEMU-free. QEMU/UTM full-system execution and an operational FEXCore backend are not established by this artifact.

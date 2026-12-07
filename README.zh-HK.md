@@ -29,7 +29,7 @@
 
 - **ARM64 AOT：** run [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) 通過原生 AOT 區塊執行、精確 guest RIP side-exit、差分執行、Interpreter fallback、靜態 ELF/PIE 同 pause/resume 測試。AOT 翻譯快取版本係 **29**。
 - **Repository validation：** run [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) 通過 Swift/C++ GuestMemory、Linux syscall、檔案系統、TLS、stack、cache 同 Interpreter 回歸測試。
-- **Core-only iOS IPA：** run [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) 成功建立並驗證 unsigned iOS ARM64 IPA **0.1.699**，使用 Xcode 27.1。入面有 XCHG、Linux uname/write/exit、互動式 stdin 同沙盒持久化檔案 I/O smoke guests。可喺[診斷版發佈頁](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00)下載。
+- **Core-only iOS IPA：** run [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) 成功建立並驗證 unsigned iOS ARM64 IPA **0.1.699**，使用 Xcode 27.1。入面有 XCHG、Linux uname/write/exit、互動式 stdin 同沙盒持久化檔案 I/O smoke guests。可喺 [GitHub Actions run #47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) 下載 IPA 同 smoke-kit artifact；run 699 嘅 prerelease 目前仍係 draft。
 - **IPA SHA-256：** `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`。
 - **限制：** 呢個 Core-only IPA 冇包含 QEMU。完整 QEMU/UTM 執行同可用嘅 FEXCore runtime 仲未驗證。
 

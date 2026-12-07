@@ -29,7 +29,7 @@
 
 - **ARM64 AOT：** run [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) はネイティブAOTブロック実行、正確なguest RIPでのside exit、差分実行、インタープリターfallback、静的ELF/PIE、pause/resumeテストに成功しました。AOT翻訳キャッシュのバージョンは **29** です。
 - **Repository validation：** run [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) はSwift/C++ GuestMemory、Linux syscall、ファイルシステム、TLS、stack、cache、インタープリター回帰テストに成功しました。
-- **Core-only iOS IPA：** run [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) はXcode 27.1でunsigned iOS ARM64 IPA **0.1.699** をビルド・検証しました。XCHG、Linux uname/write/exit、対話型stdin、sandbox内の永続ファイルI/O smoke guestを含みます。[診断版リリース](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00)から取得できます。
+- **Core-only iOS IPA：** run [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) はXcode 27.1でunsigned iOS ARM64 IPA **0.1.699** をビルド・検証しました。XCHG、Linux uname/write/exit、対話型stdin、sandbox内の永続ファイルI/O smoke guestを含みます。[GitHub Actions run #47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) のArtifactsからIPAとsmoke kitを取得できます。run 699のprereleaseは現時点でdraftです。
 - **IPA SHA-256：** `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`。
 - **制限：** このCore-only IPAにはQEMUは含まれません。完全なQEMU/UTM実行と、動作するFEXCore runtimeは未検証です。
 

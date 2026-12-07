@@ -750,6 +750,9 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn("Icon Composer .icon packages", core_only)
         self.assertIn("major > min_major || (major == min_major && minor >= min_minor)", core_only)
         self.assertIn("Expected Xcode $MIN_XCODE_MAJOR.$MIN_XCODE_MINOR or later on the $RUNNER_DESCRIPTION", core_only)
+        self.assertIn("draft: false", core_only)
+        self.assertIn("Verify diagnostic prerelease is published", core_only)
+        self.assertIn("gh api --method PATCH", core_only)
         self.assertIn("runs-on: ubuntu-24.04", release_publish)
         self.assertIn("sha256sum -c", release_publish)
 

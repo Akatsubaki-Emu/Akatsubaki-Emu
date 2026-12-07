@@ -444,6 +444,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: ${{ steps.release-meta.outputs.name }}
           prerelease: true
+          draft: false
           make_latest: false
           files: dist-core-only/*
           body: |
@@ -461,3 +462,19 @@ jobs:
             combined release channels. QEMU-enabled releases use a separate build path and must pass the current upstream dependency, licence-notice, runtime and package-validation checks.
 
             Source commit: ${{ github.sha }}
+
+      - name: Verify diagnostic prerelease is published
+        if: steps.publish-freshness.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release-meta.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq '.id')"
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${release_id}" -F draft=false >/dev/null
+          draft="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${release_id}" --jq '.draft')"
+          if [[ "$draft" != "false" ]]; then
+            echo "::error::Core-only diagnostic prerelease is still a draft." >&2
+            exit 1
+          fi
