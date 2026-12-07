@@ -36,7 +36,8 @@ The `FEXCore iOS ARM64 build` workflow runs this validation on main and retains 
 
 - Upstream FEX code remains MIT licensed; preserve its copyright and `LICENSE` text.
 - The inspected Madeira fork marks Madeira-authored changes as GPL-3.0-or-later and includes `LICENSE-MADEIRA.md` plus the full GPL-3.0 text. Preserve both, along with the pinned submodule provenance.
-- The separate Madeira GPL-3.0-or-later modifications are outside the FEXCore target and are not compiled by this recipe. The build artifact retains the Madeira notice and GPL text as provenance material; their presence does not relicense the FEXCore archives. The Madeira Apple Metal Shader Converter permission is scoped to the specified Madeira-authored material; this build does not include the converter or DXMT.
+- The separate Madeira GPL-3.0-or-later modifications are outside the FEXCore target and are not compiled by this recipe. The build consumes the pinned upstream FEX-Emu/FEX repository directly, whose root licence is MIT. The old fork's `LICENSE-MADEIRA.md` and `COPYING.GPL-3.0` are intentionally not copied into the upstream-only artifact; the build script rejects those fork-specific files if they appear in the pinned source tree.
+- The previously inspected Madeira fork's GPL-3.0 modifications and Apple Metal Shader Converter permission are not included; this build does not include the converter or DXMT.
 - Do not redistribute the combined app/runtime until the exact source/object closure and notices have been reviewed. The upstream Madeira licensing document itself identifies lawyer review and a clean-machine rebuild/relink/install check as open release requirements.
 
 ## Integration boundary

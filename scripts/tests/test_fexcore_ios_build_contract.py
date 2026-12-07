@@ -55,8 +55,13 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
     def test_generated_public_headers_and_license_provenance_are_packaged(self):
         for header in ("IRDefines.inc", "IRDefines_Dispatch.inc", "ConfigValues.inl", "ConfigOptions.inl", "git_version.h"):
             self.assertIn(header, self.script)
-        for license in ("LICENSE-MADEIRA.md", "COPYING.GPL-3.0", "FEX-MIT-LICENSE.txt", "FEX-GITMODULES.txt"):
+        for license in ("FEX-MIT-LICENSE.txt", "FEX-GITMODULES.txt"):
             self.assertIn(license, self.script)
+        self.assertIn('[[ "$(head -n 1 "$FEX_SOURCE_DIR/LICENSE")" == "MIT License" ]]', self.script)
+        self.assertIn("Unexpected Madeira fork license file", self.script)
+        self.assertIn("Unexpected GPL-3.0 fork license file", self.script)
+        self.assertNotIn('cp "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md"', self.script)
+        self.assertNotIn('cp "$FEX_SOURCE_DIR/COPYING.GPL-3.0"', self.script)
 
     def test_consumer_probe_covers_transitive_headers_and_correct_shell_escapes(self):
         for include in ("External/fmt/include", "External/unordered_dense/include", "External/cephes/include", "External/SoftFloat-3e/include", "CodeEmitter", "FEXHeaderUtils"):

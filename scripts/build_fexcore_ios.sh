@@ -282,9 +282,10 @@ xcrun lipo -info "$link_probe" | grep -q arm64 || fail "FEXCore consumer link pr
 xcrun vtool -show-build "$link_probe" 2>/dev/null | grep -q 'platform IOS' \
   || fail "FEXCore consumer link probe does not target physical iOS.";
 
+[[ "$(head -n 1 "$FEX_SOURCE_DIR/LICENSE")" == "MIT License" ]] || fail "Pinned upstream FEX source is not MIT licensed."
+[[ ! -e "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" ]] || fail "Unexpected Madeira fork license file; use the pinned upstream FEX-Emu/FEX source."
+[[ ! -e "$FEX_SOURCE_DIR/COPYING.GPL-3.0" ]] || fail "Unexpected GPL-3.0 fork license file; use the pinned upstream FEX-Emu/FEX source."
 cp "$FEX_SOURCE_DIR/LICENSE" "$FEX_DIST_DIR/licenses/FEX-MIT-LICENSE.txt"
-cp "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" "$FEX_DIST_DIR/licenses/LICENSE-MADEIRA.md"
-cp "$FEX_SOURCE_DIR/COPYING.GPL-3.0" "$FEX_DIST_DIR/licenses/COPYING.GPL-3.0"
 cp "$FEX_SOURCE_DIR/.gitmodules" "$FEX_DIST_DIR/licenses/FEX-GITMODULES.txt"
 mkdir -p "$FEX_DIST_DIR/licenses/third-party"
 while IFS= read -r -d '' license_file; do
