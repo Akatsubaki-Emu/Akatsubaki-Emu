@@ -1,3 +1,48 @@
+# Current snapshot — 2026-12-07 04:52 UTC
+
+**Status: PARTIALLY VERIFIED.** A current-main unsigned iOS ARM64 Core-only IPA (0.1.699) has been built, packaged, inspected and published. ARM64 host CI also executed the bounded static x86-64 ELF path through the interpreter/AOT hybrid runtime. **No physical iPad/iPhone installation or guest execution has been verified.**
+
+## Canonical source and CI evidence
+
+- Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu).
+- Main commit: `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`.
+- ARM64 AOT validation: [run 47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) — SUCCESS.
+- Repository validation: [run 47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) — SUCCESS.
+- Core-only iOS IPA: [run 47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) — SUCCESS.
+- Published diagnostic release: [Core-Only iOS Diagnostic Build 0.1.699](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00).
+- Xcode: 27.1 (Build 27A9275); marketing version 0.1.699; build number 699.
+- IPA SHA-256: `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`.
+- The IPA is unsigned and QEMU-free. QEMU/UTM full-system execution and an operational FEXCore backend are not established by this artifact.
+
+## Verified host-side execution
+
+- AOT cache version 29; native ARM64 block execution, all sixteen register-only CMOVcc conditions, sign-extension cases, exact guest-RIP side exits, differential checks, JIT revocation and interpreter fallback passed.
+- Static ELF/PIE and native GuestMachine tests passed.
+- Guest stdin/echo, pause/resume, process exit, guest-page cleanup and repeat launches passed.
+- Sandbox file creation and persistence across launches passed.
+- The IPA contains four smoke guests:
+  - `hybrid_xchg_smoke.elf` → `KENRAN_BUTO_XCHG_OK`
+  - `hybrid_runtime_smoke.elf` → `Linuxx86_64KENRAN_BUTO_RUNTIME_OK`
+  - `hybrid_stdin_smoke.elf` → send `hello`; expect `KENRAN_BUTO_STDIN_ECHO:hello` and `KENRAN_BUTO_STDIN_OK`
+  - `hybrid_fileio_smoke.elf` → first-launch creation, then `KENRAN_BUTO_FILE_IO_OK` and `KENRAN_BUTO_FILE_IO_PERSISTED` on later launches.
+
+## Physical-device acceptance boundary
+
+| Acceptance gate | Current evidence | Status |
+| --- | --- | --- |
+| Current-main iOS ARM64 build | Xcode 27.1 build completed | VERIFIED |
+| Reproducible unsigned IPA | Run 47751551521; IPA inspected and SHA-256 recorded | VERIFIED |
+| Guest loading and execution | ARM64 macOS host GuestMachine/AOT tests | PARTIALLY VERIFIED |
+| Guest stdin/stdout and file persistence | Host-side smoke tests | PARTIALLY VERIFIED |
+| Guest exit, cleanup and repeat launches | Host-side GuestMachine tests | PARTIALLY VERIFIED |
+| Sign and install on physical iPad/iPhone | Not performed | UNTESTED |
+| Guest execution on physical hardware | No device evidence | UNTESTED |
+| Device/OS/build/log evidence | Build identity recorded; physical device metadata absent | PARTIALLY VERIFIED |
+
+The IPA must be signed with SideStore or another permitted signer before installation. Host-side execution, simulator tests and IPA packaging do not substitute for physical-device acceptance.
+
+---
+
 # Current snapshot — 2026-12-01 13:31 UTC
 
 **Status: PARTIALLY VERIFIED.** The static-ELF no-JIT execution path, selected SSE2 GuestMachine coverage, atomic memory operations and precise interpreter/AOT fault handling are implemented. No current IPA artifact or physical iPad guest execution is verified.

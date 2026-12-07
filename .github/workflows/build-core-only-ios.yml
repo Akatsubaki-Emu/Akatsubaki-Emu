@@ -473,7 +473,6 @@ jobs:
             checksums, build information and Xcode build log.
 
             This uniquely tagged diagnostic prerelease does not replace the main/nightly
-            combined release channels. QEMU-enabled releases remain blocked until the
-            qualified QEMU/UTM licensing review is approved.
+            combined release channels. QEMU-enabled releases use a separate build path and must pass the current upstream dependency, licence-notice, runtime and package-validation checks.
 
             Source commit: ${{ github.sha }}

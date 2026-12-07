@@ -45,13 +45,28 @@
 
 ## Project status
 
-<kbd>PARTIALLY VERIFIED</kbd> <sub>Last status review: 7 December 2026</sub>
+<kbd>PARTIALLY VERIFIED</kbd> <sub>Last status review: 7 December 2026, 04:52 UTC</sub>
 
-The project has a connected guest-execution path for a restricted subset of static x86-64 ELF programs. The interpreter, guest-memory layer, ELF loader, process setup, syscall handling and text console are being developed and tested together. A bounded AOT translator can generate native ARM64 code for eligible blocks; the interpreter remains the required fallback.
+The current AOT translation-cache version is **29**. On main commit `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`, the ARM64 AOT workflow [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473), repository validation [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507), and Core-only iOS build [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) all passed. The Core-only workflow produced an unsigned iOS ARM64 IPA **0.1.699** using Xcode 27.1. It includes static x86-64 ELF smoke guests for XCHG, Linux uname/write/exit, interactive stdin, and persistent sandbox file I/O. QEMU is intentionally absent.
 
-Recent interpreter work includes additional scalar and bit-manipulation instructions, selected packed SSE2 operations and scalar MOVSS/MOVSD register-merge and memory forms. Hybrid regressions cover AOT-to-interpreter side exits. AOT validation is deliberately fail-closed after invocation: if a native block may already have committed guest-memory side effects but returns an invalid state, the runtime must not replay that instruction in the interpreter. Current-head validation is still required; queued jobs are not test or build passes.
+**No physical iPad guest execution is verified.** The IPA has not been signed, installed or run on physical hardware. Host-side ARM64 execution and IPA packaging do not establish physical-device execution.
 
-**No physical iPad guest execution is verified.** No current-main signed/installed IPA, physical-device launch, interactive device session or device-side performance measurement is being claimed. See the [first-playable iOS acceptance record](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md) for the acceptance checklist and the latest recorded evidence.
+### Estimated implementation coverage
+
+| Area | Estimated completion |
+| --- | ---: |
+| Kenran Butō core | 20% |
+| CPU interpretation and AOT | 10% |
+| Guest loading and execution | 15% |
+| Linux compatibility | 5% |
+| Windows compatibility | 0% |
+| Graphics and audio | 0% |
+| Input and peripherals | 5% |
+| iOS readiness | 20% |
+| Physical-device execution | 0% |
+| **Overall emulator** | **5%** |
+
+These are conservative engineering-scope estimates, not code coverage. Only implemented and tested functionality is counted; plans, stubs, unconnected backends and documentation are excluded.
 
 ## Get the app
 
@@ -59,7 +74,7 @@ Recent interpreter work includes additional scalar and bit-manipulation instruct
 | --- | --- | --- |
 | **Main** | Designated release channel | [Main releases](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main) |
 | **Nightly** | Latest development snapshot; may be unstable | [Nightly builds](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly) |
-| **Core-only diagnostic** | QEMU-free iOS build for testing the bounded ELF execution path | [Build workflow](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml) |
+| **Core-only diagnostic** | QEMU-free iOS ARM64 diagnostic build | [Latest 0.1.699 prerelease](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00) · [Build workflow](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml) |
 
 Release and diagnostic IPA packages are unsigned unless a release explicitly says otherwise. Sign them with a compatible sideloading workflow before installation. Signing, entitlements, memory limits and compatibility depend on the device, OS version, Apple account and installation method. A package being available does not guarantee that it will launch or execute a guest successfully.
 
@@ -123,18 +138,18 @@ Recent interpreter work has expanded the supported subset beyond basic integer i
 - Integer operations include selected ADC/SBB, shifts and rotates, bit scans (BSF/BSR), bit test/modify (BT/BTS/BTR/BTC), and signed multiply/divide forms, with width- and flag-sensitive regression cases.
 - The initial SSE2/XMM path includes vector moves and XOR operations used by the diagnostic smoke guest. Scalar MOVSS/MOVSD register-merge, memory-load and exact-width memory-store cases have dedicated regressions.
 - Additional packed logical regression cases cover PAND, PANDN and POR with register and memory operands. These newest cases were committed to `main`, but their exact-head CI result was still queued at the last coordination update; do not treat test presence as a passing test.
-- The AOT translator is a deliberately conservative translator (v28 in the latest architecture audit), not a general x86-64 dynamic recompiler. Its current ARM64 subset includes register-only CMOVcc translation for all sixteen condition codes, but does not yet provide general arithmetic, general control-flow translation, guest-memory operations, syscalls or SIMD. The new CMOVcc native-execution path still requires a passing exact-head execution test.
+- The AOT translator is a deliberately conservative translator (cache version 29), not a general x86-64 dynamic recompiler. Its current ARM64 subset includes register-only CMOVcc translation for all sixteen condition codes and verified sign-extension cases. Native AOT blocks, exact guest-RIP side exits, differential execution, JIT revocation and interpreter fallback passed the ARM64 AOT workflow. General arithmetic, broad control-flow translation, guest-memory operations, syscalls and SIMD remain outside the AOT subset.
 - AOT side exits must preserve the guest instruction boundary. If an AOT invocation returns an invalid result after it may already have changed guest state or memory, the runtime fails closed; it must not retry that block in the interpreter and duplicate side effects. Interpreter fallback is only safe at a validated pre-execution or exact side-exit boundary.
 
-**Latest validation (7 December 2026):** The failed CI results below were collected against source revision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6`. Subsequent source commits `05fee430` removed the unimplemented Experiments settings route and its SwiftUI dependency, `9a80f521` added Linux coarse `clock_gettime` IDs, and `674ac458` updated the source-contract test to expect the resulting 13 iOS Settings sections. Fresh validation is now running or queued; these runs are not passes.
+**Latest validation (7 December 2026):** The following workflows passed on commit `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`:
 
-- **AOT validation:** run #993 ([47730176941](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730176941)) failed its native execution precondition at `scripts/tests/test_x86_64_interpreter.swift:3963`. Run #997 ([47747427902](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747427902)) failed because `GuestCPUExit` was not in scope at `src/Runtime/X86_64Interpreter.swift:411`. Run #998 ([47747835929](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747835929)) then failed the stale 14-section source-contract assertion. Latest run #999 ([47748008691](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47748008691)) is queued; native AOT/CMOVcc guest execution remains unverified.
-- **Core-only IPA:** run #678 ([47730177059](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730177059)) failed to compile because `invalidDirectoryFD` was declared twice. Run #684 ([47747835912](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747835912)) failed its Python regression suite on the stale 14-section assertion. Latest run #685 ([47748008701](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47748008701)) is in progress; no IPA artifact is verified.
-- **Repository validation:** run #2395 ([47730176977](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730176977)) failed on the duplicate test declaration. Run #2400 ([47747427651](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747427651)) passed production Swift/C++ guest-memory integration and workflow/package checks, but the Swift runtime suite hit an illegal-instruction trap during `test-linux-syscalls`. Run #2402 ([47747835964](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747835964)) was cancelled after its source-contract check failed on the stale Settings assertion. Latest run #2403 ([47748008642](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47748008642)) is in progress.
-- **Platform compile:** run #1381 ([47747427595](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747427595)) failed on the missing `ExperimentsView` and `GuestEngineError` simulator fixture dependency. The later `05fee430` change removes the unimplemented Experiments route. Latest platform run #1383 ([47747836163](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747836163)) was still in progress at the last observation.
-- **Build & Release:** run #1404 ([47747427656](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747427656)) and #1406 ([47747835966](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47747835966)) were cancelled. GitHub-to-GitLab sync #2568 succeeded; sync #2570 for the latest source commit was in progress.
+- **ARM64 AOT validation:** [run #47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) passed native AOT block execution, static ELF/PIE checks, exact-RIP side exits, interpreter fallback, guest I/O and pause/resume regressions.
+- **Repository validation:** [run #47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) passed workflow/package checks, production Swift/C++ guest-memory integration, syscall, filesystem, cache, TLS, stack and interpreter regressions.
+- **Core-only iOS IPA:** [run #47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) built and validated unsigned iOS ARM64 IPA 0.1.699 with Xcode 27.1. [Published diagnostic release](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00).
+- **Artifact integrity:** IPA SHA-256 `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`.
+- **Runtime boundary:** QEMU is not embedded in this diagnostic IPA. Full-system QEMU/UTM execution is a separate, not-yet-verified target. FEXCore's iOS link shim does not establish an operational FEXCore runtime.
 
-A prior QEMU/UTM release build was cancelled while building UTM dependencies and produced no QEMU artifact. The Apple FEXCore cache-invalidation shim fixes a consumer-link symbol only and does not establish a working FEXCore runtime. **No current-main IPA or physical-device guest execution is verified.** Check [Actions](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions) and the [coordination board](https://gitlab.com/chantinlongxthrx/chatgpt-messsage-board) for subsequent results.
+The IPA remains unsigned and has not been installed or run on physical iOS hardware. Host tests, simulator builds and successful IPA packaging are not substitutes for physical-device acceptance.
 
 This table describes implemented scope, not a promise that every listed path has passed the latest iOS build or physical-device test. The acceptance record links to the test evidence and remaining gates.
 

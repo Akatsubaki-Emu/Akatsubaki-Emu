@@ -25,15 +25,17 @@
 
 而家項目已经連通一条有限度嘅静态 x86-64 ELF 客體执行流程。解譯器、客體記憶體、ELF Loader、程序啟動环境、係統調用處理同文字主控臺会一齐開發同测試。
 
-以下失敗嘅 CI 結果係針對 source revision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` 收集。之後嘅 source commit `05fee430` 移除未實作嘅 Experiments 設定路徑同 SwiftUI 依賴，`9a80f521` 加入 Linux coarse `clock_gettime` ID，而 `674ac458` 就更新 source-contract test，改為預期 iOS Settings 有 13 個 sections。新一輪驗證已排隊或進行中，唔代表通過。
+最新已驗證主線 commit 係 `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`：
 
-- **AOT validation：** run #993 喺原生執行 precondition 失敗；#997 因為 `src/Runtime/X86_64Interpreter.swift:411` 搵唔到 `GuestCPUExit` 型別而失敗；#998 因過時嘅 14-section source-contract assertion 失敗。最新 #999 排隊中，原生 AOT／CMOVcc 客體執行仍未驗證。
-- **Core-only IPA：** run #678 因重複宣告 `invalidDirectoryFD` 而編譯失敗；#684 因過時嘅 14-section assertion 而 Python regression suite 失敗。最新 #685 進行中，未有已確認 IPA。
-- **Repository validation：** #2395 因重複宣告失敗；#2400 嘅 GuestMemory Swift/C++ 整合同 workflow/package 檢查通過，但 `test-linux-syscalls` 遇到 illegal-instruction trap；#2402 因過時 Settings assertion 失敗後取消。最新 #2403 進行中。
-- **Platform compile：** #1381 因搵唔到 `ExperimentsView` 同 iOS Simulator 測試所需嘅 `GuestEngineError` 而失敗。之後嘅 `05fee430` 已移除未實作 Experiments 路徑；#1383 上次檢查仍在進行。
-- **Build & Release：** #1404 同 #1406 都已取消。GitHub→GitLab sync #2568 成功；最新 source commit 嘅 sync #2570 上次檢查仍在進行。
+- **ARM64 AOT：** run [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) 通過原生 AOT 區塊執行、精確 guest RIP side-exit、差分執行、Interpreter fallback、靜態 ELF/PIE 同 pause/resume 測試。AOT 翻譯快取版本係 **29**。
+- **Repository validation：** run [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) 通過 Swift/C++ GuestMemory、Linux syscall、檔案系統、TLS、stack、cache 同 Interpreter 回歸測試。
+- **Core-only iOS IPA：** run [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) 成功建立並驗證 unsigned iOS ARM64 IPA **0.1.699**，使用 Xcode 27.1。入面有 XCHG、Linux uname/write/exit、互動式 stdin 同沙盒持久化檔案 I/O smoke guests。可喺[診斷版發佈頁](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00)下載。
+- **IPA SHA-256：** `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`。
+- **限制：** 呢個 Core-only IPA 冇包含 QEMU。完整 QEMU/UTM 執行同可用嘅 FEXCore runtime 仲未驗證。
 
-之前嘅 QEMU/UTM 發佈構建喺建立 UTM 依賴時取消，冇產生 QEMU 套件。Apple FEXCore cache-invalidation shim 只處理 consumer-link 符號，唔代表 FEXCore Runtime 已經可用。**目前未有已確認 IPA，亦未驗證實體 iPad 客體執行。**
+**實體 iPad 客體執行仍然未驗證。** IPA 未經簽署、實機安裝或者實機啟動。主機 ARM64 測試同 IPA 打包唔可以代替實體裝置驗收。
+
+**估算完成度（唔係程式碼覆蓋率）：** Kenran Butō 核心 20%；CPU 解譯/AOT 10%；客體載入/執行 15%；Linux 兼容性 5%；Windows 兼容性 0%；圖像/音訊 0%；輸入/周邊 5%；iOS 就緒度 20%；實體裝置執行 0%；整體 5%。只計已實作同測試嘅功能，唔計計劃、stub 或文件。
 
 - **x86-64 Interpreter：** 支援一部分整數、位元操作同 SSE2 指令；未支援嘅指令仍然要继續补齐。
 - **ARM64 AOT：** 可以将符合条件嘅部分客體指令区块翻譯成 ARM64 原生代碼；呢条路径仍然有限製，Interpreter 继續负責后備执行。

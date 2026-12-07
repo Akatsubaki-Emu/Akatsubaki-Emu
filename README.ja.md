@@ -25,15 +25,17 @@
 
 限定された静的x86-64 ELFプログラム向けに、ゲスト実行までつながる経路を開発しています。インタープリター、ゲストメモリ、ELFローダー、プロセス初期化、システムコール処理、テキストコンソールを連携させて検証しています。
 
-失敗したCI結果はソースrevision `3ce07cbd29f9e4baa0f600c99c6b42909a27d8f6` に対して収集されました。その後のsource commit `05fee430` で未実装のExperiments設定経路とSwiftUI依存を削除し、`9a80f521` でLinux coarse `clock_gettime` IDを追加しました。`674ac458` ではsource-contract testを更新し、iOS Settingsのsection数を13とするよう修正しました。新しい検証runは実行中またはキュー待ちであり、成功を意味しません。
+最新の検証済みmain commitは `204cce996dd7b816cb41edba1d8eb2d2635d7ad0` です。
 
-- **AOT validation：** run #993はネイティブ実行preconditionで失敗し、#997は `src/Runtime/X86_64Interpreter.swift:411` で `GuestCPUExit` 型が見つからず失敗しました。#998も古い14-section source-contract assertionで失敗しました。最新#999はキュー待ちで、ネイティブAOT／CMOVccゲスト実行は未検証です。
-- **Core-only IPA：** run #678は `invalidDirectoryFD` の二重宣言でコンパイルに失敗し、#684は古い14-section assertionによりPython regression suiteが失敗しました。最新#685は実行中で、確認済みIPAはありません。
-- **Repository validation：** #2395は二重宣言で失敗し、#2400はGuestMemoryのSwift/C++統合とworkflow/package検査が成功した一方、`test-linux-syscalls` 中にillegal-instruction trapが発生しました。#2402は古いSettings assertionで失敗した後にキャンセルされました。最新#2403は実行中です。
-- **Platform compile：** #1381は `ExperimentsView` とiOS Simulatorテストに必要な `GuestEngineError` が見つからず失敗しました。その後の `05fee430` で未実装Experiments経路を削除しました。#1383は前回確認時点で実行中でした。
-- **Build & Release：** #1404と#1406はキャンセルされました。GitHubからGitLabへの同期#2568は成功し、最新source commitの同期#2570は前回確認時点で実行中でした。
+- **ARM64 AOT：** run [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) はネイティブAOTブロック実行、正確なguest RIPでのside exit、差分実行、インタープリターfallback、静的ELF/PIE、pause/resumeテストに成功しました。AOT翻訳キャッシュのバージョンは **29** です。
+- **Repository validation：** run [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) はSwift/C++ GuestMemory、Linux syscall、ファイルシステム、TLS、stack、cache、インタープリター回帰テストに成功しました。
+- **Core-only iOS IPA：** run [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) はXcode 27.1でunsigned iOS ARM64 IPA **0.1.699** をビルド・検証しました。XCHG、Linux uname/write/exit、対話型stdin、sandbox内の永続ファイルI/O smoke guestを含みます。[診断版リリース](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00)から取得できます。
+- **IPA SHA-256：** `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`。
+- **制限：** このCore-only IPAにはQEMUは含まれません。完全なQEMU/UTM実行と、動作するFEXCore runtimeは未検証です。
 
-以前のQEMU/UTMリリースビルドはUTM依存関係のビルド中にキャンセルされ、QEMU成果物は生成されませんでした。Apple FEXCore cache-invalidation shimはconsumer-link用シンボルのみを補い、FEXCore Runtimeの動作を証明しません。**確認済みIPAはなく、実機iPadでのゲスト実行も未検証です。**
+**実機iPadでのゲスト実行は未検証です。** IPAは署名・実機インストール・実機起動されていません。ホストARM64テストとIPAパッケージ作成は、実機での受け入れ試験の代わりにはなりません。
+
+**完了度の概算（コードカバレッジではありません）：** Kenran Butōコア 20%；CPUインタープリター/AOT 10%；ゲストロード/実行 15%；Linux互換性 5%；Windows互換性 0%；グラフィックス/音声 0%；入力/周辺機器 5%；iOS readiness 20%；実機実行 0%；全体 5%。実装・検証済み機能のみを数え、計画、stub、文書は含めません。
 
 - **x86-64インタープリター：** 一部の整数命令、ビット操作命令、SSE2命令を実装・検証中です。未対応命令は引き続き追加が必要です。
 - **ARM64 AOT：** 条件を満たす一部のゲスト命令ブロックをネイティブARM64コードへ変換できます。対応範囲は限定的で、インタープリターが引き続きフォールバックを担当します。

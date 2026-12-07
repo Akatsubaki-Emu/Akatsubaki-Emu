@@ -1,12 +1,25 @@
 # Core-only iOS test build (no QEMU runtime)
 
-> **Distribution status — CONDITIONAL:** the app-side QEMU bridge has been independently reimplemented and is classified GPL-2.0-only, so the former bridge-specific blanket block on QEMU-free diagnostic packaging has been removed. A Core-only IPA may proceed only when its GPLv2 source/notices, package verification, build validation and publication checks pass. This does **not** approve a QEMU-enabled IPA; that remains gated on the complete QEMU/UTM source, dependency and combined-work review. No current IPA build or physical-device run is certified by this document.
+> **Distribution status — VERIFIED for the QEMU-free diagnostic channel.** Core-only run [47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) produced unsigned iOS ARM64 IPA **0.1.699** from commit `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`, using Xcode 27.1. The IPA passed packaging validation and was inspected. This does **not** establish physical-device installation or execution. QEMU is intentionally absent; QEMU-enabled packaging is a separate target requiring its own upstream dependency, licence-notice, runtime and package validation.
 
 This workflow runs manually or on relevant pushes to `main`. It produces an unsigned iOS arm64 IPA containing the Akatsubaki Emu application and its interpreter/AOT code, but **no QEMU engine, QEMU firmware, or QEMU runtime manifest**. Every successful main-branch build publishes a uniquely tagged GitHub prerelease named `0.1.NNN Core-Only iOS Diagnostic`; the run also retains its full smoke-kit artifact for seven days. Stale queued builds are rejected before Xcode to avoid wasting runner time; freshness is checked again immediately before release publication, so a build that becomes stale during compilation cannot publish.
 
-It exists to validate the iOS app shell and the bounded static x86-64 ELF execution path while the separate QEMU combined-work licensing review remains open. It is not a full-system VM build and does not enable Windows 10, QEMU TCI/JIT, or guest graphics through QEMU.
+It exists to validate the iOS app shell and bounded static x86-64 ELF execution path independently of the full-system QEMU/UTM runtime. It is not a full-system VM build and does not enable Windows 10, QEMU TCI/JIT, or guest graphics through QEMU.
 
-The workflow extracts the four checked-in Icon Composer archives with `scripts/prepare-app-icons.sh`, then installs XcodeGen and regenerates iSteam.xcodeproj from project.yml before building. This ensures the main/nightly icon sets are present and the device project receives the configured GNU C++20 language standard.
+The workflow extracts the four checked-in Icon Composer archives with `scripts/prepare-app-icons.sh`, then installs XcodeGen 2.49.0 and regenerates iSteam.xcodeproj from project.yml before building. The successful 0.1.699 build used Xcode 27.1; older Xcode 26.6 asset compilation failed on the Icon Composer packages. This ensures the main/nightly icon sets are present and the device project receives the configured GNU C++20 language standard.
+
+## Verified artifact — 0.1.699
+
+- Main commit: `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`.
+- Workflow: [run 47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521).
+- Release: [Core-Only iOS Diagnostic Build 0.1.699](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/untagged-607dd559eb0d9e599d00).
+- Xcode 27.1 (Build 27A9275); build number 699; unsigned iOS ARM64.
+- IPA SHA-256: `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`.
+- QEMU runtime embedded: no.
+- AOT validation [47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) and repository validation [47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) both passed on the same commit.
+- The IPA contains the XCHG, uname/write/exit, interactive stdin and persistent sandbox file-I/O smoke guests described below.
+
+The IPA has not been signed, installed or executed on a physical iPad/iPhone. This artifact verifies build and host-side test integration, not physical-device acceptance.
 
 ## Push trigger scope
 
@@ -16,7 +29,7 @@ Automatic main-branch IPA builds are limited to app/runtime sources, the project
 
 1. Open GitHub Actions and select **Build Core-Only iOS IPA**.
 2. Choose **Run workflow** on main.
-3. Wait for the build and its **Core-Only iOS Diagnostic** GitHub prerelease to complete. The release tag is unique per run attempt (`core-only-0.1.NNN-rN`) and does not replace the main/nightly combined release channels.
+3. Wait for the build and its **Core-Only iOS Diagnostic** GitHub prerelease to complete. Use the exact release URL emitted by the run; it does not replace the main/nightly combined release channels.
 4. Download the IPA and smoke-kit files from that prerelease, or download the complete Akatsubaki-Emu-CoreOnly-iOS-* Actions artifact.
 5. Install the unsigned IPA using SideStore or another permitted signing workflow.
 6. Copy the four ELF guests to the iPad. In the app choose **Import Game / Executable**, select each ELF, and launch it.
@@ -34,7 +47,7 @@ The diagnostic guest exercises 32-bit accumulator `XCHG EAX,ECX`; 64-bit accumul
 - The QEMU runtime is intentionally absent; full-system guest boot is unavailable in this build.
 - The ELF interpreter is a bounded diagnostic bring-up path, not a complete Linux ABI. Dynamic ELF dependencies, PT_INTERP, dynamic TLS modules/DTV growth, broad syscalls, and general userspace compatibility remain incomplete. One static main-executable PT_TLS module is initialized with a bounded x86-64 TCB/DTV.
 - Each successful main-branch run publishes a uniquely tagged GitHub prerelease (`core-only-0.1.NNN-rN`) with the IPA and smoke kit. It does not replace the main/nightly combined release channels. The full Actions artifact is retained for seven days.
-- The separate GPL compatibility gate remains in force for any IPA or runtime that bundles QEMU.
+- QEMU is not included in this diagnostic IPA. The owner-confirmed QEMU/UTM licensing issue is resolved; QEMU-enabled packaging still requires complete upstream dependency, licence-notice, runtime and package validation.
 
 
 ## Additional end-to-end runtime smoke guest
