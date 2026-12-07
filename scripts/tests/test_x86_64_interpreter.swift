@@ -2751,6 +2751,10 @@ struct InterpreterTests {
             0x0F, 0x0B
         ]
         precondition(syscallMemory.write(Data(syscallProgram), offset: 0))
+        precondition(
+            syscallMemory.mapTransaction(offset: 0, length: 0x1000, permissions: 5) == .success,
+            "The syscall program page must be readable and executable once guest page permissions are enabled."
+        )
         let syscallInterpreter = X86_64Interpreter(memory: syscallMemory)
         try syscallInterpreter.reset(entryPoint: 0)
         try syscallInterpreter.configureLinuxProcess(programBreak: 0x1000, stackBase: 0x3F0000)
