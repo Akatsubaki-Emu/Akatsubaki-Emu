@@ -197,8 +197,13 @@ struct LinuxFileIOTransactionTests {
         // ioctl exposes a bounded Linux terminal surface and regular-file FIONREAD.
         precondition(syscall(dispatcher, 16, UInt64(inputFD), 0x541B, 0x900) == 0,
                      "FIONREAD must report bytes remaining in a regular guest file.")
+        precondition(memory.read(offset: 0x900, length: 4) == Data([0, 0, 0, 0]),
+                     "FIONREAD must report zero bytes when the descriptor is at EOF.")
+        precondition(syscall(dispatcher, 8, UInt64(inputFD), 0, 0) == 0,
+                     "The FIONREAD fixture must rewind the descriptor before checking remaining bytes.")
+        precondition(syscall(dispatcher, 16, UInt64(inputFD), 0x541B, 0x900) == 0)
         precondition(memory.read(offset: 0x900, length: 4) == Data([4, 0, 0, 0]),
-                     "FIONREAD must write a little-endian byte count.")
+                     "FIONREAD must write the remaining byte count as little-endian.")
         precondition(syscall(dispatcher, 16, 1, 0x5413, 0x900) == 0,
                      "TIOCGWINSZ must return the default terminal dimensions.")
         precondition(memory.read(offset: 0x900, length: 8) == Data([24, 0, 80, 0, 0, 0, 0, 0]),
