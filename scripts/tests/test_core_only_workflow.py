@@ -59,6 +59,8 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn("test_linux_process_stack.swift", workflow)
         self.assertIn("test_native_guest_memory.cpp", workflow)
         self.assertIn("test_guest_memory_native_integration.swift", workflow)
+        self.assertIn("test_guest_memory_cabi.swift", workflow)
+        self.assertIn("guest-memory-cabi-integration", workflow)
         self.assertIn("actions/checkout@v7", workflow)
         self.assertLess(workflow.index("Checkout"), workflow.index("Reject stale Core-Only build before expensive work"))
         self.assertLess(workflow.index("Reject stale Core-Only build before expensive work"), workflow.index("Select Xcode"))
@@ -151,6 +153,7 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
             "'scripts/package-license-notices.sh'",
             "'scripts/verify-ipa-legal-notices.sh'",
             "'scripts/tests/test_native_guest_machine_smoke.swift'",
+            "'scripts/tests/test_guest_memory_cabi.swift'",
             "'scripts/tests/test_linux_elf_runtime_initialization.py'",
             "'scripts/tests/test_ios_jit_memory_contract.py'",
         ):
