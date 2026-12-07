@@ -380,7 +380,12 @@ final class LinuxGuestFileSystem {
         }
 
         do {
-            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            let attributes: [FileAttributeKey: Any]
+            if flags & atSymlinkNoFollow != 0 {
+                attributes = try Self.lstatAttributes(atPath: url.path)
+            } else {
+                attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            }
             return (0, Self.linuxStatData(attributes))
         } catch {
             return (FileManager.default.fileExists(atPath: url.path) ? -13 : -2, nil)
@@ -412,7 +417,7 @@ final class LinuxGuestFileSystem {
             followFinalSymlink: false
         )
         guard let url = resolved else { return (resolveError, nil) }
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else {
+        guard let attributes = try? Self.lstatAttributes(atPath: url.path) else {
             return (-2, nil)
         }
         guard (attributes[.type] as? FileAttributeType) == .typeSymbolicLink else {
@@ -679,7 +684,7 @@ final class LinuxGuestFileSystem {
             guard Self.isWithinRoot(candidate, root) else { return (nil, -13) }
             let isFinalComponent = pending.isEmpty
 
-            if let attributes = try? FileManager.default.attributesOfItem(atPath: candidate.path) {
+            if let attributes = try? Self.lstatAttributes(atPath: candidate.path) {
                 let type = attributes[.type] as? FileAttributeType ?? .typeUnknown
                 if type == .typeSymbolicLink && (followFinalSymlink || !isFinalComponent) {
                     symlinkDepth += 1
@@ -706,6 +711,51 @@ final class LinuxGuestFileSystem {
             guard Self.isDirectory(resolved) else { return (nil, -20) }
         }
         return (resolved, 0)
+    }
+
+    /// Uses POSIX lstat rather than Foundation attributesOfItem, which follows
+    /// the final symlink on Darwin. Linux lstat and sandbox path traversal must
+    /// inspect the link itself before deciding whether to follow it.
+    private static func lstatAttributes(atPath path: String) throws -> [FileAttributeKey: Any] {
+#if canImport(Darwin)
+        var info = stat()
+        let result = path.withCString { lstat($0, &info) }
+        let modificationSeconds = info.st_mtimespec.tv_sec
+#elseif canImport(Glibc)
+        var info = stat()
+        let result = path.withCString { lstat($0, &info) }
+        let modificationSeconds = info.st_mtim.tv_sec
+#else
+        return try FileManager.default.attributesOfItem(atPath: path)
+#endif
+        guard result == 0 else {
+            let code = POSIXErrorCode(rawValue: errno) ?? .EIO
+            throw POSIXError(code)
+        }
+
+        let mode = UInt32(info.st_mode)
+        let fileType: FileAttributeType
+        switch mode & 0o170000 {
+        case 0o100000: fileType = .typeRegular
+        case 0o040000: fileType = .typeDirectory
+        case 0o120000: fileType = .typeSymbolicLink
+        case 0o140000: fileType = .typeSocket
+        case 0o020000: fileType = .typeCharacterSpecial
+        case 0o060000: fileType = .typeBlockSpecial
+        default: fileType = .typeUnknown
+        }
+
+        return [
+            .type: fileType,
+            .posixPermissions: NSNumber(value: mode & 0o7777),
+            .size: NSNumber(value: info.st_size),
+            .systemNumber: NSNumber(value: info.st_dev),
+            .systemFileNumber: NSNumber(value: info.st_ino),
+            .referenceCount: NSNumber(value: info.st_nlink),
+            .ownerAccountID: NSNumber(value: info.st_uid),
+            .groupOwnerAccountID: NSNumber(value: info.st_gid),
+            .modificationDate: Date(timeIntervalSince1970: TimeInterval(modificationSeconds))
+        ]
     }
 
     private static func guestURL(root: URL, components: [String]) -> URL {
@@ -782,7 +832,7 @@ final class LinuxGuestFileSystem {
     }
 
     private static func isSymbolicLink(_ url: URL) -> Bool {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+        guard let attributes = try? Self.lstatAttributes(atPath: url.path),
               let type = attributes[.type] as? FileAttributeType else { return false }
         return type == .typeSymbolicLink
     }
