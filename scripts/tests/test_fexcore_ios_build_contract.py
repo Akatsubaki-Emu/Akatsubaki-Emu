@@ -6,7 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "build_fexcore_ios.sh"
 WORKFLOW = ROOT / ".github" / "workflows" / "build-fexcore-ios.yml"
 DOC = ROOT / "docs" / "FEXCORE_IOS_FORK_BUILD.md"
-PIN = "1dc6ed4932bd231df1c53dd7b8043ffdee0ac34a"
+PIN = "c306f03fb5b5fdc82844b6884ed6c63db2de9ce3"
+FEXCORE_TREE_PIN = "1e27ee900e2cfebe6e42720f222b3fd5795f01a6"
 
 
 class FEXCoreIOSBuildContractTests(unittest.TestCase):
@@ -18,7 +19,8 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
 
     def test_workflow_uses_one_pinned_recursive_source_revision(self):
         self.assertIn(f"ref: {PIN}", self.workflow)
-        self.assertIn("repository: willfaust/FEX", self.workflow)
+        self.assertIn("repository: FEX-Emu/FEX", self.workflow)
+        self.assertNotIn("willfaust/FEX", self.workflow)
         self.assertIn("submodules: recursive", self.workflow)
         self.assertIn("runs-on: xcode-27", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
@@ -31,6 +33,11 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
 
     def test_build_targets_and_archives_match_fexcore_dependency_graph(self):
         self.assertIn(f'FEX_PIN="{PIN}"', self.script)
+        self.assertIn(f'FEXCORE_TREE_PIN="{FEXCORE_TREE_PIN}"', self.script)
+        self.assertIn('FEX_SOURCE_REPO="https://github.com/FEX-Emu/FEX"', self.script)
+        self.assertIn("FEXCore source tree: %s", self.script)
+        self.assertIn("FEXCore licence scope: upstream MIT", self.script)
+        self.assertNotIn("willfaust/FEX", self.script)
         self.assertIn("CMAKE_SYSTEM_NAME=iOS", self.script)
         self.assertIn("CMAKE_OSX_ARCHITECTURES=arm64", self.script)
         for target in ("FEXCore", "FEXCore_Base", "JemallocLibs", "fmt", "cephes_128bit", "softfloat_3e", "xxhash"):

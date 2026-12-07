@@ -1,14 +1,17 @@
-# FEXCore iOS fork build and integration boundary
+# FEXCore iOS upstream build and integration boundary
 
-**Checked:** 2026-11-27  
+**Checked:** 2026-12-07  
 **Purpose:** produce a reproducible arm64-apple-ios FEXCore static-library build for later Kenran Butō integration. This is a build-validation step, not an operational guest runtime.
 
 ## Pinned source
 
-- Repository: `https://github.com/willfaust/FEX`
-- Exact commit: `1dc6ed4932bd231df1c53dd7b8043ffdee0ac34a`
-- This is the FEX submodule commit pinned by `willfaust/Madeira` on its `main` tree at the time of this audit. Do not follow a moving branch.
-- The fork's top-level `CMakeLists.txt` explicitly accepts `CMAKE_SYSTEM_NAME=iOS` and an arm64 host. The iOS recipe builds the FEXCore library targets, not the Linux FEX frontend.
+- Repository: `https://github.com/FEX-Emu/FEX`
+- Exact upstream commit: `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`
+- FEXCore source-tree SHA: `1e27ee900e2cfebe6e42720f222b3fd5795f01a6`
+- Top-level CMake blob SHA: `1924a1cc7b1fb8b3d1da451d2ed86d294b891869`
+- `.gitmodules` blob SHA: `3c3b06004e21dea5c9e653fc8f2480d229a89dc7`
+- The previously validated `willfaust/FEX@1dc6ed4932bd231df1c53dd7b8043ffdee0ac34a` tree differs from this upstream pin only in `Readme.md`; the FEXCore subtree, top-level CMake and submodule manifest are identical. CI now checks out upstream directly and verifies these tree/blob pins.
+- The pinned upstream top-level CMake accepts `CMAKE_SYSTEM_NAME=iOS` and an arm64 host. The recipe builds FEXCore and its static dependencies only, not the Linux frontend, Windows frontend or ARM64EC/WOW64 modules.
 - The repository pins transitive submodules in `.gitmodules`; CI checks them out recursively and verifies that no submodule is missing or diverged.
 
 ## Build and validation
@@ -17,9 +20,9 @@ Run on a macOS host with Xcode, CMake, Ninja and Git:
 
 ```sh
 mkdir -p build/third_party
-git clone https://github.com/willfaust/FEX.git build/third_party/FEX
+git clone https://github.com/FEX-Emu/FEX.git build/third_party/FEX
 cd build/third_party/FEX
-git checkout --detach 1dc6ed4932bd231df1c53dd7b8043ffdee0ac34a
+git checkout --detach c306f03fb5b5fdc82844b6884ed6c63db2de9ce3
 git submodule update --init --recursive
 cd ../../..
 FEX_SOURCE_DIR="$PWD/build/third_party/FEX" bash scripts/build_fexcore_ios.sh
@@ -33,7 +36,7 @@ The `FEXCore iOS ARM64 build` workflow runs this validation on main and retains 
 
 - Upstream FEX code remains MIT licensed; preserve its copyright and `LICENSE` text.
 - The inspected Madeira fork marks Madeira-authored changes as GPL-3.0-or-later and includes `LICENSE-MADEIRA.md` plus the full GPL-3.0 text. Preserve both, along with the pinned submodule provenance.
-- The fork's additional Apple Metal Shader Converter permission is scoped to Madeira-authored code and does not automatically relicense Akatsubaki Emu. This build step does not include the converter or DXMT.
+- The separate Madeira GPL-3.0-or-later modifications are outside the FEXCore target and are not compiled by this recipe. The build artifact retains the Madeira notice and GPL text as provenance material; their presence does not relicense the FEXCore archives. The Madeira Apple Metal Shader Converter permission is scoped to the specified Madeira-authored material; this build does not include the converter or DXMT.
 - Do not redistribute the combined app/runtime until the exact source/object closure and notices have been reviewed. The upstream Madeira licensing document itself identifies lawyer review and a clean-machine rebuild/relink/install check as open release requirements.
 
 ## Integration boundary

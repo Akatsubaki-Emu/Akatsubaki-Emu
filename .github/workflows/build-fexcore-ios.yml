@@ -29,11 +29,11 @@ jobs:
       - name: Checkout Akatsubaki Emu
         uses: actions/checkout@v7
 
-      - name: Checkout pinned FEX iOS fork and recursive dependencies
+      - name: Checkout pinned upstream FEX and recursive dependencies
         uses: actions/checkout@v7
         with:
-          repository: willfaust/FEX
-          ref: 1dc6ed4932bd231df1c53dd7b8043ffdee0ac34a
+          repository: FEX-Emu/FEX
+          ref: c306f03fb5b5fdc82844b6884ed6c63db2de9ce3
           path: build/third_party/FEX
           submodules: recursive
           fetch-depth: 1

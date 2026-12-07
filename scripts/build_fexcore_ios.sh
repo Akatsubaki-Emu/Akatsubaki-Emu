@@ -2,7 +2,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FEX_PIN="1dc6ed4932bd231df1c53dd7b8043ffdee0ac34a"
+FEX_PIN="c306f03fb5b5fdc82844b6884ed6c63db2de9ce3"
+FEX_SOURCE_REPO="https://github.com/FEX-Emu/FEX"
+FEXCORE_TREE_PIN="1e27ee900e2cfebe6e42720f222b3fd5795f01a6"
+FEX_CMAKE_BLOB_PIN="1924a1cc7b1fb8b3d1da451d2ed86d294b891869"
+FEX_GITMODULES_BLOB_PIN="3c3b06004e21dea5c9e653fc8f2480d229a89dc7"
 FEX_SOURCE_DIR="${FEX_SOURCE_DIR:-$ROOT/build/third_party/FEX}"
 FEX_BUILD_DIR="${FEX_BUILD_DIR:-$ROOT/build/fexcore-ios}"
 FEX_DIST_DIR="${FEX_DIST_DIR:-$ROOT/build/fexcore-ios-dist}"
@@ -10,7 +14,7 @@ JOBS="${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/de
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
-[[ -f "$FEX_SOURCE_DIR/CMakeLists.txt" ]] || fail "FEX source tree missing at $FEX_SOURCE_DIR; checkout willfaust/FEX at $FEX_PIN with recursive submodules."
+[[ -f "$FEX_SOURCE_DIR/CMakeLists.txt" ]] || fail "FEX source tree missing at $FEX_SOURCE_DIR; checkout $FEX_SOURCE_REPO at $FEX_PIN with recursive submodules."
 command -v cmake >/dev/null 2>&1 || fail "CMake is required."
 command -v ninja >/dev/null 2>&1 || fail "Ninja is required."
 command -v xcrun >/dev/null 2>&1 || fail "Xcode command-line tools are required."
@@ -67,6 +71,12 @@ esac
 
 actual_pin="$(git -C "$FEX_SOURCE_DIR" rev-parse HEAD)"
 [[ "$actual_pin" == "$FEX_PIN" ]] || fail "FEX pin mismatch: expected $FEX_PIN, found $actual_pin."
+actual_fexcore_tree="$(git -C "$FEX_SOURCE_DIR" rev-parse "$FEX_PIN:FEXCore")"
+[[ "$actual_fexcore_tree" == "$FEXCORE_TREE_PIN" ]] || fail "FEXCore source tree mismatch: expected $FEXCORE_TREE_PIN, found $actual_fexcore_tree."
+actual_cmake_blob="$(git -C "$FEX_SOURCE_DIR" rev-parse "$FEX_PIN:CMakeLists.txt")"
+[[ "$actual_cmake_blob" == "$FEX_CMAKE_BLOB_PIN" ]] || fail "FEX top-level CMake provenance mismatch: expected $FEX_CMAKE_BLOB_PIN, found $actual_cmake_blob."
+actual_gitmodules_blob="$(git -C "$FEX_SOURCE_DIR" rev-parse "$FEX_PIN:.gitmodules")"
+[[ "$actual_gitmodules_blob" == "$FEX_GITMODULES_BLOB_PIN" ]] || fail "FEX submodule manifest mismatch: expected $FEX_GITMODULES_BLOB_PIN, found $actual_gitmodules_blob."
 if git -C "$FEX_SOURCE_DIR" submodule status --recursive | grep -qE '^[-+U]'; then
   git -C "$FEX_SOURCE_DIR" submodule status --recursive >&2
   fail "FEX submodules are missing or do not match the pinned gitlinks."
@@ -265,8 +275,12 @@ while IFS= read -r -d '' license_file; do
 done < <(find "$FEX_SOURCE_DIR" -name .git -prune -o -type f \
   \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'COPYRIGHT*' \) -print0)
 {
-  printf 'FEX repository: https://github.com/willfaust/FEX\n'
+  printf 'FEX repository: %s\n' "$FEX_SOURCE_REPO"
   printf 'FEX commit: %s\n' "$actual_pin"
+  printf 'FEXCore source tree: %s\n' "$actual_fexcore_tree"
+  printf 'FEX top-level CMake blob: %s\n' "$actual_cmake_blob"
+  printf 'FEX submodule manifest blob: %s\n' "$actual_gitmodules_blob"
+  printf 'FEXCore licence scope: upstream MIT; Madeira-only GPL-3.0 components are not built\n'
   printf 'Submodules:\n'
   git -C "$FEX_SOURCE_DIR" submodule status --recursive
   printf 'Target: arm64-apple-ios\n'

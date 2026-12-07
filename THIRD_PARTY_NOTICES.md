@@ -22,7 +22,7 @@ This document distinguishes upstream code used in the build from projects consul
 
 | Project | Copyright holders / maintainers | Upstream SPDX licence | Use in Akatsubaki Emu |
 |---|---|---|---|
-| [FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX) | FEX-Emu contributors | MIT | Upstream SDK build/evaluation input only; no FEX engine source is vendored into or enabled in the app. Other forks' modifications may carry separate terms. |
+| [FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX) | FEX-Emu contributors | MIT | Private iOS ARM64 SDK build input pinned to `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`; the FEXCore subtree is upstream-identical and its static archives are not linked into the app or shipped in releases. The separate Madeira GPL-3.0-or-later Windows/ARM64EC modifications are not part of this build. |
 | [Box64](https://github.com/ptitSeb/box64) | ptitSeb and Box64 contributors | MIT | Runtime architecture/reference only; no Box64 engine source is copied or shipped as an enabled backend. |
 | [DroidDeck](https://github.com/Droid-Deck/DroidDeck) | DroidDeck contributors | GPL-3.0-only (see upstream LICENSE) | Feature and architecture reference only; zero upstream source copied. This GPLv3 project is not integrated into Akatsubaki. |
 | [MeloNX](https://github.com/emuPlace/MeloNX) | MeloNX contributors | Refer to upstream repository | Conceptual/architectural reference only; zero source code copied or integrated. |
