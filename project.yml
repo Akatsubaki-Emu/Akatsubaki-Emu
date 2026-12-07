@@ -33,6 +33,12 @@ targets:
       - path: src
         excludes:
           - Display/VMDisplayViewController-tvOS.swift
+      - path: LICENSE
+        buildPhase: resources
+        group: Resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+        group: Resources
     resources:
       - path: LICENSE
       - path: THIRD_PARTY_NOTICES.md
@@ -65,6 +71,12 @@ targets:
       - path: src
         excludes:
           - Display/VMDisplayViewController-tvOS.swift
+      - path: LICENSE
+        buildPhase: resources
+        group: Resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+        group: Resources
     resources:
       - path: LICENSE
       - path: THIRD_PARTY_NOTICES.md
@@ -91,6 +103,12 @@ targets:
       - path: iSteam/WelcomeCreditsViewController.swift
       - path: iSteam/LicensesViewController.swift
       - path: iSteam/StartupCreditsPresenter.swift
+      - path: LICENSE
+        buildPhase: resources
+        group: tvOS Resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+        group: tvOS Resources
     resources:
       - path: LICENSE
       - path: THIRD_PARTY_NOTICES.md
@@ -116,6 +134,12 @@ targets:
       - path: src
         excludes:
           - Display/VMDisplayViewController-tvOS.swift
+      - path: LICENSE
+        buildPhase: resources
+        group: Resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+        group: Resources
     resources:
       - path: LICENSE
       - path: THIRD_PARTY_NOTICES.md
