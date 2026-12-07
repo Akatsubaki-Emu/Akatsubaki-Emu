@@ -155,8 +155,10 @@ struct GuestMemoryCABIIntegrationTests {
         precondition(!syscallMemory.hasMappedPages(offset: shrinkBreak,
                                                    length: expandedBreak - shrinkBreak),
                      "Shrinking brk must release the old heap mapping range.")
-        precondition(syscallMemory.allocatedPageCount == 1,
-                     "Shrinking brk must reclaim the touched heap page but preserve the mmap page.")
+        precondition(syscallMemory.hasMappedPages(offset: firstMapping, length: page),
+                     "Shrinking brk must preserve mappings outside the released heap range.")
+        precondition(syscallMemory.allocatedPageCount == 0,
+                     "Shrinking brk must reclaim the touched heap backing page; mmap reservations remain sparse.")
         let secondMapping = syscall(9, 0, page, 0x3, 0x22, UInt64.max, 0)
         precondition(secondMapping == shrinkBreak,
                      "After brk shrink, mmap should reuse the released range before later mappings.")
