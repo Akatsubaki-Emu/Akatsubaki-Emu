@@ -42,7 +42,7 @@ struct GuestMemoryCABIIntegrationTests {
         precondition(memory.read(offset: 0, length: entry.count) == entry)
         precondition(memory.readExecuteByte(offset: 0) == 0x90)
         precondition(!memory.write(entry, offset: 0), "RX pages must reject guest writes.")
-        precondition(!memory.readExecuteByte(offset: page), "RW pages must reject instruction fetch.")
+        precondition(memory.readExecuteByte(offset: page) == nil, "RW pages must reject instruction fetch.")
         precondition(memory.read(offset: page, length: 2) == boundarySuffix)
 
         var instructionWindow = [UInt8](repeating: 0xA5, count: 4)
