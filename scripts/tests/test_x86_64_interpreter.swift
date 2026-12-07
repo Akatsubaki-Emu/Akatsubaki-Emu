@@ -1994,7 +1994,6 @@ struct InterpreterTests {
 
         // A zero masked count preserves value/flags but the memory operand remains read-modify-write.
         let zeroCountReadOnlyMemory = GuestMemory(size: 0x8000)
-        precondition(zeroCountReadOnlyMemory.beginMapping())
         let zeroCountReadOnlyProgram: [UInt8] = [
             0x48, 0xB8, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0xB1, 0x00,
@@ -2244,6 +2243,10 @@ struct InterpreterTests {
         let readFaultProgram = initialRAX + readOnlyRDI + [0x48, 0x8B, 0x07] + ud2
         precondition(unmappedReadMemory.write(Data(readFaultProgram), offset: 0))
         precondition(unmappedReadMemory.protect(offset: 0, length: 0x1000, permissions: 0x05))
+        precondition(!unmappedReadMemory.canRead(offset: 0x4000, length: 1))
+        precondition(!unmappedReadMemory.canWrite(offset: 0x4000, length: 1))
+        precondition(!unmappedReadMemory.canExecute(offset: 0x4000, length: 1))
+        precondition(unmappedReadMemory.readByte(offset: 0x4000) == nil)
         let unmappedReadInterpreter = X86_64Interpreter(memory: unmappedReadMemory)
         try unmappedReadInterpreter.reset(entryPoint: 0)
         let unmappedReadExit = try unmappedReadInterpreter.run(maxInstructions: 8)
