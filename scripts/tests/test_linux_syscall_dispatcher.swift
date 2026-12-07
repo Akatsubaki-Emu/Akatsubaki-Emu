@@ -580,9 +580,10 @@ struct LinuxSyscallDispatcherTests {
         // A paused nanosleep preserves its remaining guest duration across syscall re-execution.
         let sleepRequest: UInt64 = 0x1320
         let sleepRemaining: UInt64 = 0x1330
-        precondition(memory.writeUInt64Pair(0, 1_000_000_000, offset: sleepRequest))
+        precondition(memory.writeUInt64Pair(1, 0, offset: sleepRequest))
         let pausedSleepDone = DispatchSemaphore(value: 0)
         let pausedSleepResult = LockedBox<LinuxSyscallDispatcher.Outcome>()
+        let sleepDispatchStartedAt = ProcessInfo.processInfo.systemUptime
         DispatchQueue.global().async {
             pausedSleepResult.set(sleepDispatcher.dispatch(
                 number: 35, arguments: [sleepRequest, sleepRemaining, 0, 0, 0, 0]
@@ -593,7 +594,10 @@ struct LinuxSyscallDispatcherTests {
         sleepDispatcher.pauseStandardInputRead()
         let sleepPauseRequestedAt = ProcessInfo.processInfo.systemUptime
         precondition(pausedSleepDone.wait(timeout: .now() + .seconds(2)) == .success)
-        guard case .paused? = pausedSleepResult.get() else { preconditionFailure() }
+        let pauseOutcome = pausedSleepResult.get()
+        guard case .paused? = pauseOutcome else {
+            preconditionFailure("Expected paused nanosleep after host pause, got \(String(describing: pauseOutcome))")
+        }
         Thread.sleep(forTimeInterval: 0.1)
         let sleepPauseClearedAt = ProcessInfo.processInfo.systemUptime
         sleepDispatcher.clearStandardInputPause()
@@ -603,10 +607,17 @@ struct LinuxSyscallDispatcherTests {
         )!
         let resumedSleepDuration = ProcessInfo.processInfo.systemUptime - resumedSleepStart
         guard case .returned(let resumedSleepValue) = resumedSleep else { preconditionFailure() }
+        let sleepPauseDuration = sleepPauseClearedAt - sleepPauseRequestedAt
+        let elapsedBeforePause = sleepPauseRequestedAt - sleepDispatchStartedAt
+        // The host queue can delay the pause request after the initial wait. Compare against
+        // the remaining guest interval at the actual request time, not an assumed 25 ms.
+        let expectedRemainingSleep = max(0, 1.0 - elapsedBeforePause)
         precondition(resumedSleepValue == 0)
+        precondition(sleepPauseDuration >= 0.08, "Host pause was too short: \(sleepPauseDuration)s")
+        precondition(expectedRemainingSleep > 0.1, "Host scheduling consumed the guest sleep before pause: \(elapsedBeforePause)s")
         precondition(
-            resumedSleepDuration >= 0.9,
-            "Resumed nanosleep lasted \(resumedSleepDuration)s after \(sleepPauseClearedAt - sleepPauseRequestedAt)s of pause"
+            resumedSleepDuration >= expectedRemainingSleep - 0.02,
+            "Resumed nanosleep lasted \(resumedSleepDuration)s; expected at least \(expectedRemainingSleep - 0.02)s after \(sleepPauseDuration)s of pause (elapsed before pause \(elapsedBeforePause)s)"
         )
 
         // A host stop interrupts a blocked nanosleep and writes the remaining timespec.
