@@ -3270,7 +3270,7 @@ struct InterpreterTests {
         precondition(unprefixedEndbr64Exit == .unsupportedInstruction(address: 0))
         precondition(unprefixedEndbr64.instructionPointer == 0)
 
-        // REP is ignored on SYSCALL; the prefixed form still executes as SYSCALL.
+        // Unsupported repeat prefixes must not be ignored on SYSCALL.
         let prefixedSyscallMemory = GuestMemory(size: 16)
         precondition(prefixedSyscallMemory.write(
             Data([0xB8, 0x27, 0x00, 0x00, 0x00, 0xF3, 0x0F, 0x05]),
@@ -3279,9 +3279,21 @@ struct InterpreterTests {
         let prefixedSyscall = X86_64Interpreter(memory: prefixedSyscallMemory)
         try prefixedSyscall.reset(entryPoint: 0)
         let prefixedSyscallExit = try prefixedSyscall.run(maxInstructions: 2)
-        precondition(prefixedSyscallExit == .instructionLimit)
-        precondition(prefixedSyscall.instructionPointer == 8)
-        precondition((prefixedSyscall.registerValue(0) ?? 0) > 0)
+        precondition(prefixedSyscallExit == .unsupportedInstruction(address: 5))
+        precondition(prefixedSyscall.instructionPointer == 5)
+        precondition(prefixedSyscall.registerValue(0) == 0x27)
+
+        let prefixedSyscallF2Memory = GuestMemory(size: 16)
+        precondition(prefixedSyscallF2Memory.write(
+            Data([0xB8, 0x27, 0x00, 0x00, 0x00, 0xF2, 0x0F, 0x05]),
+            offset: 0
+        ))
+        let prefixedSyscallF2 = X86_64Interpreter(memory: prefixedSyscallF2Memory)
+        try prefixedSyscallF2.reset(entryPoint: 0)
+        let prefixedSyscallF2Exit = try prefixedSyscallF2.run(maxInstructions: 2)
+        precondition(prefixedSyscallF2Exit == .unsupportedInstruction(address: 5))
+        precondition(prefixedSyscallF2.instructionPointer == 5)
+        precondition(prefixedSyscallF2.registerValue(0) == 0x27)
 
         let shortParityMemory = GuestMemory(size: 64)
         precondition(shortParityMemory.write(Data([
