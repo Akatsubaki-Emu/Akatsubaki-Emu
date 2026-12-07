@@ -1,20 +1,37 @@
 # FEXCore and Box64 — iOS integration audit
 
-**Checked:** 2026-12-07 19:36 UTC  
+**Checked:** 2026-12-07 19:55 UTC  
 **Current status:** The upstream-pinned iOS ARM64 FEXCore build completed successfully in GitHub Actions run `47730140132` (workflow run 14) at application commit `d1cdeb2c67a0ebbde193855027af79f6a2a29d84`. Artifact `16021027894` (`Akatsubaki-FEXCore-iOS-arm64-14`, 1,495,114 bytes) contains the ARM64 iOS static libraries, public headers, ordered consumer link list, Apple cache-flush compatibility archive, pinned submodule provenance and licence notices. The downloaded archive SHA-256 was verified as `dcad4d3fda724e9ff02985f63c644d1cc32798f97bf86d9122c7c89975c20bdb`. Its manifest records FEX `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`, FEXCore tree `1e27ee900e2cfebe6e42720f222b3fd5795f01a6`, target `arm64-apple-ios`, iOS deployment target 16.0, Xcode 27.1, and a successful consumer link probe. See [the successful build](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730140132).  
-**Boundary:** This is still a static-library build and consumer link probe only. The artifact manifest explicitly leaves exact object/dependency-closure review pending; the libraries are not linked into Akatsubaki, no FEXCore guest has run, and no physical iPad guest execution is verified. Box64 remains a secondary alternative, not a concurrent engine.
+**Boundary:** This is still a static-library build and consumer link probe only. The archive is not linked into Akatsubaki and no FEXCore guest has run. A subsequent source/object provenance review found GPL-3.0-or-later modifications inside the pinned FEXCore subtree; because the app is GPL-2.0-only, the artifact is not cleared for app linking or distribution. No physical iPad guest execution is verified. Box64 remains a secondary alternative, not a concurrent engine.
 
 ## FEXCore primary
 
 - Upstream: https://github.com/FEX-Emu/FEX
-- License: MIT; retain the upstream copyright and licence with any imported source or binary.
+- Upstream baseline: MIT. The pinned c306f03 tree also contains Madeira-authored and other accepted GPL-3.0-or-later contributions inside the FEXCore subtree. The subtree-level MIT licence applies to upstream portions; it does not override GPL terms for later modified files. Treat the produced archives as GPL-3.0-or-later-affected, not MIT-only.
 - The pinned upstream top-level CMake accepts Darwin/iOS and arm64. The dedicated build compiles only FEXCore and its static dependencies; this does not make the full Linux or Windows frontend a supported iOS runtime.
 - FEXCore has its own CMake entry point and a C++ embedding API. Its public context interface exposes syscall, signal-delegator and thunk-handler hooks, thread creation/execution and context lifecycle. This is a plausible route to reuse the translator core without importing the Linux-only frontend, and the FEXCore-only static libraries have previously been built for iOS ARM64 from a byte-identical fork tree; the new build is being re-run from the upstream repository. The library is not yet linked into the app or executed.
 - The core uses C++20 and has its own dependency graph. Pin an exact upstream commit and all transitive dependencies; do not track main for a reproducible device build.
 
+## Licensing compatibility blocker — pinned FEXCore is not MIT-only
+
+The root FEXCore/LICENSE is MIT for upstream FEX code, but the pinned tree also contains later Madeira contributions within FEXCore. The root LICENSE-MADEIRA.md states that Madeira-authored modifications and new files from 2026-08-28 onward are GPL-3.0-or-later, that mixed files must be distributed under GPL-3.0-or-later-compatible terms, and that the upstream MIT grant remains only for upstream portions. CONTRIBUTING.md accepts Madeira-part contributions under GPL-3.0-or-later with the Madeira Converter Exception.
+
+A comparison of FEX-Emu/FEX@FEX-2611 to the pinned c306f03 found 139 commits ahead, 932 behind, 84 commits dated on/after the 2026-08-28 licensing cutoff, and 54 changed files under FEXCore/. Examples of post-cutoff FEXCore modifications include:
+
+- 38dddb3203 (2026-09-16, Will Faust): Core.cpp, Allocator.cpp, AllocatorHooks.h and fextl/allocator.h.
+- 89db11f589 (2026-09-22, Will Faust): CPUBackend.cpp, Frontend.cpp, LookupCache.h, OpcodeDispatcher.cpp and AllocatorHooks.cpp.
+- 293c524fad (2026-09-24, 125hz): AllocatorHooks.cpp.
+- d8f9d483cb (2026-09-27, 125hz): Core.cpp, Arm64Emitter.cpp/.h, JIT atomic/branch/memory operations, opcode dispatch and IR emitter files.
+
+The downloaded ARM64 archives contain corresponding object members: Core.cpp.o, CPUBackend.cpp.o and Arm64Emitter.cpp.o in libFEXCore.a; Allocator.cpp.o in libFEXCore_Base.a; and AllocatorHooks.cpp.o in libJemallocLibs.a. This is evidence that the artifact includes objects built from post-cutoff modified FEXCore files; it is not merely carrying repository-root GPL notices. The complete object/dependency closure still requires review, but the static SDK must be treated as GPL-3.0-or-later-affected until that review proves otherwise. The run-14 artifact's old manifest line describing the FEXCore subtree as MIT-only is incomplete and is superseded by this audit.
+
+Akatsubaki's current root LICENSE is GPL-2.0-only. GPL-3.0-or-later code cannot be combined into that app under the current licence. The Madeira Converter Exception is a GPLv3 section 7 permission for specified Apple frameworks; it does not grant GPL-2.0 compatibility.
+
+**Decision:** keep the FEXCore artifact as a private engineering/research reference. Do not link it into Akatsubaki or distribute it as part of the app until one of these is completed: (1) obtain explicit GPL-2.0-compatible permissions for every relevant post-cutoff contribution; (2) obtain an explicit owner decision to relicense the app to GPL-3.0-or-later, with a separate review of the QEMU GPL-2.0-only route; or (3) build from a clean MIT-only upstream baseline and independently implement the required iOS adaptations under compatible terms. Do not change the app licence or assume the earlier project-wide GPL-3.0 approval overrides the current GPL-2.0-only LICENSE.
+
 ### Darwin/iOS work required
 
-1. **Core-only build:** use the exact upstream FEX-Emu/FEX pin `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`, configure only FEXCore, and cross-compile for arm64-apple-ios with the Xcode iOS SDK. Verify the FEXCore tree, top-level CMake and `.gitmodules` hashes, and retain all dependency licences. Do not import the separate Madeira GPL-3.0-only Windows/ARM64EC modifications.
+1. **Core-only build:** use the exact upstream FEX-Emu/FEX pin `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`, configure only FEXCore, and cross-compile for arm64-apple-ios with the Xcode iOS SDK. Verify the FEXCore tree, top-level CMake and `.gitmodules` hashes, and retain all dependency licences. Do not import Madeira GPL-3.0-or-later modifications from either FEXCore or Windows/ARM64EC. The pinned FEXCore-only build already compiles objects from GPL-3.0-or-later-modified FEXCore source files.
 2. **Executable memory:** replace upstream assumptions about executable mappings with Kenran Butō's W^X/StikDebug allocator. Reuse the 96 MiB TXM arena where its semantics fit; test 16 KiB host pages, writable aliases, instruction-cache invalidation, allocation failure and JIT revocation. Never mark the backend available merely because the library links.
 3. **Host feature interface:** report the real A16 ARM64 features and expose only x86 features the translator can implement correctly. Validate CPUID and instruction feature masks against the guest workload.
 4. **Syscalls:** implement FEXCore's syscall-handler interface as an adapter to the Linux guest ABI. The existing Swift dispatcher is a small diagnostic subset, not enough for FEXCore or general Linux applications.

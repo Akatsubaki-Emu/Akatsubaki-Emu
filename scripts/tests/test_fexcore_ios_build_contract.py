@@ -36,7 +36,10 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
         self.assertIn(f'FEXCORE_TREE_PIN="{FEXCORE_TREE_PIN}"', self.script)
         self.assertIn('FEX_SOURCE_REPO="https://github.com/FEX-Emu/FEX"', self.script)
         self.assertIn("FEXCore source tree: %s", self.script)
-        self.assertIn("FEXCore subtree licence: MIT", self.script)
+        self.assertIn("FEXCore upstream baseline licence: MIT", self.script)
+        self.assertIn("FEXCore Madeira contributions: GPL-3.0-or-later", self.script)
+        self.assertIn("Combined app/FEXCore compatibility: BLOCKED", self.script)
+        self.assertIn("Akatsubaki app licence: %s", self.script)
         self.assertNotIn("willfaust/FEX", self.script)
         self.assertIn("CMAKE_SYSTEM_NAME=iOS", self.script)
         self.assertIn("CMAKE_OSX_ARCHITECTURES=arm64", self.script)
@@ -55,11 +58,13 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
     def test_generated_public_headers_and_license_provenance_are_packaged(self):
         for header in ("IRDefines.inc", "IRDefines_Dispatch.inc", "ConfigValues.inl", "ConfigOptions.inl", "git_version.h"):
             self.assertIn(header, self.script)
-        for license in ("FEX-MIT-LICENSE.txt", "LICENSE-MADEIRA.md", "COPYING.GPL-3.0", "FEX-GITMODULES.txt"):
+        for license in ("FEX-MIT-LICENSE.txt", "FEXCore-MIT-LICENSE.txt", "LICENSE-MADEIRA.md", "COPYING.GPL-3.0", "CONTRIBUTING.md", "FEX-GITMODULES.txt"):
             self.assertIn(license, self.script)
         self.assertIn('[[ "$(head -n 1 "$FEX_SOURCE_DIR/LICENSE")" == "MIT License" ]]', self.script)
         self.assertIn('cp "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md"', self.script)
         self.assertIn('cp "$FEX_SOURCE_DIR/COPYING.GPL-3.0"', self.script)
+        self.assertIn('cp "$FEX_SOURCE_DIR/CONTRIBUTING.md"', self.script)
+        self.assertIn('cp "$FEX_SOURCE_DIR/FEXCore/LICENSE"', self.script)
         self.assertNotIn("Unexpected Madeira fork license file", self.script)
         self.assertNotIn("Unexpected GPL-3.0 fork license file", self.script)
 
@@ -101,6 +106,18 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
             self.script.index('[[ ! -L "$repo_root/build" ]]'),
             self.script.index('mkdir -p "$repo_root/build"'),
         )
+
+    def test_fexcore_license_boundary_is_fail_closed_and_not_mit_only(self):
+        for marker in (
+            'grep -q "GPL-3.0-or-later" "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md"',
+            'grep -q "2026-08-28" "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md"',
+            'grep -q "GPL-3.0-or-later" "$FEX_SOURCE_DIR/CONTRIBUTING.md"',
+            'Akatsubaki app licence: %s',
+            'Combined app/FEXCore compatibility: BLOCKED',
+            'PRIVATE ENGINEERING EVALUATION ONLY; DO NOT LINK OR SHIP IN APP',
+        ):
+            self.assertIn(marker, self.script)
+        self.assertNotIn("FEXCore subtree licence: MIT;", self.script)
 
     def test_document_does_not_claim_operational_runtime_or_kernel_boot(self):
         self.assertIn("not an operational guest runtime", self.doc)

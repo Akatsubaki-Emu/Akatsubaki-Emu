@@ -307,9 +307,18 @@ xcrun vtool -show-build "$link_probe" 2>/dev/null | grep -q 'platform IOS' \
 [[ "$(head -n 1 "$FEX_SOURCE_DIR/LICENSE")" == "MIT License" ]] || fail "Pinned FEX source root MIT licence is missing or changed."
 [[ -s "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" ]] || fail "Pinned FEX source is missing its Madeira provenance notice."
 [[ -s "$FEX_SOURCE_DIR/COPYING.GPL-3.0" ]] || fail "Pinned FEX source is missing the GPL-3.0 text."
+[[ -s "$FEX_SOURCE_DIR/CONTRIBUTING.md" ]] || fail "Pinned FEX source is missing its contribution licence policy."
+[[ "$(head -n 1 "$FEX_SOURCE_DIR/FEXCore/LICENSE")" == "MIT License" ]] || fail "Pinned FEXCore upstream MIT licence is missing or changed."
+grep -q "GPL-3.0-or-later" "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" || fail "Madeira GPL-3.0-or-later terms are missing."
+grep -q "2026-08-28" "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" || fail "Madeira licensing cutoff is missing."
+grep -q "GPL-3.0-or-later" "$FEX_SOURCE_DIR/CONTRIBUTING.md" || fail "FEX contribution licence policy is missing."
+app_license_id="$(grep -m1 '^SPDX-License-Identifier:' "$ROOT/LICENSE" | sed 's/^SPDX-License-Identifier:[[:space:]]*//')"
+[[ "$app_license_id" == "GPL-2.0-only" ]] || fail "Akatsubaki app licence changed; re-review FEXCore compatibility before rebuilding."
 cp "$FEX_SOURCE_DIR/LICENSE" "$FEX_DIST_DIR/licenses/FEX-MIT-LICENSE.txt"
+cp "$FEX_SOURCE_DIR/FEXCore/LICENSE" "$FEX_DIST_DIR/licenses/FEXCore-MIT-LICENSE.txt"
 cp "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" "$FEX_DIST_DIR/licenses/LICENSE-MADEIRA.md"
 cp "$FEX_SOURCE_DIR/COPYING.GPL-3.0" "$FEX_DIST_DIR/licenses/COPYING.GPL-3.0"
+cp "$FEX_SOURCE_DIR/CONTRIBUTING.md" "$FEX_DIST_DIR/licenses/CONTRIBUTING.md"
 cp "$FEX_SOURCE_DIR/.gitmodules" "$FEX_DIST_DIR/licenses/FEX-GITMODULES.txt"
 mkdir -p "$FEX_DIST_DIR/licenses/third-party"
 while IFS= read -r -d '' license_file; do
@@ -325,7 +334,13 @@ done < <(find "$FEX_SOURCE_DIR" -name .git -prune -o -type f \
   printf 'FEXCore source tree: %s\n' "$actual_fexcore_tree"
   printf 'FEX top-level CMake blob: %s\n' "$actual_cmake_blob"
   printf 'FEX submodule manifest blob: %s\n' "$actual_gitmodules_blob"
-  printf 'FEXCore subtree licence: MIT; repository-level Madeira GPL-3.0 notices retained; exact object/dependency closure review pending\n'
+  printf 'FEXCore upstream baseline licence: MIT (FEXCore/LICENSE)\n'
+  printf 'FEXCore Madeira contributions: GPL-3.0-or-later from 2026-08-28; mixed files require GPL-3.0-or-later-compatible terms\n'
+  printf 'FEXCore post-cutoff provenance: 84 commits after 2026-08-28; 54 FEXCore files changed versus FEX-2611\n'
+  printf 'FEXCore archive source overlap: libFEXCore.a (Core.cpp.o, CPUBackend.cpp.o, Arm64Emitter.cpp.o); libFEXCore_Base.a (Allocator.cpp.o); libJemallocLibs.a (AllocatorHooks.cpp.o)\n'
+  printf 'Akatsubaki app licence: %s\n' "$app_license_id"
+  printf 'Combined app/FEXCore compatibility: BLOCKED (GPL-3.0-or-later FEXCore modifications vs GPL-2.0-only app)\n'
+  printf 'Artifact use: PRIVATE ENGINEERING EVALUATION ONLY; DO NOT LINK OR SHIP IN APP\n'
   printf 'Submodules:\n'
   git -C "$FEX_SOURCE_DIR" submodule status --recursive
   printf 'Target: arm64-apple-ios\n'
