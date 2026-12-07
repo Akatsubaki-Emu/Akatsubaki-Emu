@@ -3625,7 +3625,7 @@ struct InterpreterTests {
             let cmovDestination: UInt64 = 0x1122334455667788
             let cmovSource: UInt64 = 0xAABBCCDDEEFF0011
             for condition in UInt8(0)...UInt8(15) {
-                let cmovCode = Data([0x0F, UInt8(0x40) &+ condition, 0xC1, 0x0F, 0x0B])
+                let cmovCode = Data([0x48, 0x0F, UInt8(0x40) &+ condition, 0xC1, 0x0F, 0x0B]) // REX.W: 64-bit CMOVcc
                 for flags in cmovFlagVectors {
                     var registers = (0..<16).map { UInt64($0) + 0x1000 }
                     registers[0] = cmovDestination
@@ -3637,13 +3637,13 @@ struct InterpreterTests {
                         memory: hybridMemory, maximumInstructions: 8
                     )
                     precondition(result != nil)
-                    precondition(result!.guestBytesConsumed == 3 && result!.instructionCount == 1)
-                    precondition(result!.exitRip == 0x1803)
+                    precondition(result!.guestBytesConsumed == 4 && result!.instructionCount == 1)
+                    precondition(result!.exitRip == 0x1804)
                     precondition(result!.exitReason == .unsupportedInstruction)
                     let expected = cmovConditionHolds(condition, flags: flags)
                         ? cmovSource : cmovDestination
                     precondition(registers[0] == expected,
-                                 "CMOV condition \\(condition) disagreed with x86 flag semantics")
+                                 "CMOV condition \(condition), RFLAGS=0x\(String(flags, radix: 16)): expected 0x\(String(expected, radix: 16)), got 0x\(String(registers[0], radix: 16))")
                     for index in 1..<16 {
                         precondition(registers[index] == original[index],
                                      "CMOV condition \\(condition) clobbered guest register \\(index)")
