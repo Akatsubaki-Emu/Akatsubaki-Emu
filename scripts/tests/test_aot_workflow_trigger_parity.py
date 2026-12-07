@@ -57,6 +57,8 @@ class KenranButoWorkflowTriggerParityTests(unittest.TestCase):
             self.assertIn("scripts/tests/test_aot_translator_allocation_hot_path.py", paths)
             self.assertIn("scripts/tests/test_aot_workflow_trigger_parity.py", paths)
             self.assertIn("scripts/tests/test_linux_fileio_transactions.swift", paths)
+            self.assertIn("scripts/check-build-freshness.sh", paths)
+            self.assertIn(".github/workflows/retry-unstarted-macos.yml", paths)
             self.assertIn("docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md", paths)
             self.assertIn("src/Runtime/LinuxRuntimeSmokeGuest.swift", paths)
 

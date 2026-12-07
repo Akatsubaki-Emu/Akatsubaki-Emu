@@ -67,6 +67,8 @@ on:
       - "docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md"
       - "scripts/tests/test_jit_protocol.py"
       - "scripts/tests/test_jit_coordinator.py"
+      - ".github/workflows/retry-unstarted-macos.yml"
+      - "scripts/check-build-freshness.sh"
   pull_request:
     paths:
       - "src/Runtime/X86_64AOTTranslator.swift"
@@ -132,6 +134,8 @@ on:
       - "docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md"
       - "scripts/tests/test_jit_protocol.py"
       - "scripts/tests/test_jit_coordinator.py"
+      - ".github/workflows/retry-unstarted-macos.yml"
+      - "scripts/check-build-freshness.sh"
   workflow_dispatch:
 
 permissions:
