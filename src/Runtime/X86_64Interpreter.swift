@@ -2411,10 +2411,6 @@ final class X86_64Interpreter: GuestCPUBackend {
                             registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: source))
                         }
                     } else if !width64 && !width16 {
-                        // A 32-bit CMOVcc destination is zero-extended even when
-                        // its condition is false; preserve the low 32-bit value.
-                        registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: registers[decoded.reg]))
-                    } else if !width64 && !width16 {
                         // A 32-bit CMOV in 64-bit mode zero-extends the destination
                         // even when its condition is false.
                         registers[decoded.reg] = UInt64(UInt32(truncatingIfNeeded: registers[decoded.reg]))
