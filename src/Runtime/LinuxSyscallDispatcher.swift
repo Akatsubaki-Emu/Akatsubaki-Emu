@@ -1569,8 +1569,8 @@ final class LinuxSyscallDispatcher {
 
     private func clockNow(_ clock: UInt64) -> TimeInterval? {
         switch clock {
-        case 0: return Date().timeIntervalSince1970
-        case 1: return ProcessInfo.processInfo.systemUptime
+        case 0, 5: return Date().timeIntervalSince1970
+        case 1, 6: return ProcessInfo.processInfo.systemUptime
         default: return nil
         }
     }
@@ -1578,7 +1578,10 @@ final class LinuxSyscallDispatcher {
     private func writeTimespec(clock: UInt64, at address: UInt64) -> UInt64 {
         guard let interval = clockNow(clock) else { return errno(22) }
         let seconds = UInt64(max(0, interval))
-        let nanoseconds = min(UInt64(999_999_999), UInt64(max(0, (interval - floor(interval)) * 1_000_000_000)))
+        let rawNanoseconds = min(UInt64(999_999_999), UInt64(max(0, (interval - floor(interval)) * 1_000_000_000)))
+        let nanoseconds = (clock == 5 || clock == 6)
+            ? (rawNanoseconds / 1_000_000) * 1_000_000
+            : rawNanoseconds
         return memory.writeUInt64Pair(seconds, nanoseconds, offset: address) ? 0 : errno(14)
     }
 
