@@ -2936,7 +2936,7 @@ struct InterpreterTests {
         let selfModifyingExit = try selfModifyingInterpreter.run(maxInstructions: 8)
         precondition(selfModifyingExit == .halted)
         precondition(selfModifyingMemory.readByte(offset: 11) == 0xF4)
-        precondition(selfModifyingMemory.readPrefixCalls == 3)
+        precondition(selfModifyingMemory.readPrefixCalls == 2, "The self-modifying store must invalidate the cached fetch window exactly once.")
 
         let zeroExtendMemory = GuestMemory(size: 256)
         precondition(zeroExtendMemory.write(Data([0x0F, 0xB7, 0x05, 0x79, 0x00, 0x00, 0x00, 0xF4]), offset: 0))
