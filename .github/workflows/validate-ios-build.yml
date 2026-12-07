@@ -127,12 +127,16 @@ jobs:
         run: |
           set -euo pipefail
           swiftc -parse-as-library -swift-version 5 \
+            -D GUEST_MACHINE_TLS_TESTS -D LINUX_RUNTIME_SMOKE_GUEST_TESTS \
+            iSteam/ELFValidator.swift \
+            src/Runtime/LinuxRuntimeSmokeGuest.swift \
             src/Runtime/ELF64Loader.swift \
             src/Runtime/X86_64ALU.swift \
             src/Runtime/LinuxProcessStackBuilder.swift \
             src/Runtime/LinuxGuestFileSystem.swift \
             src/Runtime/LinuxSyscallDispatcher.swift \
             src/Runtime/X86_64Interpreter.swift \
+            src/Runtime/GuestMachine.swift \
             scripts/tests/test_static_elf_execution.swift \
             -o "$RUNNER_TEMP/test-static-elf"
           "$RUNNER_TEMP/test-static-elf"
