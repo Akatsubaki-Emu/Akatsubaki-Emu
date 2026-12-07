@@ -1146,6 +1146,7 @@ struct LinuxSyscallDispatcherTests {
         guard case .returned(let statxInvalidOutputValue) = statxInvalidOutput else { preconditionFailure() }
         precondition(statxInvalidOutputValue == UInt64(bitPattern: Int64(-14)))
 
+        writeStatPath("/alias.txt")
         let followedAlias = dispatcher.dispatch(
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1200, 0, 0, 0]
         )!
