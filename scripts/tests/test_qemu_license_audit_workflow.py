@@ -85,6 +85,24 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'", binary_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
+    def test_public_combined_release_requires_qualified_review_for_exact_sha(self):
+        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        preflight = release.split(
+            "Validate build prerequisites and authorize combined release", 1
+        )[1].split(
+            "Check that this run still targets the latest main commit", 1
+        )[0]
+        self.assertIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", preflight)
+        self.assertIn("QEMU_DISTRIBUTION_REVIEWED_SHA", preflight)
+        self.assertIn("QEMU_DISTRIBUTION_REVIEW_REPORT_URL", preflight)
+        self.assertIn('if [ "$QEMU_DISTRIBUTION_REVIEW_APPROVED" != "true" ]; then', preflight)
+        self.assertIn('if [ "$QEMU_DISTRIBUTION_REVIEWED_SHA" != "$GITHUB_SHA" ]; then', preflight)
+        self.assertIn("https://*)", preflight)
+        self.assertIn("QEMU distribution review", release)
+        self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", release)
+        # Private CI runtime artifacts remain available for engineering validation.
+        self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", self.workflow)
+
     def test_main_pushes_use_release_workflow_without_duplicate_qemu_build(self):
         event_header = self.workflow.split("  workflow_dispatch:", 1)[0]
         self.assertNotIn("\n  push:\n", event_header)

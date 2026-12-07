@@ -411,6 +411,9 @@ jobs:
           PLATFORM_CHECK_RESULT: ${{ needs.check-platform-build-freshness.result }}
           PLATFORM_FRESHNESS_OUTPUT: ${{ needs.check-platform-build-freshness.outputs.build }}
           PLATFORM_BUILD_RESULT: ${{ needs.build.result }}
+          QEMU_DISTRIBUTION_REVIEW_APPROVED: ${{ vars.QEMU_DISTRIBUTION_REVIEW_APPROVED }}
+          QEMU_DISTRIBUTION_REVIEWED_SHA: ${{ vars.QEMU_DISTRIBUTION_REVIEWED_SHA }}
+          QEMU_DISTRIBUTION_REVIEW_REPORT_URL: ${{ vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL }}
         shell: bash
         run: |
           set -euo pipefail
@@ -427,6 +430,18 @@ jobs:
               exit 1
             fi
           done
+          if [ "$QEMU_DISTRIBUTION_REVIEW_APPROVED" != "true" ]; then
+            echo "::error::QEMU-enabled public release is blocked until qualified distribution review is approved. Set QEMU_DISTRIBUTION_REVIEW_APPROVED=true only after reviewer sign-off." >&2
+            exit 1
+          fi
+          if [ "$QEMU_DISTRIBUTION_REVIEWED_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::QEMU distribution review must identify this exact source commit ($GITHUB_SHA)." >&2
+            exit 1
+          fi
+          case "$QEMU_DISTRIBUTION_REVIEW_REPORT_URL" in
+            https://*) ;;
+            *) echo "::error::A qualified QEMU distribution review report URL (https://...) is required." >&2; exit 1 ;;
+          esac
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Check that this run still targets the latest main commit
@@ -555,6 +570,7 @@ jobs:
             - **tvOS:** `iSteam-tvOS.ipa`
             - **visionOS:** `iSteam-visionOS.ipa`
             - **QEMU source:** `qemu-10.0.12-utm-patched-source.tar.gz` with README and SHA-256 manifest.
+             - **QEMU distribution review:** ${{ vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL }} (reviewed source commit `${{ vars.QEMU_DISTRIBUTION_REVIEWED_SHA }}`).
 
             These are unsigned prototype builds. Sign them with a compatible signer before installing.
 

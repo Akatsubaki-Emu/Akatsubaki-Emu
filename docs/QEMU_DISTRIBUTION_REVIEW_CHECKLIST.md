@@ -49,6 +49,18 @@ The release workflow must verify the required files in the final IPA after packa
 4. Are the exact corresponding sources, local patches, build scripts and installation instructions supplied as required for the distributed binaries?
 5. Does the final iOS/tvOS distribution model satisfy all applicable GPL, LGPL, code-signing and platform terms?
 
+## Automated public-release gate
+
+The private CI runtime and corresponding-source artifacts may be built and uploaded for engineering validation. They are not public distribution and do not constitute approval of the combined app/runtime.
+
+The combined public release workflow fails closed unless all three repository-level Actions variables are set:
+
+- `QEMU_DISTRIBUTION_REVIEW_APPROVED=true` — set only after qualified reviewer sign-off.
+- `QEMU_DISTRIBUTION_REVIEWED_SHA=<full commit SHA>` — must equal the exact source revision being released.
+- `QEMU_DISTRIBUTION_REVIEW_REPORT_URL=https://...` — link to the qualified review report, including reviewer qualifications, source/object closure and corresponding-source findings.
+
+The workflow records the report URL and reviewed SHA in the release notes. These variables gate only public QEMU-enabled combined releases; they do not block the QEMU-free Core-only diagnostic IPA or private CI artifacts. This gate is distinct from the owner-confirmed resolution of the earlier UTM/QEMU bridge compatibility issue.
+
 ## Reviewer sign-off
 
 | Field | Required record |
