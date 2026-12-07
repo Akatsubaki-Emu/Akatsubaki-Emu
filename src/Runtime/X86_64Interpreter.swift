@@ -1739,6 +1739,15 @@ final class X86_64Interpreter: GuestCPUBackend {
                     rip = instructionAddress
                     return .unsupportedInstruction(address: instructionAddress)
                 }
+                // F2/F3 are only implemented for the scalar MOV forms below;
+                // F3 0F 1E is reserved here for the exact ENDBR64 landing pad.
+                // Do not let a broad F3/F2 prefix allowance leak into unrelated
+                // instructions such as SYSCALL.
+                if (endbrPrefix && second != 0x10 && second != 0x11 && second != 0x1E)
+                    || (repnePrefix && second != 0x10 && second != 0x11) {
+                    rip = instructionAddress
+                    return .unsupportedInstruction(address: instructionAddress)
+                }
                 if operandSizeOverride && (rex & 0x08) == 0 {
                     let supports16BitPrefix =
                         (second >= 0x40 && second <= 0x4F) ||
