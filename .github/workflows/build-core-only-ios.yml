@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       runner_image:
-        description: "Use macos-26 for the reliable Core-Only diagnostic build, or xcode-27 for the latest SDK."
+        description: "Use xcode-27 for current Icon Composer .icon packages; macos-26 is a legacy runner and may not compile them."
         required: true
         type: choice
         options:
           - xcode-27
           - macos-26
-        default: macos-26
+        default: xcode-27
   push:
     branches:
       - main
@@ -58,7 +58,7 @@ permissions:
 jobs:
   build-core-only-ios:
     name: Build unsigned iOS IPA without QEMU
-    runs-on: ${{ inputs.runner_image || 'macos-26' }}
+    runs-on: ${{ inputs.runner_image || 'xcode-27' }}
     timeout-minutes: 120
     steps:
       - name: Require main branch
@@ -92,7 +92,7 @@ jobs:
             exit 1
           fi
           XCODE_VERSION="$(xcodebuild -version | awk '/^Xcode / {print $2}')"
-          RUNNER_IMAGE="${{ inputs.runner_image || 'macos-26' }}"
+          RUNNER_IMAGE="${{ inputs.runner_image || 'xcode-27' }}"
           if [[ "$RUNNER_IMAGE" == "macos-26" ]]; then
             MIN_XCODE_MAJOR=26
             MIN_XCODE_MINOR=6
