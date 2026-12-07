@@ -1,8 +1,8 @@
 # FEXCore and Box64 — iOS integration audit
 
-**Checked:** 2026-12-07 01:15 UTC  
-**Current status:** The previous iOS ARM64 FEXCore static-library build used `willfaust/FEX@1dc6ed4932bd231df1c53dd7b8043ffdee0ac34a` (run `46002145212`, artifact `15199106936`). A full Git tree comparison found that this fork pin differs from upstream `FEX-Emu/FEX@c306f03fb5b5fdc82844b6884ed6c63db2de9ce3` only in `Readme.md`; the FEXCore subtree (`1e27ee900e2cfebe6e42720f222b3fd5795f01a6`), top-level CMake and submodule manifest are identical. The dedicated build is now being pinned to upstream directly, preserving the same FEXCore source while avoiding reliance on the Madeira fork. A new upstream-pinned iOS build is triggered by this change; no new artifact is claimed until that workflow succeeds.  
-The static library is still not linked into Akatsubaki, no FEXCore guest has run, and no physical iPad guest execution is verified. Box64 remains a secondary fallback candidate, not a concurrent engine.
+**Checked:** 2026-12-07 19:36 UTC  
+**Current status:** The upstream-pinned iOS ARM64 FEXCore build completed successfully in GitHub Actions run `47730140132` (workflow run 14) at application commit `d1cdeb2c67a0ebbde193855027af79f6a2a29d84`. Artifact `16021027894` (`Akatsubaki-FEXCore-iOS-arm64-14`, 1,495,114 bytes) contains the ARM64 iOS static libraries, public headers, ordered consumer link list, Apple cache-flush compatibility archive, pinned submodule provenance and licence notices. The downloaded archive SHA-256 was verified as `dcad4d3fda724e9ff02985f63c644d1cc32798f97bf86d9122c7c89975c20bdb`. Its manifest records FEX `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`, FEXCore tree `1e27ee900e2cfebe6e42720f222b3fd5795f01a6`, target `arm64-apple-ios`, iOS deployment target 16.0, Xcode 27.1, and a successful consumer link probe. See [the successful build](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730140132).  
+**Boundary:** This is still a static-library build and consumer link probe only. The artifact manifest explicitly leaves exact object/dependency-closure review pending; the libraries are not linked into Akatsubaki, no FEXCore guest has run, and no physical iPad guest execution is verified. Box64 remains a secondary alternative, not a concurrent engine.
 
 ## FEXCore primary
 
