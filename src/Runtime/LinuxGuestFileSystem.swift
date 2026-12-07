@@ -668,14 +668,20 @@ final class LinuxGuestFileSystem {
             let relativeBase = basePath == rootPath ? "" : String(basePath.dropFirst(rootPath.count + 1))
             resolvedComponents = relativeBase.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
         }
-        var pending = path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        var pending: [(value: String, fromSymlinkTarget: Bool)] =
+            path.split(separator: "/", omittingEmptySubsequences: true)
+                .map { (value: String($0), fromSymlinkTarget: false) }
         var symlinkDepth = 0
 
         while !pending.isEmpty {
-            let component = pending.removeFirst()
+            let next = pending.removeFirst()
+            let component = next.value
             if component.isEmpty || component == "." { continue }
             if component == ".." {
-                if !resolvedComponents.isEmpty { resolvedComponents.removeLast() }
+                guard !resolvedComponents.isEmpty else {
+                    return (nil, next.fromSymlinkTarget ? -40 : -13)
+                }
+                resolvedComponents.removeLast()
                 continue
             }
 
@@ -693,7 +699,9 @@ final class LinuxGuestFileSystem {
                           !target.isEmpty else { return (nil, -40) }
                     resolvedComponents.removeLast()
                     if target.hasPrefix("/") { resolvedComponents = [] }
-                    let targetComponents = target.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+                    let targetComponents: [(value: String, fromSymlinkTarget: Bool)] =
+                        target.split(separator: "/", omittingEmptySubsequences: true)
+                            .map { (value: String($0), fromSymlinkTarget: true) }
                     pending = targetComponents + pending
                     continue
                 }

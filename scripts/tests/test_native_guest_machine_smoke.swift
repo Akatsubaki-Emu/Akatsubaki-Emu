@@ -1012,8 +1012,10 @@ struct NativeGuestMachineSmoke {
                      "Guest filesystem could not change its virtual working directory")
         precondition(fileSystemProbe.currentWorkingDirectoryData() == Data("/nested\0".utf8),
                      "Guest getcwd path did not remain inside the sandbox root")
-        precondition(fileSystemProbe.changeDirectory("/") == 0,
-                     "Guest filesystem could not return to its sandbox root")
+        precondition(fileSystemProbe.changeDirectory("..") == 0,
+                     "Guest filesystem could not move from a nested directory to its parent")
+        precondition(fileSystemProbe.changeDirectory("..") == -13,
+                     "Guest filesystem allowed its working directory to escape the sandbox root")
 
         let appendURL = fileSystemRoot.appendingPathComponent("append.txt")
         try Data("before".utf8).write(to: appendURL)
@@ -1043,8 +1045,10 @@ struct NativeGuestMachineSmoke {
             .appendingPathComponent("kenran-outside-\(UUID().uuidString).txt")
         defer { try? FileManager.default.removeItem(at: outsideURL) }
         try Data("outside".utf8).write(to: outsideURL)
-        try FileManager.default.createSymbolicLink(atPath: fileSystemRoot.appendingPathComponent("escape").path,
-                                                   withDestinationPath: outsideURL.path)
+        try FileManager.default.createSymbolicLink(
+            atPath: fileSystemRoot.appendingPathComponent("escape").path,
+            withDestinationPath: "../\(outsideURL.lastPathComponent)"
+        )
         precondition(fileSystemProbe.openAt(
             directoryDescriptor: atCurrentWorkingDirectory,
             path: "/escape",
