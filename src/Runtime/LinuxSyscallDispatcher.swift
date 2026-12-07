@@ -304,7 +304,7 @@ final class LinuxSyscallDispatcher {
         if !standardInputInterrupted {
             standardInputPauseRequested = true
             sleepPauseRequested = true
-            if pendingSleep != nil && sleepPauseStartedAt == nil {
+            if sleepPauseStartedAt == nil {
                 sleepPauseStartedAt = ProcessInfo.processInfo.systemUptime
             }
         }
@@ -1487,7 +1487,13 @@ final class LinuxSyscallDispatcher {
             deadline = pending.deadline
         } else {
             pendingSleep = nil
-            sleepPauseStartedAt = nil
+            if sleepPauseRequested {
+                // Preserve a pause requested before this sleep finished registering.
+                // If the sleep itself began during the pause, start accounting at syscall entry.
+                sleepPauseStartedAt = max(sleepPauseStartedAt ?? initialClock, initialClock)
+            } else {
+                sleepPauseStartedAt = nil
+            }
             guard let request = readTimespec(at: requestAddress) else {
                 return .returned(errno(14))
             }

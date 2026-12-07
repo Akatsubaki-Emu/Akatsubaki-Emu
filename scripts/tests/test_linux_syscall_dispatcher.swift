@@ -590,10 +590,12 @@ struct LinuxSyscallDispatcherTests {
             pausedSleepDone.signal()
         }
         precondition(pausedSleepDone.wait(timeout: .now() + .milliseconds(25)) == .timedOut)
+        let sleepPauseRequestedAt = ProcessInfo.processInfo.systemUptime
         sleepDispatcher.pauseStandardInputRead()
         precondition(pausedSleepDone.wait(timeout: .now() + .seconds(1)) == .success)
         guard case .paused? = pausedSleepResult.get() else { preconditionFailure() }
         Thread.sleep(forTimeInterval: 0.1)
+        let sleepPauseClearedAt = ProcessInfo.processInfo.systemUptime
         sleepDispatcher.clearStandardInputPause()
         let resumedSleepStart = ProcessInfo.processInfo.systemUptime
         let resumedSleep = sleepDispatcher.dispatch(
@@ -602,7 +604,10 @@ struct LinuxSyscallDispatcherTests {
         let resumedSleepDuration = ProcessInfo.processInfo.systemUptime - resumedSleepStart
         guard case .returned(let resumedSleepValue) = resumedSleep else { preconditionFailure() }
         precondition(resumedSleepValue == 0)
-        precondition(resumedSleepDuration >= 0.08)
+        precondition(
+            resumedSleepDuration >= 0.08,
+            "Resumed nanosleep lasted \(resumedSleepDuration)s after \(sleepPauseClearedAt - sleepPauseRequestedAt)s of pause"
+        )
 
         // A host stop interrupts a blocked nanosleep and writes the remaining timespec.
         precondition(memory.writeUInt64Pair(1, 0, offset: sleepRequest))
@@ -1289,9 +1294,14 @@ struct LinuxSyscallDispatcherTests {
         let rootEscape = dispatcher.dispatch(
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1B00, 0, 0, 0]
         )!
-        guard case .returned(let rootEscapeValue) = rootEscape else { preconditionFailure() }
+        guard case .returned(let rootEscapeValue) = rootEscape else {
+            preconditionFailure("Sandbox-root traversal should return a syscall errno, got \(String(describing: rootEscape))")
+        }
         // Guest paths cannot traverse above the sandbox root.
-        precondition(rootEscapeValue == UInt64(bitPattern: Int64(-13)))
+        precondition(
+            rootEscapeValue == UInt64(bitPattern: Int64(-13)),
+            "Sandbox-root traversal should return -EACCES (-13), got \(Int64(bitPattern: rootEscapeValue))"
+        )
 
         writeStatPath("")
         let emptyPathWithoutFlag = dispatcher.dispatch(
