@@ -40,6 +40,7 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
         self.assertIn("FEXCore Madeira contributions: GPL-3.0-or-later", self.script)
         self.assertIn("Combined app/FEXCore compatibility: BLOCKED", self.script)
         self.assertIn("Akatsubaki app licence: %s", self.script)
+        self.assertIn('[[ "$app_license_id" == "GPL-2.0-only" ]] ', self.script)
         self.assertNotIn("willfaust/FEX", self.script)
         self.assertIn("CMAKE_SYSTEM_NAME=iOS", self.script)
         self.assertIn("CMAKE_OSX_ARCHITECTURES=arm64", self.script)
@@ -118,6 +119,9 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
         ):
             self.assertIn(marker, self.script)
         self.assertNotIn("FEXCore subtree licence: MIT;", self.script)
+        self.assertIn("GPL-3.0-or-later modifications inside FEXCore", self.doc)
+        self.assertIn("GPL-2.0-only", self.doc)
+        self.assertIn("PRIVATE ENGINEERING/RESEARCH ARTIFACT ONLY", self.doc)
 
     def test_document_does_not_claim_operational_runtime_or_kernel_boot(self):
         self.assertIn("not an operational guest runtime", self.doc)
