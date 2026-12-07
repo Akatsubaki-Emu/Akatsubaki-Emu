@@ -162,6 +162,7 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
             "'scripts/tests/test_native_guest_machine_smoke.swift'",
             "'scripts/tests/test_guest_memory_cabi.swift'",
             "'scripts/tests/test_linux_fileio_transactions.swift'",
+            "'scripts/tests/test_linux_syscall_dispatcher.swift'",
             "'scripts/tests/test_linux_elf_runtime_initialization.py'",
             "'scripts/tests/test_ios_jit_memory_contract.py'",
         ):

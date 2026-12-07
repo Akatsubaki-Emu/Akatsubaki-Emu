@@ -30,6 +30,7 @@ on:
       - 'scripts/tests/test_native_guest_machine_smoke.swift'
       - 'scripts/tests/test_guest_memory_cabi.swift'
       - 'scripts/tests/test_linux_fileio_transactions.swift'
+      - 'scripts/tests/test_linux_syscall_dispatcher.swift'
       - 'scripts/tests/test_static_elf_execution.swift'
       - 'scripts/tests/test_x86_64_interpreter.swift'
       - 'scripts/tests/test_x86_instruction_window.py'
