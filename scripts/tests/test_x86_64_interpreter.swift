@@ -1994,6 +1994,7 @@ struct InterpreterTests {
 
         // A zero masked count preserves value/flags but the memory operand remains read-modify-write.
         let zeroCountReadOnlyMemory = GuestMemory(size: 0x8000)
+        precondition(zeroCountReadOnlyMemory.beginMapping())
         let zeroCountReadOnlyProgram: [UInt8] = [
             0x48, 0xB8, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
             0xB1, 0x00,
