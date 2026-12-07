@@ -36,7 +36,7 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
         self.assertIn(f'FEXCORE_TREE_PIN="{FEXCORE_TREE_PIN}"', self.script)
         self.assertIn('FEX_SOURCE_REPO="https://github.com/FEX-Emu/FEX"', self.script)
         self.assertIn("FEXCore source tree: %s", self.script)
-        self.assertIn("FEXCore licence scope: upstream MIT", self.script)
+        self.assertIn("FEXCore subtree licence: MIT", self.script)
         self.assertNotIn("willfaust/FEX", self.script)
         self.assertIn("CMAKE_SYSTEM_NAME=iOS", self.script)
         self.assertIn("CMAKE_OSX_ARCHITECTURES=arm64", self.script)
@@ -55,13 +55,21 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
     def test_generated_public_headers_and_license_provenance_are_packaged(self):
         for header in ("IRDefines.inc", "IRDefines_Dispatch.inc", "ConfigValues.inl", "ConfigOptions.inl", "git_version.h"):
             self.assertIn(header, self.script)
-        for license in ("FEX-MIT-LICENSE.txt", "FEX-GITMODULES.txt"):
+        for license in ("FEX-MIT-LICENSE.txt", "LICENSE-MADEIRA.md", "COPYING.GPL-3.0", "FEX-GITMODULES.txt"):
             self.assertIn(license, self.script)
         self.assertIn('[[ "$(head -n 1 "$FEX_SOURCE_DIR/LICENSE")" == "MIT License" ]]', self.script)
-        self.assertIn("Unexpected Madeira fork license file", self.script)
-        self.assertIn("Unexpected GPL-3.0 fork license file", self.script)
-        self.assertNotIn('cp "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md"', self.script)
-        self.assertNotIn('cp "$FEX_SOURCE_DIR/COPYING.GPL-3.0"', self.script)
+        self.assertIn('cp "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md"', self.script)
+        self.assertIn('cp "$FEX_SOURCE_DIR/COPYING.GPL-3.0"', self.script)
+        self.assertNotIn("Unexpected Madeira fork license file", self.script)
+        self.assertNotIn("Unexpected GPL-3.0 fork license file", self.script)
+
+    def test_apple_clear_cache_compatibility_archive_is_packaged_and_linked(self):
+        self.assertIn("libFEXCoreAppleCompat.a", self.script)
+        self.assertIn("sys_icache_invalidate", self.script)
+        self.assertIn("xcrun --sdk iphoneos libtool -static", self.script)
+        self.assertIn("dist_libraries[@]", self.script)
+        self.assertIn("link_libraries.txt", self.script)
+        self.assertIn("void __clear_cache(void *begin, void *end)", self.script)
 
     def test_consumer_probe_covers_transitive_headers_and_correct_shell_escapes(self):
         for include in ("External/fmt/include", "External/unordered_dense/include", "External/cephes/include", "External/SoftFloat-3e/include", "CodeEmitter", "FEXHeaderUtils"):

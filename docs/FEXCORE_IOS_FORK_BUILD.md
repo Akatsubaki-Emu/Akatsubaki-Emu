@@ -28,16 +28,17 @@ cd ../../..
 FEX_SOURCE_DIR="$PWD/build/third_party/FEX" bash scripts/build_fexcore_ios.sh
 ```
 
-The build is configured for `arm64-apple-ios`, the iPhoneOS SDK, the app's iOS 16 deployment floor, generic ARM64 tuning and no LTO. It builds the FEXCore and required static dependency archives, verifies every archive is arm64, checks the public context/thread API symbols, and checks an object file's Mach-O load command for the iOS platform. It packages headers, hashes, pinned submodule revisions and licence texts into `build/fexcore-ios-dist/` by default.
+The build is configured for `arm64-apple-ios`, the iPhoneOS SDK, the app's iOS 16 deployment floor, generic ARM64 tuning and no LTO. It builds the FEXCore and required static dependency archives, verifies every archive is arm64, checks the public context/thread API symbols, and checks an object file's Mach-O load command for the iOS platform. It packages headers, the Apple `libFEXCoreAppleCompat.a` cache-flush shim, ordered `link_libraries.txt`, hashes, pinned submodule revisions and all root/third-party licence notices into `build/fexcore-ios-dist/` by default.
 
 The `FEXCore iOS ARM64 build` workflow runs this validation on main and retains a private, seven-day artifact. The artifact is not a release and is not linked into the app yet.
 
 ## Licensing and provenance
 
 - Upstream FEX code remains MIT licensed; preserve its copyright and `LICENSE` text.
-- The inspected Madeira fork marks Madeira-authored changes as GPL-3.0-or-later and includes `LICENSE-MADEIRA.md` plus the full GPL-3.0 text. Preserve both, along with the pinned submodule provenance.
-- The separate Madeira GPL-3.0-or-later modifications are outside the FEXCore target and are not compiled by this recipe. The build consumes the pinned upstream FEX-Emu/FEX repository directly, whose root licence is MIT. The old fork's `LICENSE-MADEIRA.md` and `COPYING.GPL-3.0` are intentionally not copied into the upstream-only artifact; the build script rejects those fork-specific files if they appear in the pinned source tree.
-- The previously inspected Madeira fork's GPL-3.0 modifications and Apple Metal Shader Converter permission are not included; this build does not include the converter or DXMT.
+- The pinned source tree contains the root `LICENSE-MADEIRA.md` and `COPYING.GPL-3.0` notices as well as the MIT root licence and `FEXCore/LICENSE`. Preserve all of them and the pinned submodule provenance in the artifact.
+- The FEXCore subtree has its own MIT licence. The recipe builds the FEXCore target and its listed static dependencies, not the separate Windows/ARM64EC frontends. Retaining the repository-level GPL-3.0 notices is provenance preservation; it does not by itself establish that the FEXCore archives contain or are relicensed by those modifications. Audit the exact compiled object and dependency closure before integration or distribution.
+- The artifact includes `libFEXCoreAppleCompat.a`, a small Apple `__clear_cache` compatibility shim implemented with `sys_icache_invalidate`, plus `link_libraries.txt`. This resolves the consumer link symbol only; it does not grant executable-memory permissions, bypass W^X, or make the FEXCore JIT operational on stock iOS.
+- The previously inspected Madeira fork's Apple Metal Shader Converter permission is not included; this build does not include the converter or DXMT.
 - Do not redistribute the combined app/runtime until the exact source/object closure and notices have been reviewed. The upstream Madeira licensing document itself identifies lawyer review and a clean-machine rebuild/relink/install check as open release requirements.
 
 ## Integration boundary

@@ -155,7 +155,12 @@ done
 [[ ! -L "$FEX_DIST_DIR" ]] || fail "FEX_DIST_DIR became a symlink before cleanup."
 rm -rf "$FEX_DIST_DIR"
 mkdir -p "$FEX_DIST_DIR/lib" "$FEX_DIST_DIR/include" "$FEX_DIST_DIR/licenses"
-for library in "${libraries[@]}"; do cp "$library" "$FEX_DIST_DIR/lib/"; done
+dist_libraries=()
+for library in "${libraries[@]}"; do
+  destination="$FEX_DIST_DIR/lib/$(basename "$library")"
+  cp "$library" "$destination"
+  dist_libraries+=("$destination")
+done
 # FEX public headers include generated IR and configuration headers. Package both
 # source and build-generated include trees so the artifact is a usable SDK input.
 for generated_header in \
@@ -264,28 +269,47 @@ cat > "$clear_cache_shim" <<'C'
 void __clear_cache(void *begin, void *end) {
   const uintptr_t start_address = (uintptr_t)begin;
   const uintptr_t end_address = (uintptr_t)end;
-  if (end_address > start_address) {
-    sys_icache_invalidate((void *)start_address, (size_t)(end_address - start_address));
+  if (begin != NULL && end != NULL && end_address > start_address) {
+    sys_icache_invalidate(begin, (size_t)(end_address - start_address));
   }
 }
 C
 xcrun --sdk iphoneos clang -target arm64-apple-ios16.0 -isysroot "$SDK_PATH" \
   -std=c11 -Wall -Wextra -Werror -c "$clear_cache_shim" -o "$clear_cache_object"
+clear_cache_archive="$FEX_BUILD_DIR/libFEXCoreAppleCompat.a"
+xcrun --sdk iphoneos libtool -static -o "$clear_cache_archive" "$clear_cache_object"
+[[ -s "$clear_cache_archive" ]] || fail "Apple FEXCore compatibility archive was not produced."
+clear_cache_arch_info="$(xcrun lipo -info "$clear_cache_archive")"
+[[ "$clear_cache_arch_info" == *arm64* ]] || fail "Apple FEXCore compatibility archive is not arm64: $clear_cache_arch_info"
+libraries+=("$clear_cache_archive")
+clear_cache_dist_archive="$FEX_DIST_DIR/lib/libFEXCoreAppleCompat.a"
+cp "$clear_cache_archive" "$clear_cache_dist_archive"
+dist_libraries+=("$clear_cache_dist_archive")
+mkdir -p "$FEX_DIST_DIR/compat"
+cp "$clear_cache_shim" "$FEX_DIST_DIR/compat/"
+
+{
+  for library in "${libraries[@]}"; do
+    printf '%s\n' "-l$(basename "$library" .a)"
+  done
+} > "$FEX_DIST_DIR/link_libraries.txt"
 
 link_probe="$FEX_BUILD_DIR/fexcore_ios_link_probe.dylib"
 xcrun --sdk iphoneos clang++ -target arm64-apple-ios16.0 -isysroot "$SDK_PATH" \
   -std=c++20 -fno-exceptions -fno-rtti -dynamiclib "${include_args[@]}" \
-  "$probe" "$clear_cache_object" "${libraries[@]}" -Wl,-undefined,error \
+  "$probe" "${dist_libraries[@]}" -Wl,-undefined,error \
   -Wl,-install_name,@rpath/libfexcore-ios-link-probe.dylib -o "$link_probe"
 [[ -s "$link_probe" ]] || fail "FEXCore consumer link probe was not produced."
 xcrun lipo -info "$link_probe" | grep -q arm64 || fail "FEXCore consumer link probe is not arm64."
 xcrun vtool -show-build "$link_probe" 2>/dev/null | grep -q 'platform IOS' \
   || fail "FEXCore consumer link probe does not target physical iOS.";
 
-[[ "$(head -n 1 "$FEX_SOURCE_DIR/LICENSE")" == "MIT License" ]] || fail "Pinned upstream FEX source is not MIT licensed."
-[[ ! -e "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" ]] || fail "Unexpected Madeira fork license file; use the pinned upstream FEX-Emu/FEX source."
-[[ ! -e "$FEX_SOURCE_DIR/COPYING.GPL-3.0" ]] || fail "Unexpected GPL-3.0 fork license file; use the pinned upstream FEX-Emu/FEX source."
+[[ "$(head -n 1 "$FEX_SOURCE_DIR/LICENSE")" == "MIT License" ]] || fail "Pinned FEX source root MIT licence is missing or changed."
+[[ -s "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" ]] || fail "Pinned FEX source is missing its Madeira provenance notice."
+[[ -s "$FEX_SOURCE_DIR/COPYING.GPL-3.0" ]] || fail "Pinned FEX source is missing the GPL-3.0 text."
 cp "$FEX_SOURCE_DIR/LICENSE" "$FEX_DIST_DIR/licenses/FEX-MIT-LICENSE.txt"
+cp "$FEX_SOURCE_DIR/LICENSE-MADEIRA.md" "$FEX_DIST_DIR/licenses/LICENSE-MADEIRA.md"
+cp "$FEX_SOURCE_DIR/COPYING.GPL-3.0" "$FEX_DIST_DIR/licenses/COPYING.GPL-3.0"
 cp "$FEX_SOURCE_DIR/.gitmodules" "$FEX_DIST_DIR/licenses/FEX-GITMODULES.txt"
 mkdir -p "$FEX_DIST_DIR/licenses/third-party"
 while IFS= read -r -d '' license_file; do
@@ -301,7 +325,7 @@ done < <(find "$FEX_SOURCE_DIR" -name .git -prune -o -type f \
   printf 'FEXCore source tree: %s\n' "$actual_fexcore_tree"
   printf 'FEX top-level CMake blob: %s\n' "$actual_cmake_blob"
   printf 'FEX submodule manifest blob: %s\n' "$actual_gitmodules_blob"
-  printf 'FEXCore licence scope: upstream MIT; Madeira-only GPL-3.0 components are not built\n'
+  printf 'FEXCore subtree licence: MIT; repository-level Madeira GPL-3.0 notices retained; exact object/dependency closure review pending\n'
   printf 'Submodules:\n'
   git -C "$FEX_SOURCE_DIR" submodule status --recursive
   printf 'Target: arm64-apple-ios\n'
