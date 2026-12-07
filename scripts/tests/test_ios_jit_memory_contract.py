@@ -143,7 +143,7 @@ class IOSJITMemoryContractTests(unittest.TestCase):
             "static bool restore_txm_alias_protections", 1
         )[1].split("#endif", 1)[0]
         self.assertIn("vm_protect(", restore)
-        self.assertIn("VM_PROT_READ | VM_PROT_EXEC", restore)
+        self.assertIn("VM_PROT_READ | VM_PROT_EXECUTE", restore)
         self.assertIn("VM_PROT_READ | VM_PROT_WRITE", restore)
 
         allocation = self.aot_memory.split(
