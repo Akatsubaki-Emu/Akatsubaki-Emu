@@ -1290,7 +1290,8 @@ struct LinuxSyscallDispatcherTests {
             number: 262, arguments: [atFDCWD, statPathAddress, 0x1B00, 0, 0, 0]
         )!
         guard case .returned(let rootEscapeValue) = rootEscape else { preconditionFailure() }
-        precondition(rootEscapeValue == UInt64(bitPattern: Int64(-2)))
+        // Guest paths cannot traverse above the sandbox root.
+        precondition(rootEscapeValue == UInt64(bitPattern: Int64(-13)))
 
         writeStatPath("")
         let emptyPathWithoutFlag = dispatcher.dispatch(
