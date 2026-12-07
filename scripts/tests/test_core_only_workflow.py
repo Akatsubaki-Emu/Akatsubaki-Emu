@@ -63,6 +63,11 @@ class CoreOnlyIOSWorkflowTests(unittest.TestCase):
         self.assertIn("guest-memory-cabi-integration", workflow)
         self.assertIn("test_linux_fileio_transactions.swift", workflow)
         self.assertIn("linux-fileio-transactions", workflow)
+        self.assertIn("clang++ -D ISTEAM_GUEST_MEMORY_TESTING=1", workflow)
+        self.assertIn("native-guest-memory-fileio.o", workflow)
+        fileio_step = workflow.split("      - name: Run Linux file-I/O syscall transaction tests", 1)[1].split("\n      - name:", 1)[0]
+        self.assertNotIn("\\\\\n", fileio_step)
+        self.assertIn("\\\n", fileio_step)
         self.assertIn("actions/checkout@v7", workflow)
         self.assertLess(workflow.index("Checkout"), workflow.index("Reject stale Core-Only build before expensive work"))
         self.assertLess(workflow.index("Reject stale Core-Only build before expensive work"), workflow.index("Select Xcode"))

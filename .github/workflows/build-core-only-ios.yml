@@ -249,17 +249,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          clang++ -D ISTEAM_GUEST_MEMORY_TESTING=1 -std=c++17 -Wall -Wextra -Werror -pthread -I iSteam -c \\
-            iSteam/NativeGuestMemory.cpp \\
+          clang++ -D ISTEAM_GUEST_MEMORY_TESTING=1 -std=c++17 -Wall -Wextra -Werror -pthread -I iSteam -c \
+            iSteam/NativeGuestMemory.cpp \
             -o "$RUNNER_TEMP/akatsubaki-core-tests/native-guest-memory-fileio.o"
-          swiftc -parse-as-library -swift-version 5 \\
-            -import-objc-header iSteam/NativeGuestMemory.h \\
-            src/Core/EmulationLog.swift \\
-            src/Runtime/GuestMemory.swift \\
-            src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \\
-            scripts/tests/test_linux_fileio_transactions.swift \\
-            "$RUNNER_TEMP/akatsubaki-core-tests/native-guest-memory-fileio.o" \\
-            -Xlinker -lc++ \\
+          swiftc -parse-as-library -swift-version 5 \
+            -import-objc-header iSteam/NativeGuestMemory.h \
+            src/Core/EmulationLog.swift \
+            src/Runtime/GuestMemory.swift \
+            src/Runtime/LinuxGuestFileSystem.swift src/Runtime/LinuxSyscallDispatcher.swift \
+            scripts/tests/test_linux_fileio_transactions.swift \
+            "$RUNNER_TEMP/akatsubaki-core-tests/native-guest-memory-fileio.o" \
+            -Xlinker -lc++ \
             -o "$RUNNER_TEMP/akatsubaki-core-tests/linux-fileio-transactions"
           "$RUNNER_TEMP/akatsubaki-core-tests/linux-fileio-transactions"
 

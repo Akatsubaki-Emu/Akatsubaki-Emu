@@ -10,7 +10,7 @@ The workflow extracts the four checked-in Icon Composer archives with `scripts/p
 
 ## Push trigger scope
 
-Automatic main-branch IPA builds are limited to app/runtime sources, the project and icon configuration, packaging/validation scripts, the four smoke guests shipped in the artifact, and focused runtime tests executed by the build, including the production guest-memory C ABI contract. Documentation-only changes and unrelated test-only changes are handled by repository validation rather than starting another expensive Xcode build.
+Automatic main-branch IPA builds are limited to app/runtime sources, the project and icon configuration, packaging/validation scripts, the four smoke guests shipped in the artifact, and focused runtime tests executed by the build, including production guest-memory C ABI and Linux file-I/O transaction contracts. The file-I/O transaction harness is linked against a separately compiled test-hook-enabled native guest-memory object so allocation-failure rollback is exercised. Documentation-only changes and unrelated test-only changes are handled by repository validation rather than starting another expensive Xcode build.
 
 ## Run
 
