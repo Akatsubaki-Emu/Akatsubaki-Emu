@@ -160,19 +160,21 @@ final class GuestMemory {
 
     func readByte(offset: UInt64) -> UInt8? {
         readByteCalls += 1
-        guard offset < size else { return nil }
+        guard offset < size, canRead(offset: offset, length: 1) else { return nil }
         return bytes[Int(offset)]
     }
 
     func readExecuteByte(offset: UInt64) -> UInt8? {
         readExecuteByteCalls += 1
-        guard offset < size, executableBytes[Int(offset)] else { return nil }
+        guard offset < size, canExecute(offset: offset, length: 1),
+              executableBytes[Int(offset)] else { return nil }
         return bytes[Int(offset)]
     }
 
     func readUInt16(offset: UInt64) -> UInt16? {
         readUInt16Calls += 1
-        guard offset <= size, size - offset >= 2 else { return nil }
+        guard offset <= size, size - offset >= 2,
+              canRead(offset: offset, length: 2) else { return nil }
         let index = Int(offset)
         return UInt16(bytes[index]) | UInt16(bytes[index + 1]) << 8
     }
@@ -220,7 +222,8 @@ final class GuestMemory {
         let maximumCount = Int(min(UInt64(limit), size - offset))
         let start = Int(offset)
         var count = 0
-        while count < maximumCount && executableBytes[start + count] {
+        while count < maximumCount && executableBytes[start + count]
+            && canExecute(offset: offset + UInt64(count), length: 1) {
             buffer[count] = bytes[start + count]
             count += 1
         }
@@ -236,7 +239,8 @@ final class GuestMemory {
     }
 
     func readUInt32(offset: UInt64) -> UInt32? {
-        guard offset <= size, size - offset >= 4 else { return nil }
+        guard offset <= size, size - offset >= 4,
+              canRead(offset: offset, length: 4) else { return nil }
         let index = Int(offset)
         return UInt32(bytes[index])
             | UInt32(bytes[index + 1]) << 8
@@ -245,7 +249,8 @@ final class GuestMemory {
     }
 
     func readUInt64(offset: UInt64) -> UInt64? {
-        guard offset <= size, size - offset >= 8 else { return nil }
+        guard offset <= size, size - offset >= 8,
+              canRead(offset: offset, length: 8) else { return nil }
         let index = Int(offset)
         var value: UInt64 = 0
         for shift in 0..<8 {
@@ -294,7 +299,8 @@ final class GuestMemory {
     }
 
     func read(offset: UInt64, length: Int) -> Data? {
-        guard length >= 0, offset <= size, UInt64(length) <= size - offset else { return nil }
+        guard length >= 0, offset <= size, UInt64(length) <= size - offset,
+              canRead(offset: offset, length: length) else { return nil }
         return Data(bytes[Int(offset)..<Int(offset) + length])
     }
 
@@ -303,7 +309,8 @@ final class GuestMemory {
         guard length >= 0, destinationOffset >= 0,
               destinationOffset <= data.count,
               length <= data.count - destinationOffset,
-              offset <= size, UInt64(length) <= size - offset else { return false }
+              offset <= size, UInt64(length) <= size - offset,
+              canRead(offset: offset, length: length) else { return false }
         guard length > 0 else { return true }
         let sourceStart = Int(offset)
         data.replaceSubrange(
@@ -313,7 +320,7 @@ final class GuestMemory {
         return true
     }
 
-    func canWrite(offset: UInt64, length: Int) -> Bool {
+    private func hasPermission(offset: UInt64, length: Int, required: UInt8) -> Bool {
         guard length >= 0, offset <= size,
               UInt64(length) <= size - offset else { return false }
         guard permissionsEnabled, length > 0 else { return true }
@@ -321,8 +328,20 @@ final class GuestMemory {
         let last = (offset + UInt64(length) - 1) / pageSize
         return (first...last).allSatisfy { page in
             guard let permissions = pagePermissions[page] else { return false }
-            return permissions & 0x2 == 0x2
+            return permissions & required == required
         }
+    }
+
+    func canRead(offset: UInt64, length: Int) -> Bool {
+        hasPermission(offset: offset, length: length, required: 0x1)
+    }
+
+    func canExecute(offset: UInt64, length: Int) -> Bool {
+        hasPermission(offset: offset, length: length, required: 0x4)
+    }
+
+    func canWrite(offset: UInt64, length: Int) -> Bool {
+        hasPermission(offset: offset, length: length, required: 0x2)
     }
 
     func write(_ data: Data, offset: UInt64) -> Bool {
