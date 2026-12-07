@@ -1,6 +1,6 @@
-# Current snapshot — 2026-12-07 20:30 UTC
+# Current snapshot — 2026-12-07 20:40 UTC
 
-**Status: PARTIALLY VERIFIED.** Canonical GitHub main at this snapshot is `22a96e3afa1c0579057a47fab8097da6510be041`, a documentation-only commit after runtime source `27c6a910`. Kenran Butō has demonstrated real static x86-64 guest execution through its hybrid interpreter/AOT test harness on a hosted ARM64 runner. The iOS ARM64 device target compiles and the QEMU-free diagnostic IPA builds. **No physical iPad/iPhone installation or guest execution has been verified.**
+**Status: PARTIALLY VERIFIED.** Canonical GitHub main at this snapshot is `b605ab2689b391f8c0e3f2aa7f4dd77277d2bc2f`, a documentation-only commit after runtime source `27c6a910`. Kenran Butō has demonstrated real static x86-64 guest execution through its hybrid interpreter/AOT test harness on a hosted ARM64 runner. The iOS ARM64 device target compiles and the QEMU-free diagnostic IPA builds. **No physical iPad/iPhone installation or guest execution has been verified.**
 
 ## Canonical source and CI evidence
 
@@ -15,16 +15,16 @@
 - IPA SHA-256: `a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`. Both the IPA and artifact ZIP checksums were independently verified. IPA metadata: ARM64 Mach-O executable, iPhone/iPad device family, minimum iOS 16.0, unsigned and without a provisioning profile.
 - The Core-only workflow uploaded the IPA and full smoke kit, but the release object remains a draft; the stale-build guard prevented public prerelease publication.
 - Platform compile: [run 47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) — **SUCCESS** for iOS ARM64 device-target, iOS Simulator, tvOS Simulator and visionOS compilation.
-- Hosted ARM64 AOT validation: [run 47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) — **SUCCESS** on docs-only main `a39e1f7`, with runtime source unchanged at `27c6a910`. It ran a real static x86-64 ELF through the hybrid interpreter/AOT harness.
-- A fresh AOT rerun on current main, [run 47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817), remains queued. The successful run above is the verified evidence; the queued rerun is not counted.
-- GitHub-to-GitLab sync: [run 47911452632](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452632) — **SUCCESS**, synchronizing main to `22a96e3afa1c0579057a47fab8097da6510be041`.
-- GitHub Pages: [run 47911448382](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911448382) — **SUCCESS**.
+- Hosted ARM64 AOT validation: current-main [run 47912446426](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446426) — **SUCCESS** on docs-only main `b605ab26`, with runtime source unchanged at `27c6a910`. It ran a real static x86-64 ELF through the hybrid interpreter/AOT harness. Earlier run [47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) also passed.
+- Intermediate rerun [47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817) was cancelled after a newer main update; current-main run [47912446426](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446426) passed and is the latest verified evidence.
+- GitHub-to-GitLab sync: [run 47912446520](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446520) — **SUCCESS**, synchronizing main to `b605ab2689b391f8c0e3f2aa7f4dd77277d2bc2f`.
+- GitHub Pages: [run 47912445922](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912445922) — **SUCCESS**.
 - QEMU Build & Release: [run 47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) — **CANCELLED**. No QEMU runtime artifact or full-system guest boot is verified.
 - FEXCore iOS ARM64 build: [run 47911452242](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452242) — **SUCCESS** as a private research build. It is not linked or shipped because GPL-3.0-or-later modifications inside the pinned core conflict with the app's GPL-2.0-only licence; 16 KiB iOS host-page/W^X integration is also incomplete.
 
 ## Verified hosted guest execution
 
-The successful ARM64 AOT run [47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) verified:
+The successful current-main ARM64 AOT run [47912446426](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446426) verified:
 
 - Native AOT block execution, exact-RIP side exits, differential checks and JIT revocation.
 - A real static x86-64 ELF through the hybrid interpreter/AOT harness; unsupported syscall side exit returned to the interpreter.
@@ -43,7 +43,7 @@ This is real guest execution on an ARM64 CI host. It does not prove that the sam
 - Commit `27c6a910` fixes syscall 204 by requiring an 8-byte minimum and an 8-byte-aligned size. The exact-head Swift guest-runtime suite passed, including the new 9-byte/15-byte `EINVAL` checks and buffer-preservation assertions.
 - MOVMSKPS/MOVMSKPD, one-vCPU CPUID/topology, Linux `getcpu` and affinity, CLOCK_REALTIME pause accounting, ELF loading and GuestMachine lifecycle regressions passed in host CI.
 - The virtual Linux topology remains one guest vCPU. `getcpu`, `sched_setaffinity` and `sched_getaffinity` are single-vCPU compatibility implementations; they do not add guest threads or SMP scheduling.
-- The AOT cache version is 29. Hosted ARM64 AOT block execution and interpreter side exits are verified by run 47908686226. The fresh rerun 47911452817 is still queued.
+- The AOT cache version is 29. Hosted ARM64 AOT block execution and interpreter side exits are verified by current-main run 47912446426. Intermediate rerun 47911452817 was cancelled after a newer main update.
 - FEXCore remains private research only and must not be linked or shipped from the current pin. Its GPL-3.0-or-later modifications conflict with the app's GPL-2.0-only licence; the allocator also assumes 4 KiB pages and needs 16 KiB iOS host-page/W^X adaptation.
 - QEMU/UTM full-system runtime packaging and distribution remain separate from the QEMU-free Core-only IPA and are not verified.
 
