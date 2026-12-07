@@ -23,27 +23,17 @@
 
 <kbd>PARTIALLY VERIFIED</kbd> <sub>狀態記錄：2026 年 12 月 7 日</sub>
 
-而家項目已经連通一条有限度嘅静态 x86-64 ELF 客體执行流程。解譯器、客體記憶體、ELF Loader、程序啟動环境、係統調用處理同文字主控臺会一齐開發同测試。
+GitHub canonical main 係 `a39e1f749f5a45f66b14d9980df47ab37c283dc6`；呢個係 runtime commit `27c6a910` 之後嘅 docs-only commit，GitLab mirror 已同步。Exact-main runtime validation [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) 同 Core-only iOS build [run #47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) 通過。最新 unsigned iOS ARM64 diagnostic IPA 係 **0.1.711**；[GitHub Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) 可下載，IPA SHA-256：`a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`。Stale-build guard 阻止公開 prerelease；目前冇 public release。
 
-最新已驗證主線 commit 係 `204cce996dd7b816cb41edba1d8eb2d2635d7ad0`：
+- **Interpreter：** MOVMSKPS/MOVMSKPD、CPUID one-vCPU topology 同 Linux affinity regression tests 通過。
+- **Linux syscall：** sched_getaffinity 嘅 cpusetsize 要按 x86-64 unsigned-long 8-byte 對齊；9/15-byte mask 喺 copyout 前回傳 EINVAL，唔會修改 guest memory。
+- **GuestMachine：** 內置 Linux static ELF self-test 喺 CI host harness 執行 uname、write、exit 同 cleanup；IPA 另附四個 x86-64 ELF smoke guests。
+- **平台編譯：** [run #47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) 嘅 iOS ARM64 device、iOS Simulator、tvOS Simulator 同 visionOS 編譯全部通過。
+- **AOT：** 舊 run [#47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) 已取消；新 current-main AOT run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) 排隊中。歷史 ARM64 macOS host run [#47753393063](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47753393063) 執行兩個 native AOT blocks 同 unsupported-syscall side exit，但唔係實體 iPad 證據。
+- **QEMU：** [run #47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) 正在編譯 UTM dependencies；未有 QEMU runtime artifact 或 guest boot。
+- **FEXCore：** [run #47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908) 完成 iOS ARM64 static artifact (8 archives/155 objects) 同 consumer link probe，但 pinned core 有 GPL-3.0-or-later 修改，與 App GPL-2.0-only 不相容；私人研究 only，唔可以 link/ship。16 KiB host-page/W^X adapter 未完成。
 
-- **ARM64 AOT：** run [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) 通過原生 AOT 區塊執行、精確 guest RIP side-exit、差分執行、Interpreter fallback、靜態 ELF/PIE 同 pause/resume 測試。AOT 翻譯快取版本係 **29**。
-- **Repository validation：** run [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) 通過 Swift/C++ GuestMemory、Linux syscall、檔案系統、TLS、stack、cache 同 Interpreter 回歸測試。
-- **Core-only iOS IPA：** run [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) 成功建立並驗證 unsigned iOS ARM64 IPA **0.1.699**，使用 Xcode 27.1。入面有 XCHG、Linux uname/write/exit、互動式 stdin 同沙盒持久化檔案 I/O smoke guests。可喺 [GitHub Actions run #47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) 下載 IPA 同 smoke-kit artifact；run 699 嘅 prerelease 目前仍係 draft。
-- **IPA SHA-256：** `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`。
-- **限制：** 呢個 Core-only IPA 冇包含 QEMU。完整 QEMU/UTM 執行同可用嘅 FEXCore runtime 仲未驗證。
-
-**實體 iPad 客體執行仍然未驗證。** IPA 未經簽署、實機安裝或者實機啟動。主機 ARM64 測試同 IPA 打包唔可以代替實體裝置驗收。
-
-**估算完成度（唔係程式碼覆蓋率）：** Kenran Butō 核心 20%；CPU 解譯/AOT 10%；客體載入/執行 15%；Linux 兼容性 5%；Windows 兼容性 0%；圖像/音訊 0%；輸入/周邊 5%；iOS 就緒度 20%；實體裝置執行 0%；整體 5%。只計已實作同測試嘅功能，唔計計劃、stub 或文件。
-
-- **x86-64 Interpreter：** 支援一部分整數、位元操作同 SSE2 指令；未支援嘅指令仍然要继續补齐。
-- **ARM64 AOT：** 可以将符合条件嘅部分客體指令区块翻譯成 ARM64 原生代碼；呢条路径仍然有限製，Interpreter 继續负責后備执行。
-- **客體記憶體同 ELF Loader：** 正喺完善地址空間、載入權限、程序堆栈同資源清理。
-- **Linux ABI：** 已有一部分诊断用途係統調用、標準輸入輸出同沙盒檔案操作；未實現完整 Linux 用户空間。
-- **文字主控臺：** 有基本輸出、輸入、暂停、继續同停止流程；唔代表已经有完整桌面环境。
-
-**目前未有證據确認客體軟件已经喺實體 iPad 成功啟動。** 主機测試、模拟器测試、成功編譯或者 IPA 打包，都唔可以代替實體装置执行测試。
+**實體 iPad 客體執行仍然未驗證。** IPA 未簽署、未喺實機安裝或執行；host、simulator、CI 同 IPA packaging 都唔可以代替實機驗收。
 
 ## Kenran Butō 混合执行架構
 
@@ -81,8 +71,8 @@ AOT 只係优化選項，唔係执行嘅必要条件。遇到唔支援嘅指令�
 | 一般 Linux 發行版 | 未支援；動态連結、係統調用同程序語義仍然未完整 |
 | Windows PE 程式 | 目前以檢查及中继資料為主；未有 Windows 执行环境 |
 | Wine／Proton | 未整合成可用嘅 Windows Runtime |
-| QEMU 全係統虚拟機 | 獨立開發路徑；最近一次發佈構建已取消，未產生套件；公開發佈仍須通過合資格審查 |
-| FEXCore | 靜態庫已編譯，但首次 consumer link 失敗；Apple 相容 shim 已提交，替代構建仍未驗證，未成為 App 後端 |
+| QEMU 全係統虚拟機 | 獨立 no-JIT TCI 路徑；目前 build run 正在編譯 UTM dependencies，未有 runtime artifact 或 guest boot |
+| FEXCore | iOS ARM64 static artifact 同 consumer link probe 通過，但 pinned core 有 GPL-3.0-or-later 修改，與 App GPL-2.0-only 不相容；private research only，唔可以 link/ship，16 KiB/W^X integration 未完成 |
 | Box64 | 有桥接接口，但未有经過驗證并随 App 啟用嘅 Runtime |
 | 圖像、聲音及控製器 | 未确認有完整客體圖像／聲音转换或者輸入支援 |
 | iOS／iPadOS | 主要開發目標，仍属實驗阶段 |
@@ -98,7 +88,7 @@ AOT 只係优化選項，唔係执行嘅必要条件。遇到唔支援嘅指令�
 - [所有 Releases](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
 - [Main 正式發佈渠道](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main)
 - [Nightly 開發版本](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly)
-- [Core-only iOS 诊断構建](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml)
+- [Core-only iOS 0.1.711 Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) · [Build workflow](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml)
 - [官方 AltStore Source](https://akatsubaki-emu.github.io/AltSource.json)
 
 <a href="https://altdirect.app/?url=https://akatsubaki-emu.github.io/AltSource.json"><img src="https://altdirect.app/assets/png/AltSource_Blue.png" width="190" alt="Add Akatsubaki Emu source"></a>
@@ -107,7 +97,7 @@ AOT 只係优化選項，唔係执行嘅必要条件。遇到唔支援嘅指令�
 | --- | --- |
 | Main | 指定嘅主要發佈渠道 |
 | Nightly | 最新開發快照，可能唔稳定 |
-| Core-only | 用嚟测試有限度 ELF 执行流程嘅诊断版本 |
+| Core-only | QEMU-free 診斷版本；[0.1.711 Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) |
 
 IPA 如果冇特別注明，通常係未签署套件。下載到 IPA 唔代表可以直接安装或者成功運行；请按自己装置同签署工具嘅要求處理。
 
@@ -171,7 +161,7 @@ Akatsubaki Emu 会使用、構建或者研究多個独立開源項目。以下�
 
 - **QEMU：** 用于独立嘅全係統模拟器整合路径；完整依赖及链接對象授權審查未完成。
 - **UTM：** QEMU 構建及整合相關來源。UTM 自身的構建輸入及補丁仍按 Apache-2.0 等原有授權處理；App 內的原生橋接已改為 Akatsubaki 獨立編寫，並分類為 GPL-2.0-only。
-- **FEXCore：** FEXCore 子目錄採用 MIT 授權；固定版本嘅上游 Repository 亦有 Madeira GPL-3.0 根目錄來源聲明，兩者及第三方授權檔案都會保留。iOS ARM64 構建／連結測試仍在驗證，未整合成可用後端。
+- **FEXCore：** 上游 baseline 係 MIT，但 pinned FEXCore 內有 GPL-3.0-or-later 修改；run 17 static artifact 同 consumer link probe 已通過，但同 App GPL-2.0-only 不相容。只可作私人研究，唔可以 link/ship。
 - **Box64：** MIT 授權上游項目；目前係架構參考，未有已啟用嘅 Box64 Runtime。
 - **DroidDeck：** 上游 Repository 採用 GPL-3.0-only，只作功能及架構參考；冇複製或整合其源代碼。
 - **MeloNX：** 只作概念及架構參考；冇復製或者整合其源代碼。

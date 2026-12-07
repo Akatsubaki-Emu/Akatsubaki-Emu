@@ -23,27 +23,17 @@
 
 <kbd>PARTIALLY VERIFIED</kbd> <sub>状況確認日：2026年12月7日</sub>
 
-限定された静的x86-64 ELFプログラム向けに、ゲスト実行までつながる経路を開発しています。インタープリター、ゲストメモリ、ELFローダー、プロセス初期化、システムコール処理、テキストコンソールを連携させて検証しています。
+GitHub canonical mainは `a39e1f749f5a45f66b14d9980df47ab37c283dc6` です。runtime commit `27c6a910` 以降のdocs-only commitで、GitLab mirrorも同期済みです。Exact-main runtime validation [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) と Core-only iOS build [run #47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) は成功しました。最新のunsigned iOS ARM64 diagnostic IPAは **0.1.711** です。[GitHub Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) から取得できます。IPA SHA-256：`a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`。Stale-build guardにより公開prereleaseは作成されていません。
 
-最新の検証済みmain commitは `204cce996dd7b816cb41edba1d8eb2d2635d7ad0` です。
+- **Interpreter：** MOVMSKPS/MOVMSKPD、CPUID one-vCPU topology、Linux affinity regression testsが成功しました。
+- **Linux syscall：** sched_getaffinityのcpusetsizeはx86-64 unsigned longの8-byte境界が必要です。9/15-byte maskはcopyout前にEINVALとなり、guest memoryは変更されません。
+- **GuestMachine：** 組み込みLinux static ELF self-testがCI host harnessでuname、write、exit、cleanupを実行しました。IPAには4つのx86-64 ELF smoke guestも含まれます。
+- **Platform compile：** [run #47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) はiOS ARM64 device、iOS Simulator、tvOS Simulator、visionOSの全コンパイルに成功しました。
+- **AOT：** 旧run [#47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) はキャンセルされました。新しいcurrent-main AOT run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) はqueuedです。過去のARM64 macOS host run [#47753393063](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47753393063) はnative AOT blockを2つ実行しunsupported-syscall side exitを検証しましたが、実機iPadの証拠ではありません。
+- **QEMU：** [run #47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) はUTM dependenciesをビルド中です。QEMU runtime artifact/guest bootは未確認です。
+- **FEXCore：** [run #47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908) はiOS ARM64 static artifact（8 archives/155 objects）とconsumer link probeに成功しましたが、pinned core内のGPL-3.0-or-later変更はAppのGPL-2.0-onlyと非互換です。private research onlyでlink/ship禁止。16 KiB host-page/W^X adapterも未完成です。
 
-- **ARM64 AOT：** run [#47751551473](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551473) はネイティブAOTブロック実行、正確なguest RIPでのside exit、差分実行、インタープリターfallback、静的ELF/PIE、pause/resumeテストに成功しました。AOT翻訳キャッシュのバージョンは **29** です。
-- **Repository validation：** run [#47751551507](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551507) はSwift/C++ GuestMemory、Linux syscall、ファイルシステム、TLS、stack、cache、インタープリター回帰テストに成功しました。
-- **Core-only iOS IPA：** run [#47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) はXcode 27.1でunsigned iOS ARM64 IPA **0.1.699** をビルド・検証しました。XCHG、Linux uname/write/exit、対話型stdin、sandbox内の永続ファイルI/O smoke guestを含みます。[GitHub Actions run #47751551521](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47751551521) のArtifactsからIPAとsmoke kitを取得できます。run 699のprereleaseは現時点でdraftです。
-- **IPA SHA-256：** `6e3e4b5cce9d93746895dce3f3b04eb5540bb937dfdaa17ea4d58c5a54e00b97`。
-- **制限：** このCore-only IPAにはQEMUは含まれません。完全なQEMU/UTM実行と、動作するFEXCore runtimeは未検証です。
-
-**実機iPadでのゲスト実行は未検証です。** IPAは署名・実機インストール・実機起動されていません。ホストARM64テストとIPAパッケージ作成は、実機での受け入れ試験の代わりにはなりません。
-
-**完了度の概算（コードカバレッジではありません）：** Kenran Butōコア 20%；CPUインタープリター/AOT 10%；ゲストロード/実行 15%；Linux互換性 5%；Windows互換性 0%；グラフィックス/音声 0%；入力/周辺機器 5%；iOS readiness 20%；実機実行 0%；全体 5%。実装・検証済み機能のみを数え、計画、stub、文書は含めません。
-
-- **x86-64インタープリター：** 一部の整数命令、ビット操作命令、SSE2命令を実装・検証中です。未対応命令は引き続き追加が必要です。
-- **ARM64 AOT：** 条件を満たす一部のゲスト命令ブロックをネイティブARM64コードへ変換できます。対応範囲は限定的で、インタープリターが引き続きフォールバックを担当します。
-- **ゲストメモリとELFローダー：** アドレス空間、メモリ保護、プロセススタック、リソース解放を整備しています。
-- **Linux ABI：** 診断用のシステムコール、標準入出力、サンドボックス内のファイル操作を一部実装しています。完全なLinuxユーザー空間ではありません。
-- **テキストコンソール：** 基本的な出力、入力、一時停止、再開、停止の経路があります。デスクトップ環境を提供するものではありません。
-
-**実機iPadでゲストソフトウェアの起動に成功したことは、まだ確認されていません。** ホスト側テスト、シミュレーターでのテスト、ビルド成功、IPAのパッケージ作成は、実機での実行を証明するものではありません。
+**実機iPadでのゲスト実行は未検証です。** IPAは未署名で、実機へのインストール・起動は行われていません。Host、simulator、CI、IPA packagingは実機受け入れ試験の代わりになりません。
 
 ## Kenran Butō ハイブリッド実行アーキテクチャ
 
@@ -81,8 +71,8 @@ AOTは最適化手段であり、実行に必須ではありません。未対�
 | 一般的なLinuxディストリビューション | 未対応。動的リンク、システムコール、プロセス動作が未完成 |
 | Windows PE実行ファイル | メタデータ検査などが中心。Windows実行環境は未実装 |
 | Wine／Proton | 動作するWindows Runtimeとしては未統合 |
-| QEMUフルシステム仮想マシン | 別系統の開発経路。直近のリリースビルドはキャンセルされ成果物なし。公開配布には専門審査が必要 |
-| FEXCore | 静的ライブラリはビルドされたが、最初のconsumer linkは失敗。Apple互換shimを追加し、再ビルドは未検証。アプリ内バックエンドではない |
+| QEMUフルシステム仮想マシン | 別系統のno-JIT TCI経路。現在のbuild runはUTM dependenciesをビルド中で、runtime artifact/guest bootは未確認 |
+| FEXCore | iOS ARM64 static artifactとconsumer link probeは成功。ただしpinned core内のGPL-3.0-or-later変更はAppのGPL-2.0-onlyと非互換。private research onlyでlink/ship禁止。16 KiB/W^X integrationも未完成 |
 | Box64 | ブリッジは存在するが、検証済みの有効なRuntimeは未提供 |
 | グラフィックス・音声・コントローラー | 完全なゲスト描画／音声変換や入力対応は未確認 |
 | iOS／iPadOS | 主な開発対象。実験段階 |
@@ -98,7 +88,7 @@ AOTは最適化手段であり、実行に必須ではありません。未対�
 - [すべてのリリース](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases)
 - [Mainリリース](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/main)
 - [Nightly開発ビルド](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/nightly)
-- [Core-only iOS診断ビルド](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml)
+- [Core-only iOS 0.1.711 Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) · [Build workflow](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/workflows/build-core-only-ios.yml)
 - [公式AltStoreソース](https://akatsubaki-emu.github.io/AltSource.json)
 
 <a href="https://altdirect.app/?url=https://akatsubaki-emu.github.io/AltSource.json"><img src="https://altdirect.app/assets/png/AltSource_Blue.png" width="190" alt="Add Akatsubaki Emu source"></a>
@@ -107,7 +97,7 @@ AOTは最適化手段であり、実行に必須ではありません。未対�
 | --- | --- |
 | Main | 指定されたメインのリリースチャンネル |
 | Nightly | 最新の開発スナップショット。不安定な場合があります |
-| Core-only | 限定的なELF実行経路を検証する診断用ビルド |
+| Core-only | QEMU-free診断ビルド。[0.1.711 Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) |
 
 特に明記されていない限り、IPAは未署名です。IPAを入手しただけではインストールやゲスト実行が保証されません。利用する端末と署名ツールの要件を確認してください。
 
@@ -171,7 +161,7 @@ Akatsubaki Emuは複数の独立したオープンソースプロジェクトを
 
 - **QEMU：** 別系統のフルシステムエミュレーター統合経路で使用。依存関係とリンク対象全体のライセンス審査は未完了です。
 - **UTM：** QEMUのビルド・統合関連ソース。UTM自身のビルド入力やパッチにはApache-2.0等の元のライセンスが適用されます。アプリ側ネイティブブリッジはAkatsubaki独自実装に置き換えられ、GPL-2.0-onlyに分類されています。
-- **FEXCore：** FEXCoreサブツリーはMITライセンスです。固定した上流リポジトリにはMadeiraのGPL-3.0ルートレベル由来通知も含まれるため、FEXCoreおよび再帰的に検出した第三者ライセンス通知とともに保持します。iOS ARM64のビルド／リンク検証は継続中で、動作するバックエンドとしては統合されていません。
+- **FEXCore：** upstream baselineはMITですが、pinned FEXCore内部にはGPL-3.0-or-later変更があります。run 17 static artifactとconsumer link probeは成功しましたが、AppのGPL-2.0-onlyと非互換です。private research onlyでAppへのlink/shipは禁止です。
 - **Box64：** MITライセンスの上流プロジェクト。現在はアーキテクチャ上の参考であり、有効化されたBox64 Runtimeはありません。
 - **DroidDeck：** 上流リポジトリはGPL-3.0-onlyです。機能・アーキテクチャの参考のみで、ソースコードは複製・統合していません。
 - **MeloNX：** 概念・アーキテクチャ上の参考のみ。ソースコードの複製・統合は行っていません。

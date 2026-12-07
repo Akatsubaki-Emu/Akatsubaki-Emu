@@ -30,7 +30,7 @@ FEX_SOURCE_DIR="$PWD/build/third_party/FEX" bash scripts/build_fexcore_ios.sh
 
 The build is configured for `arm64-apple-ios`, the iPhoneOS SDK, the app's iOS 16 deployment floor, generic ARM64 tuning and no LTO. It builds the FEXCore and required static dependency archives, verifies every archive is arm64, checks the public context/thread API symbols, and checks an object file's Mach-O load command for the iOS platform. It packages headers, the Apple `libFEXCoreAppleCompat.a` cache-flush shim, ordered `link_libraries.txt`, hashes, pinned submodule revisions and all root/third-party licence notices into `build/fexcore-ios-dist/` by default.
 
-The `FEXCore iOS ARM64 build` workflow runs this validation on main and retains a private, seven-day artifact. The artifact is not a release and is not linked into the app yet.
+The `FEXCore iOS ARM64 build` workflow retains a private, seven-day artifact. Latest successful run [47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908), artifact `16098107910` (run 17, ZIP SHA-256 `2eaebc1e577880a50ea47808c94b81645701770b0a99defa21f6544f5091868d`), contains eight static archives/155 ARM64 iOS objects and passed the consumer link probe. It is not a release and is not linked into the app.
 
 ## Licensing and provenance
 
@@ -40,7 +40,7 @@ The `FEXCore iOS ARM64 build` workflow runs this validation on main and retains 
 - Akatsubaki's current LICENSE is GPL-2.0-only. GPL-3.0-or-later modifications are not compatible with the app's current licence. The Madeira Converter Exception permits specified Apple framework combinations under GPLv3; it does not grant GPL-2.0 compatibility.
 - Keep the static SDK as a PRIVATE ENGINEERING/RESEARCH ARTIFACT ONLY. Do not link it into Akatsubaki or ship it with the app until explicit GPL-2.0-compatible permissions are obtained for every relevant contribution, the owner explicitly changes the app licence to GPL-3.0-or-later (with a separate QEMU GPL-2.0-only compatibility review), or a clean MIT-only upstream baseline is built and its iOS adaptations are independently implemented under compatible terms. No unilateral app relicensing.
 - Preserve the root MIT, Madeira GPL-3.0-or-later, GPL text, CONTRIBUTING.md, FEXCore MIT and all third-party notices in the private artifact. Their presence is provenance preservation, not distribution clearance.
-- The artifact includes libFEXCoreAppleCompat.a, a small Apple __clear_cache compatibility shim implemented with sys_icache_invalidate, plus link_libraries.txt. This resolves the consumer link symbol only; it does not grant executable-memory permissions, bypass W^X, or make the FEXCore JIT operational on stock iOS.
+- The run-17 artifact includes `libFEXCoreAppleCompat.a`, a small Apple `__clear_cache` compatibility shim implemented with `sys_icache_invalidate`, plus `link_libraries.txt`. This resolves the consumer link symbol only; it does not grant executable-memory permissions, bypass W^X, or make the FEXCore JIT operational on stock iOS.\n- The pinned source still assumes 4 KiB FEX pages; Apple `SetupHooks(PageSize)` is a no-op and `VirtualProtect` calls `mprotect` directly. A 16 KiB host-page-aware mapping/protection layer and real W^X dual-map provider are still required.
 - The previously inspected Madeira fork's Apple Metal Shader Converter permission is not included; this build does not include the converter or DXMT.
 ## Integration boundary
 
@@ -57,3 +57,10 @@ Kenran Butō must retain its existing AOT translator, translation cache, diagnos
 7. Pass the same ELF, syscall, memory, stop/resume, repeated-launch and cleanup tests as the interpreter before the router can advertise FEXCore as `validatedSubset`, and pass physical iPad guest execution before `operational`.
 
 FEXCore is a Linux x86-64 user-mode translator. It does not boot a Linux/Windows kernel and cannot replace QEMU TCI for the first full-system iOS playable milestone. Windows PE execution additionally needs Wine/Proton and Win32/NT services; graphics translation remains a separate subsystem.
+
+
+## Latest private artifact and source-contract validation
+
+The corrected run-17 package is available from [workflow run 47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908), artifact `16098107910`. It is **PRIVATE ENGINEERING EVALUATION ONLY; DO NOT LINK OR SHIP IN APP** because the pinned core contains GPL-3.0-or-later modifications and Akatsubaki remains GPL-2.0-only.
+
+The fail-closed FEXCore licence-boundary test and host-page/dual-map source-contract test passed in Core-only run [47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527). These tests do not establish FEXCore runtime integration or legal compatibility.

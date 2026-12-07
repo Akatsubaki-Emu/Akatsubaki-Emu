@@ -1,8 +1,8 @@
 # FEXCore and Box64 — iOS integration audit
 
-**Checked:** 2026-12-07 19:55 UTC  
-**Current status:** The pinned-source iOS ARM64 FEXCore build completed successfully in GitHub Actions run `47730140132` (workflow run 14) at application commit `d1cdeb2c67a0ebbde193855027af79f6a2a29d84`. Artifact `16021027894` (`Akatsubaki-FEXCore-iOS-arm64-14`, 1,495,114 bytes) contains the ARM64 iOS static libraries, public headers, ordered consumer link list, Apple cache-flush compatibility archive, pinned submodule provenance and licence notices. The downloaded archive SHA-256 was verified as `dcad4d3fda724e9ff02985f63c644d1cc32798f97bf86d9122c7c89975c20bdb`. Its manifest records FEX `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`, FEXCore tree `1e27ee900e2cfebe6e42720f222b3fd5795f01a6`, target `arm64-apple-ios`, iOS deployment target 16.0, Xcode 27.1, and a successful consumer link probe. See [the successful build](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47730140132).  
-**Boundary:** This is still a static-library build and consumer link probe only. The archive is not linked into Akatsubaki and no FEXCore guest has run. A subsequent source/object provenance review found GPL-3.0-or-later modifications inside the pinned FEXCore subtree; because the app is GPL-2.0-only, the artifact is not cleared for app linking or distribution. No physical iPad guest execution is verified. Box64 remains a secondary alternative, not a concurrent engine.
+**Checked:** 2026-12-07 20:45 UTC  
+**Current status:** Corrected pinned-source iOS ARM64 FEXCore build completed in [GitHub Actions run 47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908) (app commit `5a5795af`). Artifact `16098107910` (`Akatsubaki-FEXCore-iOS-arm64-17`) contains eight static archives and 155 ARM64 iOS object members, public headers, ordered link metadata, Apple cache-flush compatibility archive, pinned submodule provenance and full licence notices. ZIP SHA-256: `2eaebc1e577880a50ea47808c94b81645701770b0a99defa21f6544f5091868d`. All archive hashes match the manifest and the consumer link probe passed.  
+**Boundary:** This is still a static-library build and consumer link probe only. It is not linked into Akatsubaki and no FEXCore guest has run. The pinned FEXCore contains GPL-3.0-or-later modifications; because the app is GPL-2.0-only, the artifact is private engineering/research only and must not be linked or shipped. The full force-load dependency closure, 16 KiB host-page adapter and W^X runtime integration remain unverified. No physical iPad guest execution is verified. Box64 remains a secondary alternative, not a concurrent engine.
 
 ## FEXCore primary
 
@@ -23,7 +23,7 @@ A comparison of FEX-Emu/FEX@FEX-2611 to the pinned c306f03 found 139 commits ahe
 - 293c524fad (2026-09-24, 125hz): AllocatorHooks.cpp.
 - d8f9d483cb (2026-09-27, 125hz): Core.cpp, Arm64Emitter.cpp/.h, JIT atomic/branch/memory operations, opcode dispatch and IR emitter files.
 
-The downloaded ARM64 archives contain corresponding object members: Core.cpp.o, CPUBackend.cpp.o and Arm64Emitter.cpp.o in libFEXCore.a; Allocator.cpp.o in libFEXCore_Base.a; and AllocatorHooks.cpp.o in libJemallocLibs.a. This is evidence that the artifact includes objects built from post-cutoff modified FEXCore files; it is not merely carrying repository-root GPL notices. The complete object/dependency closure still requires review, but the static SDK must be treated as GPL-3.0-or-later-affected until that review proves otherwise. The run-14 artifact's old manifest line describing the FEXCore subtree as MIT-only is incomplete and is superseded by this audit.
+The run-17 ARM64 archives contain corresponding object members: `Core.cpp.o`, `CPUBackend.cpp.o` and `Arm64Emitter.cpp.o` in `libFEXCore.a`; `Allocator.cpp.o` in `libFEXCore_Base.a`; and `AllocatorHooks.cpp.o` in `libJemallocLibs.a`. The artifact is therefore GPL-3.0-or-later-affected, not MIT-only. The corrected manifest packages `FEXCore-MIT-LICENSE.txt`, `CONTRIBUTING.md`, `COPYING.GPL-3.0`, `LICENSE-MADEIRA.md` and recursively discovered third-party notices. Run 17 supersedes the earlier run-14 artifact, whose MIT-only manifest description was incomplete.
 
 Akatsubaki's current root LICENSE is GPL-2.0-only. GPL-3.0-or-later code cannot be combined into that app under the current licence. The Madeira Converter Exception is a GPLv3 section 7 permission for specified Apple frameworks; it does not grant GPL-2.0 compatibility.
 
@@ -75,7 +75,7 @@ The source-level audit of `app/Madeira/FEXBridge.mm` also found issues that make
 ### Recommended Akatsubaki integration sequence
 
 1. **Completed:** pin upstream FEX-Emu/FEX at `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3` and its recursive submodule graph; verify the FEXCore tree, top-level CMake and `.gitmodules` hashes, and retain the licence inventory.
-2. **Completed:** reproduce the iOS ARM64 **FEXCore-only** static build in a dedicated hosted workflow. Preserve the pinned fork, dependency graph, hashes and licence inventory; the successful private artifact is run `46002145212` / artifact `15199106936`. Keep upstream platform changes separate from Akatsubaki's bridge.
+2. **Completed:** reproduce the iOS ARM64 **FEXCore-only** static build in a dedicated hosted workflow. Preserve the pinned fork, dependency graph, hashes and licence inventory; the latest successful private artifact is run `47904826908` / artifact `16098107910`. Keep upstream platform changes separate from Akatsubaki's bridge.
 3. Implement a C++/Objective-C++ adapter behind `ExecutionBackendRouter`. Reuse the existing Kenran Butō executable-memory provider where its W^X, 16 KiB-page, alias and revocation semantics meet FEX's allocator contract; do not silently add a second unrelated JIT pool.
 4. Implement and test the FEX syscall, signal, thread, TLS, futex, memory and thunk contracts against the existing guest ABI. The current bounded `LinuxSyscallDispatcher` is not sufficient for general Linux userland.
 5. Route unsupported/unavailable FEX execution back to the existing interpreter only at a well-defined side-exit boundary. Select one dynamic translator per process; Box64 remains an alternative, never a concurrent second translator.
@@ -153,3 +153,14 @@ The static ELF diagnostic path no longer treats every `read(0, ...)` as immediat
 - Keep runtime capability reporting fail-closed until a known guest boots and passes interaction, storage and repeat-launch checks on a physical iPad.
 
 No FEXCore/Box64 runtime backend, full-system guest boot, physical-device graphics/input, or QEMU distribution approval is claimed.
+
+## 16 KiB iOS host-page and W^X audit — 2026-12-07
+
+- Pinned FEXCore still defines `FEX_PAGE_SIZE=4096`.
+- Apple `SetupHooks(PageSize)` is a no-op; allocator `mmap/munmap` default to native calls.
+- `VirtualProtect` calls `mprotect` directly instead of using overridable mapping hooks.
+- Guard-page paths assume 4 KiB boundaries; on 16 KiB iOS hosts, protection operations can fail alignment validation or affect adjacent guest/code-cache allocations.
+- The consumer probe's `DualMap::WriteOffset=0` and native mmap/munmap hooks do not provide a W^X dual-map allocator, code-cache revocation or instruction-cache lifecycle.
+- Core-only run [47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) passed FEXCore licence-boundary and host-page/dual-map source-contract tests. These are source-contract checks only, not allocator adaptation or runtime evidence.
+
+**Decision:** keep FEXCore private-only and unlinked. Preserve the guest-visible 4 KiB Linux ABI while implementing a host-page-aware allocator/protection adapter and real W^X provider only after a compatible source/licence baseline exists.

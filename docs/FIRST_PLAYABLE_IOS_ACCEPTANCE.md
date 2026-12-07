@@ -1,11 +1,11 @@
 # Current snapshot — 2026-12-07 20:08 UTC
 
-**Status: PARTIALLY VERIFIED.** Canonical GitHub main is `27c6a910a9cc3ee76fbd73e47ef63f265e177e02`. The first iOS milestone is a known-good static x86-64 Linux ELF executing through the existing no-JIT interpreter path; ARM64 AOT is optional. QEMU full-system emulation is a separate route, not a prerequisite for this first user-mode guest milestone. No physical iPad/iPhone installation or guest execution has been verified.
+**Status: PARTIALLY VERIFIED.** Canonical GitHub main is `a39e1f749f5a45f66b14d9980df47ab37c283dc6` (documentation-only after runtime commit `27c6a910`). The first iOS milestone is a known-good static x86-64 Linux ELF executing through the existing no-JIT interpreter path; ARM64 AOT is optional. QEMU full-system emulation is a separate route, not a prerequisite for this first user-mode guest milestone. No physical iPad/iPhone installation or guest execution has been verified.
 
 ## Canonical source and CI evidence
 
 - Canonical repository: [Akatsubaki-Emu/Akatsubaki-Emu](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu).
-- Current main: `27c6a910a9cc3ee76fbd73e47ef63f265e177e02`.
+- Current main: `a39e1f749f5a45f66b14d9980df47ab37c283dc6` (documentation-only after runtime source `27c6a910`).
 - Repository validation: [run 47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) — **SUCCESS**.
   - Swift guest-runtime job [146934021124](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451/job/146934021124) — **SUCCESS**.
   - Swift/C++ guest-memory integration job [146934021750](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451/job/146934021750) — **SUCCESS**.
@@ -15,8 +15,8 @@
 - IPA SHA-256: `a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`. The checksum was independently recalculated from the downloaded artifact. The ZIP digest also matches GitHub's uploaded-artifact digest.
 - IPA metadata inspection: ARM64 Mach-O executable; iPhone/iPad device family; minimum iOS 16.0; no provisioning profile/signature; no QEMU runtime.
 - The Core-only workflow uploaded the IPA and full smoke kit, but its release-publication step was skipped by the stale-build guard. The Actions artifact is available; no diagnostic prerelease is claimed.
-- Platform compile validation: [run 47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) passed the iOS and visionOS simulator jobs; iOS-device and tvOS jobs remained queued at this snapshot. The separate Core-only workflow compiled the iOS device target.
-- Dedicated ARM64 AOT validation: [run 47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) remains queued. Repository validation did pass the AOT decoder/emission and interpreter-fallback tests, but a dedicated exact-head native AOT result is not claimed.
+- Platform compile validation: [run 47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) passed iOS ARM64 device, iOS Simulator, tvOS Simulator and visionOS compilation.
+- Dedicated ARM64 AOT validation: earlier run [47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) was cancelled; fresh current-main run [47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) is queued. Repository validation passed AOT decoder/emission and interpreter-fallback tests, but a dedicated current-main native AOT result is not yet claimed.
 - GitHub-to-GitLab sync: [run 47906987396](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987396) — **SUCCESS**; its log confirms GitLab main equals the exact GitHub SHA above.
 
 ## Current-main implementation and regression
@@ -31,7 +31,7 @@
 
 ## Smoke-kit contents
 
-The 0.1.711 artifact bundle includes four static x86-64 Linux ELF guests and their builders/tests:
+The 0.1.711 Actions artifact bundle includes four static x86-64 Linux ELF guests and their builders/tests. No public prerelease was published because the final stale-build guard prevented release publication:
 
 - XCHG smoke: `KENRAN_BUTO_XCHG_OK`.
 - Runtime uname/write/exit smoke: `Linuxx86_64KENRAN_BUTO_RUNTIME_OK`.
@@ -48,7 +48,7 @@ These are guest fixtures packaged with the IPA, not proof that they have execute
 | Reproducible unsigned IPA | Artifact 16099023859; IPA and ZIP checksums independently verified | VERIFIED |
 | Guest runtime/ABI regression suite | Exact-head Swift guest-runtime and Swift/C++ memory jobs passed | VERIFIED (host CI) |
 | Interpreter/AOT decoder-emission tests | Exact-head repository validation passed | VERIFIED (host CI; not native AOT guest execution) |
-| Dedicated current-head ARM64 native AOT workflow | Run 47906987389 remains queued | UNTESTED |
+| Dedicated current-head ARM64 native AOT workflow | Run 47906987389 cancelled; run 47908686226 queued | UNTESTED |
 | Guest executable loading and execution in the iOS app on device | No physical-device evidence | UNTESTED |
 | Sign and install on physical iPad/iPhone | Not performed | UNTESTED |
 | Guest stdin/stdout, pause/resume, exit and cleanup on device | Not performed | UNTESTED |

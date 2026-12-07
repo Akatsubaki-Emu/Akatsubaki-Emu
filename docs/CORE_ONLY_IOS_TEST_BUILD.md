@@ -1,29 +1,32 @@
 # Core-only iOS test build (no QEMU runtime)
 
-> **Latest artifact — VERIFIED for the QEMU-free diagnostic channel.** Core-only run [47754103924](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924) produced unsigned iOS ARM64 IPA **0.1.704** from commit `6113e89ce439c2036056f60f1bc6927f585e8460`, using Xcode 27.1 (Build 27A9275). IPA SHA-256: `0316f7104ea59bbfc726f5bc682b298eeb68f20e6e4468ea1114373ab1dc8a5e`. Actions artifact [16031347477](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924) contains the IPA, four static ELF smoke guests, builders, tests, checksums, build information and Xcode log. The prerelease [core-only-0.1.704-r1](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/core-only-0.1.704-r1) was published and verified as non-draft. **This artifact is from earlier source `6113e89`, not current main `6b04644d`; no exact-current-main IPA or physical-device execution is verified.** QEMU is intentionally absent.
+> **Latest artifact — VERIFIED for the QEMU-free diagnostic channel.** Core-only run [47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) produced unsigned iOS ARM64 IPA **0.1.711** from runtime commit `27c6a910`, using Xcode 27.1. IPA SHA-256: `a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`. Actions artifact [16099023859](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) contains the IPA, four static ELF smoke guests, builders, tests, checksums, build information and Xcode log. The final freshness guard did not publish a public prerelease; the Actions artifact is the available download. Current main is `a39e1f749f5a45f66b14d9980df47ab37c283dc6`, a documentation-only commit after the IPA's runtime source. **This is a current-runtime diagnostic build, not physical-device evidence.** QEMU is intentionally absent.
 
-This workflow runs manually or on relevant pushes to `main`. It produces an unsigned iOS arm64 IPA containing the Akatsubaki Emu application and its interpreter/AOT code, but **no QEMU engine, QEMU firmware, or QEMU runtime manifest**. The workflow now explicitly publishes its uniquely tagged GitHub prerelease after artifact upload and verifies that GitHub reports `draft=false`. Run 699 predates this correction; its release remains a draft, but its full smoke-kit Actions artifact is available from the run. Successful main-branch builds retain the full smoke-kit artifact for seven days. Stale queued builds are rejected before Xcode to avoid wasting runner time; freshness is checked again immediately before release publication, so a build that becomes stale during compilation cannot publish.
+This workflow runs manually or on relevant pushes to `main`. It produces an unsigned iOS arm64 IPA containing the Akatsubaki Emu application and its interpreter/AOT code, but **no QEMU engine, QEMU firmware, or QEMU runtime manifest**. The workflow attempts to publish its uniquely tagged prerelease only after the final freshness check confirms the build is still current. If that guard rejects a build, the full smoke-kit Actions artifact remains available but no public prerelease is created. Run 699 and the current 0.1.711 build have no public prerelease; use their Actions artifacts. Successful main-branch builds retain the full smoke-kit artifact for seven days. Stale queued builds are rejected before Xcode to avoid wasting runner time; freshness is checked again immediately before release publication, so a build that becomes stale during compilation cannot publish.
 
 It exists to validate the iOS app shell and bounded static x86-64 ELF execution path independently of the full-system QEMU/UTM runtime. It is not a full-system VM build and does not enable Windows 10, QEMU TCI/JIT, or guest graphics through QEMU.
 
-The workflow extracts the four checked-in Icon Composer archives with `scripts/prepare-app-icons.sh`, then installs XcodeGen 2.49.0 and regenerates iSteam.xcodeproj from project.yml before building. The successful 0.1.704 build used Xcode 27.1; the earlier 0.1.699 build also used Xcode 27.1. Older Xcode 26.6 asset compilation failed on the Icon Composer packages. This ensures the main/nightly icon sets are present and the device project receives the configured GNU C++20 language standard.
+The workflow extracts the four checked-in Icon Composer archives with `scripts/prepare-app-icons.sh`, then installs XcodeGen 2.49.0 and regenerates iSteam.xcodeproj from project.yml before building. The successful 0.1.711 build used Xcode 27.1; earlier diagnostic builds also used Xcode 27.1. Older Xcode 26.6 asset compilation failed on the Icon Composer packages. This ensures the main/nightly icon sets are present and the device project receives the configured GNU C++20 language standard.
 
-## Latest verified artifact — 0.1.704
+## Latest verified artifact — 0.1.711
 
-- Source commit: `6113e89ce439c2036056f60f1bc6927f585e8460` (not current main `6b04644db9ecf9fdd0b479b1b90811609f07a2e0`).
-- Workflow: [run 47754103924](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924).
-- Actions artifact: [artifact 16031347477](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924).
-- Published prerelease: [core-only-0.1.704-r1](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/core-only-0.1.704-r1); release log verified `draft=false`.
-- Xcode 27.1 (Build 27A9275); build number 704; unsigned iOS ARM64.
-- IPA SHA-256: `0316f7104ea59bbfc726f5bc682b298eeb68f20e6e4468ea1114373ab1dc8a5e`.
-- Actions artifact ZIP SHA-256: `03ce500956fc11d2af99e79172f7baa4e458c77fd7c4d3541b5a3b1e207f29fd`.
-- QEMU runtime embedded: no. The IPA's Mach-O executable is ARM64; Info.plist supports iPhone/iPad and sets minimum iOS 16.0.
-- Repository validation [47754103868](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103868) passed, including the Swift guest-runtime job [146413429728](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103868/job/146413429728). Its logs include AOT decoder/AArch64 emission/CMOVcc, interpreter, Linux syscall, ELF loader and GuestMachine tests.
-- This IPA predates later CLOCK_REALTIME, single-vCPU topology/affinity and QEMU inventory changes. It is not a current-main build and has not been signed, installed or executed on physical hardware.
+- Runtime source commit: `27c6a910a9cc3ee76fbd73e47ef63f265e177e02`.
+- Current canonical main at follow-up: `a39e1f749f5a45f66b14d9980df47ab37c283dc6` (documentation-only after the runtime source).
+- Workflow: [run 47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527).
+- Actions artifact: [artifact 16099023859](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859).
+- No public prerelease was published; the stale-build guard left the release unpublished. Download the Actions artifact.
+- Xcode 27.1; build number 711; unsigned iOS ARM64; minimum iOS 16.0.
+- IPA SHA-256: `a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`.
+- Artifact ZIP SHA-256: `ea703b02e82bdb087f0c353f6735320b614998ec5ac0df639f4d040c6bdbb43a`.
+- QEMU runtime embedded: no; FEXCore is not linked.
+- Repository validation [47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) passed on the same runtime source commit.
+- The build includes MOVMSKPS/MOVMSKPD, CPUID one-vCPU topology, sched_getaffinity 8-byte mask alignment, AOT decoder/emission/fallback regressions, ELF/syscall/GuestMemory/GuestMachine tests and the built-in Linux runtime self-test ELF.
+- FEXCore GPL-2/GPL-3 licence-boundary and host-page/dual-map source-contract tests passed. These do not clear FEXCore for app linking or prove FEXCore runtime integration.
+- The IPA has no signature or provisioning profile and has not been installed or executed on physical hardware.
 
-## Current main status — no newer IPA
+## Current main status — exact-main diagnostic IPA available
 
-Current main is `6b04644db9ecf9fdd0b479b1b90811609f07a2e0`. It includes the CLOCK_REALTIME pause fix, single-vCPU `getcpu`/affinity syscall implementation and additional fail-closed QEMU Apple-linker inventory checks, including regressions. No exact-head repository/AOT/Core-only workflow run was present when this document was updated. These changes are not included in the 0.1.704 IPA.
+Current main is `a39e1f749f5a45f66b14d9980df47ab37c283dc6`; it only changes documentation after runtime source `27c6a910`. Platform compilation [47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) passed iOS device, iOS Simulator, tvOS Simulator and visionOS. Dedicated AOT run [47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) was cancelled; current-main run [47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) is queued. QEMU Build & Release [47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) is building UTM dependencies; no runtime artifact or guest boot is verified.
 
 ## Previous verified artifact — 0.1.699
 
@@ -47,7 +50,7 @@ Automatic main-branch IPA builds are limited to app/runtime sources, the project
 1. Open GitHub Actions and select **Build Core-Only iOS IPA**.
 2. Choose **Run workflow** on main.
 3. Wait for the build and its **Core-Only iOS Diagnostic** GitHub prerelease to complete. Use the exact release URL emitted by the run; it does not replace the main/nightly combined release channels.
-4. For run 704, download the IPA and smoke-kit from the [Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47754103924); the prerelease [core-only-0.1.704-r1](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases/tag/core-only-0.1.704-r1) was published after the workflow verified `draft=false`. Run 699 predates that publication correction and its prerelease remains a draft.
+4. Download the IPA and smoke kit from the [0.1.711 Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859). No public prerelease is available for this build.
 5. Install the unsigned IPA using SideStore or another permitted signing workflow.
 6. Copy the four ELF guests to the iPad. In the app choose **Import Game / Executable**, select each ELF, and launch it.
 7. For the XCHG guest, expect `KENRAN_BUTO_XCHG_OK` and exit status 0. For the runtime guest, expect `Linux`, `x86_64`, `KENRAN_BUTO_RUNTIME_OK` and exit status 0.
