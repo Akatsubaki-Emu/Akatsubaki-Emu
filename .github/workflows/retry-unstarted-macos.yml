@@ -108,9 +108,10 @@ jobs:
           }
 
           # Cancel only runs whose build inputs have actually been superseded.
-          # In-progress runs receive a graceful cancel first so always() cache checkpoints can finish.
+          # Finish active QEMU cache restores before cancelling so the restored tree can be checkpointed.
           stale_in_progress_run_ids=()
-          CANCEL_GRACE_ATTEMPTS=30
+          CACHE_RESTORE_GRACE_ATTEMPTS=18
+          CANCEL_GRACE_ATTEMPTS=24
           CANCEL_GRACE_INTERVAL_SECONDS=10
 
           for status in queued in_progress; do
@@ -167,17 +168,76 @@ jobs:
                   echo "Stale queued workflow run ${stale_run_id} could not be force-cancelled; it may have completed."
                 fi
               else
-                if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/cancel" 2>&1)"; then
-                  echo "Requested graceful cancellation of stale in-progress workflow run ${stale_run_id}; waiting for always() cache checkpoints."
-                elif grep -qi "rate limit" <<< "$cancel_output"; then
-                  echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
-                  break 2
-                else
-                  echo "::warning::Could not request graceful cancellation of stale workflow run ${stale_run_id}; it will be checked during the grace window."
-                fi
                 stale_in_progress_run_ids+=("$stale_run_id")
               fi
             done
+          done
+
+          # Wait for active QEMU dependency and app DerivedData cache restores as a batch.
+          ready_to_cancel_run_ids=()
+          pending_cache_restore_run_ids=("${stale_in_progress_run_ids[@]}")
+          cache_restore_inspection_failed=0
+          if (( ${#pending_cache_restore_run_ids[@]} > 0 )); then
+            for ((restore_attempt = 1; restore_attempt <= CACHE_RESTORE_GRACE_ATTEMPTS; restore_attempt++)); do
+              next_pending_cache_restore_run_ids=()
+              for stale_run_id in "${pending_cache_restore_run_ids[@]}"; do
+                if jobs_json="$(gh api "repos/${GH_REPO}/actions/runs/${stale_run_id}/jobs?per_page=100" 2>&1)"; then
+                  if jq -e '
+                    any(
+                      .jobs[]?.steps[]?;
+                      (
+                        .name == "Cache UTM dependency build and sysroot"
+                        or .name == "Restore UTM app Xcode DerivedData"
+                      )
+                      and .status == "in_progress"
+                    )
+                  ' <<< "$jobs_json" >/dev/null 2>&1; then
+                    echo "Waiting for QEMU dependency/DerivedData cache restore in stale workflow run ${stale_run_id} (${restore_attempt}/${CACHE_RESTORE_GRACE_ATTEMPTS})."
+                    next_pending_cache_restore_run_ids+=("$stale_run_id")
+                  else
+                    ready_to_cancel_run_ids+=("$stale_run_id")
+                  fi
+                else
+                  echo "::warning::Unable to inspect cache-restore status for stale workflow run ${stale_run_id}; leaving active runs untouched for a later cleanup pass."
+                  cache_restore_inspection_failed=1
+                  break
+                fi
+              done
+              if (( cache_restore_inspection_failed == 1 )); then
+                break
+              fi
+              pending_cache_restore_run_ids=("${next_pending_cache_restore_run_ids[@]}")
+              if (( ${#pending_cache_restore_run_ids[@]} == 0 )); then
+                break
+              fi
+              if (( restore_attempt < CACHE_RESTORE_GRACE_ATTEMPTS )); then
+                sleep "$CANCEL_GRACE_INTERVAL_SECONDS"
+              fi
+            done
+
+            if (( cache_restore_inspection_failed == 1 )); then
+              ready_to_cancel_run_ids=()
+            else
+              for stale_run_id in "${pending_cache_restore_run_ids[@]}"; do
+                echo "::warning::QEMU cache restore in stale workflow run ${stale_run_id} did not finish within $((CACHE_RESTORE_GRACE_ATTEMPTS * CANCEL_GRACE_INTERVAL_SECONDS)) seconds; proceeding with graceful cancellation."
+                ready_to_cancel_run_ids+=("$stale_run_id")
+              done
+            fi
+          fi
+
+          # Normal cancellation now allows always() cache-save steps to persist restored/partial trees.
+          stale_in_progress_run_ids=()
+          for stale_run_id in "${ready_to_cancel_run_ids[@]}"; do
+            if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/cancel" 2>&1)"; then
+              echo "Requested graceful cancellation of stale in-progress workflow run ${stale_run_id}; waiting for always() cache checkpoints."
+              stale_in_progress_run_ids+=("$stale_run_id")
+            elif grep -qi "rate limit" <<< "$cancel_output"; then
+              echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
+              break
+            else
+              echo "::warning::Could not request graceful cancellation of stale workflow run ${stale_run_id}; it will be checked during the grace window."
+              stale_in_progress_run_ids+=("$stale_run_id")
+            fi
           done
 
           # Wait for all in-progress stale runs together, allowing QEMU cache-save steps to finish.

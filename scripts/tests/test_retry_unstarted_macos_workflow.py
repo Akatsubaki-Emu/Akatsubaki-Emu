@@ -138,7 +138,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('if [[ "$status" == "queued" ]]; then', script)
         self.assertIn('actions/runs/${stale_run_id}/cancel', script)
         self.assertIn('actions/runs/${stale_run_id}/force-cancel', script)
-        self.assertIn("CANCEL_GRACE_ATTEMPTS=30", script)
+        self.assertIn("CANCEL_GRACE_ATTEMPTS=24", script)
         self.assertIn("CANCEL_GRACE_INTERVAL_SECONDS=10", script)
         self.assertIn("waiting for always() cache checkpoints", script)
         self.assertIn("graceful-cancel window", script)
@@ -146,6 +146,19 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             script.index('actions/runs/${stale_run_id}/cancel'),
             script.rindex('actions/runs/${stale_run_id}/force-cancel'),
         )
+
+
+    def test_stale_in_progress_runs_wait_for_active_qemu_cache_restores(self):
+        script = self.retry_script()
+        self.assertIn("CACHE_RESTORE_GRACE_ATTEMPTS=18", script)
+        self.assertIn("Cache UTM dependency build and sysroot", script)
+        self.assertIn("Restore UTM app Xcode DerivedData", script)
+        self.assertIn("Waiting for QEMU dependency/DerivedData cache restore", script)
+        self.assertLess(
+            script.index("CACHE_RESTORE_GRACE_ATTEMPTS=18"),
+            script.index('actions/runs/${stale_run_id}/cancel'),
+        )
+
 
     def test_retry_workflow_labels_describe_started_and_unstarted_jobs(self):
         self.assertEqual(self.workflow["name"], "Retry cancelled hosted macOS jobs")
