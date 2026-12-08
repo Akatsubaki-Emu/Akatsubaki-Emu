@@ -579,7 +579,7 @@ jobs:
 
 
       - name: Save resumable UTM dependency build and sysroot
-        if: ${{ always() && steps.utm-dependency-cache-prepare.outputs.ready == 'true' }}
+        if: ${{ always() && (success() || failure() || cancelled()) && steps.utm-dependency-cache-prepare.outputs.ready == 'true' }}
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
@@ -619,7 +619,7 @@ jobs:
 
 
       - name: Save UTM app Xcode DerivedData checkpoint
-        if: ${{ always() && steps.utm-xcode-derived-data-prepare.outputs.ready == 'true' }}
+        if: ${{ always() && (success() || failure() || cancelled()) && steps.utm-xcode-derived-data-prepare.outputs.ready == 'true' }}
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
