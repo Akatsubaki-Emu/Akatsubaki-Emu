@@ -302,7 +302,7 @@ rm -rf "$PREFIX/"*
         self.assertIn("UTM/UTMBuildTCI-derived-data", workflow)
         def workflow_step(name):
             start = workflow.index(f"- name: {name}")
-            end = workflow.find("\\n      - name:", start + 1)
+            end = workflow.find("\n      - name:", start + 1)
             return workflow[start:] if end < 0 else workflow[start:end]
 
         dependency_restore = workflow_step("Cache UTM dependency build and sysroot")
