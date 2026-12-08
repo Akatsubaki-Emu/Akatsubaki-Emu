@@ -84,6 +84,12 @@ The source-level audit of `app/Madeira/FEXBridge.mm` also found issues that make
 
 **Status:** the pinned FEXCore iOS ARM64 static libraries are **built and artifact-verified**, but remain **not linked, selected or executed** in Akatsubaki. The iOS bridge, guest-memory adapter and syscall/signal/thread contracts remain open; no physical iPad FEXCore run is claimed.
 
+## Clean upstream MIT-only route and Box64 licence alternative
+
+The GPL-2.0-only app can evaluate a **clean upstream MIT-only FEXCore** baseline, provided the build excludes every GPL-3.0-or-later Madeira modification and separately audits all submodules, third-party dependencies, generated sources and local patches. The iOS 16 KiB host-page/W^X work must be independently authored under compatible terms. This does not clear the existing pinned c306f03 archive: that artifact contains GPL-3.0-or-later-affected objects and remains private/unlinked.
+
+Upstream [Box64](https://github.com/ptitSeb/box64) is MIT-licensed and is a second candidate for the same GPL-2.0-only core, subject to an unmodified-source/patch audit and complete dependency closure. Its upstream Linux host assumptions mean it still needs a Darwin/iOS host ABI port; MIT licensing alone does not establish iOS compatibility. Keep FEXCore and Box64 mutually exclusive per guest process. The full eight-project candidate matrix and admission rules are in [GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md](GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md).
+
 ## Box64 secondary fallback
 
 - Upstream: https://github.com/ptitSeb/box64, MIT licensed and designed for Linux userlands on ARM64/RISC-V/LoongArch Linux hosts. Upstream Box64 is not a drop-in Darwin/iOS runtime.
