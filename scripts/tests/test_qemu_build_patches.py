@@ -312,6 +312,12 @@ rm -rf "$PREFIX/"*
         self.assertLess(workflow.index("Compute UTM app Xcode DerivedData cache keys"), workflow.index("Restore UTM app Xcode DerivedData"))
         self.assertEqual(workflow.count("key: ${{ steps.utm-xcode-derived-data-key.outputs.cache_key }}"), 2)
         self.assertIn("steps.utm-xcode-derived-data-key.outputs.base_key", workflow)
+        self.assertIn("Prepare resumable UTM dependency cache checkpoint", workflow)
+        self.assertIn("Prepare UTM app Xcode DerivedData checkpoint", workflow)
+        self.assertIn("steps.utm-dependency-cache-prepare.outputs.ready == 'true'", workflow)
+        self.assertIn("steps.utm-xcode-derived-data-prepare.outputs.ready == 'true'", workflow)
+        self.assertEqual(workflow.count("ls -A \\"$path\\" 2>/dev/null"), 2)
+        self.assertEqual(workflow.count("echo \\"ready=false\\" >> \\"$GITHUB_OUTPUT\\""), 2)
 
     def test_tci_guest_target_input_defaults_to_x86_64(self):
         root = Path(__file__).resolve().parents[2]

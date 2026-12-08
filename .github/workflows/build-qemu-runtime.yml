@@ -540,8 +540,29 @@ jobs:
 
       # Save after both dependency stages; always() also runs after normal cancellation.
       # Cache service failures must not invalidate an otherwise verified runtime artifact.
+      - name: Prepare resumable UTM dependency cache checkpoint
+        id: utm-dependency-cache-prepare
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          paths=(UTM/build-iOS-arm64 UTM/sysroot-iOS-arm64 UTM/build-iOS-TCI-arm64 UTM/sysroot-iOS-TCI-arm64)
+          found=false
+          for path in "${paths[@]}"; do
+            if [ -d "$path" ] && [ -n "$(ls -A "$path" 2>/dev/null)" ]; then
+              found=true
+              break
+            fi
+          done
+          if [ "$found" = true ]; then
+            mkdir -p "${paths[@]}"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Save resumable UTM dependency build and sysroot
-        if: ${{ always() && (success() || failure() || cancelled()) }}
+        if: ${{ always() && steps.utm-dependency-cache-prepare.outputs.ready == 'true' }}
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
@@ -552,8 +573,29 @@ jobs:
             UTM/sysroot-iOS-TCI-arm64
           key: utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Prepare UTM app Xcode DerivedData checkpoint
+        id: utm-xcode-derived-data-prepare
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          paths=(UTM/UTMBuild-derived-data UTM/UTMBuildTCI-derived-data)
+          found=false
+          for path in "${paths[@]}"; do
+            if [ -d "$path" ] && [ -n "$(ls -A "$path" 2>/dev/null)" ]; then
+              found=true
+              break
+            fi
+          done
+          if [ "$found" = true ]; then
+            mkdir -p "${paths[@]}"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Save UTM app Xcode DerivedData checkpoint
-        if: ${{ always() && (success() || failure() || cancelled()) }}
+        if: ${{ always() && steps.utm-xcode-derived-data-prepare.outputs.ready == 'true' }}
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
