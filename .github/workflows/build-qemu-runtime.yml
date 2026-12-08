@@ -183,17 +183,23 @@ jobs:
           echo "Using iOS compiler runtime: $RUNTIME"
 
       - name: Cache UTM dependency build and sysroot
+        id: utm-dependency-cache
         if: ${{ !inputs.rebuild_dependencies }}
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             UTM/build-iOS-arm64
             UTM/sysroot-iOS-arm64
             UTM/build-iOS-TCI-arm64
             UTM/sysroot-iOS-TCI-arm64
-          # Include the workflow itself: Meson cross-file fixes change build configuration.
-          # A workflow-only fix must not reuse a QEMU build tree configured without it.
-          key: utm-ios-arm64-deps-v15-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}
+          # Run/attempt suffixes keep cancellation snapshots immutable.
+          # Restore the previous attempt first, then a compatible completed run.
+          key: utm-ios-arm64-deps-v16-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          # v15 is a one-time migration seed; remove this fallback after v16 is populated.
+          restore-keys: |
+            utm-ios-arm64-deps-v16-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-
+            utm-ios-arm64-deps-v16-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-
+            utm-ios-arm64-deps-v15-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-
 
       - name: Build UTM dependencies for physical iOS arm64
         shell: bash
@@ -505,3 +511,17 @@ jobs:
           path: build/qemu-runtime/
           if-no-files-found: error
           retention-days: 14
+
+      # Save after both dependency stages; always() also runs after normal cancellation.
+      # Cache service failures must not invalidate an otherwise verified runtime artifact.
+      - name: Save resumable UTM dependency build and sysroot
+        if: ${{ always() && (success() || failure() || cancelled()) && !inputs.rebuild_dependencies }}
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: |
+            UTM/build-iOS-arm64
+            UTM/sysroot-iOS-arm64
+            UTM/build-iOS-TCI-arm64
+            UTM/sysroot-iOS-TCI-arm64
+          key: utm-ios-arm64-deps-v16-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
