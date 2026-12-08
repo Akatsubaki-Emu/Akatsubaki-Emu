@@ -21,19 +21,17 @@
 
 ## 目前開發進度
 
-<kbd>PARTIALLY VERIFIED</kbd> <sub>狀態記錄：2026 年 12 月 7 日</sub>
+<kbd>PARTIALLY VERIFIED</kbd> <sub>狀態記錄：2026 年 12 月 8 日</sub>
 
-GitHub canonical main 係 `b605ab2689b391f8c0e3f2aa7f4dd77277d2bc2f`（docs-only；runtime source `27c6a910`）；呢個係 runtime commit `27c6a910` 之後嘅 docs-only commit，GitLab mirror 已同步。Exact-main runtime validation [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) 同 Core-only iOS build [run #47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) 通過。最新 unsigned iOS ARM64 diagnostic IPA 係 **0.1.711**；[GitHub Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) 可下載，IPA SHA-256：`a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`。Stale-build guard 阻止公開 prerelease；目前冇 public release。
+最新完整 repository validation checkpoint 係 [run #48086092289](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48086092289)，基於 source 118f03c9：workflow/config 檢查、663 個 Python tests 同 production Swift/C++ guest-memory integration 通過；board 更新時 Swift guest-runtime tests 仲進行緊。呢個唔係目前 documentation head 嘅完整 suite pass。
 
-- **Interpreter：** MOVMSKPS/MOVMSKPD、CPUID one-vCPU topology 同 Linux affinity regression tests 通過。
-- **Linux syscall：** sched_getaffinity 嘅 cpusetsize 要按 x86-64 unsigned-long 8-byte 對齊；9/15-byte mask 喺 copyout 前回傳 EINVAL，唔會修改 guest memory。
-- **GuestMachine：** 內置 Linux static ELF self-test 喺 CI host harness 執行 uname、write、exit 同 cleanup；IPA 另附四個 x86-64 ELF smoke guests。
-- **平台編譯：** [run #47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) 嘅 iOS ARM64 device、iOS Simulator、tvOS Simulator 同 visionOS 編譯全部通過。
-- **AOT：** current-main ARM64-host run [#47912446426](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446426) 已成功，真實 static x86-64 ELF 經 hybrid interpreter/AOT harness 執行；native AOT blocks、exact-RIP side exits、differential checks、JIT revocation、GuestMachine stop/pause-resume、stdin 同 persistent sandbox I/O 全部通過。較早 run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) 亦成功；中間 rerun [#47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817) 因更新 main 而取消。呢個係 hosted ARM64 證據，唔係實體 iPad 執行。
-- **QEMU：** [run #47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) 已取消；未有 QEMU runtime artifact 或 guest boot。
-- **FEXCore：** [run #47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908) 完成 iOS ARM64 static artifact (8 archives/155 objects) 同 consumer link probe，但 pinned core 有 GPL-3.0-or-later 修改，與 App GPL-2.0-only 不相容；私人研究 only，唔可以 link/ship。16 KiB host-page/W^X adapter 未完成。
+Hosted ARM64 AOT validation [#48136281988](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48136281988) 喺上一個 docs base 3337d864 通過，執行咗 production guest-memory C ABI、W^X provider、translator/cache tests、真實 static x86-64 ELF interpreter/AOT smoke，同 GuestMachine stop/pause-resume 測試。之後 current-main AOT run [#48139174719](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48139174719) 喺更新呢段狀態時仍然排隊。以上都係 hosted ARM64 證據，唔係實體 iPad 執行。
 
-**實體 iPad 客體執行仍然未驗證。** Hosted ARM64 guest execution 已驗證，但唔等於實體裝置執行。 IPA 未簽署、未喺實機安裝或執行；host、simulator、CI 同 IPA packaging 都唔可以代替實機驗收。
+最新 Core-only IPA 嘗試 [#48085401051](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48085401051) 因 nested-signal stdout 順序 assertion 失敗。最後一個已知成功嘅 unsigned diagnostic IPA 0.1.711 係舊 run [#47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) 產物，唔係 current-main build。未有 current-main IPA 驗證。
+
+QEMU Build & Release [#48084281474](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48084281474) 喺 UTM dependency build 失敗；未有 QEMU JIT/TCI runtime artifact 或 full-system guest boot。Pinned FEXCore iOS archive 因包含 GPL-3.0-or-later 修改，同 App GPL-2.0-only licence 有衝突，仍然只供私人研究、不可 link/ship；16 KiB host-page/W^X runtime adapter 亦未完成。
+
+**未有實體 iPad guest execution 驗證。** Host tests、hosted ARM64 execution、simulator build 同 IPA packaging 都唔可以代替實機驗收。
 
 ## Kenran Butō 混合执行架構
 
@@ -63,6 +61,28 @@ AOT 翻譯     Interpreter
 
 AOT 只係优化選項，唔係执行嘅必要条件。遇到唔支援嘅指令或者唔符合翻譯条件嘅区块，就要交返畀 Interpreter 處理。iOS 诊断执行流程嘅設計目標係唔依赖無法取得嘅 JIT entitlement。
 
+## 計劃中嘅 Linux／Windows 執行架構
+
+目標唔係喺 iOS 入面模擬完整 ARM64 Linux kernel，亦唔係開機載入 ARM64 Linux guest。iOS 本身已經係 ARM64/Darwin host。Kenran Butō 只會提供 FEXCore 同 x86-64 rootfs 所需嘅最基本 x86-64 Linux user-mode ABI 同 host adapter：
+
+```text
+Windows x86-64 app → Wine → 部分 Proton components
+                         ↓
+              FEXCore（x86-64 → ARM64）
+                         ↓
+        Darwin 上嘅 Kenran Butō Linux personality
+                         ↓
+                    iOS／Metal
+```
+
+Linux personality 只按 workload 實際需要提供 dynamic ELF loader、memory、syscalls、process/thread、TLS、signals/futex、filesystem、clock、event、socket 同 IPC；佢唔係 Linux kernel。先令 dynamic Linux console app 經 FEXCore 運行，再加入 Wine，之後先加入部分 Proton components。
+
+| DirectX | 計劃圖像路徑 | 目前狀態 |
+|---|---|---|
+| D3D8–D3D11 | DXVK → Vulkan → MoltenVK → Metal | 未整合；要先通過 iOS Vulkan feature 同 licence 檢查 |
+| D3D12 | 只有喺 Vulkan features 足夠時先用 VKD3D-Proton → Vulkan → MoltenVK；否則要自訂 D3D12-to-Metal RHI | 未整合；屬後期高風險目標。Apple Metal Shader Converter 只轉換 shader IR，唔係 D3D12 API runtime。 |
+
+Pinned FEXCore 有 GPL-3.0-or-later provenance blocker，唔符合 App GPL-2.0-only licence；MoltenVK Apache-2.0 亦有獨立 combined-work licence gate。呢個係計劃，唔係已實現功能；P0 實體裝置 guest execution 仍然優先。詳情見[完整計劃](docs/IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md)。
 ## 支援范围同限製
 
 | 項目 | 目前情况 |

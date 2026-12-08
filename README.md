@@ -45,19 +45,17 @@
 
 ## Project status
 
-<kbd>PARTIALLY VERIFIED</kbd> <sub>Last status review: 7 December 2026, 20:40 UTC</sub>
+<kbd>PARTIALLY VERIFIED</kbd> <sub>Last status review: 8 December 2026</sub>
 
-Canonical GitHub main at this snapshot is `b605ab2689b391f8c0e3f2aa7f4dd77277d2bc2f` (documentation-only after runtime source `27c6a910`). Exact-head repository validation [#47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) passed on runtime source `27c6a910`, including Swift guest-runtime, production Swift/C++ guest-memory integration and workflow/package validation. The Linux `sched_getaffinity` regression verifies that x86-64 mask sizes 9 and 15 return `EINVAL` without copyout; the test-first commit failed as expected and the source fix passed.
+The latest full repository-validation checkpoint is run [#48086092289](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48086092289) on source 118f03c9: workflow/config checks, all 663 Python tests and production Swift/C++ guest-memory integration passed; Swift guest-runtime tests were still in progress at the board update. This is not a full-suite pass on the current documentation head.
 
-The Core-only workflow [#47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) produced unsigned, QEMU-free iOS ARM64 IPA **0.1.711** using Xcode 27.1 (build 27A9275). Its Actions artifact is [16099023859](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859). IPA SHA-256: `a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`; artifact ZIP SHA-256: `ea703b02e82bdb087f0c353f6735320b614998ec5ac0df639f4d040c6bdbb43a`. The IPA is unsigned and must be signed before installation. The release object remains a draft; the stale-build guard prevented public prerelease publication.
+Hosted ARM64 AOT validation [#48136281988](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48136281988) passed on documentation base 3337d864. It compiled the production guest-memory C ABI and W^X provider, ran translator/cache tests, executed a real static x86-64 ELF through the hybrid interpreter/AOT path, and passed GuestMachine stop and pause/resume smoke tests. The subsequent exact-main AOT run [#48139174719](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48139174719) was queued when this status was updated. These are hosted ARM64 results, not physical iPad execution.
 
-**Hosted ARM64 guest execution is now VERIFIED on current runtime source.** Current-main AOT validation [#47912446426](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446426) passed on `b605ab26`. It executed a real static x86-64 ELF through the hybrid interpreter/AOT harness, including native AOT blocks, exact-RIP side exits, differential execution, JIT revocation, GuestMachine stop/pause-resume, stdin and persistent sandbox I/O. Earlier run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) also passed; intermediate rerun [#47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817) was cancelled after a newer main update. This is hosted ARM64 evidence, not physical iPad execution.
+The latest Core-only IPA attempt [#48085401051](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48085401051) failed a nested-signal stdout-order assertion. The last known successful unsigned diagnostic IPA, 0.1.711, came from earlier run [#47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527); it is not a current-main build. No current-main IPA is verified.
 
-Platform compile validation [#47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) passed iOS ARM64 device-target, iOS Simulator, tvOS Simulator and visionOS compilation. GitHub-to-GitLab mirror sync [#47912446520](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446520) passed and synchronized current main `b605ab26`; GitHub Pages deployment [#47912445922](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912445922) also passed.
+QEMU Build & Release [#48084281474](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48084281474) failed during the UTM dependency build; no QEMU JIT/TCI runtime artifact or full-system guest boot is verified. The pinned FEXCore iOS archive remains private and unlinked because it contains GPL-3.0-or-later modifications incompatible with the app's GPL-2.0-only licence; its 16 KiB host-page/W^X runtime adapter is also incomplete.
 
-QEMU Build & Release [#47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) was cancelled; no QEMU runtime artifact or full-system guest boot is verified. FEXCore iOS ARM64 build [#47911452242](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452242) succeeded as a private research artifact, but it is not linked or shipped: GPL-3.0-or-later modifications inside the pinned core conflict with the app's GPL-2.0-only licence, and 16 KiB iOS host-page/W^X integration remains incomplete.
-
-**No physical iPad guest execution is verified.** The IPA has not been signed, installed or run on physical hardware. Host tests, simulator builds, hosted ARM64 execution and IPA packaging do not establish physical-device execution.
+**No physical iPad guest execution is verified.** Host tests, hosted ARM64 execution, simulator builds and IPA packaging do not satisfy physical-device acceptance.
 
 ### Estimated implementation coverage
 
@@ -74,7 +72,7 @@ QEMU Build & Release [#47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki
 | Physical-device execution | 0% |
 | **Overall emulator** | **5%** |
 
-These are conservative engineering-scope estimates, not code coverage. Only implemented and tested functionality is counted; plans, stubs, unconnected backends and documentation are excluded.
+These are conservative engineering-scope estimates, not code coverage. Only implemented and tested functionality is counted; plans, stubs, unconnected backends and documentation are excluded. The estimates remain the 7 December snapshot and are not increased by the architecture documentation update.
 
 ## Get the app
 
@@ -127,13 +125,36 @@ Imported guest executable
 
 The AOT path is an optimisation, not a prerequisite for execution. It may only run when the platform's executable-memory provider and the translated block's validation requirements permit it. Unsupported instructions and ineligible blocks must use the interpreter. The iOS diagnostic route is designed not to depend on an unavailable JIT entitlement.
 
+### Planned Linux and Windows execution architecture
+
+The intended route does **not** emulate a complete ARM64 Linux kernel or boot an ARM64 Linux guest. iOS is already the native ARM64/Darwin host. Kenran Butō will provide the minimum x86-64 Linux user-mode ABI and host adapters needed by a versioned x86-64 rootfs and FEXCore:
+
+```text
+Windows x86-64 app → Wine → selected Proton components
+                         ↓
+              FEXCore (x86-64 → ARM64)
+                         ↓
+        Kenran Butō Linux personality on Darwin
+                         ↓
+                   iOS / Metal
+```
+
+The Linux personality is a workload-scoped syscall, dynamic-loader, memory, process/thread, TLS, signal/futex, filesystem, clock, event, socket and IPC layer—not a general Linux kernel. Extend existing Kenran Butō owners. Add Wine after dynamic x86-64 Linux console programs work, then selected Proton components.
+
+| DirectX | Planned graphics path | Current status |
+|---|---|---|
+| D3D8–D3D11 | DXVK → Vulkan → MoltenVK → Metal | Not integrated; exact Vulkan feature support and licensing must pass on iOS |
+| D3D12 | VKD3D-Proton → Vulkan → MoltenVK only if all required features exist; otherwise custom D3D12-to-Metal RHI | Not integrated; later/high-risk target. Apple's Metal Shader Converter converts shader IR; it is not a D3D12 API runtime. |
+
+FEXCore's pinned build has a GPL-3.0-or-later provenance blocker under the app's GPL-2.0-only licence. MoltenVK is Apache-2.0 and has a separate combined-work licence gate. This architecture is planned, not implemented; P0 physical-device guest execution remains the priority. See the [detailed plan](docs/IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md).
+
 ### Current implementation boundaries
 
 | Component | Current scope | Important limitation |
 | --- | --- | --- |
 | **Guest loader** | Restricted x86-64 ELF `ET_EXEC` and supported self-contained static PIE images | Not a general Linux dynamic loader; `PT_INTERP`, `DT_NEEDED` and broad shared-library loading are not supported |
 | **Interpreter** | Growing x86-64 instruction subset, including selected scalar, bit-operation and SSE2 operations such as MOVMSKPS/MOVMSKPD | Not complete x86-64 or full SIMD coverage |
-| **AOT translator** | Bounded guest-block translation and ARM64 code generation, with interpreter side exits; current CI covers decoder/emission/cache contracts | General arithmetic, memory operations and broad control flow remain outside the AOT subset; previous dedicated run was cancelled and a current-main rerun is queued |
+| **AOT translator** | Bounded guest-block translation and ARM64 code generation, with interpreter side exits | Hosted ARM64 guest smoke passed in run #48136281988 on the preceding documentation base; exact-main rerun #48139174719 was queued at the time of this status. This is not physical iOS evidence. |
 | **Guest memory** | Bounded guest address-space mappings, permissions and memory lifecycle checks | Not a complete Linux process memory implementation |
 | **Linux runtime ABI** | Diagnostic syscalls, including single-vCPU getcpu/affinity, process-stack, standard-stream and sandbox file operations | One virtual CPU only; guest thread creation, many syscalls, sockets, blocking synchronisation and dynamic TLS remain incomplete |
 | **Console** | Text output, standard input, pause, resume and stop controls in the app execution path | No verified general terminal, desktop or graphical session |
@@ -149,7 +170,7 @@ Recent interpreter work has expanded the supported subset beyond basic integer i
 - The AOT translator is deliberately conservative (cache version 29), not a general x86-64 dynamic recompiler. Current-main Core-only CI passes decoder, AArch64 emission, CMOVcc, cache and interpreter-fallback tests. A historical ARM64 macOS-host run [#47753393063](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47753393063) executed a static ELF through two native AOT blocks and verified an unsupported-syscall side exit; this is host evidence from an earlier source commit, not physical iOS evidence. The previous dedicated current-main run [#47906987389](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987389) was cancelled; a new run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) is queued.
 - AOT side exits must preserve the guest instruction boundary. If an AOT invocation returns an invalid result after it may already have changed guest state or memory, the runtime fails closed; it must not retry that block in the interpreter and duplicate side effects. Interpreter fallback is only safe at a validated pre-execution or exact side-exit boundary.
 
-**Latest validation (7 December 2026):** source revision `27c6a910`; current documentation-only main `22a96e3afa1c0579057a47fab8097da6510be041`.
+**Historical validation snapshot (7 December 2026):** source revision `27c6a910`; current documentation-only main `22a96e3afa1c0579057a47fab8097da6510be041`.
 
 - **Repository validation:** [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) passed workflow/package checks, the Swift guest-runtime suite and production Swift/C++ guest-memory integration. Logs include the Linux affinity regression, interpreter, AOT decoder/emission, ELF loader and GuestMachine tests.
 - **Hosted ARM64 AOT execution:** current-main [run #47912446426](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446426) passed on `b605ab26`. A real static x86-64 ELF ran through the hybrid interpreter/AOT harness; native AOT block execution, exact-RIP side exits, differential checks, JIT revocation, GuestMachine lifecycle, stdin and persistent file-I/O tests passed. Earlier run [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) also passed; intermediate rerun [#47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817) was cancelled after a newer main update.
@@ -171,11 +192,11 @@ This table describes implemented scope, not a promise that every listed path has
 | **Static x86-64 ELF diagnostics** | Restricted execution path implemented; physical iPad execution not yet verified |
 | **General Linux distributions** | Not supported; dynamic linking, broad syscall coverage and full process semantics are incomplete |
 | **Windows PE executables** | Inspection/metadata work only; Windows execution is not implemented |
-| **Wine / Proton** | Not integrated as a working runtime |
+| **Wine / Proton** | Planned after the Darwin-hosted Linux user-mode personality and FEXCore; not integrated as a working runtime |
 | **QEMU full-system virtual machines** | Separate no-JIT TCI path; current Build & Release run is building UTM dependencies; no runtime artifact/guest boot is verified |
 | **FEXCore** | Not integrated or cleared for linking/shipping: the pinned core contains GPL-3.0-or-later modifications that conflict with the app's GPL-2.0-only licence; 4 KiB allocator assumptions also need 16 KiB iOS-page adaptation |
-| **Box64** | A bridge exists, but no verified packaged/enabled Box64 runtime is available |
-| **Graphics, audio and controllers** | No production guest graphics/audio translation or complete input support is verified |
+| **Box64** | A bridge exists, but no verified packaged/enabled Box64 runtime is available; secondary alternative to FEXCore, not a concurrent engine |
+| **Graphics, audio and controllers** | No production guest graphics/audio translation or complete input support is verified; DXVK/VKD3D-Proton and Vulkan-to-Metal remain planned only |
 | **iOS / iPadOS** | Primary application target; experimental |
 | **tvOS / visionOS** | Experimental targets; guest execution is not established |
 
@@ -216,6 +237,7 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 - [First-playable iOS acceptance criteria](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
 - [Core-only iOS diagnostic build and test guide](docs/CORE_ONLY_IOS_TEST_BUILD.md)
 - [Ubuntu 24.04 x86-64 guest image](docs/UBUNTU_GUEST_IMAGE.md)
+- [iOS Linux user-mode personality and DirectX translation plan](docs/IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md)
 - [Contributing](CONTRIBUTING.md)
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 

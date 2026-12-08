@@ -19,6 +19,10 @@ This status reflects the source-level readiness inventory in `src/Steam/DroidDec
 - Linux desktop boot and Flatpak/AppImage execution.
 - Wine/Proton Windows compatibility.
 - FEXCore runtime on iOS.
+- Darwin-hosted x86-64 Linux user-mode personality for FEXCore.
+- Wine/Proton Windows compatibility runtime.
+- DXVK (D3D8–D3D11) and VKD3D-Proton (D3D12).
+- MoltenVK/Vulkan-to-Metal runtime (also subject to the GPL-2.0-only combined-work licence gate).
 - Turnip Vulkan driver integration.
 - Frame generation.
 - SteamVR.
@@ -26,6 +30,13 @@ This status reflects the source-level readiness inventory in `src/Steam/DroidDec
 - Raw USB block-device passthrough.
 - Verified full-system QEMU guest boot.
 
+## Planned Linux and Windows architecture — not available yet
+
+The target is a minimum x86-64 Linux user-mode personality hosted by Darwin/iOS, not a complete ARM64 Linux kernel or ARM64 Linux guest. FEXCore translates x86-64 Linux userspace to ARM64; Wine provides Win32/NT compatibility; selected Proton components follow after Wine console applications pass. The rootfs is x86-64 Linux userspace.
+
+The graphics plan is DXVK → Vulkan → MoltenVK → Metal for D3D8–D3D11. D3D12 is conditional on VKD3D-Proton exposing all required Vulkan features on the target iPad; otherwise it needs a custom D3D12-to-Metal RHI. Apple's Metal Shader Converter is a shader converter, not a complete Direct3D API layer.
+
+This plan is not implementation evidence. FEXCore's pinned GPL-3.0-or-later changes and MoltenVK's Apache-2.0 licence are unresolved for the current GPL-2.0-only combined app. The Linux personality, Wine/Proton, graphics translators and physical Windows game execution remain unavailable. The P0 physical-device first-playable milestone comes first. See [the detailed plan](IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md).
 ## Verification required
 
 1. Build the iOS target and install on a physical supported device.

@@ -21,19 +21,17 @@
 
 ## 現在の開発状況
 
-<kbd>PARTIALLY VERIFIED</kbd> <sub>状況確認日：2026年12月7日</sub>
+<kbd>PARTIALLY VERIFIED</kbd> <sub>確認日：2026年12月8日</sub>
 
-GitHub canonical mainは `b605ab2689b391f8c0e3f2aa7f4dd77277d2bc2f`（docs-only；runtime source `27c6a910`） です。runtime commit `27c6a910` 以降のdocs-only commitで、GitLab mirrorも同期済みです。Exact-main runtime validation [run #47906987451](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987451) と Core-only iOS build [run #47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) は成功しました。最新のunsigned iOS ARM64 diagnostic IPAは **0.1.711** です。[GitHub Actions artifact](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527/artifacts/16099023859) から取得できます。IPA SHA-256：`a51123526fb870cdaf32f2aae1166e9f8747559f89e08ee3a35e4e436d2d718f`。Stale-build guardにより公開prereleaseは作成されていません。
+最新の完全なリポジトリ検証チェックポイントは、source 118f03c9 の [run #48086092289](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48086092289) です。workflow/config 検証、663件の Python tests、production Swift/C++ guest-memory integration は成功しました。board 更新時点では Swift guest-runtime tests は実行中でした。これは現在の documentation head に対する完全な suite pass ではありません。
 
-- **Interpreter：** MOVMSKPS/MOVMSKPD、CPUID one-vCPU topology、Linux affinity regression testsが成功しました。
-- **Linux syscall：** sched_getaffinityのcpusetsizeはx86-64 unsigned longの8-byte境界が必要です。9/15-byte maskはcopyout前にEINVALとなり、guest memoryは変更されません。
-- **GuestMachine：** 組み込みLinux static ELF self-testがCI host harnessでuname、write、exit、cleanupを実行しました。IPAには4つのx86-64 ELF smoke guestも含まれます。
-- **Platform compile：** [run #47906987269](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987269) はiOS ARM64 device、iOS Simulator、tvOS Simulator、visionOSの全コンパイルに成功しました。
-- **AOT：** current-main ARM64 host run [#47912446426](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47912446426) は成功しました。実際のstatic x86-64 ELFをhybrid interpreter/AOT harnessで実行し、native AOT block、exact-RIP side exit、differential検証、JIT revocation、GuestMachineのstop/pause-resume、stdin、永続sandbox I/Oが通過しました。以前のrun [#47908686226](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47908686226) も成功し、中間rerun [#47911452817](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47911452817) はmain更新によりcancelされました。これはhosted ARM64の証拠であり、実機iPadの実行ではありません。
-- **QEMU：** [run #47906987417](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987417) はキャンセルされました。QEMU runtime artifact/guest bootは未確認です。
-- **FEXCore：** [run #47904826908](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47904826908) はiOS ARM64 static artifact（8 archives/155 objects）とconsumer link probeに成功しましたが、pinned core内のGPL-3.0-or-later変更はAppのGPL-2.0-onlyと非互換です。private research onlyでlink/ship禁止。16 KiB host-page/W^X adapterも未完成です。
+Hosted ARM64 AOT validation [#48136281988](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48136281988) は、直前の docs base 3337d864 で成功しました。production guest-memory C ABI、W^X provider、translator/cache tests、実際の static x86-64 ELF による interpreter/AOT smoke、GuestMachine の stop/pause-resume tests を実行しています。その後の current-main AOT run [#48139174719](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48139174719) は、この状況更新時点で queued でした。いずれも hosted ARM64 の証拠であり、実機 iPad での実行ではありません。
 
-**実機iPadでのゲスト実行は未検証です。** Hosted ARM64でのguest executionは確認済みですが、実機実行とは異なります。 IPAは未署名で、実機へのインストール・起動は行われていません。Host、simulator、CI、IPA packagingは実機受け入れ試験の代わりになりません。
+最新の Core-only IPA 試行 [#48085401051](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48085401051) は nested-signal stdout 順序 assertion で失敗しました。最後に成功した unsigned diagnostic IPA 0.1.711 は以前の run [#47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) の成果物であり、current-main build ではありません。current-main IPA は未検証です。
+
+QEMU Build & Release [#48084281474](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/48084281474) は UTM dependency build で失敗しました。QEMU JIT/TCI runtime artifact と full-system guest boot は未確認です。pinned FEXCore iOS archive には GPL-3.0-or-later の変更が含まれ、App の GPL-2.0-only licence と互換性がないため、private research only であり link/ship できません。16 KiB host-page/W^X runtime adapter も未完成です。
+
+**実機 iPad での guest execution は未検証です。** Host tests、hosted ARM64 execution、simulator builds、IPA packaging は実機受け入れ試験の代わりになりません。
 
 ## Kenran Butō ハイブリッド実行アーキテクチャ
 
@@ -63,6 +61,28 @@ GitHub canonical mainは `b605ab2689b391f8c0e3f2aa7f4dd77277d2bc2f`（docs-only�
 
 AOTは最適化手段であり、実行に必須ではありません。未対応命令や変換条件を満たさないブロックはインタープリターへフォールバックします。iOS向け診断経路は、利用できないJIT entitlementに依存しない設計を目指しています。
 
+## Linux／Windows 実行アーキテクチャの計画
+
+目標は、iOS 上で完全な ARM64 Linux kernel をエミュレートしたり、ARM64 Linux guest を起動したりすることではありません。iOS 自体が ARM64/Darwin host です。Kenran Butō は FEXCore と x86-64 rootfs に必要な最小限の x86-64 Linux user-mode ABI と host adapter のみを実装します。
+
+```text
+Windows x86-64 app → Wine → 選択した Proton components
+                         ↓
+              FEXCore（x86-64 → ARM64）
+                         ↓
+        Darwin 上の Kenran Butō Linux personality
+                         ↓
+                    iOS／Metal
+```
+
+Linux personality は workload に必要な dynamic ELF loader、memory、syscalls、process/thread、TLS、signals/futex、filesystem、clock、event、socket、IPC を提供する範囲に限定します。Linux kernel 全体ではありません。まず FEXCore で dynamic Linux console app を動かし、その後 Wine、さらに選択した Proton components を追加します。
+
+| DirectX | 計画中の graphics path | 現在の状態 |
+|---|---|---|
+| D3D8–D3D11 | DXVK → Vulkan → MoltenVK → Metal | 未統合。iOS Vulkan feature と licence の確認が必要 |
+| D3D12 | 必要な Vulkan features がすべて存在する場合のみ VKD3D-Proton → Vulkan → MoltenVK。それ以外は custom D3D12-to-Metal RHI | 未統合。後期の高リスク目標。Apple Metal Shader Converter は shader IR を変換するもので、D3D12 API runtime ではありません。 |
+
+pinned FEXCore は GPL-3.0-or-later provenance blocker があり、App の GPL-2.0-only licence と互換性がありません。MoltenVK の Apache-2.0 にも別の combined-work licence gate があります。これは計画であり、実装済み機能ではありません。P0 の実機 guest execution を引き続き優先します。詳細は[完全な計画](docs/IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md)を参照してください。
 ## 対応範囲と制限
 
 | 項目 | 現在の状況 |
