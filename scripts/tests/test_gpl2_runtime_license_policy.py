@@ -134,5 +134,81 @@ class GPL2RuntimePolicyTests(unittest.TestCase):
             self.assertIn("unresolved_linked_license", {item["kind"] for item in findings})
 
 
+    def test_rejects_unknown_and_ambiguous_spdx_expressions(self):
+        for expression in (
+            "LicenseRef-Internal",
+            "DocumentRef-Vendor:LicenseRef-Commercial",
+            "NOASSERTION",
+            "NONE",
+            "GPL-2.0",
+            "LGPL-2.1",
+            "MIT WITH Unapproved-exception",
+            "MIT OR OR GPL-2.0-only",
+        ):
+            with self.subTest(expression=expression):
+                self.assertFalse(_has_gpl2_compatible_option(expression))
+
+    def test_rejects_incompatible_copyleft_and_noncommercial_licenses(self):
+        for expression in (
+            "EPL-1.0",
+            "EPL-2.0",
+            "CDDL-1.0",
+            "CDDL-1.1",
+            "MPL-1.1",
+            "MPL-2.0",
+            "CC-BY-NC-4.0",
+            "CC-BY-NC-SA-4.0",
+            "CC-BY-NC-ND-4.0",
+            "GPL-3.0-only",
+            "AGPL-3.0-or-later",
+            "LGPL-3.0-only",
+        ):
+            with self.subTest(expression=expression):
+                self.assertFalse(_has_gpl2_compatible_option(expression))
+
+    def test_evaluates_spdx_boolean_precedence_and_legacy_plus(self):
+        for expression in (
+            "GPL-2.0-only AND (MIT OR EPL-2.0)",
+            "MIT AND BSD-3-Clause",
+            "Apache-2.0 OR GPL-2.0-or-later",
+            "MIT OR LicenseRef-NonCommercial",
+            "GPL-2.0+",
+            "LGPL-2.1+",
+        ):
+            with self.subTest(expression=expression):
+                self.assertTrue(_has_gpl2_compatible_option(expression))
+        for expression in (
+            "GPL-2.0-only AND (EPL-2.0 OR CDDL-1.1)",
+            "Apache-2.0 AND GPL-2.0-only",
+            "GPL-2.0",
+            "MIT OR OR GPL-2.0-only",
+        ):
+            with self.subTest(expression=expression):
+                self.assertFalse(_has_gpl2_compatible_option(expression))
+
+    def test_unknown_linked_and_bridge_licenses_fail_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package, project = self.make_roots(temp, "LicenseRef-Project-Bridge")
+            (package / "dependency-report.txt").write_text("no TLS dependency\n", encoding="utf-8")
+            mapping = {
+                "JIT": {
+                    "objects": [
+                        {
+                            "status": "mapped",
+                            "linked_object": "unknown.o",
+                            "source_path": "unknown.c",
+                            "effective_license": "DocumentRef-Vendor:LicenseRef-Unknown",
+                        }
+                    ]
+                }
+            }
+            findings = check_gpl2_runtime_policy(package, mapping, [], project)
+            kinds = {item["kind"] for item in findings}
+            self.assertIn("incompatible_linked_license", kinds)
+            self.assertIn("incompatible_project_bridge", kinds)
+
+
+
+
 if __name__ == "__main__":
     unittest.main()
