@@ -347,9 +347,11 @@ jobs:
               raise SystemExit("QEMU dependency cache must restore and save resumable checkpoints.")
           if "github.run_id" not in qemu or "github.run_attempt" not in qemu:
               raise SystemExit("QEMU cache keys must distinguish workflow runs and retry attempts.")
-          for token in ("UTM_CACHE_RESTORED:", "./scripts/build_dependencies.sh --resume -p ios -a arm64", "./scripts/build_dependencies.sh --resume -p ios-tci -a arm64", "UTM/UTMBuild-derived-data", "UTM/UTMBuildTCI-derived-data", "scripts/patch_utm_qemu_resume.py"):
-              if token not in qemu:
-                  raise SystemExit("QEMU resume checkpoint contract is missing: " + token)
+          if "RESUME_INCOMPLETE:" not in qemu:
+              raise SystemExit("QEMU dependency workflow must enable the existing resumable-build patch.")
+          patcher = open("scripts/patch_utm_qemu_ios.py", encoding="utf-8").read()
+          if "def patch_resumable_builds" not in patcher:
+              raise SystemExit("QEMU source patcher is missing resumable dependency handling.")
           if "steps.utm-source.outputs.commit" not in qemu:
               raise SystemExit("QEMU cache key must include the checked-out UTM revision.")
           for token in [

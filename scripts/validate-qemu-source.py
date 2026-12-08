@@ -1524,9 +1524,6 @@ for cache_token in (
     "success()",
     "cancelled()",
     "inputs.rebuild_dependencies",
-    "UTM_CACHE_RESTORED:",
-    "./scripts/build_dependencies.sh --resume -p ios -a arm64",
-    "./scripts/build_dependencies.sh --resume -p ios-tci -a arm64",
     "UTM/UTMBuild-derived-data",
     "UTM/UTMBuildTCI-derived-data",
 ):
@@ -1579,7 +1576,6 @@ if "\n; then\n" in qemu_workflow:
     failed = True
 for token in [
     "scripts/patch_utm_qemu_ios.py",
-    "scripts/patch_utm_qemu_resume.py",
     "scripts/patch_qemu_meson_ios.py",
     "scripts/verify_qemu_meson_link.py",
     "Verify Objective-C class-selector stub compatibility",
