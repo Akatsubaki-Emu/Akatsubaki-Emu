@@ -1510,11 +1510,12 @@ qemu_workflow = Path(".github/workflows/build-qemu-runtime.yml").read_text(encod
 for cache_token in (
     "uses: actions/cache/restore@v6",
     "uses: actions/cache/save@v6",
-    "utm-ios-arm64-deps-v16-",
+    "utm-ios-arm64-deps-v17-",
     "github.run_id",
     "github.run_attempt",
     "actions/cache/restore@v6",
     "actions/cache/save@v6",
+    "utm-ios-arm64-deps-v17-",
     "utm-ios-arm64-deps-v16-",
     "utm-ios-arm64-deps-v15-",
     "github.run_id",
@@ -1523,6 +1524,11 @@ for cache_token in (
     "success()",
     "cancelled()",
     "inputs.rebuild_dependencies",
+    "UTM_CACHE_RESTORED:",
+    "./scripts/build_dependencies.sh --resume -p ios -a arm64",
+    "./scripts/build_dependencies.sh --resume -p ios-tci -a arm64",
+    "UTM/UTMBuild-derived-data",
+    "UTM/UTMBuildTCI-derived-data",
 ):
     if cache_token not in qemu_workflow:
         print(f"QEMU workflow: resumable dependency cache is missing {cache_token!r}", file=sys.stderr)
@@ -1573,6 +1579,7 @@ if "\n; then\n" in qemu_workflow:
     failed = True
 for token in [
     "scripts/patch_utm_qemu_ios.py",
+    "scripts/patch_utm_qemu_resume.py",
     "scripts/patch_qemu_meson_ios.py",
     "scripts/verify_qemu_meson_link.py",
     "Verify Objective-C class-selector stub compatibility",
@@ -1587,6 +1594,7 @@ for token in [
     'grep -Eq "[[:space:]]_?${symbol}$" "$exports"',
     "manifest_lines=\"$(awk 'END { print NR }' \"$manifest\")\"",
     'test "$manifest_lines" -eq 1',
+    "utm-ios-arm64-deps-v16-",
     "utm-ios-arm64-deps-v15-",
     "spirv-tools",
     "spirv-llvm-translator",

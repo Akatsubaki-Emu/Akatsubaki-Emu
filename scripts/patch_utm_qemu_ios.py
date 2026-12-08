@@ -3,6 +3,8 @@
 from pathlib import Path
 import sys
 
+import patch_utm_qemu_resume
+
 TCI_BUILD_FAMILY_MARKER = 'PLATFORM_FAMILY_NAME="$PLATFORM_FAMILY_PREFIX-TCI"'
 
 TCI_TARGET_LIST_DEFAULT = "x86_64-softmmu"
@@ -387,7 +389,7 @@ def main() -> None:
     path = Path(sys.argv[1])
     source = path.read_text(encoding="utf-8")
     validate_tci_build_directory(source)
-    patched = patch_script(source)
+    patched = patch_utm_qemu_resume.patch_source(patch_script(source))
     patched = patch_resumable_builds(patched)
     path.write_text(patched, encoding="utf-8")
     utm_root = path.parent.parent
@@ -396,7 +398,7 @@ def main() -> None:
         raise SystemExit("Required UTM Xcode build script is missing: scripts/build_utm.sh")
     build_utm_source = build_utm_path.read_text(encoding="utf-8")
     build_utm_path.write_text(patch_build_utm_script(build_utm_source), encoding="utf-8")
-    print("Installed idempotent iOS QEMU JIT/TCI, Meson-link, Xcode DerivedData and pre-build verification hooks.")
+    print("Installed iOS QEMU JIT/TCI, resumable dependency, Meson-link, DerivedData and pre-build verification hooks.")
 
 
 if __name__ == "__main__":

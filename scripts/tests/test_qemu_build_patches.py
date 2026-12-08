@@ -13,6 +13,7 @@ sys.path.insert(0, str(SCRIPTS))
 import patch_qemu_meson_ios
 import patch_qemu_stikjit_ios
 import patch_utm_qemu_ios
+import patch_utm_qemu_resume
 import verify_qemu_meson_link
 
 
@@ -328,6 +329,7 @@ rm -rf "$PREFIX/"*
         for token in (
             "actions/cache/restore@v6",
             "actions/cache/save@v6",
+            "utm-ios-arm64-deps-v17-",
             "utm-ios-arm64-deps-v16-",
             "utm-ios-arm64-deps-v15-",
             "github.run_id",
@@ -1000,6 +1002,111 @@ build unrelated.dylib: c_LINKER other
             patch_qemu_meson_ios.patch_dtc_wrap_source(source.replace(
                 "[wrap-git]\n", "[wrap-git]\nurl = https://github.com/qemu/dtc.git\n"
             ))
+
+
+    def test_utm_resume_patcher_preserves_partial_builds_and_is_idempotent(self):
+        source = r'''#!/bin/sh
+usage () {
+    echo "  -r, --rebuild    Avoid cleaning build directory."
+}
+clone () {
+    if [ -d "$DIR" -a -z "$REDOWNLOAD" ]; then
+        echo "already cloned"
+    else
+        retry clone_fresh "$REPO" "$DIR"
+    fi
+}
+source "$PATCHES_DIR/sources"
+build_pkg_config() {
+    if [ -z "$REBUILD" ]; then
+        ./configure --prefix="$PREFIX"
+    fi
+}
+build_openssl() {
+    if [ -z "$REBUILD" ]; then
+        ./Configure
+    fi
+}
+build () {
+    if [ -z "$REBUILD" ]; then
+        ./configure --prefix="$PREFIX" --host="$CHOST" $@
+    fi
+}
+meson_cross_build () {
+    cd "$SRCDIR"
+    if [ -z "$REBUILD" ]; then
+        rm -rf utm_build
+        meson utm_build
+    fi
+}
+cmake_build () {
+    cd "$SRCDIR"
+    if [ -z "$REBUILD" ]; then
+        rm -rf "$BUILDDIR"
+        cmake -S . -B "$BUILDDIR"
+    fi
+}
+build_mesa_host () {
+    env -i PATH="$HOST_PATH" meson host_build --prefix="$PREFIX/host" --buildtype=release \
+        -Dllvm=enabled -Dstrip=true -Dopengl=false -Dgallium-drivers= -Dvulkan-drivers=kosmickrisp -Dplatforms=macos -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true
+}
+build_angle () {
+    pwd="$(pwd)"
+    cd "$BUILD_DIR/WebKit.git/Source/ThirdParty/ANGLE"
+    env -i PATH=$PATH xcodebuild archive -archivePath "ANGLE" \
+        -scheme "ANGLE"
+}
+build_hypervisor () {
+    pwd="$(pwd)"
+    cd "$BUILD_DIR/Hypervisor.git"
+    env -i PATH=$PATH xcodebuild archive -archivePath "Hypervisor" -scheme "$scheme" -sdk $SDK -configuration "$BUILD_CONFIGURATION" \
+        IPHONEOS_DEPLOYMENT_TARGET="$IOS_SDKMINVER"
+}
+ARCH=
+REBUILD=
+QEMU_DIR=
+REDOWNLOAD=
+while [ "x$1" != "x" ]; do
+    case $1 in
+    -r | --rebuild )
+        REBUILD=y
+        ;;
+    esac
+    shift
+done
+if [ "x$ARCH" == "x" ]; then
+    ARCH=arm64
+fi
+if [ ! -f "$BUILD_DIR/BUILD_SUCCESS" ]; then
+    if [ ! -z "$REBUILD" ]; then
+        echo "Error, no previous successful build found."
+        exit 1
+    fi
+fi
+if [ -z "$REBUILD" ]; then
+    download_all
+fi
+echo "Deleting old sysroot!"
+rm -rf "$PREFIX/"*
+rm -f "$BUILD_DIR/BUILD_SUCCESS"
+rm -f "$BUILD_DIR"/meson*.cross
+rm -f "$BUILD_DIR/cross.cmake"
+'''
+        patched = patch_utm_qemu_resume.patch_source(source)
+        self.assertEqual(patch_utm_qemu_resume.patch_source(patched), patched)
+        for token in (
+            "-R | --resume", "SOURCES_READY", "sources_are_complete",
+            "pkg_config_build_started", "restore_all_submodules",
+            'git -C "$DIR" cat-file -e "$COMMIT^{commit}"',
+            "[ ! -f utm_build/build.ninja ]", '[ ! -f "$BUILDDIR/CMakeCache.txt" ]',
+            'xcodebuild archive -derivedDataPath "$DERIVED_DATA_ROOT/ANGLE"',
+            'xcodebuild archive -derivedDataPath "$DERIVED_DATA_ROOT/Hypervisor"',
+            "Preserving cached source, build and sysroot state for resume",
+        ):
+            self.assertIn(token, patched)
+        self.assertIn('if [ -z "$RESUME" ]; then\n    rm -rf "$PREFIX/"*', patched)
+        syntax = subprocess.run(["bash", "-n"], input=patched, text=True, capture_output=True)
+        self.assertEqual(syntax.returncode, 0, syntax.stderr)
 
 
 if __name__ == "__main__":

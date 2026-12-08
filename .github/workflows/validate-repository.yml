@@ -339,12 +339,17 @@ jobs:
                   raise SystemExit("QEMU build must select and verify Xcode 27.1 or later: " + token)
           if "spirv-tools" not in qemu or "spirv-llvm-translator" not in qemu:
               raise SystemExit("QEMU Mesa dependency build must install SPIRV-Tools and its LLVM translator.")
-          if "utm-ios-arm64-deps-v16-" not in qemu:
-              raise SystemExit("QEMU dependency cache key must be versioned.")
+          if "utm-ios-arm64-deps-v17-" not in qemu:
+              raise SystemExit("QEMU dependency cache key must use the current version.")
+          if "utm-ios-arm64-deps-v16-" not in qemu or "utm-ios-arm64-deps-v15-" not in qemu:
+              raise SystemExit("QEMU dependency cache must retain v16 and v15 migration restore prefixes.")
           if "uses: actions/cache/restore@v6" not in qemu or "uses: actions/cache/save@v6" not in qemu:
               raise SystemExit("QEMU dependency cache must restore and save resumable checkpoints.")
           if "github.run_id" not in qemu or "github.run_attempt" not in qemu:
               raise SystemExit("QEMU cache keys must distinguish workflow runs and retry attempts.")
+          for token in ("UTM_CACHE_RESTORED:", "./scripts/build_dependencies.sh --resume -p ios -a arm64", "./scripts/build_dependencies.sh --resume -p ios-tci -a arm64", "UTM/UTMBuild-derived-data", "UTM/UTMBuildTCI-derived-data", "scripts/patch_utm_qemu_resume.py"):
+              if token not in qemu:
+                  raise SystemExit("QEMU resume checkpoint contract is missing: " + token)
           if "steps.utm-source.outputs.commit" not in qemu:
               raise SystemExit("QEMU cache key must include the checked-out UTM revision.")
           for token in [
