@@ -238,6 +238,7 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 - [Core-only iOS diagnostic build and test guide](docs/CORE_ONLY_IOS_TEST_BUILD.md)
 - [Ubuntu 24.04 x86-64 guest image](docs/UBUNTU_GUEST_IMAGE.md)
 - [iOS Linux user-mode personality and DirectX translation plan](docs/IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md)
+- [GPL-2.0-only-compatible upstream component shortlist](docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md)
 - [Contributing](CONTRIBUTING.md)
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 
