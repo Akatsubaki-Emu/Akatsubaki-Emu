@@ -137,6 +137,8 @@ jobs:
               "actions/checkout": "v7",
               "actions/setup-python": "v7",
               "actions/cache": "v6",
+    "actions/cache/restore": "v6",
+    "actions/cache/save": "v6",
               "actions/upload-artifact": "v7",
               "actions/download-artifact": "v8",
               "softprops/action-gh-release": "v3",
@@ -337,8 +339,12 @@ jobs:
                   raise SystemExit("QEMU build must select and verify Xcode 27.1 or later: " + token)
           if "spirv-tools" not in qemu or "spirv-llvm-translator" not in qemu:
               raise SystemExit("QEMU Mesa dependency build must install SPIRV-Tools and its LLVM translator.")
-          if "utm-ios-arm64-deps-v15-" not in qemu:
+          if "utm-ios-arm64-deps-v16-" not in qemu:
               raise SystemExit("QEMU dependency cache key must be versioned.")
+          if "uses: actions/cache/restore@v6" not in qemu or "uses: actions/cache/save@v6" not in qemu:
+              raise SystemExit("QEMU dependency cache must restore and save resumable checkpoints.")
+          if "github.run_id" not in qemu or "github.run_attempt" not in qemu:
+              raise SystemExit("QEMU cache keys must distinguish workflow runs and retry attempts.")
           if "steps.utm-source.outputs.commit" not in qemu:
               raise SystemExit("QEMU cache key must include the checked-out UTM revision.")
           for token in [
@@ -347,7 +353,7 @@ jobs:
               "scripts/verify_qemu_meson_link.py",
               "ISTEAM_QEMU_LINK_VERIFIER",
               "steps.xcode.outputs.version",
-              "utm-ios-arm64-deps-v15-",
+              "utm-ios-arm64-deps-v16-",
           ]:
               if token not in qemu:
                   raise SystemExit("QEMU build patch contract is missing: " + token)
