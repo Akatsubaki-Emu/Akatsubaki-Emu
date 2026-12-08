@@ -487,6 +487,141 @@ enum LinuxRuntimeSmokeGuest {
         return Data(bytes)
     }
 
+
+    static let signalDeliveryOutputText =
+        "KENRAN_BUTO_SIGFPE_HANDLER_OK\n" +
+        "KENRAN_BUTO_SIGFPE_RETURN_OK\n" +
+        "KENRAN_BUTO_SIGSEGV_HANDLER_OK\n" +
+        "KENRAN_BUTO_SIGSEGV_RETURN_OK\n"
+
+    static func makeSignalDeliveryELF() -> Data {
+        let fileSize = 0x2000
+        let dataAddress: UInt64 = 0x401000
+        let fpeHandlerAddress: UInt64 = 0x400500
+        let segvHandlerAddress: UInt64 = 0x400580
+        let restorerAddress: UInt64 = 0x400600
+        let fpeHandlerMessage = Array("KENRAN_BUTO_SIGFPE_HANDLER_OK\n".utf8)
+        let fpeReturnMessage = Array("KENRAN_BUTO_SIGFPE_RETURN_OK\n".utf8)
+        let segvHandlerMessage = Array("KENRAN_BUTO_SIGSEGV_HANDLER_OK\n".utf8)
+        let segvReturnMessage = Array("KENRAN_BUTO_SIGSEGV_RETURN_OK\n".utf8)
+        let fpeHandlerMessageAddress: UInt32 = 0x401100
+        let fpeReturnMessageAddress: UInt32 = 0x401140
+        let segvHandlerMessageAddress: UInt32 = 0x401180
+        let segvReturnMessageAddress: UInt32 = 0x4011C0
+        let actionFlags: UInt64 = 0x0400_0004 // SA_RESTORER | SA_SIGINFO
+        var bytes = [UInt8](repeating: 0, count: fileSize)
+
+        bytes.replaceSubrange(0..<16, with: [
+            0x7F, 0x45, 0x4C, 0x46, 0x02, 0x01, 0x01, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        ])
+        store16(2, at: 16, in: &bytes)
+        store16(62, at: 18, in: &bytes)
+        store32(1, at: 20, in: &bytes)
+        store64(0x400200, at: 24, in: &bytes)
+        store64(64, at: 32, in: &bytes)
+        store16(64, at: 52, in: &bytes)
+        store16(56, at: 54, in: &bytes)
+        store16(2, at: 56, in: &bytes)
+        store16(64, at: 58, in: &bytes)
+
+        store32(1, at: 64, in: &bytes)
+        store32(5, at: 68, in: &bytes)
+        store64(0, at: 72, in: &bytes)
+        store64(0x400000, at: 80, in: &bytes)
+        store64(0, at: 88, in: &bytes)
+        store64(0x1000, at: 96, in: &bytes)
+        store64(0x1000, at: 104, in: &bytes)
+        store64(0x1000, at: 112, in: &bytes)
+
+        store32(1, at: 120, in: &bytes)
+        store32(6, at: 124, in: &bytes)
+        store64(0x1000, at: 128, in: &bytes)
+        store64(dataAddress, at: 136, in: &bytes)
+        store64(0, at: 144, in: &bytes)
+        store64(0x1000, at: 152, in: &bytes)
+        store64(0x1000, at: 160, in: &bytes)
+        store64(0x1000, at: 168, in: &bytes)
+
+        store64(fpeHandlerAddress, at: 0x1000, in: &bytes)
+        store64(actionFlags, at: 0x1008, in: &bytes)
+        store64(restorerAddress, at: 0x1010, in: &bytes)
+        store64(0, at: 0x1018, in: &bytes)
+        store64(segvHandlerAddress, at: 0x1020, in: &bytes)
+        store64(actionFlags, at: 0x1028, in: &bytes)
+        store64(restorerAddress, at: 0x1030, in: &bytes)
+        store64(0, at: 0x1038, in: &bytes)
+        bytes.replaceSubrange(0x1100..<(0x1100 + fpeHandlerMessage.count), with: fpeHandlerMessage)
+        bytes.replaceSubrange(0x1140..<(0x1140 + fpeReturnMessage.count), with: fpeReturnMessage)
+        bytes.replaceSubrange(0x1180..<(0x1180 + segvHandlerMessage.count), with: segvHandlerMessage)
+        bytes.replaceSubrange(0x11C0..<(0x11C0 + segvReturnMessage.count), with: segvReturnMessage)
+
+        func movImmediate(_ opcode: UInt8, _ value: UInt32) -> [UInt8] {
+            [opcode] + (0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
+        }
+        func appendWrite(_ address: UInt32, length: Int, to code: inout [UInt8]) {
+            code += movImmediate(0xB8, 1)
+            code += movImmediate(0xBF, 1)
+            code += movImmediate(0xBE, address)
+            code += movImmediate(0xBA, UInt32(length))
+            code += [0x0F, 0x05]
+        }
+        func appendSavedRIP(_ address: UInt64, to code: inout [UInt8]) {
+            code += [0x48, 0xC7, 0x82, 0xA8, 0x00, 0x00, 0x00]
+            let value = UInt32(truncatingIfNeeded: address)
+            for index in 0..<4 {
+                code.append(UInt8(truncatingIfNeeded: value >> (index * 8)))
+            }
+        }
+
+        var code: [UInt8] = []
+        code += movImmediate(0xB8, 13)
+        code += movImmediate(0xBF, 8)
+        code += movImmediate(0xBE, UInt32(dataAddress))
+        code += [0x31, 0xD2, 0x41, 0xBA, 0x08, 0x00, 0x00, 0x00, 0x0F, 0x05]
+        code += movImmediate(0xB8, 13)
+        code += movImmediate(0xBF, 11)
+        code += movImmediate(0xBE, UInt32(dataAddress + 32))
+        code += [0x31, 0xD2, 0x41, 0xBA, 0x08, 0x00, 0x00, 0x00, 0x0F, 0x05]
+
+        code += [0x31, 0xC9]
+        code += movImmediate(0xB8, 1)
+        code += [0x31, 0xD2, 0xF7, 0xF1]
+        let afterFPEAddress = UInt64(0x400200 + code.count)
+        appendWrite(fpeReturnMessageAddress, length: fpeReturnMessage.count, to: &code)
+
+        code += [0x48, 0xB8]
+        let invalidAddress: UInt64 = 0x6000_0000_0000
+        for index in 0..<8 {
+            code.append(UInt8(truncatingIfNeeded: invalidAddress >> (index * 8)))
+        }
+        code += [0x8B, 0x08]
+        let afterSEGVAddress = UInt64(0x400200 + code.count)
+        appendWrite(segvReturnMessageAddress, length: segvReturnMessage.count, to: &code)
+        code += movImmediate(0xB8, 60)
+        code += [0x31, 0xFF, 0x0F, 0x05]
+        precondition(code.count < 0x300, "Signal smoke main code overlaps signal handlers")
+
+        var fpeHandler: [UInt8] = []
+        appendSavedRIP(afterFPEAddress, to: &fpeHandler)
+        appendWrite(fpeHandlerMessageAddress, length: fpeHandlerMessage.count, to: &fpeHandler)
+        fpeHandler.append(0xC3)
+
+        var segvHandler: [UInt8] = []
+        appendSavedRIP(afterSEGVAddress, to: &segvHandler)
+        appendWrite(segvHandlerMessageAddress, length: segvHandlerMessage.count, to: &segvHandler)
+        segvHandler.append(0xC3)
+        let restorer = movImmediate(0xB8, 15) + [0x0F, 0x05]
+
+        precondition(fpeHandler.count < 0x80 && segvHandler.count < 0x80,
+                     "Signal handlers overlap their fixed code slots")
+        bytes.replaceSubrange(0x200..<(0x200 + code.count), with: code)
+        bytes.replaceSubrange(0x500..<(0x500 + fpeHandler.count), with: fpeHandler)
+        bytes.replaceSubrange(0x580..<(0x580 + segvHandler.count), with: segvHandler)
+        bytes.replaceSubrange(0x600..<(0x600 + restorer.count), with: restorer)
+        return Data(bytes)
+    }
+
     private static func store16(_ value: UInt16, at offset: Int, in bytes: inout [UInt8]) {
         for index in 0..<2 { bytes[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8)) }
     }

@@ -743,6 +743,62 @@ struct NativeGuestMachineSmoke {
         print("GuestMachine verified LOCK CMPXCHG and XADD semantics with JIT unavailable")
     }
 
+
+    private static func testBuiltInSynchronousSignalDelivery() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("KenranButoSignalDelivery-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let executable = directory.appendingPathComponent("kenran-buto-signal-delivery.elf")
+        try LinuxRuntimeSmokeGuest.makeSignalDeliveryELF().write(to: executable, options: .atomic)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: 0o755)],
+            ofItemAtPath: executable.path
+        )
+
+        let capture = LogCapture()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .emulationLogDidWrite,
+            object: EmulationLog.shared,
+            queue: nil
+        ) { notification in
+            if let message = notification.userInfo?["message"] as? String {
+                capture.append(message)
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let noJIT = NoJITFallbackAOTExecutor()
+        let machine = GuestMachine(
+            configuration: VMConfiguration(architecture: .x86_64, memoryMB: 256),
+            memorySize: UInt64(64 * 1024 * 1024),
+            aotExecutor: noJIT
+        )
+        precondition(machine.memory.isAvailable, "Signal GuestMachine memory initialization failed")
+        let image = try machine.loadELFImage(
+            at: executable,
+            arguments: [executable.lastPathComponent],
+            environment: ["PATH": "/bin"],
+            workingDirectory: directory
+        )
+        precondition(image.entryPoint == 0x400200, "Signal guest entry point changed")
+        let exit = try runToExit(machine)
+        precondition(exit == .exited(0), "Synchronous signal guest did not return to exit(0)")
+        try capture.waitForMarker("KENRAN_BUTO_SIGSEGV_RETURN_OK", timeout: 5)
+        precondition(
+            capture.guestStdout() == LinuxRuntimeSmokeGuest.signalDeliveryOutputText,
+            "SIGFPE/SIGSEGV handlers or rt_sigreturn did not preserve guest execution order"
+        )
+        precondition(noJIT.availabilityChecks > 0, "Signal guest did not probe no-JIT AOT availability")
+        precondition(noJIT.executeAttempts == 0, "Signal guest attempted native execution without JIT")
+
+        machine.stop()
+        precondition(machine.memory.allocatedPageCount == 0,
+                     "Signal GuestMachine stop did not release guest pages")
+        print("GuestMachine delivered synchronous SIGFPE/SIGSEGV frames and restored guest context with rt_sigreturn on the no-JIT interpreter path")
+    }
+
     static func main() throws {
         guard CommandLine.arguments.count == 4 else {
             throw NSError(domain: "NativeGuestMachineSmoke", code: 1,
@@ -1134,5 +1190,6 @@ struct NativeGuestMachineSmoke {
         try testBuiltInScalarSSEFallback()
         try testBuiltInPackedSSE2Fallback()
         try testBuiltInAtomicInstructionFallback()
+        try testBuiltInSynchronousSignalDelivery()
     }
 }

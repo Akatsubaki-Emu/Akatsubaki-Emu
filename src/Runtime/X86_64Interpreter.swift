@@ -10,8 +10,9 @@ protocol KenranButoAOTExecuting: AnyObject {
 }
 
 /// Partial x86-64 Linux user-mode interpreter used by Kenran Butō.
-/// Static ELF execution and a growing scalar/SSE2 subset are implemented; dynamic
-/// linking, full SIMD, guest signal delivery and multithreading remain incomplete.
+/// Static ELF execution and a growing scalar/SSE2 subset are implemented. Synchronous
+/// SIGFPE/SIGSEGV frames and rt_sigreturn are supported; async signals, full SIMD,
+/// dynamic linking and multithreading remain incomplete.
 struct X86_64SIMD128: Equatable {
     let low: UInt64
     let high: UInt64
@@ -409,6 +410,24 @@ final class X86_64Interpreter: GuestCPUBackend {
     }
 
     func run(maxInstructions: UInt64) throws -> GuestCPUExit {
+        let exit = try runInterpreterLoop(maxInstructions: maxInstructions)
+        switch exit {
+        case .memoryFault(let address):
+            if deliverSynchronousSignal(number: 11, code: 1, faultAddress: address) {
+                return .instructionLimit
+            }
+        case .divideError(let address):
+            rip = address
+            if deliverSynchronousSignal(number: 8, code: 1, faultAddress: address) {
+                return .instructionLimit
+            }
+        default:
+            break
+        }
+        return exit
+    }
+
+    private func runInterpreterLoop(maxInstructions: UInt64) throws -> GuestCPUExit {
         guard maxInstructions > 0 else { throw GuestEngineError.invalidInstructionBudget }
         if halted { return .halted }
         var executed: UInt64 = 0
@@ -2135,7 +2154,15 @@ final class X86_64Interpreter: GuestCPUBackend {
                     registers[1] = rip
                     registers[11] = flags
                     let number = registers[0]
-                    if number == 158 {
+                    if number == 15 {
+                        guard restoreSignalFrame() else {
+                            halted = true
+                            instructionCount &+= 1
+                            return .exited(139)
+                        }
+                        instructionCount &+= 1
+                        continue
+                    } else if number == 158 {
                         registers[0] = dispatchArchPrctl(operation: registers[7], argument: registers[6])
                     } else {
                         guard let outcome = syscallDispatcher.dispatch(
@@ -2550,6 +2577,212 @@ final class X86_64Interpreter: GuestCPUBackend {
         return .instructionLimit
     }
 
+
+
+    private static func storeSignalFrameUInt16(_ value: UInt16, into data: inout Data, at offset: Int) {
+        for index in 0..<2 {
+            data[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8))
+        }
+    }
+
+    private static func storeSignalFrameUInt32(_ value: UInt32, into data: inout Data, at offset: Int) {
+        for index in 0..<4 {
+            data[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8))
+        }
+    }
+
+    private static func storeSignalFrameUInt64(_ value: UInt64, into data: inout Data, at offset: Int) {
+        for index in 0..<8 {
+            data[offset + index] = UInt8(truncatingIfNeeded: value >> (index * 8))
+        }
+    }
+
+    private func deliverSynchronousSignal(number: UInt64, code: Int32, faultAddress: UInt64) -> Bool {
+        let action = syscallDispatcher.signalActionSnapshot(for: number)
+        let saOnStack: UInt64 = 0x0800_0000
+        let saNodefer: UInt64 = 0x4000_0000
+        let saResetHand: UInt64 = 0x8000_0000
+        let saRestorer: UInt64 = 0x0400_0000
+
+        // Linux x86-64 requires a userspace restorer trampoline for rt signal frames.
+        guard action.handler > 1,
+              action.flags & saRestorer != 0,
+              action.restorer != 0,
+              memory.readExecuteByte(offset: action.handler) != nil,
+              memory.readExecuteByte(offset: action.restorer) != nil else {
+            return false
+        }
+
+        let alternateStack = syscallDispatcher.alternateSignalStackSnapshot()
+        let alternateEnd = alternateStack.base.addingReportingOverflow(alternateStack.size)
+        let currentStackPointer = registers[4]
+        let interruptedOnAlternateStack = alternateStack.activeDepth > 0 ||
+            (alternateStack.flags & 2 == 0 &&
+             !alternateEnd.overflow &&
+             currentStackPointer >= alternateStack.base &&
+             currentStackPointer < alternateEnd.partialValue)
+        let savedStackFlags: UInt32 = interruptedOnAlternateStack ? 1 : alternateStack.flags
+        let useAlternateStack = action.flags & saOnStack != 0 &&
+            !interruptedOnAlternateStack &&
+            alternateStack.flags & 2 == 0 &&
+            alternateStack.size >= 2048 &&
+            !alternateEnd.overflow
+
+        let stackTop: UInt64
+        if useAlternateStack {
+            stackTop = alternateEnd.partialValue
+        } else {
+            let redZone = currentStackPointer.subtractingReportingOverflow(128)
+            guard !redZone.overflow else { return false }
+            stackTop = redZone.partialValue
+        }
+
+        let fpStateCandidate = stackTop.subtractingReportingOverflow(512)
+        guard !fpStateCandidate.overflow else { return false }
+        let fpStateAddress = fpStateCandidate.partialValue & ~UInt64(63)
+        let frameCandidate = fpStateAddress.subtractingReportingOverflow(440)
+        guard !frameCandidate.overflow, frameCandidate.partialValue >= 8 else { return false }
+        // The x86-64 kernel aligns the signal frame so handler-entry RSP is 8 mod 16.
+        let frameAddress = (frameCandidate.partialValue & ~UInt64(15)) - 8
+        let frameEnd = frameAddress.addingReportingOverflow(440)
+        let fpStateEnd = fpStateAddress.addingReportingOverflow(512)
+        guard !frameEnd.overflow, !fpStateEnd.overflow,
+              frameEnd.partialValue <= fpStateAddress,
+              fpStateEnd.partialValue <= stackTop,
+              memory.canWrite(offset: frameAddress, length: 440),
+              memory.canWrite(offset: fpStateAddress, length: 512) else {
+            return false
+        }
+
+        let previousMask = syscallDispatcher.signalMaskSnapshot()
+        let ucontextAddress = frameAddress + 8
+        let sigcontextOffset = 48
+        let siginfoAddress = frameAddress + 312
+        var frame = Data(repeating: 0, count: 440)
+        Self.storeSignalFrameUInt64(action.restorer, into: &frame, at: 0)
+        // UC_SIGCONTEXT_SS | UC_STRICT_RESTORE_SS; this interpreter exposes FXSAVE, not XSAVE.
+        Self.storeSignalFrameUInt64(0x6, into: &frame, at: 8)
+        Self.storeSignalFrameUInt64(0, into: &frame, at: 16)
+        Self.storeSignalFrameUInt64(alternateStack.base, into: &frame, at: 24)
+        Self.storeSignalFrameUInt32(savedStackFlags, into: &frame, at: 32)
+        Self.storeSignalFrameUInt64(alternateStack.size, into: &frame, at: 40)
+
+        let context = sigcontextOffset
+        let generalRegisterOffsets: [(Int, Int)] = [
+            (8, 0), (9, 8), (10, 16), (11, 24),
+            (12, 32), (13, 40), (14, 48), (15, 56),
+            (7, 64), (6, 72), (5, 80), (3, 88),
+            (2, 96), (0, 104), (1, 112), (4, 120)
+        ]
+        for (registerIndex, offset) in generalRegisterOffsets {
+            Self.storeSignalFrameUInt64(registers[registerIndex], into: &frame, at: context + offset)
+        }
+        Self.storeSignalFrameUInt64(rip, into: &frame, at: context + 128)
+        Self.storeSignalFrameUInt64(flags, into: &frame, at: context + 136)
+        Self.storeSignalFrameUInt16(0x33, into: &frame, at: context + 144)
+        Self.storeSignalFrameUInt16(0, into: &frame, at: context + 146)
+        Self.storeSignalFrameUInt16(0, into: &frame, at: context + 148)
+        Self.storeSignalFrameUInt16(0x2B, into: &frame, at: context + 150)
+        Self.storeSignalFrameUInt64(0, into: &frame, at: context + 152)
+        Self.storeSignalFrameUInt64(number == 11 ? 14 : 0, into: &frame, at: context + 160)
+        Self.storeSignalFrameUInt64(previousMask, into: &frame, at: context + 168)
+        Self.storeSignalFrameUInt64(number == 11 ? faultAddress : 0, into: &frame, at: context + 176)
+        Self.storeSignalFrameUInt64(fpStateAddress, into: &frame, at: context + 184)
+        Self.storeSignalFrameUInt64(previousMask, into: &frame, at: 304)
+
+        Self.storeSignalFrameUInt32(UInt32(number), into: &frame, at: 312)
+        Self.storeSignalFrameUInt32(0, into: &frame, at: 316)
+        Self.storeSignalFrameUInt32(UInt32(bitPattern: code), into: &frame, at: 320)
+        Self.storeSignalFrameUInt64(faultAddress, into: &frame, at: 328)
+
+        var fpState = Data(repeating: 0, count: 512)
+        Self.storeSignalFrameUInt32(0x1F80, into: &fpState, at: 24)
+        Self.storeSignalFrameUInt32(0x0000_FFBF, into: &fpState, at: 28)
+        for index in 0..<16 {
+            Self.storeSignalFrameUInt64(xmmRegisters[index].low, into: &fpState, at: 160 + index * 16)
+            Self.storeSignalFrameUInt64(xmmRegisters[index].high, into: &fpState, at: 168 + index * 16)
+        }
+
+        guard memory.write(fpState, offset: fpStateAddress),
+              memory.write(frame, offset: frameAddress) else {
+            return false
+        }
+
+        var deliveredMask = previousMask | action.mask
+        if action.flags & saNodefer == 0 {
+            deliveredMask |= UInt64(1) << (number - 1)
+        }
+        syscallDispatcher.setSignalMask(deliveredMask)
+        syscallDispatcher.beginAlternateSignalStackDelivery()
+        if action.flags & saResetHand != 0 {
+            syscallDispatcher.resetSignalAction(number)
+        }
+
+        registers[4] = frameAddress
+        registers[7] = number
+        registers[6] = siginfoAddress
+        registers[2] = ucontextAddress
+        registers[0] = 0
+        flags = (flags & ~((UInt64(1) << 8) | Self.rflagsDirectionMask | Self.rflagsResumeFlag)) |
+            Self.rflagsFixedBit
+        rip = action.handler
+        instructionWindowLength = 0
+        instructionWindowCursor = 0
+        instructionFetchWindowLength = 0
+        instructionFetchWindowGeneration = .max
+        instructionFetchWindowWasFull = false
+        instructionLengthExceeded = false
+        return true
+    }
+
+    private func restoreSignalFrame() -> Bool {
+        guard registers[4] >= 8 else { return false }
+        let frameAddress = registers[4] - 8
+        let ucontextAddress = frameAddress + 8
+        let contextAddress = ucontextAddress + 40
+
+        let registerOffsets = [104, 112, 96, 88, 120, 80, 72, 64, 0, 8, 16, 24, 32, 40, 48, 56]
+        var restoredRegisters = [UInt64](repeating: 0, count: 16)
+        for index in 0..<16 {
+            guard let value = memory.readUInt64(offset: contextAddress + UInt64(registerOffsets[index])) else {
+                return false
+            }
+            restoredRegisters[index] = value
+        }
+        guard let restoredRIP = memory.readUInt64(offset: contextAddress + 128),
+              let restoredFlags = memory.readUInt64(offset: contextAddress + 136),
+              let restoredMask = memory.readUInt64(offset: ucontextAddress + 296),
+              let fpStateAddress = memory.readUInt64(offset: contextAddress + 184) else {
+            return false
+        }
+
+        var restoredXMM = xmmRegisters
+        if fpStateAddress != 0 {
+            guard fpStateAddress & 63 == 0 else { return false }
+            for index in 0..<16 {
+                let laneAddress = fpStateAddress + UInt64(160 + index * 16)
+                guard let low = memory.readUInt64(offset: laneAddress),
+                      let high = memory.readUInt64(offset: laneAddress + 8) else {
+                    return false
+                }
+                restoredXMM[index] = X86_64SIMD128(low: low, high: high)
+            }
+        }
+
+        registers = restoredRegisters
+        xmmRegisters = restoredXMM
+        rip = restoredRIP
+        flags = (restoredFlags & Self.rflagsUserMutableMask) | Self.rflagsFixedBit
+        syscallDispatcher.setSignalMask(restoredMask)
+        syscallDispatcher.endAlternateSignalStackDelivery()
+        instructionWindowLength = 0
+        instructionWindowCursor = 0
+        instructionFetchWindowLength = 0
+        instructionFetchWindowGeneration = .max
+        instructionFetchWindowWasFull = false
+        instructionLengthExceeded = false
+        return true
+    }
 
     private func dispatchArchPrctl(operation: UInt64, argument: UInt64) -> UInt64 {
         let maximumUserAddress: UInt64 = 0x0000_7FFF_FFFF_FFFF

@@ -7,6 +7,13 @@ struct LinuxAlternateSignalStackSnapshot {
     let activeDepth: Int
 }
 
+struct LinuxSignalActionSnapshot {
+    let handler: UInt64
+    let flags: UInt64
+    let restorer: UInt64
+    let mask: UInt64
+}
+
 final class LinuxSyscallDispatcher {
     private struct AlternateSignalStackState {
         struct Snapshot {
@@ -1629,7 +1636,7 @@ final class LinuxSyscallDispatcher {
     }
 
 
-    // Single-thread signal metadata for libc startup. Delivery and rt_sigreturn are separate work.
+    // Linux x86-64 signal actions/masks are shared with the interpreter's synchronous signal-frame path.
     private func dispatchRTSigaction(
         signal: UInt64, actionAddress: UInt64, oldActionAddress: UInt64, signalSetSize: UInt64
     ) -> UInt64 {
@@ -1768,6 +1775,29 @@ final class LinuxSyscallDispatcher {
 
     func endAlternateSignalStackDelivery() {
         alternateSignalStack.endDelivery()
+    }
+
+    func signalActionSnapshot(for signal: UInt64) -> LinuxSignalActionSnapshot {
+        let action = signalActions[signal]
+            ?? Data(repeating: 0, count: Self.kernelSignalActionSize)
+        return LinuxSignalActionSnapshot(
+            handler: readLittleEndianUInt64(action, at: 0),
+            flags: readLittleEndianUInt64(action, at: 8),
+            restorer: readLittleEndianUInt64(action, at: 16),
+            mask: readLittleEndianUInt64(action, at: 24)
+        )
+    }
+
+    func signalMaskSnapshot() -> UInt64 {
+        blockedSignalMask
+    }
+
+    func setSignalMask(_ mask: UInt64) {
+        blockedSignalMask = mask & ~Self.unmaskableSignalMask
+    }
+
+    func resetSignalAction(_ signal: UInt64) {
+        signalActions.removeValue(forKey: signal)
     }
 
     private func readLittleEndianUInt64(_ data: Data, at offset: Int) -> UInt64 {
