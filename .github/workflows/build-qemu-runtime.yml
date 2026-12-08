@@ -204,6 +204,18 @@ jobs:
             utm-ios-arm64-deps-v16-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-
             utm-ios-arm64-deps-v15-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-
 
+      - name: Compute UTM app Xcode DerivedData cache keys
+        id: utm-xcode-derived-data-key
+        env:
+          UTM_SOURCE_COMMIT: ${{ steps.utm-source.outputs.commit }}
+          XCODE_VERSION: ${{ steps.xcode.outputs.version }}
+          INPUT_HASH: ${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py') }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          base_key="utm-ios-arm64-xcode-derived-v1-${UTM_SOURCE_COMMIT}-${XCODE_VERSION}-${INPUT_HASH}"
+          echo "base_key=${base_key}" >> "$GITHUB_OUTPUT"
+          echo "cache_key=${base_key}-${RUN_ID}-${RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - name: Restore UTM app Xcode DerivedData
         id: utm-xcode-derived-data-cache
         if: ${{ !inputs.rebuild_dependencies || github.run_attempt > 1 }}
@@ -212,9 +224,9 @@ jobs:
           path: |
             UTM/UTMBuild-derived-data
             UTM/UTMBuildTCI-derived-data
-          key: utm-ios-arm64-xcode-derived-v1-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ steps.utm-xcode-derived-data-key.outputs.cache_key }}
           restore-keys: |
-            utm-ios-arm64-xcode-derived-v1-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py') }}-
+            ${{ steps.utm-xcode-derived-data-key.outputs.base_key }}-
       - name: Build UTM dependencies for physical iOS arm64
         shell: bash
         env:
@@ -562,4 +574,4 @@ jobs:
           path: |
             UTM/UTMBuild-derived-data
             UTM/UTMBuildTCI-derived-data
-          key: utm-ios-arm64-xcode-derived-v1-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ steps.utm-xcode-derived-data-key.outputs.cache_key }}

@@ -299,6 +299,10 @@ rm -rf "$PREFIX/"*
         self.assertEqual(workflow.count("if: ${{ !inputs.rebuild_dependencies || github.run_attempt > 1 }}"), 2)
         self.assertIn("if: ${{ always() && (success() || failure() || cancelled()) }}", workflow)
         self.assertNotIn("&& !inputs.rebuild_dependencies", workflow)
+        self.assertIn("Compute UTM app Xcode DerivedData cache keys", workflow)
+        self.assertLess(workflow.index("Compute UTM app Xcode DerivedData cache keys"), workflow.index("Restore UTM app Xcode DerivedData"))
+        self.assertEqual(workflow.count("key: ${{ steps.utm-xcode-derived-data-key.outputs.cache_key }}"), 2)
+        self.assertIn("steps.utm-xcode-derived-data-key.outputs.base_key", workflow)
 
     def test_tci_guest_target_input_defaults_to_x86_64(self):
         root = Path(__file__).resolve().parents[2]
