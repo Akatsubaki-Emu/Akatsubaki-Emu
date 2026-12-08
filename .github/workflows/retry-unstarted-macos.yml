@@ -42,18 +42,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          main_sha=""
-          for attempt in 1 2 3; do
-            if main_sha="$(gh api "repos/${GH_REPO}/commits/main" --jq .sha)"; then
-              break
-            fi
-            if (( attempt == 3 )); then
-              echo "::warning::Unable to resolve main while superseding old retry runs; a later schedule will retry."
-              exit 0
-            fi
-            sleep $((attempt * 10))
-          done
-
           retry_runs=""
           for attempt in 1 2 3; do
             if retry_runs="$(gh api "repos/${GH_REPO}/actions/workflows/retry-unstarted-macos.yml/runs?branch=main&per_page=100")"; then
@@ -65,14 +53,15 @@ jobs:
             fi
             sleep $((attempt * 10))
           done
-          while read -r run_id run_sha; do
+
+          while read -r run_id; do
             [ -n "${run_id}" ] || continue
-            if [[ "${run_id}" == "${GITHUB_RUN_ID}" || "${run_sha}" == "${main_sha}" ]]; then
+            if [[ "${run_id}" == "${GITHUB_RUN_ID}" ]]; then
               continue
             fi
-            echo "Cancelling superseded retry-maintenance run ${run_id} (${run_sha}); current main is ${main_sha}."
+            echo "Cancelling superseded retry-maintenance run ${run_id}; current run is ${GITHUB_RUN_ID}."
             gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"
-          done < <(jq -r '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | "\(.id) \(.head_sha)"' <<< "${retry_runs}")
+          done < <(jq -r '.workflow_runs[] | select(.status != "completed") | .id' <<< "${retry_runs}")
 
       - name: Retry cancelled hosted macOS jobs
         env:
