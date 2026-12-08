@@ -24,6 +24,7 @@ permissions:
 concurrency:
   group: stale-macos-run-cleanup
   cancel-in-progress: false
+  queue: max
 
 jobs:
   retry-unstarted-macos:

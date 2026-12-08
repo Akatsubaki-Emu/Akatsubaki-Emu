@@ -50,6 +50,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(str(job["timeout-minutes"]), "10")
         self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup")
         self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
+        self.assertEqual(self.workflow["concurrency"]["queue"], "max")
         self.assertNotIn("if", job)
         self.assertEqual(job["steps"][0]["uses"], "actions/checkout@v7")
         self.assertEqual(str(job["steps"][0]["with"]["fetch-depth"]), "1")
