@@ -323,7 +323,7 @@ rm -rf "$PREFIX/"*
         self.assertIn("steps.utm-dependency-cache-prepare.outputs.ready == 'true'", workflow)
         self.assertIn("steps.utm-xcode-derived-data-prepare.outputs.ready == 'true'", workflow)
         self.assertEqual(workflow.count('ls -A "$path" 2>/dev/null'), 2)
-        self.assertEqual(workflow.count('echo "ready=false" >> "$GITHUB_OUTPUT"'), 2)
+        self.assertEqual(workflow.count('echo "ready=false" >> "$GITHUB_OUTPUT"'), 4)
         self.assertIn("RESTORE_OUTCOME: ${{ steps.utm-dependency-cache.outcome }}", workflow)
         self.assertIn("RESTORE_OUTCOME: ${{ steps.utm-xcode-derived-data-cache.outcome }}", workflow)
         self.assertIn('[ "$RESTORE_OUTCOME" = "success" ] || [ -f UTM/.akatsubaki-dependency-build-started ]', workflow)
