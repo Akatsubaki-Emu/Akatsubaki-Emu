@@ -3813,6 +3813,60 @@ struct InterpreterTests {
             precondition(leaFirstHybrid.registerValue(2) == 16)
             precondition(executor.blocksExecuted == blocksBeforeLEAFirst + 1)
 
+            // MOVMSKPS/MOVMSKPD are interpreter fallbacks: the AOT block must
+            // stop at the SIMD instruction, then resume at that exact guest RIP.
+            let movmskCases: [(String, Data, UInt64)] = [
+                ("MOVMSKPS", Data([
+                    0xB8, 0x01, 0, 0, 0,
+                    0x0F, 0x50, 0xC1,
+                    0x0F, 0x0B
+                ]), 0x1008),
+                ("MOVMSKPD", Data([
+                    0xB8, 0x01, 0, 0, 0,
+                    0x66, 0x0F, 0x50, 0xC1,
+                    0x0F, 0x0B
+                ]), 0x1009)
+            ]
+            for (index, testCase) in movmskCases.enumerated() {
+                let (name, program, expectedExit) = testCase
+                let movmskMemory = GuestMemory(size: 8192)
+                precondition(movmskMemory.write(program, offset: 0x1000))
+
+                var directRegisters = [UInt64](repeating: 0, count: 16)
+                let directAOT = executor.execute(
+                    guestCode: program,
+                    registers: &directRegisters,
+                    rip: 0x2000 + UInt64(index) * 0x20,
+                    rflags: 0x202,
+                    fsBase: 0,
+                    gsBase: 0,
+                    memory: movmskMemory,
+                    maximumInstructions: 8
+                )
+                precondition(directAOT != nil, "\(name) AOT prefix should compile")
+                precondition(directAOT!.instructionCount == 1)
+                precondition(directAOT!.guestBytesConsumed == 5)
+                precondition(directAOT!.exitRip == 0x2005 + UInt64(index) * 0x20)
+                precondition(directAOT!.exitReason == .unsupportedInstruction)
+                precondition(directRegisters[0] == 1)
+
+                let blocksBeforeMOVMSK = executor.blocksExecuted
+                let baseline = X86_64Interpreter(memory: movmskMemory)
+                let hybrid = X86_64Interpreter(memory: movmskMemory, aotExecutor: executor)
+                try baseline.reset(entryPoint: 0x1000)
+                try hybrid.reset(entryPoint: 0x1000)
+                let baselineExit = try baseline.run(maxInstructions: 8)
+                let hybridExit = try hybrid.run(maxInstructions: 8)
+                precondition(hybridExit == baselineExit, "\(name) hybrid exit must match interpreter")
+                precondition(hybridExit == .unsupportedInstruction(address: expectedExit))
+                precondition(hybrid.instructionCount == baseline.instructionCount)
+                for registerIndex in 0..<16 {
+                    precondition(hybrid.registerValue(registerIndex) == baseline.registerValue(registerIndex))
+                }
+                precondition(hybrid.registerValue(0) == 0)
+                precondition(executor.blocksExecuted == blocksBeforeMOVMSK + 1)
+            }
+
             // Register-immediate C7 /0 must also enter AOT directly and preserve
             // x86's sign-extension of imm32 into a 64-bit destination.
             // RIP-relative LEA must use the guest block RIP, and identical
