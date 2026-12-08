@@ -36,3 +36,12 @@ A PE parser/relinker is not itself a static translator. The initial implementati
 - Source review only. No Xcode/macOS compiler was available in this work session; compilation and runtime tests are pending.
 - Add synthetic PE fixtures for malformed headers, overflow, section/RVA boundaries, imports by name/ordinal, missing terminators, and relocation blocks.
 - Select and license a real x86-64 decoder/IR/AOT backend after verifying upstream source availability and iOS portability. LLVM MC alone is not a ready-made PE-to-ARM64 static translator.
+
+
+## Preferred Windows execution route (2026-12-08)
+
+This static PE-to-ARM64 translation proposal is **not** the primary Windows compatibility plan. The preferred route is a Darwin-hosted Linux user-mode personality in Kenran Butō, an x86-64 Linux rootfs, FEXCore for x86-64 → ARM64 translation, Wine for Win32/NT compatibility, and selected Proton components after Wine works. Do not build a second general-purpose x86-64 translator or a duplicate Windows API layer unless measured compatibility evidence justifies it. Keep this document's PE parser/relinker/static-translation research separate from the FEXCore + Wine/Proton process route.
+
+Graphics is a separate pipeline: DXVK → Vulkan → MoltenVK → Metal is the candidate for D3D8–11; VKD3D-Proton → Vulkan → MoltenVK is conditional for D3D12 and must pass exact device feature probes. If the Vulkan feature set is insufficient, D3D12 needs a custom D3D12-to-Metal API/RHI implementation. Apple's Metal Shader Converter is a shader-IR converter, not a complete D3D12 runtime. The full DirectX matrix, iOS ABI requirements and licensing gates are in [IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md](IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md).
+
+None of FEXCore, the Linux personality, Wine/Proton, DXVK, VKD3D-Proton or Vulkan-to-Metal is integrated as a working iOS Windows runtime by this plan. The current FEXCore and MoltenVK licence gates remain unresolved for the app's GPL-2.0-only combined work. P0 physical-device guest execution remains the priority.

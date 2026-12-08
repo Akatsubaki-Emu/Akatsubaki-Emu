@@ -164,3 +164,14 @@ No FEXCore/Box64 runtime backend, full-system guest boot, physical-device graphi
 - Core-only run [47906987527](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/actions/runs/47906987527) passed FEXCore licence-boundary and host-page/dual-map source-contract tests. These are source-contract checks only, not allocator adaptation or runtime evidence.
 
 **Decision:** keep FEXCore private-only and unlinked. Preserve the guest-visible 4 KiB Linux ABI while implementing a host-page-aware allocator/protection adapter and real W^X provider only after a compatible source/licence baseline exists.
+
+
+## 2026-12-08 — Darwin-hosted Linux personality decision
+
+The selected iOS architecture is **not** a complete ARM64 Linux VM or an ARM64 Linux userspace. iOS already supplies the native ARM64 CPU and Darwin host OS. Kenran Butō will provide a narrow Linux user-mode personality for the **x86-64 Linux ABI** expected by FEXCore and an x86-64 guest rootfs. FEXCore translates x86-64 guest instructions to ARM64; its syscall, signal, thread and thunk hooks must route into existing Kenran Butō owners and explicit Darwin adapters.
+
+The minimum runtime is workload-scoped: dynamic ELF loading/shared objects; guest mappings and W^X; process/thread/TLS state; Linux signal frames and return; futexes; file descriptors and sandboxed rootfs; clocks/random; event/poll APIs; sockets/IPC where Wine requires them. Implement from observed FEXCore/Wine traces and conformance tests, not by claiming a generic Linux kernel. Reuse `GuestMachine`, `LinuxSyscallDispatcher`, `GuestMemory`, ELF loader, VFS and process/thread owners; do not create parallel implementations.
+
+Wine runs as x86-64 Linux userspace and supplies Win32/NT APIs. Selected Proton components follow only after Wine console/application tests. Graphics is a separate path: DXVK for D3D8–11 to Vulkan, then a legally admissible and device-capable Vulkan-to-Metal implementation; VKD3D-Proton for D3D12 only if the exact MoltenVK/iOS feature set is sufficient. Otherwise D3D12 needs a custom Metal RHI/API layer, with Apple's Metal Shader Converter used only for shader conversion.
+
+This decision does not change the current FEXCore artifact status: the pinned archive remains GPL-3.0-or-later-affected and private/unlinked under the app's GPL-2.0-only licence. The 16 KiB host-page and W^X adapter, Linux ABI, Wine/Proton and graphics paths remain unimplemented or unverified. The P0 physical-device first-playable milestone remains ahead of this expansion. Full implementation details: [IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md](IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md).

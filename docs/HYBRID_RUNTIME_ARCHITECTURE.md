@@ -227,3 +227,50 @@ The first TXM/SPTM prepare requires a live StikDebug attachment and a separate e
 
 
 See [Legacy feature parity and remaining requirements](LEGACY_FEATURE_PARITY.md) for the older launcher, storage, controller, keyboard, Steam, Android, VR, tvOS and visionOS requests and their current implementation boundaries.
+
+
+## 2026-12-08 iOS Linux user-mode and Windows graphics architecture
+
+**Decision:** host the minimum x86-64 Linux userspace ABI required by FEXCore and Wine/Proton directly on Darwin/iOS. Do not boot or emulate a complete ARM64 Linux kernel, and do not build an ARM64 Linux guest root filesystem. The iPad is already the ARM64 host; the guest environment is an x86-64 Linux userspace whose CPU instructions FEXCore translates to ARM64.
+
+### Planned execution composition
+
+```text
+Windows x86-64 application/game
+            |
+            v
+Wine + selected Proton components (x86-64 Linux userspace)
+            |
+            v
+FEXCore: x86-64 guest instructions -> native ARM64
+            |
+            v
+Kenran Butō Linux user-mode personality on Darwin
+  - Linux syscall and errno semantics
+  - guest memory, ELF dynamic loader and x86-64 rootfs
+  - processes, threads, TLS, signals and futexes
+  - files, IPC, clocks, sockets and required device calls
+            |
+            v
+iOS / Darwin / ARM64 host services and existing Metal renderer
+```
+
+The Linux personality is an ABI/runtime adapter, not a Linux kernel. It should implement only the syscalls and process behavior demanded by the pinned FEXCore build, rootfs and selected Wine/Proton workload, based on traces and conformance fixtures. Extend the existing `GuestMachine`, `LinuxSyscallDispatcher`, `GuestMemory`, ELF loader, `LinuxGuestFileSystem`, process/thread and graphics owners. Preserve 4 KiB guest-page semantics over 16 KiB-capable iOS host mappings, enforce W^X, and keep Linux errno/structures separate from Darwin errno/structures.
+
+Build the Linux runtime in dependency order: dynamic ELF loader and shared objects; guest mappings and W^X; per-thread state/TLS; clone and process lifecycle; signals and signal frames; futexes/synchronisation; descriptor/event APIs; clocks/random; sockets/IPC; then only workload-proven device/ioctl calls. Unsupported calls must fail deterministically. No generic Linux distribution or desktop session is implied.
+
+FEXCore is the primary x86-64 translator candidate; Box64 is a measured alternative. A process selects one translator only. Wine supplies Win32/NT compatibility; Proton adds selected game-oriented Wine patches/configuration and runtime components after Wine console applications work. Proton's Steam client, container, pressure-vessel, namespaces, DRM and anti-cheat assumptions are not automatically part of the iOS port.
+
+### DirectX translation target
+
+| DirectX | Planned route | Gate |
+|---|---|---|
+| D3D8 | DXVK D3D8 → Vulkan → MoltenVK → Metal | DXVK has a D3D8 implementation; do not add a separate d3d8to9 stage unless a pinned revision proves it necessary. |
+| D3D9 | DXVK → Vulkan → MoltenVK → Metal | Preferred first graphics target after Wine; WineD3D → ANGLE is experimental and requires a proven GLES/EGL bridge. |
+| D3D10 | DXVK → Vulkan → MoltenVK → Metal | Validate shader, format, synchronization and extension coverage on the actual iPad. |
+| D3D11 | DXVK → Vulkan → MoltenVK → Metal | Current DXVK requirements may exceed MoltenVK's exposed iOS Vulkan subset; feature-probe the exact versions. Apple's Metal Shader Converter is not a drop-in D3D11 API wrapper. |
+| D3D12 | VKD3D-Proton → Vulkan → MoltenVK → Metal, only if the complete required Vulkan feature set exists | High-risk and not assumed viable on iOS. Otherwise a custom D3D12-to-Metal RHI/API implementation is required; Apple's Metal Shader Converter converts shader IR and does not implement D3D12 devices, queues, descriptors, command lists, barriers or fences. |
+
+MoltenVK is a Vulkan-on-Metal candidate, not desktop Vulkan parity. Its Apache-2.0 licence currently blocks bundling it into this GPL-2.0-only combined app absent a compatible permission/licensing path. The pinned FEXCore archive is separately blocked by GPL-3.0-or-later modifications. Keep both private/unlinked until their exact licensing gates are resolved. See [the detailed iOS Linux host and DirectX plan](IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md).
+
+**Priority boundary:** this is a later compatibility expansion. Complete the existing P0 no-JIT physical-device guest acceptance path first. Nothing in this section marks FEXCore, Linux dynamic linking, Wine, Proton, DXVK, VKD3D-Proton, MoltenVK or DirectX as implemented.
