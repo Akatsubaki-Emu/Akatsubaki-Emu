@@ -300,8 +300,13 @@ rm -rf "$PREFIX/"*
         self.assertIn("Save UTM app Xcode DerivedData checkpoint", workflow)
         self.assertIn("UTM/UTMBuild-derived-data", workflow)
         self.assertIn("UTM/UTMBuildTCI-derived-data", workflow)
-        dependency_restore = workflow.split("- name: Cache UTM dependency build and sysroot", 1)[1].split("- name: Compute UTM app Xcode DerivedData cache keys", 1)[0]
-        dependency_save = workflow.split("- name: Save resumable UTM dependency build and sysroot", 1)[1].split("- name: Save UTM app Xcode DerivedData checkpoint", 1)[0]
+        def workflow_step(name):
+            start = workflow.index(f"- name: {name}")
+            end = workflow.find("\\n      - name:", start + 1)
+            return workflow[start:] if end < 0 else workflow[start:end]
+
+        dependency_restore = workflow_step("Cache UTM dependency build and sysroot")
+        dependency_save = workflow_step("Save resumable UTM dependency build and sysroot")
         for dependency_cache in (dependency_restore, dependency_save):
             self.assertNotIn("UTM/UTMBuild-derived-data", dependency_cache)
             self.assertNotIn("UTM/UTMBuildTCI-derived-data", dependency_cache)
