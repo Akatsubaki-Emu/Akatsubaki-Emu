@@ -18,17 +18,26 @@ This document distinguishes upstream code used in the build from projects consul
 - The app-side `iSteam/QEMUNativeBridge.c` has been replaced with an independently authored adapter based on the exported QEMU lifecycle ABI and Akatsubaki's own C interface. The replacement contains no UTM source and is classified GPL-2.0-only in `.reuse/dep5`. This statement is limited to that bridge file: UTM build scripts, patch inputs, submodules and linked dependencies retain their own licences and must be audited separately. A clean bridge does not itself establish compatibility of the final QEMU runtime or combined app.
 - Copyright attribution for the referenced UTM source: Copyright © 2020–2022 osy and UTM contributors. Apache-2.0 text is included in `LICENSES/Apache-2.0.txt`.
 
-## Reference-only projects — no upstream source copied
+## Reference projects and private evaluation builds — no source linked into the app
 
 | Project | Copyright holders / maintainers | Upstream SPDX licence | Use in Akatsubaki Emu |
 |---|---|---|---|
-| [FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX) | FEX-Emu contributors | MIT | Private iOS ARM64 SDK build input pinned to `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`; the FEXCore subtree is upstream-identical and its static archives are not linked into the app or shipped in releases. The separate Madeira GPL-3.0-or-later Windows/ARM64EC modifications are not part of this build. |
+| [FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX) | FEX-Emu contributors (MIT upstream portions); Madeira contributors (GPL-3.0-or-later modifications) | MIT upstream baseline plus GPL-3.0-or-later Madeira changes inside the pinned FEXCore subtree | Private iOS ARM64 static-library build pinned to `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`; archives contain GPL-3.0-or-later-affected core objects (`Core.cpp.o`, `CPUBackend.cpp.o`, `Arm64Emitter.cpp.o`, `Allocator.cpp.o`, `AllocatorHooks.cpp.o`). Not linked into the app or shipped. Private engineering/research only; see `docs/FEXCORE_IOS_FORK_BUILD.md`. |
 | [Box64](https://github.com/ptitSeb/box64) | ptitSeb and Box64 contributors | MIT | Runtime architecture/reference only; no Box64 engine source is copied or shipped as an enabled backend. |
 | [DroidDeck](https://github.com/Droid-Deck/DroidDeck) | DroidDeck contributors | GPL-3.0-only (see upstream LICENSE) | Feature and architecture reference only; zero upstream source copied. This GPLv3 project is not integrated into Akatsubaki. |
 | [MeloNX](https://github.com/emuPlace/MeloNX) | MeloNX contributors | Refer to upstream repository | Conceptual/architectural reference only; zero source code copied or integrated. |
 | [a32rt](https://github.com/zw3rk/a32rt) | zw3rk and contributors | Apache-2.0 | ARM32 candidate/reference only; no upstream source imported. |
 | [Wine](https://github.com/wine-mirror/wine) | Wine contributors | LGPL family; check per-file | Windows compatibility research only; not integrated. |
 | [Proton](https://github.com/ValveSoftware/Proton) | Valve and upstream component contributors | Mixed; check submodules and components | Game-runtime research only; not integrated. |
+
+## FEXCore pinned iOS build — GPL-3.0-or-later affected; private only
+
+- Pinned repository and source revision: [FEX-Emu/FEX](https://github.com/FEX-Emu/FEX), commit `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`. The upstream FEX/FEXCore baseline remains MIT for upstream portions.
+- The pinned tree contains **GPL-3.0-or-later modifications inside the pinned FEXCore subtree**, authored by Madeira after 2026-08-28. Mixed files containing those contributions must be distributed under GPL-3.0-or-later-compatible terms; the MIT grant for upstream portions does not override those modifications. See the pinned `LICENSE-MADEIRA.md`, `CONTRIBUTING.md` and the source-level inventory in `docs/FEXCORE_IOS_FORK_BUILD.md`.
+- The affected private archives contain core object members including `Core.cpp.o`, `CPUBackend.cpp.o`, `Arm64Emitter.cpp.o`, `Allocator.cpp.o` and `AllocatorHooks.cpp.o`. This is not an MIT-only FEXCore build.
+- The Madeira Converter Exception is an additional permission for specified GPLv3-covered material; it does not make these contributions compatible with the app's current GPL-2.0-only licence.
+- **PRIVATE ENGINEERING/RESEARCH ARTIFACT ONLY. DO NOT LINK OR SHIP IN APP.** The static archives are not integrated into Akatsubaki. Reconsider only after explicit GPL-2.0-compatible permissions for all affected contributions, or a clean MIT-only baseline with independently implemented iOS adaptations under compatible terms.
+
 
 ## JIT activation references — external tools, no implementation source copied
 

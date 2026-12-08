@@ -16,6 +16,7 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
         cls.script = SCRIPT.read_text(encoding="utf-8")
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")
         cls.doc = DOC.read_text(encoding="utf-8")
+        cls.notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
 
     def test_workflow_uses_one_pinned_recursive_source_revision(self):
         self.assertIn(f"ref: {PIN}", self.workflow)
@@ -122,6 +123,13 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
         self.assertIn("GPL-3.0-or-later modifications inside FEXCore", self.doc)
         self.assertIn("GPL-2.0-only", self.doc)
         self.assertIn("PRIVATE ENGINEERING/RESEARCH ARTIFACT ONLY", self.doc)
+
+    def test_third_party_notices_describes_fexcore_gpl3_boundary(self):
+        self.assertIn("GPL-3.0-or-later modifications inside the pinned FEXCore subtree", self.notices)
+        self.assertIn("PRIVATE ENGINEERING/RESEARCH ARTIFACT ONLY", self.notices)
+        self.assertIn("docs/FEXCORE_IOS_FORK_BUILD.md", self.notices)
+        self.assertNotIn("FEXCore subtree is upstream-identical", self.notices)
+        self.assertNotIn("separate Madeira GPL-3.0-or-later Windows/ARM64EC modifications are not part of this build", self.notices)
 
     def test_document_does_not_claim_operational_runtime_or_kernel_boot(self):
         self.assertIn("not an operational guest runtime", self.doc)
