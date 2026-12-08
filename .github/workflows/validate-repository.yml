@@ -226,7 +226,7 @@ jobs:
               raise SystemExit("Stale-run cleanup must run on every main push.")
           if "RUN_SHA: " not in retry or "Skipping stale workflow run" not in retry:
               raise SystemExit("macOS retry automation must skip runs whose SHA is no longer main.")
-          if "group: stale-macos-run-cleanup" not in retry or "cancel-in-progress: false" not in retry or "queue: max" not in retry or "timeout-minutes: 70" not in retry:
+          if "group: stale-macos-run-cleanup-v2" not in retry or "cancel-in-progress: false" not in retry or "queue: max" not in retry or "timeout-minutes: 70" not in retry:
               raise SystemExit("macOS stale-run cleanup must retain retry events and allow cache restore/checkpoint grace periods without interrupting active cleanup.")
           if "actions/runs/${stale_run_id}/force-cancel" not in retry or "actions/jobs/${stale_job_id}/cancel" in retry or "][:5][]" not in retry or "GitHub API rate limit reached" not in retry:
               raise SystemExit("macOS retry automation must cancel queued/in-progress stale main runs.")

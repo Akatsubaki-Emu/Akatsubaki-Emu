@@ -48,7 +48,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         job = self.workflow["jobs"]["retry-unstarted-macos"]
         self.assertEqual(job["runs-on"], "ubuntu-latest")
         self.assertEqual(str(job["timeout-minutes"]), "70")
-        self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup")
+        self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup-v2")
         self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
         self.assertEqual(self.workflow["concurrency"]["queue"], "max")
         self.assertNotIn("if", job)
@@ -241,6 +241,37 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             item
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
             if item.get("name") == "Dispatch missing release for build-relevant main changes"
+        )
+        result = subprocess.run(
+            ["bash", "-n"],
+            input=step["run"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+    def test_supersede_step_cancels_obsolete_retry_workflows(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Supersede obsolete retry-maintenance runs"
+        )
+        self.assertIn("actions: write", self.source)
+        self.assertIn("GITHUB_RUN_ID", step["run"])
+        self.assertIn("commits/main", step["run"])
+        self.assertIn("actions/workflows/retry-unstarted-macos.yml/runs", step["run"])
+        self.assertIn("run_sha", step["run"])
+        self.assertIn("for attempt in 1 2 3", step["run"])
+        self.assertIn("sleep $((attempt * 10))", step["run"])
+        self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
+
+    def test_supersede_script_passes_bash_syntax_check(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Supersede obsolete retry-maintenance runs"
         )
         result = subprocess.run(
             ["bash", "-n"],
