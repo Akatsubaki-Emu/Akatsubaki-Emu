@@ -785,7 +785,7 @@ struct NativeGuestMachineSmoke {
         precondition(image.entryPoint == 0x400200, "Signal guest entry point changed")
         let exit = try runToExit(machine)
         precondition(exit == .exited(0), "Synchronous signal guest did not return to exit(0)")
-        try capture.waitForMarker("KENRAN_BUTO_SIGSEGV_RETURN_OK", timeout: 5)
+        try capture.waitForMarker("KENRAN_BUTO_SIGFPE_RETURN_OK", timeout: 5)
         let actualSignalOutput = capture.guestStdout()
         let alternateStackRSP = machine.memory.readUInt64(offset: 0x401200)
         precondition(
@@ -806,7 +806,7 @@ struct NativeGuestMachineSmoke {
         machine.stop()
         precondition(machine.memory.allocatedPageCount == 0,
                      "Signal GuestMachine stop did not release guest pages")
-        print("GuestMachine delivered synchronous SIGFPE/SIGSEGV frames and restored guest context with rt_sigreturn on the no-JIT interpreter path")
+        print("GuestMachine delivered nested SIGFPE/SIGSEGV frames, verified SA_ONSTACK, and restored guest context with rt_sigreturn on the no-JIT interpreter path")
     }
 
     static func main() throws {
