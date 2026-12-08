@@ -786,11 +786,14 @@ struct NativeGuestMachineSmoke {
         let exit = try runToExit(machine)
         precondition(exit == .exited(0), "Synchronous signal guest did not return to exit(0)")
         try capture.waitForMarker("KENRAN_BUTO_SIGSEGV_RETURN_OK", timeout: 5)
+        let actualSignalOutput = capture.guestStdout()
+        let alternateStackRSP = machine.memory.readUInt64(offset: 0x401200)
         precondition(
-            capture.guestStdout() == LinuxRuntimeSmokeGuest.signalDeliveryOutputText,
-            "Nested SIGFPE/SIGSEGV handlers or rt_sigreturn did not preserve guest execution order"
+            actualSignalOutput == LinuxRuntimeSmokeGuest.signalDeliveryOutputText,
+            "Nested SIGFPE/SIGSEGV handlers or rt_sigreturn did not preserve guest execution order. " +
+            "Actual stdout: \(String(reflecting: actualSignalOutput)); alternate-stack RSP: \(String(describing: alternateStackRSP))"
         )
-        guard let alternateStackRSP = machine.memory.readUInt64(offset: 0x401200) else {
+        guard let alternateStackRSP else {
             preconditionFailure("SIGSEGV handler did not record its stack pointer")
         }
         precondition(
