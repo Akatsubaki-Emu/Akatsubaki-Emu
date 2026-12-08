@@ -50,6 +50,12 @@ The intended upstream is now identified as [`zw3rk/a32rt`](https://github.com/zw
 
 The development strategy is to reuse mature upstream implementations wherever they solve a subsystem better than a new in-house implementation. Kenran Butō owns orchestration, platform adapters, guest-state contracts, policy, validation and integration; it should not reimplement a mature CPU translator or Windows compatibility layer without a measured reason.
 
+### GPL-2.0-only-compatible candidate set
+
+The current candidate shortlist is **Box64 (MIT)**, a clean upstream **FEXCore (MIT only after excluding GPL-3.0-or-later Madeira changes)**, **QEMU (GPLv2 with per-file closure audit)**, **DXVK (zlib)**, **VKD3D-Proton (LGPL-2.1-or-later)**, **SDL2/SDL3 (zlib)**, **ANGLE core (BSD-3-Clause)** and **virglrenderer (MIT)**. None is enabled or integrated by this list. Pin exact revisions and audit submodules, generated sources, patches and transitive dependencies before linking. ANGLE's optional Apache-2.0 components must be excluded from a GPL-2.0-only combined binary; QEMU must have a clean GPLv2-compatible linked closure without UTM Apache-2.0-origin linked files. LGPL obligations remain applicable to VKD3D-Proton.
+
+The current FEXCore archive remains GPL-3.0-or-later-affected and private/unlinked. DXVK/VKD3D-Proton still need a Vulkan-to-Metal implementation; the currently planned MoltenVK is Apache-2.0 and is not cleared for the GPL-2.0-only app. See [the complete candidate matrix](GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md).
+
 ### Target composition
 
 | Subsystem | Preferred upstream implementation | Role in Kenran Butō | Porting boundary |
