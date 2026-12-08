@@ -318,6 +318,12 @@ rm -rf "$PREFIX/"*
         self.assertIn("steps.utm-xcode-derived-data-prepare.outputs.ready == 'true'", workflow)
         self.assertEqual(workflow.count('ls -A "$path" 2>/dev/null'), 2)
         self.assertEqual(workflow.count('echo "ready=false" >> "$GITHUB_OUTPUT"'), 2)
+        self.assertIn("RESTORE_OUTCOME: ${{ steps.utm-dependency-cache.outcome }}", workflow)
+        self.assertIn("RESTORE_OUTCOME: ${{ steps.utm-xcode-derived-data-cache.outcome }}", workflow)
+        self.assertIn('[ "$RESTORE_OUTCOME" = "success" ] || [ -f UTM/.akatsubaki-dependency-build-started ]', workflow)
+        self.assertIn('[ "$RESTORE_OUTCOME" = "success" ] || [ -f UTM/.akatsubaki-app-build-started ]', workflow)
+        self.assertLess(workflow.index("Mark UTM dependency build started"), workflow.index("Build UTM dependencies for physical iOS arm64"))
+        self.assertLess(workflow.index("Mark UTM app build started"), workflow.index("Build UTM iOS archive"))
 
     def test_tci_guest_target_input_defaults_to_x86_64(self):
         root = Path(__file__).resolve().parents[2]

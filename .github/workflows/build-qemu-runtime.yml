@@ -225,6 +225,11 @@ jobs:
           key: ${{ steps.utm-xcode-derived-data-key.outputs.cache_key }}
           restore-keys: |
             ${{ steps.utm-xcode-derived-data-key.outputs.base_key }}-
+      - name: Mark UTM dependency build started
+        id: utm-dependency-build-start
+        if: ${{ success() }}
+        run: touch UTM/.akatsubaki-dependency-build-started
+
       - name: Build UTM dependencies for physical iOS arm64
         shell: bash
         env:
@@ -284,6 +289,11 @@ jobs:
           set -euo pipefail
           python3 "$GITHUB_WORKSPACE/scripts/prune_utm_missing_qemu_frameworks.py" UTM/UTM.xcodeproj/project.pbxproj UTM/sysroot-iOS-arm64/Frameworks
           plutil -lint UTM/UTM.xcodeproj/project.pbxproj
+
+      - name: Mark UTM app build started
+        id: utm-app-build-start
+        if: ${{ success() }}
+        run: touch UTM/.akatsubaki-app-build-started
 
       - name: Build UTM iOS archive
         shell: bash
@@ -543,23 +553,30 @@ jobs:
       - name: Prepare resumable UTM dependency cache checkpoint
         id: utm-dependency-cache-prepare
         if: ${{ always() }}
+        env:
+          RESTORE_OUTCOME: ${{ steps.utm-dependency-cache.outcome }}
         shell: bash
         run: |
           set -euo pipefail
           paths=(UTM/build-iOS-arm64 UTM/sysroot-iOS-arm64 UTM/build-iOS-TCI-arm64 UTM/sysroot-iOS-TCI-arm64)
-          found=false
-          for path in "${paths[@]}"; do
-            if [ -d "$path" ] && [ -n "$(ls -A "$path" 2>/dev/null)" ]; then
-              found=true
-              break
+          if [ "$RESTORE_OUTCOME" = "success" ] || [ -f UTM/.akatsubaki-dependency-build-started ]; then
+            found=false
+            for path in "${paths[@]}"; do
+              if [ -d "$path" ] && [ -n "$(ls -A "$path" 2>/dev/null)" ]; then
+                found=true
+                break
+              fi
+            done
+            if [ "$found" = true ]; then
+              mkdir -p "${paths[@]}"
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "ready=false" >> "$GITHUB_OUTPUT"
             fi
-          done
-          if [ "$found" = true ]; then
-            mkdir -p "${paths[@]}"
-            echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
+
 
       - name: Save resumable UTM dependency build and sysroot
         if: ${{ always() && steps.utm-dependency-cache-prepare.outputs.ready == 'true' }}
@@ -576,23 +593,30 @@ jobs:
       - name: Prepare UTM app Xcode DerivedData checkpoint
         id: utm-xcode-derived-data-prepare
         if: ${{ always() }}
+        env:
+          RESTORE_OUTCOME: ${{ steps.utm-xcode-derived-data-cache.outcome }}
         shell: bash
         run: |
           set -euo pipefail
           paths=(UTM/UTMBuild-derived-data UTM/UTMBuildTCI-derived-data)
-          found=false
-          for path in "${paths[@]}"; do
-            if [ -d "$path" ] && [ -n "$(ls -A "$path" 2>/dev/null)" ]; then
-              found=true
-              break
+          if [ "$RESTORE_OUTCOME" = "success" ] || [ -f UTM/.akatsubaki-app-build-started ]; then
+            found=false
+            for path in "${paths[@]}"; do
+              if [ -d "$path" ] && [ -n "$(ls -A "$path" 2>/dev/null)" ]; then
+                found=true
+                break
+              fi
+            done
+            if [ "$found" = true ]; then
+              mkdir -p "${paths[@]}"
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "ready=false" >> "$GITHUB_OUTPUT"
             fi
-          done
-          if [ "$found" = true ]; then
-            mkdir -p "${paths[@]}"
-            echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
+
 
       - name: Save UTM app Xcode DerivedData checkpoint
         if: ${{ always() && steps.utm-xcode-derived-data-prepare.outputs.ready == 'true' }}
