@@ -2,6 +2,23 @@
 
 This document distinguishes upstream code used in the build from projects consulted only as references. Copyright and licence terms for third-party material remain unchanged. Akatsubaki Emu does not relicense upstream code.
 
+## GPL-2.0-only-compatible candidates — not yet integrated
+
+The following projects have licence families that can be compatible with the current GPL-2.0-only application **subject to exact source and dependency review**. This is a planning inventory, not a record that code has been copied, linked or shipped. The detailed conditions are maintained in [docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md](docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md).
+
+| Project | Stated upstream licence | Intended role | Current boundary |
+|---|---|---|---|
+| [Box64](https://github.com/ptitSeb/box64) | MIT | Alternative x86-64 Linux userspace translator | Candidate only; Linux host assumptions require Darwin/iOS adaptation and full dependency audit |
+| [Clean upstream FEXCore](https://github.com/FEX-Emu/FEX) | MIT upstream baseline | Primary x86-64 → ARM64 translator candidate | Only a clean MIT-only source baseline is eligible; the existing Madeira-modified GPL-3.0-or-later archive remains private and unlinked |
+| [QEMU](https://github.com/qemu/qemu) | GPL version 2 for the emulator as a whole; per-file licences vary | Full-system emulator / TCG-TCI | Candidate only after exact GPLv2-compatible linked-object closure and UTM-origin input review; owner-confirmed QEMU/UTM issue resolution is recorded separately |
+| [DXVK](https://github.com/doitsujin/dxvk) | zlib/libpng | D3D8/9/10/11 → Vulkan | Its own licence is compatible; the current MoltenVK Apache-2.0 Vulkan-to-Metal route is not cleared for this GPL-2.0-only combined app |
+| [VKD3D-Proton](https://github.com/HansKristian-Work/vkd3d-proton) | LGPL-2.1-or-later | D3D12 → Vulkan | Candidate subject to LGPL source/relinking obligations, dependency audit and Vulkan feature probes |
+| [SDL2 / SDL3](https://github.com/libsdl-org/SDL) | zlib | Optional input/audio backend | Candidate; select one version and audit enabled platform backends/dependencies |
+| [ANGLE](https://github.com/google/angle) | BSD-3-Clause for project code | OpenGL ES → Metal | Only a curated BSD-compatible closure; optional Apache-2.0 and other third-party components must be excluded or separately cleared |
+| [virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer) | MIT | QEMU VirGL virtual 3D GPU | Candidate only; Mesa-derived files and EGL/GLES/libepoxy/other dependencies need review; not a Metal backend |
+
+Do not add these external, unvendored candidates to .reuse/dep5 as if their source files were already present. Add per-file REUSE records only if files are actually copied into the repository; retain binary dependency/source provenance and release notices separately.
+
 ## QEMU — GPL version 2 with file-level licensing
 
 - Upstream: https://github.com/utmapp/qemu
