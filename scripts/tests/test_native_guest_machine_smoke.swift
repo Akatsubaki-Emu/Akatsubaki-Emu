@@ -788,17 +788,26 @@ struct NativeGuestMachineSmoke {
         try capture.waitForMarker("KENRAN_BUTO_SIGFPE_RETURN_OK", timeout: 5)
         let actualSignalOutput = capture.guestStdout()
         let alternateStackRSP = machine.memory.readUInt64(offset: 0x401200)
+        let usedAlternateStack = alternateStackRSP.map {
+            $0 >= 0x401800 && $0 < 0x402000
+        } ?? false
+        if actualSignalOutput != LinuxRuntimeSmokeGuest.signalDeliveryOutputText || !usedAlternateStack {
+            print(
+                "Signal smoke diagnostic: exit=\(exit), expected=\(String(reflecting: LinuxRuntimeSmokeGuest.signalDeliveryOutputText)), " +
+                "actual=\(String(reflecting: actualSignalOutput)), alternateStackRSP=\(String(describing: alternateStackRSP)), " +
+                "guestPages=\(machine.memory.allocatedPageCount)"
+            )
+        }
         precondition(
             actualSignalOutput == LinuxRuntimeSmokeGuest.signalDeliveryOutputText,
-            "Nested SIGFPE/SIGSEGV handlers or rt_sigreturn did not preserve guest execution order. " +
-            "Actual stdout: \(String(reflecting: actualSignalOutput)); alternate-stack RSP: \(String(describing: alternateStackRSP))"
+            "Nested SIGFPE/SIGSEGV handlers or rt_sigreturn did not preserve guest execution order"
         )
         guard let alternateStackRSP else {
             preconditionFailure("SIGSEGV handler did not record its stack pointer")
         }
         precondition(
-            alternateStackRSP >= 0x401800 && alternateStackRSP < 0x402000,
-            "Nested SIGSEGV handler did not execute on the configured alternate signal stack"
+            usedAlternateStack,
+            "Nested SIGSEGV handler did not execute on the configured alternate signal stack (RSP=\(alternateStackRSP))"
         )
         precondition(noJIT.availabilityChecks > 0, "Signal guest did not probe no-JIT AOT availability")
         precondition(noJIT.executeAttempts == 0, "Signal guest attempted native execution without JIT")
