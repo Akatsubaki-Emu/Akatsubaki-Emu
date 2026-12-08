@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 import unittest
 
 import yaml
@@ -46,7 +47,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         )
         job = self.workflow["jobs"]["retry-unstarted-macos"]
         self.assertEqual(job["runs-on"], "ubuntu-latest")
-        self.assertEqual(str(job["timeout-minutes"]), "10")
+        self.assertEqual(str(job["timeout-minutes"]), "15")
         self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup")
         self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
         self.assertNotIn("if", job)
@@ -92,6 +93,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertLess(script.index('if run_is_current "$RUN_SHA"'), script.index("mapfile -t job_ids"))
         self.assertIn("actions/runs/${stale_run_id}/force-cancel", script)
         self.assertNotIn("actions/jobs/${stale_job_id}/cancel", script)
+        self.assertIn("Force-cancelled stale queued workflow run", script)
         self.assertIn("Force-cancelled stale workflow run", script)
         self.assertNotIn("rerun-failed-jobs", script)
 
@@ -129,6 +131,42 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         jit_index = next(i for i, step in enumerate(steps) if step.get("name") == "Build UTM dependencies for physical iOS arm64")
         tci_index = next(i for i, step in enumerate(steps) if step.get("name") == "Build UTM TCI dependencies for physical iOS arm64")
         self.assertGreater(steps.index(save), max(jit_index, tci_index))
+
+
+    def test_stale_in_progress_runs_get_a_checkpoint_grace_period(self):
+        script = self.retry_script()
+        self.assertIn('if [[ "$status" == "queued" ]]; then', script)
+        self.assertIn('actions/runs/${stale_run_id}/cancel', script)
+        self.assertIn('actions/runs/${stale_run_id}/force-cancel', script)
+        self.assertIn("CANCEL_GRACE_ATTEMPTS=30", script)
+        self.assertIn("CANCEL_GRACE_INTERVAL_SECONDS=10", script)
+        self.assertIn("waiting for always() cache checkpoints", script)
+        self.assertIn("graceful-cancel window", script)
+        self.assertLess(
+            script.index('actions/runs/${stale_run_id}/cancel'),
+            script.rindex('actions/runs/${stale_run_id}/force-cancel'),
+        )
+
+    def test_retry_workflow_labels_describe_started_and_unstarted_jobs(self):
+        self.assertEqual(self.workflow["name"], "Retry cancelled hosted macOS jobs")
+        run_step = next(
+            step
+            for step in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if "run" in step
+        )
+        self.assertEqual(run_step["name"], "Retry cancelled hosted macOS jobs")
+        self.assertNotIn("before their first step", self.source)
+        self.assertIn("No hosted macOS jobs were cancelled.", self.retry_script())
+
+    def test_retry_script_passes_bash_syntax_check(self):
+        result = subprocess.run(
+            ["bash", "-n"],
+            input=self.retry_script(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_build_workflows_use_their_own_freshness_scope(self):
         script = self.retry_script()

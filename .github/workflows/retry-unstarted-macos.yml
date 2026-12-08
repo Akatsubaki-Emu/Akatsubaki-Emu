@@ -1,4 +1,4 @@
-name: Retry unstarted hosted macOS jobs
+name: Retry cancelled hosted macOS jobs
 
 on:
   push:
@@ -28,13 +28,13 @@ concurrency:
 jobs:
   retry-unstarted-macos:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout build-freshness policy
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - name: Retry only hosted macOS jobs cancelled before their first step
+      - name: Retry cancelled hosted macOS jobs
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -108,7 +108,11 @@ jobs:
           }
 
           # Cancel only runs whose build inputs have actually been superseded.
-          # Reusable QEMU/FEXCore outputs survive unrelated commits.
+          # In-progress runs receive a graceful cancel first so always() cache checkpoints can finish.
+          stale_in_progress_run_ids=()
+          CANCEL_GRACE_ATTEMPTS=30
+          CANCEL_GRACE_INTERVAL_SECONDS=10
+
           for status in queued in_progress; do
             runs_json=""
             for attempt in 1 2 3; do
@@ -152,16 +156,77 @@ jobs:
                   continue
                 fi
               fi
-              if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/force-cancel" 2>&1)"; then
-                echo "Force-cancelled stale workflow run ${stale_run_id} (status=${status})."
-              elif grep -qi "rate limit" <<< "$cancel_output"; then
-                echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
-                break 2
+
+              if [[ "$status" == "queued" ]]; then
+                if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/force-cancel" 2>&1)"; then
+                  echo "Force-cancelled stale queued workflow run ${stale_run_id}."
+                elif grep -qi "rate limit" <<< "$cancel_output"; then
+                  echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
+                  break 2
+                else
+                  echo "Stale queued workflow run ${stale_run_id} could not be force-cancelled; it may have completed."
+                fi
               else
-                echo "Stale workflow run ${stale_run_id} could not be force-cancelled; it may have completed."
+                if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/cancel" 2>&1)"; then
+                  echo "Requested graceful cancellation of stale in-progress workflow run ${stale_run_id}; waiting for always() cache checkpoints."
+                elif grep -qi "rate limit" <<< "$cancel_output"; then
+                  echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
+                  break 2
+                else
+                  echo "::warning::Could not request graceful cancellation of stale workflow run ${stale_run_id}; it will be checked during the grace window."
+                fi
+                stale_in_progress_run_ids+=("$stale_run_id")
               fi
             done
           done
+
+          # Wait for all in-progress stale runs together, allowing QEMU cache-save steps to finish.
+          if (( ${#stale_in_progress_run_ids[@]} > 0 )); then
+            for ((grace_attempt = 1; grace_attempt <= CANCEL_GRACE_ATTEMPTS; grace_attempt++)); do
+              pending_run_ids=()
+              for stale_run_id in "${stale_in_progress_run_ids[@]}"; do
+                if run_status="$(gh api "repos/${GH_REPO}/actions/runs/${stale_run_id}" --jq .status 2>&1)"; then
+                  if [[ "$run_status" == "completed" ]]; then
+                    echo "Stale workflow run ${stale_run_id} completed after graceful cancellation; always() checkpoint steps had time to finish."
+                  else
+                    pending_run_ids+=("$stale_run_id")
+                  fi
+                elif grep -qi "rate limit" <<< "$run_status"; then
+                  echo "::warning::GitHub API rate limit reached while waiting for stale workflow run ${stale_run_id}; leaving it for a later pass."
+                  pending_run_ids+=("$stale_run_id")
+                else
+                  echo "::warning::Unable to verify stale workflow run ${stale_run_id}; leaving it for a later pass."
+                  pending_run_ids+=("$stale_run_id")
+                fi
+              done
+              stale_in_progress_run_ids=("${pending_run_ids[@]}")
+              if (( ${#stale_in_progress_run_ids[@]} == 0 )); then
+                break
+              fi
+              if (( grace_attempt < CANCEL_GRACE_ATTEMPTS )); then
+                sleep "$CANCEL_GRACE_INTERVAL_SECONDS"
+              fi
+            done
+
+            # Force-cancel only runs that ignored graceful cancellation for the full window.
+            for stale_run_id in "${stale_in_progress_run_ids[@]}"; do
+              if run_status="$(gh api "repos/${GH_REPO}/actions/runs/${stale_run_id}" --jq .status 2>&1)"; then
+                if [[ "$run_status" == "completed" ]]; then
+                  echo "Stale workflow run ${stale_run_id} completed during the graceful-cancel window."
+                  continue
+                fi
+                if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/force-cancel" 2>&1)"; then
+                  echo "Force-cancelled stale workflow run ${stale_run_id} after the $((CANCEL_GRACE_ATTEMPTS * CANCEL_GRACE_INTERVAL_SECONDS))-second graceful-cancel window (status=${run_status})."
+                elif grep -qi "rate limit" <<< "$cancel_output"; then
+                  echo "::warning::GitHub API rate limit reached; leaving stale workflow run ${stale_run_id} for a later cleanup pass."
+                else
+                  echo "::warning::Stale workflow run ${stale_run_id} remained ${run_status} after graceful cancellation and could not be force-cancelled."
+                fi
+              else
+                echo "::warning::Unable to confirm stale workflow run ${stale_run_id} status after graceful cancellation; leaving it untouched."
+              fi
+            done
+          fi
 
           if (( RUN_ATTEMPT >= 5 )); then
             echo "Retry limit reached for ${RUN_ID}; stale-run cleanup completed without another retry."
@@ -192,8 +257,8 @@ jobs:
           done
 
           # Re-run only the cancelled job, never the workflow's successful sibling jobs.
-          # Started QEMU dependency builds restore the shared content-addressed cache;
-          # BUILD_SUCCESS markers skip completed JIT/TCI stages and Meson resumes partial work.
+          # Normal cancellation lets QEMU's always() cache-save step persist partial dependencies;
+          # the retry restores that checkpoint and BUILD_SUCCESS markers skip completed stages.
           mapfile -t job_ids < <(
             jq -r '
               .jobs[]
@@ -206,7 +271,7 @@ jobs:
           )
 
           if (( ${#job_ids[@]} == 0 )); then
-            echo "No hosted macOS jobs were cancelled before their first step."
+            echo "No hosted macOS jobs were cancelled."
             exit 0
           fi
 
