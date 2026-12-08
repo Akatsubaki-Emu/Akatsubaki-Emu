@@ -47,7 +47,7 @@ References: [pinned QEMU README](https://github.com/utmapp/qemu/blob/v10.0.12-ut
 
 ## Patch and test files
 
-- `scripts/patch_utm_qemu_ios.py` — idempotently patches the upstream UTM dependency script, defaults TCI to `x86_64-softmmu`, validates an optional comma-separated `*-softmmu` target list, applies the StikDebug allocator patch only to the JIT target, skips it for TCI, and installs the shared Meson/link-verification hooks.
+- `scripts/patch_utm_qemu_ios.py` — idempotently patches the upstream UTM dependency script, defaults TCI to `x86_64-softmmu`, validates an optional comma-separated `*-softmmu` target list, applies the StikDebug allocator patch only to the JIT target, skips it for TCI, installs shared Meson/link-verification hooks, and adds marker-verified source/clone reuse, Meson/CMake reconfiguration, sysroot preservation, and dependency-local Xcode DerivedData.
 - `scripts/prune_utm_missing_qemu_frameworks.py` — prunes Xcode references to QEMU softmmu frameworks absent from the selected physical-iOS sysroot, requires `qemu-x86_64-softmmu.framework`, and verifies that no removed Xcode object IDs remain.
 - `scripts/tests/test_utm_framework_pruner.py` — verifies missing-object removal, idempotence, the required x86-64 guard, and independent pristine-project restoration between JIT and TCI archive steps.
 - `scripts/patch_qemu_stikjit_ios.py` — patches QEMU's Darwin split-W^X TCG allocator, exports the explicit host JIT callback setter, and requests one debugger-prepared RX region on iOS 26+ before creating its RW alias.
