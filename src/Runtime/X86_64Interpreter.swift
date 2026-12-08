@@ -11,7 +11,7 @@ protocol KenranButoAOTExecuting: AnyObject {
 
 /// Partial x86-64 Linux user-mode interpreter used by Kenran Butō.
 /// Static ELF execution and a growing scalar/SSE2 subset are implemented. Synchronous
-/// SIGFPE/SIGSEGV frames and rt_sigreturn are supported; async signals, full SIMD,
+/// SIGFPE/SIGSEGV frames, alternate signal stacks and rt_sigreturn are supported; async signals, full SIMD,
 /// dynamic linking and multithreading remain incomplete.
 struct X86_64SIMD128: Equatable {
     let low: UInt64
@@ -2713,7 +2713,9 @@ final class X86_64Interpreter: GuestCPUBackend {
             deliveredMask |= UInt64(1) << (number - 1)
         }
         syscallDispatcher.setSignalMask(deliveredMask)
-        syscallDispatcher.beginAlternateSignalStackDelivery()
+        if interruptedOnAlternateStack || useAlternateStack {
+            syscallDispatcher.beginAlternateSignalStackDelivery()
+        }
         if action.flags & saResetHand != 0 {
             syscallDispatcher.resetSignalAction(number)
         }

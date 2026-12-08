@@ -788,7 +788,14 @@ struct NativeGuestMachineSmoke {
         try capture.waitForMarker("KENRAN_BUTO_SIGSEGV_RETURN_OK", timeout: 5)
         precondition(
             capture.guestStdout() == LinuxRuntimeSmokeGuest.signalDeliveryOutputText,
-            "SIGFPE/SIGSEGV handlers or rt_sigreturn did not preserve guest execution order"
+            "Nested SIGFPE/SIGSEGV handlers or rt_sigreturn did not preserve guest execution order"
+        )
+        guard let alternateStackRSP = machine.memory.readUInt64(offset: 0x401200) else {
+            preconditionFailure("SIGSEGV handler did not record its stack pointer")
+        }
+        precondition(
+            alternateStackRSP >= 0x401800 && alternateStackRSP < 0x402000,
+            "Nested SIGSEGV handler did not execute on the configured alternate signal stack"
         )
         precondition(noJIT.availabilityChecks > 0, "Signal guest did not probe no-JIT AOT availability")
         precondition(noJIT.executeAttempts == 0, "Signal guest attempted native execution without JIT")

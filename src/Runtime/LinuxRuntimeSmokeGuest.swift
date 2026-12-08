@@ -490,9 +490,9 @@ enum LinuxRuntimeSmokeGuest {
 
     static let signalDeliveryOutputText =
         "KENRAN_BUTO_SIGFPE_HANDLER_OK\n" +
-        "KENRAN_BUTO_SIGFPE_RETURN_OK\n" +
         "KENRAN_BUTO_SIGSEGV_HANDLER_OK\n" +
-        "KENRAN_BUTO_SIGSEGV_RETURN_OK\n"
+        "KENRAN_BUTO_SIGSEGV_RETURN_OK\n" +
+        "KENRAN_BUTO_SIGFPE_RETURN_OK\n"
 
     static func makeSignalDeliveryELF() -> Data {
         let fileSize = 0x2000
@@ -509,6 +509,7 @@ enum LinuxRuntimeSmokeGuest {
         let segvHandlerMessageAddress: UInt32 = 0x401180
         let segvReturnMessageAddress: UInt32 = 0x4011C0
         let actionFlags: UInt64 = 0x0400_0004 // SA_RESTORER | SA_SIGINFO
+        let segvActionFlags: UInt64 = actionFlags | 0x0800_0000 // SA_ONSTACK
         var bytes = [UInt8](repeating: 0, count: fileSize)
 
         bytes.replaceSubrange(0..<16, with: [
@@ -548,9 +549,13 @@ enum LinuxRuntimeSmokeGuest {
         store64(restorerAddress, at: 0x1010, in: &bytes)
         store64(0, at: 0x1018, in: &bytes)
         store64(segvHandlerAddress, at: 0x1020, in: &bytes)
-        store64(actionFlags, at: 0x1028, in: &bytes)
+        store64(segvActionFlags, at: 0x1028, in: &bytes)
         store64(restorerAddress, at: 0x1030, in: &bytes)
         store64(0, at: 0x1038, in: &bytes)
+        store64(0, at: 0x1200, in: &bytes)
+        store64(dataAddress + 0x800, at: 0x1240, in: &bytes)
+        store32(0, at: 0x1248, in: &bytes)
+        store64(0x800, at: 0x1250, in: &bytes)
         bytes.replaceSubrange(0x1100..<(0x1100 + fpeHandlerMessage.count), with: fpeHandlerMessage)
         bytes.replaceSubrange(0x1140..<(0x1140 + fpeReturnMessage.count), with: fpeReturnMessage)
         bytes.replaceSubrange(0x1180..<(0x1180 + segvHandlerMessage.count), with: segvHandlerMessage)
@@ -575,6 +580,9 @@ enum LinuxRuntimeSmokeGuest {
         }
 
         var code: [UInt8] = []
+        code += movImmediate(0xB8, 131)
+        code += movImmediate(0xBF, UInt32(dataAddress + 0x240))
+        code += [0x31, 0xF6, 0x0F, 0x05]
         code += movImmediate(0xB8, 13)
         code += movImmediate(0xBF, 8)
         code += movImmediate(0xBE, UInt32(dataAddress))
@@ -589,15 +597,6 @@ enum LinuxRuntimeSmokeGuest {
         code += [0x31, 0xD2, 0xF7, 0xF1]
         let afterFPEAddress = UInt64(0x400200 + code.count)
         appendWrite(fpeReturnMessageAddress, length: fpeReturnMessage.count, to: &code)
-
-        code += [0x48, 0xB8]
-        let invalidAddress: UInt64 = 0x6000_0000_0000
-        for index in 0..<8 {
-            code.append(UInt8(truncatingIfNeeded: invalidAddress >> (index * 8)))
-        }
-        code += [0x8B, 0x08]
-        let afterSEGVAddress = UInt64(0x400200 + code.count)
-        appendWrite(segvReturnMessageAddress, length: segvReturnMessage.count, to: &code)
         code += movImmediate(0xB8, 60)
         code += [0x31, 0xFF, 0x0F, 0x05]
         precondition(code.count < 0x300, "Signal smoke main code overlaps signal handlers")
@@ -605,10 +604,23 @@ enum LinuxRuntimeSmokeGuest {
         var fpeHandler: [UInt8] = []
         appendSavedRIP(afterFPEAddress, to: &fpeHandler)
         appendWrite(fpeHandlerMessageAddress, length: fpeHandlerMessage.count, to: &fpeHandler)
+        let nestedFaultAddress: UInt64 = 0x6000_0000_0000
+        fpeHandler += [0x48, 0xB8]
+        for index in 0..<8 {
+            fpeHandler.append(UInt8(truncatingIfNeeded: nestedFaultAddress >> (index * 8)))
+        }
+        fpeHandler += [0x8B, 0x08]
+        let afterNestedSEGVAddress = UInt64(0x400500 + fpeHandler.count)
+        appendWrite(segvReturnMessageAddress, length: segvReturnMessage.count, to: &fpeHandler)
         fpeHandler.append(0xC3)
 
         var segvHandler: [UInt8] = []
-        appendSavedRIP(afterSEGVAddress, to: &segvHandler)
+        appendSavedRIP(afterNestedSEGVAddress, to: &segvHandler)
+        segvHandler += [0x48, 0x89, 0xE0, 0x48, 0xA3]
+        let signalStackPointerAddress = dataAddress + 0x200
+        for index in 0..<8 {
+            segvHandler.append(UInt8(truncatingIfNeeded: signalStackPointerAddress >> (index * 8)))
+        }
         appendWrite(segvHandlerMessageAddress, length: segvHandlerMessage.count, to: &segvHandler)
         segvHandler.append(0xC3)
         let restorer = movImmediate(0xB8, 15) + [0x0F, 0x05]
