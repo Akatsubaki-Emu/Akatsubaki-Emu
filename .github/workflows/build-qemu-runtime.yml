@@ -201,10 +201,22 @@ jobs:
             utm-ios-arm64-deps-v16-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-
             utm-ios-arm64-deps-v15-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-
 
+      - name: Restore UTM app Xcode DerivedData
+        id: utm-xcode-derived-data-cache
+        if: ${{ !inputs.rebuild_dependencies }}
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            UTM/UTMBuild-derived-data
+            UTM/UTMBuildTCI-derived-data
+          key: utm-ios-arm64-xcode-derived-v1-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            utm-ios-arm64-xcode-derived-v1-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py') }}-
       - name: Build UTM dependencies for physical iOS arm64
         shell: bash
         env:
           NCPU: "2"
+          RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && '0' || '1' }}
           ISTEAM_QEMU_JIT_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_stikjit_ios.py
           ISTEAM_QEMU_MESON_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_meson_ios.py
           ISTEAM_QEMU_LINK_VERIFIER: ${{ github.workspace }}/scripts/verify_qemu_meson_link.py
@@ -228,6 +240,7 @@ jobs:
         shell: bash
         env:
           NCPU: "2"
+          RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && '0' || '1' }}
           ISTEAM_QEMU_TCI_TARGET_LIST: ${{ inputs.tci_guest_targets }}
           ISTEAM_QEMU_TCI_EXPORT_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_tci_exports.py
           ISTEAM_QEMU_MESON_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_meson_ios.py
@@ -525,3 +538,13 @@ jobs:
             UTM/build-iOS-TCI-arm64
             UTM/sysroot-iOS-TCI-arm64
           key: utm-ios-arm64-deps-v16-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save UTM app Xcode DerivedData checkpoint
+        if: ${{ always() && (success() || failure() || cancelled()) }}
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: |
+            UTM/UTMBuild-derived-data
+            UTM/UTMBuildTCI-derived-data
+          key: utm-ios-arm64-xcode-derived-v1-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py') }}-${{ github.run_id }}-${{ github.run_attempt }}

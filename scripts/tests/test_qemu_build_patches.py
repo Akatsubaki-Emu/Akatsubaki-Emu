@@ -195,6 +195,107 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
                 'xcodebuild archive -derivedDataPath "$OTHER" -archivePath "$OUTPUT"'
             )
 
+    def test_utm_dependency_resume_patch_is_idempotent_and_shell_valid(self):
+        source = r'''RETRY_DELAY=3
+download () {
+    URL=$1
+    FILE="$(basename $URL)"
+    NAME="@@{FILE%.tar.*}"
+    TARGET="$BUILD_DIR/$FILE"
+    DIR="$BUILD_DIR/$NAME"
+    PATCH="$PATCHES_DIR/@@{NAME}.patch"
+    DATA="$PATCHES_DIR/data/@@{NAME}"
+    if [ -f "$TARGET" -a -z "$REDOWNLOAD" ]; then
+        echo "@@{GREEN}@@{FILE} already downloaded.@@{NC}"
+    else
+        echo "@@{GREEN}Downloading @@{URL}@@{NC}"
+        retry curl -f -L -O "$URL"
+        mv "$FILE" "$TARGET"
+    fi
+    if [ -d "$DIR" ]; then
+        echo "@@{GREEN}Deleting existing build directory @@{DIR}.@@{NC}"
+        rm -rf "$DIR"
+    fi
+    tar -xf "$TARGET" -C "$BUILD_DIR"
+    if [ -f "$PATCH" ]; then
+        patch -d "$DIR" -p1 < "$PATCH"
+    fi
+    if [ -d "$DATA" ]; then
+        echo "@@{GREEN}Copying data from @@{DATA} to @@{DIR}@@{NC}"
+        cp -r "$DATA" "$DIR"
+    fi
+}
+clone () {
+    REPO="$1"
+    COMMIT="$2"
+    SUBDIRS="$3"
+    NAME="$(basename $REPO)"
+    DIR="$BUILD_DIR/$NAME"
+    if [ -d "$DIR" -a -z "$REDOWNLOAD" ]; then
+        echo "@@{GREEN}@@{NAME} already cloned.@@{NC}"
+    else
+        echo "@@{GREEN}Cloning @@{REPO}...@@{NC}"
+        retry clone_fresh "$REPO" "$DIR"
+        if [ ! -z "$SUBDIRS" ]; then
+            git -C "$DIR" sparse-checkout init
+            git -C "$DIR" sparse-checkout set $SUBDIRS
+        fi
+    fi
+    retry git -C "$DIR" checkout "$COMMIT"
+    retry git -C "$DIR" submodule update --init --recursive --filter=tree:0
+}
+meson_cross_build () {
+    if [ -z "$REBUILD" ]; then
+        rm -rf utm_build
+        echo "@@{GREEN}Configuring @@{NAME}...@@{NC}"
+        meson utm_build --prefix="$PREFIX" --buildtype="$buildtype" --cross-file "$MESON_CROSS" "$@"
+    fi
+}
+cmake_build () {
+    if [ -z "$REBUILD" ]; then
+        rm -rf "$BUILDDIR"
+        mkdir -p "$BUILDDIR"
+        echo "@@{GREEN}Configuring @@{NAME}...@@{NC}"
+        cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$buildtype" "$@"
+    fi
+}
+build_angle () {
+    env -i PATH=$PATH xcodebuild archive -archivePath "ANGLE" \
+        -scheme "ANGLE"
+}
+build_hypervisor () {
+    env -i PATH=$PATH xcodebuild archive -archivePath "Hypervisor" -scheme "$scheme"
+}
+echo "@@{GREEN}Deleting old sysroot!@@{NC}"
+rm -rf "$PREFIX/"*
+'''
+        patched = patch_utm_qemu_ios.patch_resumable_builds(source)
+        self.assertEqual(patched, patch_utm_qemu_ios.patch_resumable_builds(patched))
+        for token in (
+            'RESUME_INCOMPLETE="@@{RESUME_INCOMPLETE:-0}"',
+            '.akatsubaki-source-ready',
+            '.akatsubaki-clone-ready',
+            "meson setup --reconfigure utm_build",
+            'CMakeCache.txt',
+            "Preserving existing sysroot",
+            '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
+            '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
+        ):
+            self.assertIn(token, patched)
+        checked = subprocess.run(["bash", "-n"], input=patched, text=True, capture_output=True, check=False)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_qemu_dependency_build_steps_enable_resume_and_cache_app_derived_data(self):
+        workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
+        self.assertEqual(
+            workflow.count("RESUME_INCOMPLETE: @@{{ inputs.rebuild_dependencies && '0' || '1' }}"),
+            2,
+        )
+        self.assertIn("Restore UTM app Xcode DerivedData", workflow)
+        self.assertIn("Save UTM app Xcode DerivedData checkpoint", workflow)
+        self.assertIn("UTM/UTMBuild-derived-data", workflow)
+        self.assertIn("UTM/UTMBuildTCI-derived-data", workflow)
+
     def test_tci_guest_target_input_defaults_to_x86_64(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
