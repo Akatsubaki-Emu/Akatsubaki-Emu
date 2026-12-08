@@ -68,6 +68,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
 
     def test_qemu_dependency_cache_preserves_completed_and_partial_work(self):
         qemu = (ROOT / ".github" / "workflows" / "build-qemu-runtime.yml").read_text(encoding="utf-8")
+        script = self.retry_script()
         self.assertIn("uses: actions/cache@v6", qemu)
         for path in (
             "UTM/build-iOS-arm64",

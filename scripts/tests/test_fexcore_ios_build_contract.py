@@ -125,7 +125,7 @@ class FEXCoreIOSBuildContractTests(unittest.TestCase):
 
     def test_document_does_not_claim_operational_runtime_or_kernel_boot(self):
         self.assertIn("not an operational guest runtime", self.doc)
-        self.assertIn("not linked into the app yet", self.doc)
+        self.assertIn("It is not a release and is not linked into the app.", self.doc)
         self.assertIn("does not boot a Linux/Windows kernel", self.doc)
         self.assertIn("physical iPad guest execution", self.doc)
 
