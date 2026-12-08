@@ -82,7 +82,7 @@ Linux personality 只按 workload 實際需要提供 dynamic ELF loader、memory
 | D3D8–D3D11 | DXVK → Vulkan → MoltenVK → Metal | 未整合；要先通過 iOS Vulkan feature 同 licence 檢查 |
 | D3D12 | 只有喺 Vulkan features 足夠時先用 VKD3D-Proton → Vulkan → MoltenVK；否則要自訂 D3D12-to-Metal RHI | 未整合；屬後期高風險目標。Apple Metal Shader Converter 只轉換 shader IR，唔係 D3D12 API runtime。 |
 
-Pinned FEXCore 有 GPL-3.0-or-later provenance blocker，唔符合 App GPL-2.0-only licence；MoltenVK Apache-2.0 亦有獨立 combined-work licence gate。呢個係計劃，唔係已實現功能；P0 實體裝置 guest execution 仍然優先。詳情見[完整計劃](docs/IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md)。
+Pinned FEXCore 有 GPL-3.0-or-later provenance blocker，唔符合 App GPL-2.0-only licence；MoltenVK Apache-2.0 亦有獨立 combined-work licence gate。呢個係計劃，唔係已實現功能；P0 實體裝置 guest execution 仍然優先。詳情見[完整計劃](docs/IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md)，以及 [GPL-2.0-only 相容上游元件清單](docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md)。
 ## 支援范围同限製
 
 | 項目 | 目前情况 |
