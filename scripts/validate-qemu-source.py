@@ -1507,10 +1507,26 @@ if r"\n" in builder:
 # The QEMU dependency build must patch Meson and verify the actual link edge
 # before running the expensive QEMU compile.
 qemu_workflow = Path(".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
-repository_validation = Path(".github/workflows/validate-repository.yml").read_text(encoding="utf-8")
-if "utm-ios-arm64-deps-v15-" not in repository_validation or "utm-ios-arm64-deps-v14-" in repository_validation:
-    print("Repository validation workflow cache contract does not match the QEMU runtime workflow.", file=sys.stderr)
-    failed = True
+for cache_token in (
+    "uses: actions/cache/restore@v6",
+    "uses: actions/cache/save@v6",
+    "utm-ios-arm64-deps-v16-",
+    "github.run_id",
+    "github.run_attempt",
+    "actions/cache/restore@v6",
+    "actions/cache/save@v6",
+    "utm-ios-arm64-deps-v16-",
+    "utm-ios-arm64-deps-v15-",
+    "github.run_id",
+    "github.run_attempt",
+    "always()",
+    "success()",
+    "cancelled()",
+    "inputs.rebuild_dependencies",
+):
+    if cache_token not in qemu_workflow:
+        print(f"QEMU workflow: resumable dependency cache is missing {cache_token!r}", file=sys.stderr)
+        failed = True
 for step in (
     "Checkout Akatsubaki Emu",
     "Checkout UTM with submodules",

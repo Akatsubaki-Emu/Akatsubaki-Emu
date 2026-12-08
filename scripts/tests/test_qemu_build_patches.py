@@ -223,13 +223,18 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
     def test_qemu_dependency_cache_version_matches_validation_contracts(self):
         root = Path(__file__).resolve().parents[2]
         qemu = (root / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
-        repository = (root / ".github/workflows/validate-repository.yml").read_text(encoding="utf-8")
         validator = (root / "scripts/validate-qemu-source.py").read_text(encoding="utf-8")
-        self.assertIn("utm-ios-arm64-deps-v15-", qemu)
-        self.assertIn("utm-ios-arm64-deps-v15-", repository)
-        self.assertIn("utm-ios-arm64-deps-v15-", validator)
-        self.assertNotIn("utm-ios-arm64-deps-v14-", repository)
-        self.assertIn('or "utm-ios-arm64-deps-v14-" in repository_validation', validator)
+        for token in (
+            "actions/cache/restore@v6",
+            "actions/cache/save@v6",
+            "utm-ios-arm64-deps-v16-",
+            "utm-ios-arm64-deps-v15-",
+            "github.run_id",
+            "github.run_attempt",
+        ):
+            self.assertIn(token, qemu)
+            self.assertIn(token, validator)
+        self.assertNotIn("utm-ios-arm64-deps-v14-", qemu)
 
 
     def test_qemu_runtime_is_reused_by_main_release_workflow_without_duplicate_push_builds(self):
