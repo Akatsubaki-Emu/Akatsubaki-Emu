@@ -91,3 +91,8 @@ License: GPL-2.0-only
 Files: iSteam/PluginPackageStore.swift scripts/tests/test_plugin_package_import.py
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
+
+# GPL-2.0-only-compatible upstream dependency shortlist documentation.
+Files: docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only
