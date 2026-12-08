@@ -289,13 +289,16 @@ rm -rf "$PREFIX/"*
     def test_qemu_dependency_build_steps_enable_resume_and_cache_app_derived_data(self):
         workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         self.assertEqual(
-            workflow.count("RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && '0' || '1' }}"),
+            workflow.count("RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && github.run_attempt == 1 && '0' || '1' }}"),
             2,
         )
         self.assertIn("Restore UTM app Xcode DerivedData", workflow)
         self.assertIn("Save UTM app Xcode DerivedData checkpoint", workflow)
         self.assertIn("UTM/UTMBuild-derived-data", workflow)
         self.assertIn("UTM/UTMBuildTCI-derived-data", workflow)
+        self.assertEqual(workflow.count("if: ${{ !inputs.rebuild_dependencies || github.run_attempt > 1 }}"), 2)
+        self.assertIn("if: ${{ always() && (success() || failure() || cancelled()) }}", workflow)
+        self.assertNotIn("&& !inputs.rebuild_dependencies", workflow)
 
     def test_tci_guest_target_input_defaults_to_x86_64(self):
         root = Path(__file__).resolve().parents[2]

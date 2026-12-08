@@ -184,7 +184,7 @@ jobs:
 
       - name: Cache UTM dependency build and sysroot
         id: utm-dependency-cache
-        if: ${{ !inputs.rebuild_dependencies }}
+        if: ${{ !inputs.rebuild_dependencies || github.run_attempt > 1 }}
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -206,7 +206,7 @@ jobs:
 
       - name: Restore UTM app Xcode DerivedData
         id: utm-xcode-derived-data-cache
-        if: ${{ !inputs.rebuild_dependencies }}
+        if: ${{ !inputs.rebuild_dependencies || github.run_attempt > 1 }}
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -220,7 +220,7 @@ jobs:
         env:
           NCPU: "2"
           UTM_CACHE_RESTORED: ${{ steps.utm-dependency-cache.outputs.cache-matched-key != '' }}
-          RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && '0' || '1' }}
+          RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && github.run_attempt == 1 && '0' || '1' }}
           ISTEAM_QEMU_JIT_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_stikjit_ios.py
           ISTEAM_QEMU_MESON_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_meson_ios.py
           ISTEAM_QEMU_LINK_VERIFIER: ${{ github.workspace }}/scripts/verify_qemu_meson_link.py
@@ -249,7 +249,7 @@ jobs:
         env:
           NCPU: "2"
           UTM_CACHE_RESTORED: ${{ steps.utm-dependency-cache.outputs.cache-matched-key != '' }}
-          RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && '0' || '1' }}
+          RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && github.run_attempt == 1 && '0' || '1' }}
           ISTEAM_QEMU_TCI_TARGET_LIST: ${{ inputs.tci_guest_targets }}
           ISTEAM_QEMU_TCI_EXPORT_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_tci_exports.py
           ISTEAM_QEMU_MESON_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_meson_ios.py
@@ -541,7 +541,7 @@ jobs:
       # Save after both dependency stages; always() also runs after normal cancellation.
       # Cache service failures must not invalidate an otherwise verified runtime artifact.
       - name: Save resumable UTM dependency build and sysroot
-        if: ${{ always() && (success() || failure() || cancelled()) && !inputs.rebuild_dependencies }}
+        if: ${{ always() && (success() || failure() || cancelled()) }}
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
