@@ -103,6 +103,28 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("GitHub API rate limit reached", script)
         self.assertLess(script.index('if run_is_current "$stale_run_sha"'), script.index("actions/runs/${stale_run_id}/force-cancel"))
 
+    def test_qemu_dependency_cache_saves_partial_state_when_cancelled(self):
+        qemu = (ROOT / ".github" / "workflows" / "build-qemu-runtime.yml").read_text(encoding="utf-8")
+        workflow = yaml.load(qemu, Loader=yaml.BaseLoader)
+        steps = workflow["jobs"]["build-utm-runtime"]["steps"]
+        restore = next(step for step in steps if step.get("uses") == "actions/cache/restore@v6")
+        save = next(step for step in steps if step.get("uses") == "actions/cache/save@v6")
+
+        self.assertEqual(restore["id"], "utm-dependency-cache")
+        self.assertEqual(restore["with"]["key"], save["with"]["key"])
+        self.assertIn("utm-ios-arm64-deps-v16-", restore["with"]["key"])
+        self.assertIn("github.run_id", restore["with"]["key"])
+        self.assertIn("github.run_attempt", restore["with"]["key"])
+        self.assertIn("restore-keys", restore["with"])
+        self.assertIn("utm-ios-arm64-deps-v15-", restore["with"]["restore-keys"])
+        self.assertIn("always()", save["if"])
+        self.assertIn("cancelled()", save["if"])
+        self.assertIn("success()", save["if"])
+        self.assertIn("inputs.rebuild_dependencies", save["if"])
+        jit_index = next(i for i, step in enumerate(steps) if step.get("name") == "Build UTM dependencies for physical iOS arm64")
+        tci_index = next(i for i, step in enumerate(steps) if step.get("name") == "Build UTM TCI dependencies for physical iOS arm64")
+        self.assertGreater(steps.index(save), max(jit_index, tci_index))
+
     def test_build_workflows_use_their_own_freshness_scope(self):
         script = self.retry_script()
         self.assertIn('"Build Core-Only iOS IPA")', script)
