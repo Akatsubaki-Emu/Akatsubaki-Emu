@@ -300,6 +300,11 @@ rm -rf "$PREFIX/"*
         self.assertIn("Save UTM app Xcode DerivedData checkpoint", workflow)
         self.assertIn("UTM/UTMBuild-derived-data", workflow)
         self.assertIn("UTM/UTMBuildTCI-derived-data", workflow)
+        dependency_restore = workflow.split("- name: Cache UTM dependency build and sysroot", 1)[1].split("- name: Build UTM dependencies for physical iOS arm64", 1)[0]
+        dependency_save = workflow.split("- name: Save resumable UTM dependency build and sysroot", 1)[1].split("- name: Save UTM app Xcode DerivedData checkpoint", 1)[0]
+        for dependency_cache in (dependency_restore, dependency_save):
+            self.assertNotIn("UTM/UTMBuild-derived-data", dependency_cache)
+            self.assertNotIn("UTM/UTMBuildTCI-derived-data", dependency_cache)
         self.assertEqual(workflow.count("if: ${{ !inputs.rebuild_dependencies || github.run_attempt > 1 }}"), 2)
         self.assertIn("if: ${{ always() && (success() || failure() || cancelled()) }}", workflow)
         self.assertNotIn("&& !inputs.rebuild_dependencies", workflow)
