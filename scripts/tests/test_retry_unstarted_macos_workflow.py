@@ -226,6 +226,14 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('bash scripts/check-build-freshness.sh "${latest_release_sha}" full', step["run"])
         self.assertIn("gh workflow run release.yml --ref main -f channel=Nightly", step["run"])
         self.assertIn("already exists for current main", step["run"])
+        self.assertIn("completed_success_sha", step["run"])
+        self.assertIn('select(.status == "completed" and .conclusion == "success")', step["run"])
+        self.assertIn("successful release", step["run"].lower())
+        self.assertIn("sort_by(.created_at)", step["run"])
+        self.assertIn("Keeping earliest active release run", step["run"])
+        self.assertIn("Cancelling duplicate active release run", step["run"])
+        self.assertIn("active_run_unknown", step["run"])
+        self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
         self.assertIn("latest release run's full build scope is still current", step["run"])
 
     def test_release_fallback_script_passes_bash_syntax_check(self):

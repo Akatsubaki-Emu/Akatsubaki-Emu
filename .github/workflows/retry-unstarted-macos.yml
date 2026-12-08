@@ -386,8 +386,58 @@ jobs:
             sleep $((attempt * 10))
           done
 
-          existing_count="$(jq -r --arg sha "${current_main_sha}" '[.workflow_runs[] | select(.head_sha == $sha)] | length' <<< "${runs_json}")"
-          if (( existing_count > 0 )); then
+          completed_success_sha="$(jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].head_sha // empty' <<< "${runs_json}")"
+          if [ -n "${completed_success_sha}" ]; then
+            if bash scripts/check-build-freshness.sh "${completed_success_sha}" full; then
+              active_ids="$(jq -r '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | .id' <<< "${runs_json}")"
+              while read -r duplicate_id; do
+                [ -n "${duplicate_id}" ] || continue
+                echo "Cancelling active release run ${duplicate_id}; successful release ${completed_success_sha} already matches current build inputs."
+                gh api -X POST "repos/${GH_REPO}/actions/runs/${duplicate_id}/cancel"
+              done <<< "${active_ids}"
+              echo "Successful release run ${completed_success_sha} remains build-current; no new build is needed."
+              exit 0
+            else
+              freshness_status=$?
+              if (( freshness_status == 2 )); then
+                echo "::warning::Unable to compare the latest successful release run; leaving active runs untouched."
+                exit 0
+              fi
+            fi
+          fi
+
+          keep_run_id=""
+          active_run_unknown=false
+          while read -r run_id run_sha; do
+            [ -n "${run_id}" ] || continue
+            if bash scripts/check-build-freshness.sh "${run_sha}" full; then
+              if [ -z "${keep_run_id}" ]; then
+                keep_run_id="${run_id}"
+                echo "Keeping earliest active release run ${run_id} (${run_sha}) with current build inputs."
+              else
+                echo "Cancelling duplicate active release run ${run_id} (${run_sha}); keeping earlier run ${keep_run_id}."
+                gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"
+              fi
+            else
+              freshness_status=$?
+              if (( freshness_status == 2 )); then
+                active_run_unknown=true
+                echo "::warning::Unable to compare active release run ${run_id}; leaving it untouched."
+              fi
+            fi
+          done < <(jq -r '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | sort_by(.created_at)[] | "\(.id) \(.head_sha)"' <<< "${runs_json}")
+
+          if [ -n "${keep_run_id}" ]; then
+            echo "Active release run ${keep_run_id} remains current; no new release dispatch is needed."
+            exit 0
+          fi
+          if [ "${active_run_unknown}" = true ]; then
+            echo "::warning::An active release run could not be checked; skipping fallback dispatch to avoid duplicate work."
+            exit 0
+          fi
+
+          current_run_ids="$(jq -r --arg sha "${current_main_sha}" '.workflow_runs[] | select(.head_sha == $sha) | .id' <<< "${runs_json}")"
+          if [ -n "${current_run_ids}" ]; then
             echo "A release workflow run already exists for current main ${current_main_sha}; no fallback dispatch is needed."
             exit 0
           fi
