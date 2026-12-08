@@ -115,11 +115,18 @@ These are candidate routes, not implemented or device-verified capabilities. Que
 - Keep native Metal presentation in the existing renderer. Avoid a second framebuffer/window pipeline. Define GPU resource ownership, fences, texture lifetime, resize, frame pacing and teardown before exposing a game frame.
 - Start with offscreen rendering tests and deterministic pixel hashes before connecting game presentation, input and audio.
 
+### GPL-2.0-only-compatible upstream shortlist
+
+The candidate matrix is maintained in [GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md](GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md). It screens Box64 (MIT), clean upstream FEXCore (MIT only after removing all GPL-3.0-or-later Madeira changes), QEMU (GPLv2 with exact per-file closure), DXVK (zlib), VKD3D-Proton (LGPL-2.1-or-later), SDL2/SDL3 (zlib), ANGLE core (BSD-3-Clause) and virglrenderer (MIT). These are **candidate licence families, not integration approvals**; exact revisions, patches, submodules, generated code and linked dependencies must pass the admission checklist.
+
+The planned DXVK/VKD3D-Proton → Vulkan → MoltenVK path remains blocked for distribution under GPL-2.0-only while MoltenVK is Apache-2.0. A compatible Vulkan-to-Metal backend or explicit permission is required. QEMU's owner-confirmed 2026-12-02 UTM issue resolution remains distinct from a fresh source-to-object-to-binary release audit.
+
 ## 6. Licensing and packaging gates
 
 - The current FEXCore private build is affected by GPL-3.0-or-later changes and is not linkable into the current GPL-2.0-only app under the present permissions.
 - Upstream MoltenVK is Apache-2.0. Apache-2.0 is not compatible with a GPL-2.0-only combined work. Do not bundle/link upstream MoltenVK unless a compatible licence path or explicit additional permission is established. A project licence change requires a separate owner decision and review of all other bundled components.
-- Wine, Proton, DXVK, VKD3D-Proton, ANGLE, shader compilers and every transitive dependency need exact-revision, file-level licence/provenance review. Preserve all notices and source-offer obligations.
+- Box64, clean upstream FEXCore, QEMU, DXVK, VKD3D-Proton, SDL2/SDL3, ANGLE and virglrenderer are tracked as candidate licence-compatible projects only; follow the exact file/dependency admission matrix in [GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md](GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md).
+- Wine, Proton, shader compilers and every transitive dependency need exact-revision, file-level licence/provenance review. Preserve all notices and source-offer obligations.
 - Do not copy GPL-3.0-or-later Madeira/DXMT modifications or assume the Metal Shader Converter exception grants broader rights than its text.
 - Keep every unapproved backend out of release artifacts and capability reporting.
 
