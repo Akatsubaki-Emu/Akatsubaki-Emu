@@ -233,7 +233,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("Keeping earliest active release run", step["run"])
         self.assertIn("Cancelling duplicate active release run", step["run"])
         self.assertIn("active_run_unknown", step["run"])
-        self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
+        self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"', step["run"])
         self.assertIn("latest release run's full build scope is still current", step["run"])
 
     def test_release_fallback_script_passes_bash_syntax_check(self):

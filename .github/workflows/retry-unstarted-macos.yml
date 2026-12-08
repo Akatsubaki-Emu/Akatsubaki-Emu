@@ -59,8 +59,8 @@ jobs:
             if [[ "${run_id}" == "${GITHUB_RUN_ID}" ]]; then
               continue
             fi
-            echo "Cancelling superseded retry-maintenance run ${run_id}; current run is ${GITHUB_RUN_ID}."
-            gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"
+            echo "Force-cancelling superseded retry-maintenance run ${run_id}; current run is ${GITHUB_RUN_ID}."
+            gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"
           done < <(jq -r '.workflow_runs[] | select(.status != "completed") | .id' <<< "${retry_runs}")
 
       - name: Retry cancelled hosted macOS jobs
