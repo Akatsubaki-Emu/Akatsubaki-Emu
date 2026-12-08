@@ -29,7 +29,7 @@ concurrency:
 jobs:
   retry-unstarted-macos:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 70
     steps:
       - name: Checkout build-freshness policy
         uses: actions/checkout@v7
@@ -111,8 +111,8 @@ jobs:
           # Cancel only runs whose build inputs have actually been superseded.
           # Finish active QEMU cache restores before cancelling so the restored tree can be checkpointed.
           stale_in_progress_run_ids=()
-          CACHE_RESTORE_GRACE_ATTEMPTS=18
-          CANCEL_GRACE_ATTEMPTS=24
+          CACHE_RESTORE_GRACE_ATTEMPTS=180
+          CANCEL_GRACE_ATTEMPTS=180
           CANCEL_GRACE_INTERVAL_SECONDS=10
 
           for status in queued in_progress; do
@@ -349,3 +349,66 @@ jobs:
               sleep $((attempt * 15))
             done
           done
+
+
+      - name: Dispatch missing release for build-relevant main changes
+        if: always() && (github.event_name == 'push' || github.event_name == 'schedule')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Let a normal push-triggered release run appear before checking for a fallback.
+          sleep 15
+
+          current_main_sha=""
+          for attempt in 1 2 3; do
+            if current_main_sha="$(gh api "repos/${GH_REPO}/commits/main" --jq .sha)"; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo "::warning::Unable to resolve current main for release fallback; a later scheduled pass will retry."
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+
+          runs_json=""
+          for attempt in 1 2 3; do
+            if runs_json="$(gh api "repos/${GH_REPO}/actions/workflows/release.yml/runs?branch=main&per_page=100")"; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo "::warning::Unable to inspect release runs for ${current_main_sha}; a later scheduled pass will retry."
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+
+          existing_count="$(jq -r --arg sha "${current_main_sha}" '[.workflow_runs[] | select(.head_sha == $sha)] | length' <<< "${runs_json}")"
+          if (( existing_count > 0 )); then
+            echo "A release workflow run already exists for current main ${current_main_sha}; no fallback dispatch is needed."
+            exit 0
+          fi
+
+          latest_release_sha="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "${runs_json}")"
+          if [ -z "${latest_release_sha}" ]; then
+            echo "No previous release run exists; dispatching the initial Nightly build."
+            gh workflow run release.yml --ref main -f channel=Nightly
+            exit 0
+          fi
+
+          if bash scripts/check-build-freshness.sh "${latest_release_sha}" full; then
+            echo "The latest release run's full build scope is still current; no fallback dispatch is needed."
+            exit 0
+          else
+            freshness_status=$?
+            if (( freshness_status == 2 )); then
+              echo "::warning::Unable to determine release build freshness; a later scheduled pass will retry."
+              exit 0
+            fi
+          fi
+
+          echo "No release run exists for current main ${current_main_sha}, and the latest release build is stale; dispatching Nightly build."
+          gh workflow run release.yml --ref main -f channel=Nightly

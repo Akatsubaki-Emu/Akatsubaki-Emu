@@ -47,7 +47,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         )
         job = self.workflow["jobs"]["retry-unstarted-macos"]
         self.assertEqual(job["runs-on"], "ubuntu-latest")
-        self.assertEqual(str(job["timeout-minutes"]), "10")
+        self.assertEqual(str(job["timeout-minutes"]), "70")
         self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup")
         self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
         self.assertEqual(self.workflow["concurrency"]["queue"], "max")
@@ -144,7 +144,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('if [[ "$status" == "queued" ]]; then', script)
         self.assertIn('actions/runs/${stale_run_id}/cancel', script)
         self.assertIn('actions/runs/${stale_run_id}/force-cancel', script)
-        self.assertIn("CANCEL_GRACE_ATTEMPTS=24", script)
+        self.assertIn("CANCEL_GRACE_ATTEMPTS=180", script)
         self.assertIn("CANCEL_GRACE_INTERVAL_SECONDS=10", script)
         self.assertIn("waiting for always() cache checkpoints", script)
         self.assertIn("graceful-cancel window", script)
@@ -156,12 +156,12 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
 
     def test_stale_in_progress_runs_wait_for_active_qemu_cache_restores(self):
         script = self.retry_script()
-        self.assertIn("CACHE_RESTORE_GRACE_ATTEMPTS=18", script)
+        self.assertIn("CACHE_RESTORE_GRACE_ATTEMPTS=180", script)
         self.assertIn("Cache UTM dependency build and sysroot", script)
         self.assertIn("Restore UTM app Xcode DerivedData", script)
         self.assertIn("Waiting for QEMU dependency/DerivedData cache restore", script)
         self.assertLess(
-            script.index("CACHE_RESTORE_GRACE_ATTEMPTS=18"),
+            script.index("CACHE_RESTORE_GRACE_ATTEMPTS=180"),
             script.index('actions/runs/${stale_run_id}/cancel'),
         )
 
@@ -210,6 +210,38 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
 
     def test_no_escaped_expressions_or_shell_variables(self):
         self.assertNotIn("\\${", self.source)
+
+
+    def test_release_fallback_dispatches_only_when_latest_release_build_is_stale(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Dispatch missing release for build-relevant main changes"
+        )
+        self.assertIn("always()", step["if"])
+        self.assertIn("github.event_name == 'push'", step["if"])
+        self.assertIn("github.event_name == 'schedule'", step["if"])
+        self.assertIn("actions: write", self.source)
+        self.assertIn("actions/workflows/release.yml/runs?branch=main&per_page=100", step["run"])
+        self.assertIn('bash scripts/check-build-freshness.sh "${latest_release_sha}" full', step["run"])
+        self.assertIn("gh workflow run release.yml --ref main -f channel=Nightly", step["run"])
+        self.assertIn("already exists for current main", step["run"])
+        self.assertIn("latest release run's full build scope is still current", step["run"])
+
+    def test_release_fallback_script_passes_bash_syntax_check(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Dispatch missing release for build-relevant main changes"
+        )
+        result = subprocess.run(
+            ["bash", "-n"],
+            input=step["run"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
