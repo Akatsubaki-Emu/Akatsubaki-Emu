@@ -191,12 +191,14 @@ jobs:
             sleep $((attempt * 10))
           done
 
+          # Re-run only the cancelled job, never the workflow's successful sibling jobs.
+          # Started QEMU dependency builds restore the shared content-addressed cache;
+          # BUILD_SUCCESS markers skip completed JIT/TCI stages and Meson resumes partial work.
           mapfile -t job_ids < <(
             jq -r '
               .jobs[]
               | select(
                   .conclusion == "cancelled"
-                  and ((.steps // []) | length) == 0
                   and any(.labels[]?; test("^(macos|xcode)-"))
                 )
               | .id
@@ -211,7 +213,7 @@ jobs:
           for job_id in "${job_ids[@]}"; do
             for attempt in 1 2 3; do
               if gh api --method POST "repos/${GH_REPO}/actions/jobs/${job_id}/rerun"; then
-                echo "Requested retry for unstarted hosted macOS job ${job_id}."
+                echo "Requested retry for cancelled hosted macOS job ${job_id}; completed sibling jobs remain untouched."
                 break
               fi
               if (( attempt == 3 )); then

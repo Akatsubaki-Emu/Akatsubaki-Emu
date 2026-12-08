@@ -57,12 +57,28 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("RUN_NAME: ${{ github.event.workflow_run.name || '' }}", self.source)
         self.assertIn("if (( RUN_ATTEMPT >= 5 )); then", script)
 
-    def test_only_unstarted_cancelled_macos_jobs_are_retried(self):
+    def test_cancelled_started_and_unstarted_macos_jobs_are_retried(self):
         script = self.retry_script()
         self.assertIn('.conclusion == "cancelled"', script)
-        self.assertIn('((.steps // []) | length) == 0', script)
+        self.assertNotIn('((.steps // []) | length) == 0', script)
         self.assertIn('any(.labels[]?; test("^(macos|xcode)-"))', script)
         self.assertIn('actions/jobs/${job_id}/rerun', script)
+        self.assertIn("completed sibling jobs remain untouched", script)
+        self.assertNotIn("rerun-failed-jobs", script)
+
+    def test_qemu_dependency_cache_preserves_completed_and_partial_work(self):
+        qemu = (ROOT / ".github" / "workflows" / "build-qemu-runtime.yml").read_text(encoding="utf-8")
+        self.assertIn("uses: actions/cache@v6", qemu)
+        for path in (
+            "UTM/build-iOS-arm64",
+            "UTM/sysroot-iOS-arm64",
+            "UTM/build-iOS-TCI-arm64",
+            "UTM/sysroot-iOS-TCI-arm64",
+        ):
+            self.assertIn(path, qemu)
+        self.assertIn("build-iOS-arm64/BUILD_SUCCESS", qemu)
+        self.assertIn("build-iOS-TCI-arm64/BUILD_SUCCESS", qemu)
+        self.assertIn("utm-ios-arm64-deps-v15-", qemu)
         self.assertIn('RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}', self.source)
         self.assertIn("RUN_NAME: ${{ github.event.workflow_run.name || '' }}", self.source)
         self.assertIn('run_is_current "$RUN_SHA" "$RUN_NAME"', script)
