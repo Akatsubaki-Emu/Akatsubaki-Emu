@@ -232,6 +232,7 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 
 ## Documentation
 
+- [CAHighFPS-inspired display pacing integration](docs/CAHIGHFPS_DISPLAY_PACING_INTEGRATION.md)
 - [Official documentation site](https://akatsubaki-emu.github.io/docs/)
 - [Installation guide](https://akatsubaki-emu.github.io/docs/installation)
 - [First-playable iOS acceptance criteria](docs/FIRST_PLAYABLE_IOS_ACCEPTANCE.md)
