@@ -316,8 +316,8 @@ rm -rf "$PREFIX/"*
         self.assertIn("Prepare UTM app Xcode DerivedData checkpoint", workflow)
         self.assertIn("steps.utm-dependency-cache-prepare.outputs.ready == 'true'", workflow)
         self.assertIn("steps.utm-xcode-derived-data-prepare.outputs.ready == 'true'", workflow)
-        self.assertEqual(workflow.count("ls -A \\"$path\\" 2>/dev/null"), 2)
-        self.assertEqual(workflow.count("echo \\"ready=false\\" >> \\"$GITHUB_OUTPUT\\""), 2)
+        self.assertEqual(workflow.count('ls -A "$path" 2>/dev/null'), 2)
+        self.assertEqual(workflow.count('echo "ready=false" >> "$GITHUB_OUTPUT"'), 2)
 
     def test_tci_guest_target_input_defaults_to_x86_64(self):
         root = Path(__file__).resolve().parents[2]
