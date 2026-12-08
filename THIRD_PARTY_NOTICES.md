@@ -56,6 +56,10 @@ Do not add these external, unvendored candidates to .reuse/dep5 as if their sour
 - **PRIVATE ENGINEERING/RESEARCH ARTIFACT ONLY. DO NOT LINK OR SHIP IN APP.** The static archives are not integrated into Akatsubaki. Reconsider only after explicit GPL-2.0-compatible permissions for all affected contributions, or a clean MIT-only baseline with independently implemented iOS adaptations under compatible terms.
 
 
+## Display-pacing reference — no source copied
+
+- [PoomSmart/CAHighFPS](https://github.com/PoomSmart/CAHighFPS) — MIT; reference implementation for CoreAnimation display-link frame-rate selection and Metal drawable/presentation pacing. Akatsubaki adapts the relevant concepts through its existing public-API FramePacer and MetalGPUBackend owners. No CAHighFPS source, binary, Theos package or substrate hook is copied, linked or shipped. If source is copied in a future change, retain the upstream MIT copyright and permission notice and add exact per-file provenance/REUSE metadata. See docs/CAHIGHFPS_DISPLAY_PACING_INTEGRATION.md.
+
 ## JIT activation references — external tools, no implementation source copied
 
 - [StikDebug](https://github.com/StikDebug/StikDebug) — AGPL-3.0-only upstream tool; copyright held by StikDebug contributors; external and not bundled. No StikDebug implementation source is copied into Akatsubaki Emu.
