@@ -275,6 +275,8 @@ rm -rf "$PREFIX/"*
             'RESUME_INCOMPLETE="${RESUME_INCOMPLETE:-0}"',
             '.akatsubaki-source-ready',
             '.akatsubaki-clone-ready',
+            'retry git -C "$DIR" checkout "$COMMIT"',
+            'retry git -C "$DIR" submodule update --init --recursive --filter=tree:0',
             "meson setup --reconfigure utm_build",
             'CMakeCache.txt',
             "Preserving existing sysroot",
@@ -282,6 +284,9 @@ rm -rf "$PREFIX/"*
             '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
         ):
             self.assertIn(token, patched)
+        clone_ready = patched.index('touch "$CLONE_READY"')
+        self.assertLess(patched.index('retry git -C "$DIR" checkout "$COMMIT"'), clone_ready)
+        self.assertLess(patched.index('retry git -C "$DIR" submodule update --init --recursive --filter=tree:0'), clone_ready)
         checked = subprocess.run(["bash", "-n"], input=patched, text=True, capture_output=True, check=False)
         self.assertEqual(checked.returncode, 0, checked.stderr)
 
