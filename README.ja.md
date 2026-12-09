@@ -33,6 +33,10 @@ QEMU Build & Release [#48084281474](https://github.com/Akatsubaki-Emu/Akatsubaki
 
 **実機 iPad での guest execution は未検証です。** Host tests、hosted ARM64 execution、simulator builds、IPA packaging は実機受け入れ試験の代わりになりません。
 
+## 拡張アーキテクチャ計画
+
+コンポーネント別の構成、接続フロー、実装マイルストーンを[拡張アーキテクチャ計画](docs/ARCHITECTURE_PLAN.md)にまとめています。Kenran Butōの実行ルーター、翻訳キャッシュ、AOT／インタープリター、CPUバックエンド、Linux／Windowsゲスト、graphics、QEMU／UTMフルシステムエミュレーション、入力／音声／ネットワーク／ストレージ、Appleのメモリ制約、ライセンス境界を扱います。計画中のコンポーネントは統合済み機能を意味せず、実機iPadでのguest executionを証明するものでもありません。
+
 ## Kenran Butō ハイブリッド実行アーキテクチャ
 
 **Kenran Butō（絢爛舞踏）**は、Akatsubaki Emu内部のゲスト実行アーキテクチャです。ゲストローダー、x86-64インタープリター、任意のARM64 AOT変換経路、Linux互換システムコール層を組み合わせています。
