@@ -97,6 +97,10 @@ https://akatsubaki-emu.github.io/AltSource.json
 
 For sideloading guidance, consult the [SideStore documentation](https://docs.sidestore.io/). The project does not provide signing credentials or bypass Apple's signing requirements.
 
+## Extended architecture plan
+
+The full component-by-component architecture is maintained in **[docs/ARCHITECTURE_PLAN.md](docs/ARCHITECTURE_PLAN.md)**. It covers the application and launch lifecycle, Kenran Butō routing, translation cache, AOT and interpreter, CPU backend boundaries, Linux/Windows guest personalities, graphics translation, QEMU/UTM full-system emulation, host services, Apple memory constraints, licensing and implementation milestones. The plan distinguishes existing diagnostic functionality from proposed integrations; it does not claim physical-device guest execution.
+
 ## Kenran Butō hybrid architecture
 
 **Kenran Butō** is the guest-execution architecture inside Akatsubaki Emu. It combines a guest loader and memory model, an x86-64 interpreter, an optional native ARM64 translation path and a Linux-compatible syscall layer.
