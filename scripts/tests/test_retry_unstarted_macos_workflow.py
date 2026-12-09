@@ -171,7 +171,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         run_step = next(
             step
             for step in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
-            if "run" in step
+            if step.get("name") == "Retry cancelled hosted macOS jobs"
         )
         self.assertEqual(run_step["name"], "Retry cancelled hosted macOS jobs")
         self.assertNotIn("before their first step", self.source)
@@ -233,7 +233,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("Keeping earliest active release run", step["run"])
         self.assertIn("Cancelling duplicate active release run", step["run"])
         self.assertIn("active_run_unknown", step["run"])
-        self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
+        self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"', step["run"])
         self.assertIn("latest release run's full build scope is still current", step["run"])
 
     def test_release_fallback_script_passes_bash_syntax_check(self):
@@ -252,7 +252,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
-    def test_supersede_step_cancels_obsolete_retry_workflows(self):
+    def test_supersede_step_force_cancels_obsolete_retry_workflows(self):
         step = next(
             item
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
