@@ -17,6 +17,61 @@
 | [ANGLE](https://github.com/google/angle) | BSD-3-Clause for ANGLE project code; third-party components retain their own licences | OpenGL ES → Metal translation candidate | Core BSD-3-Clause files are compatible | Admit only a source/build closure that excludes optional Apache-2.0 and any other incompatible third-party components. Inspect third_party/, GN args, generated sources, shader tools and every linked object; do not classify the entire checkout as BSD-3-Clause from the root LICENSE alone. |
 | [virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer) | MIT | Virtual 3D GPU rendering for QEMU guests (VirGL) | Licence family is compatible | Audit Mesa-derived file notices and all EGL/GLES/GL/Vulkan, libepoxy, libdrm and other dependencies. It is a guest virtual-GPU renderer, not a Metal backend; prove the required host graphics API and iOS build path before selection. |
 
+## Expanded compatible and conditional candidate inventory
+
+The following projects were named in the wider integration review. They are included here so that the plan distinguishes licence-family compatibility from actual iOS suitability. **Candidate** does not mean approved, vendored, linked or functional. Each entry requires an immutable revision and source-to-binary dependency audit.
+
+| Project / component | Stated licence family or status | Role | Decision for the GPL-2.0-only app |
+|---|---|---|---|
+| LLVM | Apache-2.0 WITH LLVM-exception | Offline AOT/code-generation toolchain; optional compiler infrastructure | Candidate where the exact LLVM exception applies to every linked LLVM component; keep plain Apache-2.0 dependencies out. Prefer offline AOT before considering JIT. |
+| MIR | MIT | Lightweight compiler IR/JIT infrastructure | Candidate; verify exact revision, code-generation targets and executable-memory assumptions. |
+| QBE | MIT | Small compiler backend | Candidate for offline AOT experiments; not a complete x86-64 translator by itself. |
+| sljit | BSD-2-Clause | Portable code-generation backend | Candidate; iOS executable-memory and W^X constraints remain independent blockers. |
+| AsmJit | zlib | Assembler/code-generation library | Candidate; runtime code execution must pass the iOS memory-policy gate. |
+| Capstone | BSD-3-Clause | Instruction disassembly/decoding support | Candidate; avoid duplicating the existing decoder unless it materially improves correctness or tooling. |
+| Keystone | GPL-2.0-only / commercial dual licence | Instruction assembly | Candidate under GPL-2.0-only terms; preserve the selected licence and audit enabled components. |
+| blink | ISC | Lightweight executable/runtime research | Candidate for isolated evaluation; its host OS and ABI assumptions need a Darwin port. |
+| libjit | LGPL-2.1 | JIT/compiler infrastructure | Conditional candidate; satisfy LGPL notices, source and relinking obligations. iOS executable-memory support is not implied. |
+| lightrec | LGPL-2.1-family (verify exact revision) | Dynamic recompilation | Conditional candidate; confirm exact upstream SPDX and dependency closure before admission. |
+| libdrc | MIT (verify exact repository/revision) | Dynamic recompilation support | Candidate after provenance/API verification; do not assume it is a general-purpose x86-64 translator. |
+| Musashi | MIT | M68K CPU emulation | Candidate only for a future M68K guest target; unrelated to x86-64 execution. |
+| TinyGL | MIT (verify fork) | Lightweight software OpenGL | Candidate for a limited software-rendering path; verify exact fork and API coverage. |
+| Mesa Softpipe | Mixed Mesa per-file licensing; relevant files commonly MIT | CPU software rasterizer | Conditional candidate; select compatible files and disable optional LLVM JIT paths if a zero-JIT renderer is required. |
+| Mesa LLVMpipe | Mixed Mesa per-file licensing; LLVM dependency | LLVM-accelerated software rasterizer | Conditional candidate; audit every Mesa file and LLVM dependency; JIT is not assumed usable on stock iOS. |
+| Mesa Lavapipe | Mixed Mesa per-file licensing; LLVM dependency | Software Vulkan driver | Conditional research candidate; full dependency closure, JIT behavior and iOS Vulkan host support are major gates. |
+| Mesa / Zink | Mixed per-file licensing | OpenGL-on-Vulkan driver | Conditional candidate; not a Vulkan-to-Metal implementation and requires a viable Vulkan host driver. |
+| KosmicKrisp | Exact source files require audit; macOS Metal 4 implementation | Vulkan-on-Metal research | **Not an iOS backend candidate at present**; upstream implementation targets macOS Apple Silicon and does not establish iOS support. |
+| libslirp | BSD-3-Clause | User-mode networking for emulated guests | Candidate; verify socket/event-loop integration and iOS networking constraints. |
+| zstd | BSD-3-Clause or GPL-2.0 dual licensing (select BSD option) | Compression | Candidate when using and preserving the BSD-3-Clause licence path. |
+| Wine upstream | LGPL-2.1-or-later (verify exact branch and files) | Win32/NT compatibility | Conditional candidate after Linux dynamic-loader, process, IPC and ABI foundations work; not a CPU translator. |
+| Proton components | Mixed component-level licences and dependencies | Steam-focused Wine/runtime integration | Component-by-component only; no blanket licence approval. Add after Wine console workloads and service lifecycle work. |
+| DXVK | zlib/libpng | D3D8–D3D11 to Vulkan | Candidate; requires a compatible Vulkan host backend. |
+| VKD3D-Proton | LGPL-2.1-or-later | D3D12 to Vulkan | Candidate subject to LGPL obligations and a compatible Vulkan backend. |
+| ANGLE compatible core | BSD-3-Clause project files; mixed third-party tree | OpenGL ES/EGL translation | Candidate only for a fully inventoried BSD-compatible source/build closure. |
+| `[[clang::musttail]]` interpreter technique | Akatsubaki-authored implementation | Threaded interpreter dispatch | Not an external dependency; keep project-authored code under the app's licence. |
+| Apple `csops` / `CS_DEBUGGED`, EAGL and other system APIs | Apple SDK/system APIs | Platform diagnostics and legacy graphics integration | Not third-party libraries. API availability, deprecation and entitlement behavior must be tested on target iOS versions. |
+| `stikdebug://` handoff | Project URL-scheme integration; external app has its own licence | Optional developer JIT handoff | The URL handoff itself can be project-authored; do not copy or link an external StikJIT implementation without a separate licence review. |
+
+### Explicit exclusions and Plus/external-only research
+
+These are not approved for the GPL-2.0-only combined application under the current screening policy. Listing them in Akatsubaki Plus is a roadmap/reference decision only; it does not make incompatible code safe to load as a plugin or redistribute alongside the app.
+
+| Project / component | Screening issue | Permitted planning boundary |
+|---|---|---|
+| Madeira FEXCore pinned fork | GPL-3.0-or-later modifications are present in the pinned core | Do not link or ship that fork in the base app. A clean MIT upstream baseline is a separate candidate. |
+| madeira-d3d12 | GPL-3-affected fork material / exact source closure not cleared | Separate research only; no base-app linking or bundled plugin payload. |
+| MoltenVK | Apache-2.0 | Excluded from the GPL-2.0-only combined app absent a separately reviewed permission/licensing change. |
+| SPIRV-Cross | Apache-2.0 | Excluded from the combined app under current policy; keep as external research/tooling only unless licensing is resolved. |
+| OpenXR SDK | Apache-2.0 | Excluded from combined app under current policy; a separate API/runtime design review does not authorise bundling. |
+| SPIRV-Tools | Apache-2.0 | Excluded from the combined app under current policy. |
+| ZinkKrisp wrapper/build tooling | AGPL-3.0-only | Excluded from the combined app; Mesa-derived payload licensing does not relicense the wrapper. |
+| McSema | AGPL-3.0 | Excluded from the combined app. |
+| StikJIT MPL components | MPL-2.0 | Excluded from the combined app under current policy; a URL handoff is distinct from copying the implementation. |
+| AntiMicroX | GPL-3.0-or-later | Excluded from the combined app; implement compatible controller-mapping behavior independently or use a compatible library. |
+| WiVRn / OpenVINS / Sunshine | GPL-3-affected or otherwise incompatible source/dependency closure in the reviewed candidates | Keep as external service/protocol research unless exact independent licensing and distribution boundaries are approved. |
+| ADB | Apache-2.0 | Do not bundle the Apache-2.0 implementation in the GPL-2.0-only app; a user-installed external Android platform-tools workflow is a separate option. |
+| DroidDeck / iDeck | Fork-specific and mixed licensing/provenance; platform-specific code | Reuse only independently cleared compatible files; otherwise keep UI/feature research in Plus and do not copy code into the base app. |
+
 ## Architecture and ordering
 
 1. Keep the P0 physical-device first-playable milestone ahead of this expansion.
