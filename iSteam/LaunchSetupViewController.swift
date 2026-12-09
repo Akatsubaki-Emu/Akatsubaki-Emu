@@ -218,7 +218,7 @@ final class LaunchSetupViewController: UIViewController, UIDocumentPickerDelegat
         config.bootWindows = isWindows
         config.displayWidth = isSteamOS ? 1280 : RuntimeSettings.shared.renderResolution.width
         config.displayHeight = isSteamOS ? 800 : RuntimeSettings.shared.renderResolution.height
-        config.displayFPS = isSteamOS ? 60 : RuntimeSettings.shared.frameRate.value
+        config.displayFPS = RuntimeSettings.shared.frameRate.value
         config.accelerator = VMConfiguration.defaultAccelerator
         if isSteamOS {
             let profile = VMConfiguration.defaultSteamOS
