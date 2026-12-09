@@ -198,7 +198,11 @@ final class SettingsViewController: UITableViewController {
         case 3:
             let mode = frameRates[indexPath.row]
             if mode == .custom { showCustomFPSEditor() }
-            else { RuntimeSettings.shared.frameRate = mode; tableView.reloadSections(IndexSet(integer: 3), with: .automatic) }
+            else {
+                RuntimeSettings.shared.frameRate = mode
+                FramePacer.shared.updateConfiguration(targetFrameRate: mode.value)
+                tableView.reloadSections(IndexSet(integer: 3), with: .automatic)
+            }
         case 4:
             guard indexPath.row < vrModes.count else { return }
             VRSettings.shared.mode = vrModes[indexPath.row]
@@ -271,6 +275,7 @@ final class SettingsViewController: UITableViewController {
             }
             RuntimeSettings.shared.customFPS = value
             RuntimeSettings.shared.frameRate = .custom
+            FramePacer.shared.updateConfiguration(targetFrameRate: RuntimeSettings.shared.frameRate.value)
             self?.tableView.reloadSections(IndexSet(integer: 3), with: .automatic)
         })
         present(alert, animated: true)

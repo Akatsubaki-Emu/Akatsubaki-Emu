@@ -10,6 +10,7 @@
 <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 <key>AkatsubakiPrimaryIconName</key><string>$(AKATSUBAKI_PRIMARY_ICON_NAME)</string>
 <key>LSRequiresIPhoneOS</key><true/>
+<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 <key>LSApplicationQueriesSchemes</key><array><string>stikdebug</string><string>localdevvpn</string></array><key>UTImportedTypeDeclarations</key><array><dict>

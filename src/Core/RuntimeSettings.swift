@@ -26,8 +26,6 @@ enum VMAccelerationBackend: String, CaseIterable {
     case qemuInterpreter = "QEMU TCI (no JIT)"
     case hypervisor = "Hypervisor.framework"
 
-    /// Both QEMU variants have explicit device-arm64 build/package paths. The
-    /// runtime loader still verifies the selected library before native startup.
     var isAvailable: Bool {
         switch self {
         case .automatic, .qemuJIT, .qemuInterpreter: return true
@@ -35,7 +33,6 @@ enum VMAccelerationBackend: String, CaseIterable {
         }
     }
 
-    /// Only Automatic may silently fall back from JIT to the no-JIT TCI runtime.
     var allowsTCIFallback: Bool { self == .automatic }
 
     var detail: String {
@@ -93,6 +90,7 @@ enum DisplayResolution: String, CaseIterable {
 }
 
 enum DisplayFrameRate: String, CaseIterable {
+    case maximum = "Maximum (adaptive)"
     case fps24 = "24 FPS"
     case fps30 = "30 FPS"
     case fps40 = "40 FPS"
@@ -101,8 +99,10 @@ enum DisplayFrameRate: String, CaseIterable {
     case fps90 = "90 FPS"
     case fps120 = "120 FPS"
     case custom = "Custom FPS"
+
     var value: Int {
         switch self {
+        case .maximum: return 0
         case .fps24: return 24
         case .fps30: return 30
         case .fps40: return 40
@@ -113,8 +113,10 @@ enum DisplayFrameRate: String, CaseIterable {
         case .custom: return RuntimeSettings.shared.customFPS
         }
     }
+
     var detail: String {
         switch self {
+        case .maximum: return "Allow the display and iOS to select the highest available rate; system policies may lower it"
         case .fps24: return "Power-saving target"
         case .fps30: return "Console-style target"
         case .fps40: return "Balanced target"
@@ -123,6 +125,10 @@ enum DisplayFrameRate: String, CaseIterable {
         case .fps120: return DisplayCapabilities.maximumFramesPerSecond >= 120 ? "120 Hz target" : "Device refresh rate may cap this"
         case .custom: return "Choose a target from 24–120 FPS"
         }
+    }
+
+    static func label(for value: Int) -> String {
+        value == 0 ? "Maximum refresh" : "\(value) FPS"
     }
 }
 

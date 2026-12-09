@@ -34,7 +34,7 @@ extension VMConfiguration {
             case .invalidResolution(let width, let height):
                 return "Display dimensions must be between 320×240 and 8192×8192 and fit the 64 MiB framebuffer limit (requested: \(width)×\(height))."
             case .invalidFrameRate(let value):
-                return "The target frame rate must be between 24 and 120 FPS (requested: \(value))."
+                return "The target frame rate must be 24–120 FPS, or 0 for the display maximum (requested: \(value))."
             }
         }
     }
@@ -74,7 +74,7 @@ extension VMConfiguration {
         guard framebufferBytes <= 64 * 1024 * 1024 else {
             throw ValidationError.invalidResolution(width: displayWidth, height: displayHeight)
         }
-        guard (24...120).contains(displayFPS) else {
+        guard displayFPS == 0 || (24...120).contains(displayFPS) else {
             throw ValidationError.invalidFrameRate(displayFPS)
         }
     }

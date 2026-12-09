@@ -1,6 +1,6 @@
 # CAHighFPS display-pacing integration
 
-**Status:** architecture integration recorded; native implementation work remains staged behind the existing display/performance owners.  
+**Status:** native display-pacing integration implemented in the existing display/performance owners; hosted validation and physical-device tuning are pending.  
 **Upstream:** https://github.com/PoomSmart/CAHighFPS  
 **Upstream licence:** MIT. This plan studies the implementation; it does not copy or vendor CAHighFPS source.  
 **Application licence:** GPL-2.0-only. MIT is compatible for a future source adaptation, subject to retaining the upstream copyright and licence notice.
@@ -31,29 +31,29 @@ The current main branch already contains these owners:
 | Existing owner | Current responsibility | Integration status |
 |---|---|---|
 | src/Performance/DisplayCapabilities.swift | Reads the platform maximum refresh rate via UIScreen.main.maximumFramesPerSecond; visionOS uses a conservative ceiling | Reuse; do not add another capability detector |
-| src/Performance/FramePacer.swift | Creates a CADisplayLink, selects a configured target, uses preferredFrameRateRange on iOS 15+ and measures observed FPS | Partial; monitor is not yet documented as driving QEMU guest scheduling |
-| src/Core/RuntimeSettings.swift | Persists 24–120 FPS choices and custom FPS | Reuse; extend only if an explicit “Display maximum / Adaptive” mode is required |
+| src/Performance/FramePacer.swift | Owns the single CADisplayLink scheduler, adaptive/fixed ranges, lifecycle pausing and separate callback/guest/presented counters | Integrated; drives the existing Metal display update path, not QEMU CPU scheduling |
+| src/Core/RuntimeSettings.swift | Persists fixed/custom FPS and the explicit Maximum (adaptive) mode (0 sentinel) | Integrated |
 | iSteam/SettingsViewController.swift | Exposes display/FPS choices | Reuse; keep controls scoped to the emulator |
-| src/GPU/MetalGPUBackend.swift | Presents guest framebuffer textures through MTKView and Metal command buffers | Partial; view FPS is clamped to display maximum, but drawable-depth and minimum-duration policy are not configurable |
-| src/Performance/PerformanceManager.swift | Reports display maximum and selected target | Must report measured presentation rate separately from requested target |
+| src/GPU/MetalGPUBackend.swift | Coalesces latest-frame updates on display-link ticks; configures a two-drawable CAMetalLayer and fixed-rate minimum-duration presentation | Integrated; physical tuning remains |
+| src/Performance/PerformanceManager.swift | Reports display maximum, requested target, display-link callbacks, guest frame submissions and Metal presented frames separately | Integrated |
 
-The existing FramePacer uses a 24 FPS minimum in its iOS 15 range even when the selected target is lower or the device is allowed to choose a lower cadence. This must be reviewed against the selected power/performance policy rather than copying CAHighFPS values blindly. The current Metal backend uses commandBuffer.present(drawable); it does not currently force a presentation duration.
+FramePacer now drives the paused, manually-drawn MTKView: published guest frames are coalesced and the newest frame is requested on the next display-link tick. Adaptive maximum uses a 30 FPS minimum and the reported display maximum as preferred/maximum; fixed mode pins minimum/preferred/maximum to the clamped target. The Metal layer uses a two-drawable queue, fixed targets use command-buffer minimum presentation duration, and adaptive mode leaves timing to Core Animation. Guest submissions and Metal presented-frame callbacks are measured separately from display-link callbacks.
 
 ## Integration work
 
 ### P0 — correctness and capability model
 
-1. Keep DisplayCapabilities as the single source of the host display's supported maximum. Query the active screen/window when multi-display or external-display support is introduced; do not cache one global screen maximum forever.
-2. Distinguish **requested FPS**, **display maximum**, **observed FPS**, and **guest-produced FPS** in settings and diagnostics. A display-link callback count is not proof that a guest frame was rendered or presented.
-3. Add an explicit maximum/adaptive mode if product UX requires it. Represent it as a setting value, not a magic custom FPS. Clamp fixed requests to the actual display maximum.
-4. For iOS 15+, use CAFrameRateRange with a policy-derived minimum, preferred and maximum. Do not pin minimum to the maximum by default: that prevents normal power/thermal downshifting. Legacy devices use the supported preferredFramesPerSecond path; only use deprecated frameInterval if a verified deployment target requires it.
-5. Preserve pause/background/foreground semantics. Stop or suspend display callbacks when the guest view is not visible; restart cleanly when it becomes active. Never create duplicate display links.
+1. Keep DisplayCapabilities as the single source of the host display's supported maximum. The current implementation uses its existing device-level maximum; query the active screen/window when multi-display or external-display support is introduced.
+2. Implemented: diagnostics distinguish **requested FPS**, **display maximum**, **display-link callback rate**, **guest frame submissions**, and **Metal presented-frame rate**.
+3. Implemented: Maximum (adaptive) stores 0 as its sentinel; fixed requests clamp to the reported display maximum.
+4. Implemented: adaptive mode uses CAFrameRateRange(minimum: 30, preferred: display maximum, maximum: display maximum); fixed mode pins all three values to the clamped target. Legacy systems use preferredFramesPerSecond = 0 for maximum or the selected fixed rate. No deprecated frameInterval hook is used.
+5. Implemented: the shared display link pauses on app background and resumes on foreground; Metal backend stop invalidates it and start creates one. Physical lifecycle testing remains required.
 
 ### P1 — Metal presentation
 
-1. Keep the existing MTKView and framebuffer-slot lifecycle. Do not add a second renderer or copy CAHighFPS runtime hooks.
-2. Expose a small presentation policy in the existing GPU backend: system/default drawable queue depth first, optional low-latency depth only after measurement. CAHighFPS uses a depth of two; this is a candidate policy, not a universal optimum. Validate stalls, memory use and frame latency before changing the default.
-3. Add optional minimum-duration pacing only when the guest produces frames faster than the selected target and measurements show it helps. Avoid adding a fixed delay to every presentation by default; it can add latency and interact badly with variable refresh.
+1. Implemented: the existing MTKView and framebuffer-slot lifecycle are retained; no second renderer or runtime hook is introduced.
+2. Implemented: CAMetalLayer.maximumDrawableCount = 2 bounds queued drawables and is intended to reduce queueing latency. Physical-device benchmarking is still required to validate the trade-off.
+3. Implemented: fixed-rate modes use present(_:afterMinimumDuration:) with 1 / selected FPS; adaptive maximum uses ordinary present() so the system retains variable-refresh control. Measure latency and cadence on device before claiming a gain.
 4. Ensure all presentation changes remain on the supported Metal path and preserve current framebuffer generation, dirty-region, reader-count and session-cancellation invariants.
 5. Do not report a requested 120 FPS as achieved on a 60 Hz display. The display and OS remain authoritative and may choose a lower rate for thermal, power or visibility reasons.
 
@@ -67,7 +67,7 @@ The existing FramePacer uses a 24 FPS minimum in its iOS 15 range even when the 
 
 ## Platform and configuration notes
 
-- Apple documents that iPhone apps must set CADisableMinimumFrameDurationOnPhone = true in Info.plist to request rates above 60 Hz through preferredFrameRateRange. Apple says iPad Pro does not require this key. Do not add it indiscriminately to all targets; gate any future addition to the appropriate iPhone target and verify the supported device/OS behaviour.
+- Apple documents CADisableMinimumFrameDurationOnPhone as an iOS 15+/iPadOS 15+ Info.plist key that allows an app to request any frame rate supported by the display. Akatsubaki sets this public key to true in iSteam/Info.plist. It does not guarantee the OS will grant the requested cadence. Akatsubaki does not hook or query the private CADisableMinimumFrameDuration key used by CAHighFPS.
 - A device's panel maximum is not a promise that every app/view can sustain that rate. GPU load, guest rendering, thermal policy and OS scheduling still apply.
 - Higher frame rates can materially increase power use. Keep a conservative default and let users select a lower target.
 - The project currently targets iOS 16+, so the modern frame-rate-range API is available on the primary iOS deployment target. Retain a guarded fallback only where shared platform targets require it.
@@ -76,13 +76,13 @@ The existing FramePacer uses a 24 FPS minimum in its iOS 15 range even when the 
 
 CAHighFPS is MIT-licensed. If Akatsubaki later copies or adapts any upstream source, preserve the full upstream copyright and MIT permission notice in the distributed source and third-party notices, record exact commit and file provenance, and add precise per-file REUSE metadata. Do not add CAHighFPS to the app's linked dependency closure merely to obtain these techniques.
 
-Current work is an independently implemented integration plan only. No CAHighFPS source, binary, tweak package, Theos dependency or substrate runtime is included in Akatsubaki Emu.
+The native integration is independently implemented using public Apple APIs. No CAHighFPS source, binary, tweak package, Theos dependency or substrate runtime is included in Akatsubaki Emu. The MIT reference remains attribution-only because no upstream source was copied.
 
 ## Acceptance criteria
 
-- Existing FPS settings remain functional and clamp to the active display's capability.
-- Requested, guest-produced and actually presented frame rates are reported distinctly.
+- Existing fixed FPS settings remain functional; Maximum (adaptive) is stored as 0 and fixed targets clamp to the reported display maximum.
+- Requested target, display-link callbacks, guest frame submissions and Metal presented frames are reported distinctly.
 - No duplicate CADisplayLink or GPU presentation path is introduced.
 - Metal framebuffer ownership/session-generation safety remains intact.
 - App remains functional on stock iOS/iPadOS without jailbreak, private API hooks or special entitlements.
-- Physical-device measurements demonstrate whether the new pacing policy improves frame pacing or latency without unacceptable power/memory regressions.
+- Physical-device measurements demonstrate whether the new pacing policy improves frame pacing or latency without unacceptable power/memory regressions. This criterion is not yet verified.

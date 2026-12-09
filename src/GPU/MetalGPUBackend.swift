@@ -33,6 +33,7 @@ final class MetalGPUBackend: NSObject, GPUBackend {
     private let queue: MTLCommandQueue?
     private let textureLock = NSLock()
     private var displayUpdateScheduled = false
+    private var displayUpdatePending = false
     private var framebufferSlots: [FramebufferSlot] = []
     private var framebuffer: FramebufferSlot?
     private var drawableWidth: Int
@@ -57,7 +58,7 @@ final class MetalGPUBackend: NSObject, GPUBackend {
         self.drawableHeight = max(1, height)
         self.framebufferWidth = max(1, width)
         self.framebufferHeight = max(1, height)
-        self.targetFrameRate = max(1, frameRate)
+        self.targetFrameRate = max(0, frameRate)
         device = MTLCreateSystemDefaultDevice()
         queue = device?.makeCommandQueue()
         view = MTKView(frame: .zero, device: device)
@@ -70,21 +71,31 @@ final class MetalGPUBackend: NSObject, GPUBackend {
         view.enableSetNeedsDisplay = true
         view.isPaused = true
         view.clearColor = MTLClearColor(red: 0.025, green: 0.03, blue: 0.045, alpha: 1)
-        view.preferredFramesPerSecond = min(self.targetFrameRate, DisplayCapabilities.maximumFramesPerSecond)
+        view.preferredFramesPerSecond = self.targetFrameRate == 0
+            ? DisplayCapabilities.maximumFramesPerSecond
+            : min(self.targetFrameRate, DisplayCapabilities.maximumFramesPerSecond)
         view.delegate = self
     }
 
     func start() {
+        if let layer = view.layer as? CAMetalLayer {
+            layer.maximumDrawableCount = 2
+        }
+        FramePacer.shared.start(targetFrameRate: targetFrameRate) { [weak self] in
+            self?.flushDisplayUpdate()
+        }
         scheduleDisplayUpdate()
     }
 
     func stop() {
+        FramePacer.shared.stop()
         textureLock.lock()
         framebufferGeneration &+= 1
         framebuffer = nil
         framebufferSlots.removeAll(keepingCapacity: false)
         pendingFullFrame = nil
         requiresFullFrameUpload = false
+        displayUpdatePending = false
         textureLock.unlock()
         scheduleDisplayUpdate()
     }
@@ -113,25 +124,51 @@ final class MetalGPUBackend: NSObject, GPUBackend {
 
     private func scheduleDisplayUpdate() {
         textureLock.lock()
-        let shouldSchedule = !displayUpdateScheduled
-        if shouldSchedule { displayUpdateScheduled = true }
+        displayUpdatePending = true
+        let shouldFlushImmediately = !FramePacer.shared.isRunning
         textureLock.unlock()
-        guard shouldSchedule else { return }
-        enqueueDisplayUpdate()
+        guard shouldFlushImmediately else { return }
+        if Thread.isMainThread {
+            flushDisplayUpdate()
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.flushDisplayUpdate() }
+        }
     }
 
-    private func enqueueDisplayUpdate() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.textureLock.lock()
-            let width = self.drawableWidth
-            let height = self.drawableHeight
-            self.displayUpdateScheduled = false
-            self.textureLock.unlock()
+    private func flushDisplayUpdate() {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in self?.flushDisplayUpdate() }
+            return
+        }
+        textureLock.lock()
+        guard displayUpdatePending, !displayUpdateScheduled else {
+            textureLock.unlock()
+            return
+        }
+        displayUpdatePending = false
+        displayUpdateScheduled = true
+        let width = drawableWidth
+        let height = drawableHeight
+        textureLock.unlock()
 
-            let drawableSize = CGSize(width: width, height: height)
-            if self.view.drawableSize != drawableSize { self.view.drawableSize = drawableSize }
-            self.view.setNeedsDisplay()
+        let drawableSize = CGSize(width: width, height: height)
+        if view.drawableSize != drawableSize { view.drawableSize = drawableSize }
+        view.setNeedsDisplay()
+
+        textureLock.lock()
+        displayUpdateScheduled = false
+        textureLock.unlock()
+    }
+
+    private func schedulePresentation(_ drawable: CAMetalDrawable, on commandBuffer: MTLCommandBuffer) {
+        drawable.addPresentedHandler { _ in
+            FramePacer.shared.recordPresentedFrame()
+        }
+        let duration = FramePacer.shared.minimumPresentationDuration
+        if duration > 0 {
+            commandBuffer.present(drawable, afterMinimumDuration: duration)
+        } else {
+            commandBuffer.present(drawable)
         }
     }
 
@@ -165,6 +202,7 @@ final class MetalGPUBackend: NSObject, GPUBackend {
             textureLock.unlock()
             return
         }
+        FramePacer.shared.recordGuestFrame()
         if framebufferWidth != frameWidth || framebufferHeight != frameHeight {
             framebufferGeneration &+= 1
             framebufferSlots.removeAll(keepingCapacity: true)
@@ -241,12 +279,10 @@ final class MetalGPUBackend: NSObject, GPUBackend {
                 requiresFullFrameUpload = false
             }
         }
-        let shouldSchedule = publish && !displayUpdateScheduled
-        if shouldSchedule { displayUpdateScheduled = true }
         let shouldDrainPending = pendingFullFrame != nil
         textureLock.unlock()
 
-        if shouldSchedule { enqueueDisplayUpdate() }
+        if publish { scheduleDisplayUpdate() }
         if shouldDrainPending { schedulePendingFrameDrain() }
     }
 
@@ -329,12 +365,10 @@ final class MetalGPUBackend: NSObject, GPUBackend {
                 requiresFullFrameUpload = false
             }
         }
-        let shouldSchedule = publish && !displayUpdateScheduled
-        if shouldSchedule { displayUpdateScheduled = true }
         let shouldDrainPending = pendingFullFrame != nil
         textureLock.unlock()
 
-        if shouldSchedule { enqueueDisplayUpdate() }
+        if publish { scheduleDisplayUpdate() }
         if shouldDrainPending { schedulePendingFrameDrain() }
     }
 
@@ -408,7 +442,7 @@ extension MetalGPUBackend: MTKViewDelegate {
                 && drawFramebufferGeneration == framebufferGeneration
                 && framebuffer === source
             if isCurrent {
-                commandBuffer.present(drawable)
+                schedulePresentation(drawable, on: commandBuffer)
                 commandBuffer.commit()
             }
             textureLock.unlock()
@@ -417,7 +451,7 @@ extension MetalGPUBackend: MTKViewDelegate {
                 return
             }
         } else {
-            commandBuffer.present(drawable)
+            schedulePresentation(drawable, on: commandBuffer)
             commandBuffer.commit()
         }
     }

@@ -54,7 +54,7 @@ final class VMDisplayViewController: UIViewController {
         status.textColor = .white
         status.backgroundColor = UIColor.black.withAlphaComponent(0.7)
         status.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
-        status.text = "\(configuration.displayWidth) × \(configuration.displayHeight) • \(configuration.displayFPS) FPS target • Metal"
+        status.text = "\(configuration.displayWidth) × \(configuration.displayHeight) • \(DisplayFrameRate.label(for: configuration.displayFPS)) • Metal"
         status.textAlignment = .center
         status.layer.cornerRadius = 8
         status.clipsToBounds = true
