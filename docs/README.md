@@ -13,6 +13,8 @@ This directory contains maintained engineering guides. Use this index rather tha
 
 ## Architecture and runtime
 
+- [Extended architecture and implementation plan](ARCHITECTURE_PLAN.md) — full component graph, subsystem tables, execution boundaries, licensing gates and delivery milestones.
+
 - [Kenran Butō hybrid runtime](HYBRID_RUNTIME_ARCHITECTURE.md) — component ownership, routing and execution boundaries.
 - [AOT execution ABI](KENRAN_BUTO_AOT_ABI.md) — supported translation contract and fallback rules.
 - [Host-device bridge](HOST_DEVICE_BRIDGE.md) — host service boundary.
