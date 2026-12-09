@@ -130,12 +130,20 @@ final class FramePacer {
 
     func recordGuestFrame() {
         lock.lock()
+        guard link != nil else {
+            lock.unlock()
+            return
+        }
         guestFrameRate.record(CACurrentMediaTime())
         lock.unlock()
     }
 
     func recordPresentedFrame() {
         lock.lock()
+        guard link != nil else {
+            lock.unlock()
+            return
+        }
         presentedFrameRate.record(CACurrentMediaTime())
         lock.unlock()
     }
@@ -169,9 +177,17 @@ final class FramePacer {
 
     @objc private func applicationDidEnterBackground() {
         link?.isPaused = true
+        lock.lock()
+        displayLinkRate.reset()
+        presentedFrameRate.reset()
+        lock.unlock()
     }
 
     @objc private func applicationWillEnterForeground() {
+        lock.lock()
+        displayLinkRate.reset()
+        presentedFrameRate.reset()
+        lock.unlock()
         link?.isPaused = false
     }
 }

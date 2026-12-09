@@ -24,7 +24,7 @@ final class VMDisplayViewController: UIViewController {
         gpu.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(gpu.view)
         status.translatesAutoresizingMaskIntoConstraints = false
-        status.text = "VM preview • \(RuntimeSettings.shared.frameRate.value) FPS target • Metal"
+        status.text = "VM preview • \(DisplayFrameRate.label(for: RuntimeSettings.shared.frameRate.value)) • Metal"
         status.textColor = .white
         status.backgroundColor = .black
         status.textAlignment = .center

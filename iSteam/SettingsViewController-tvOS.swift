@@ -19,7 +19,7 @@ final class SettingsViewController: UIViewController {
         ])
         addLabel("Akatsubaki Emu for tvOS", size: 34, weight: .bold)
         addLabel("Display: \(RuntimeSettings.shared.renderResolution.title)", size: 24)
-        addLabel("FPS target: \(RuntimeSettings.shared.frameRate.value)", size: 24)
+        addLabel("FPS target: \(DisplayFrameRate.label(for: RuntimeSettings.shared.frameRate.value))", size: 24)
         addLabel("VM acceleration: \(RuntimeSettings.shared.acceleration.rawValue)", size: 24)
         addLabel("Motion controls are unavailable on tvOS. Full guest OS boot is not yet integrated.", size: 20)
         addLabel("About & Licenses", size: 28, weight: .semibold)

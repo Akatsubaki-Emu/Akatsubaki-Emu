@@ -176,7 +176,9 @@ enum GameRuntimeProfileFactory {
             launchArguments: game.launchArguments,
             preferredResolutionWidth: resolution.width,
             preferredResolutionHeight: resolution.height,
-            targetFPS: RuntimeSettings.shared.frameRate.value,
+            targetFPS: RuntimeSettings.shared.frameRate.value == 0
+                ? DisplayCapabilities.maximumFramesPerSecond
+                : RuntimeSettings.shared.frameRate.value,
             controllerEnabled: true,
             showOnScreenControls: VRSettings.shared.touchGamepadEnabled
         )

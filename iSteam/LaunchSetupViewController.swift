@@ -263,7 +263,7 @@ final class LaunchSetupViewController: UIViewController, UIDocumentPickerDelegat
                 self.loadedConfiguration = config
                 self.guestControl.selectedSegmentIndex = config.bootWindows ? 2 : (config.name == "SteamOS Gaming Mode" ? 1 : 0)
                 self.slotField.text = name
-                self.statusLabel.text = "Loaded \(name): \(config.memoryMB) MB RAM, \(config.cpuCount) CPUs, \(config.displayWidth) × \(config.displayHeight) at \(config.displayFPS) FPS. Current display preferences override resolution and FPS on launch."
+                self.statusLabel.text = "Loaded \(name): \(config.memoryMB) MB RAM, \(config.cpuCount) CPUs, \(config.displayWidth) × \(config.displayHeight) at \(DisplayFrameRate.label(for: config.displayFPS)). Current display preferences override resolution and FPS on launch."
             })
         }
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
