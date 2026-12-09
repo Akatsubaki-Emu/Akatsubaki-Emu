@@ -25,7 +25,8 @@ This directory contains maintained engineering guides. Use this index rather tha
 
 ## Upstream components and integrations
 
-- [GPL-2.0-compatible upstream components](GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md) — candidate matrix and licence gates.
+- [GPL-2.0-compatible upstream components](GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md) — expanded candidate matrix, Plus routing and licence gates.
+- [Akatsubaki Plus integration roadmap](https://github.com/Akatsubaki-Emu/akatsubaki-plus/blob/main/docs/plan.md) — GPL-3.0-or-later optional integrations and separate distribution boundaries.
 - [FEXCore iOS build](FEXCORE_IOS_FORK_BUILD.md) — reproducible build procedure.
 - [FEXCore and Box64 audit](FEXCORE_IOS_PORT_AUDIT.md) — provenance, licence and integration status.
 - [DroidDeck feature port](DROIDDECK_PORT.md) — consolidated feature plan and source-level status.

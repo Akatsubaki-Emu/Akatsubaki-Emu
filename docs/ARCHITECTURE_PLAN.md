@@ -254,3 +254,22 @@ Conservative summary of the last documented evidence; refresh against current-ma
 ## 14. Documentation change control
 
 Update the nearest existing subsystem guide instead of duplicating it. Keep English, Hong Kong Traditional Chinese and Japanese summaries aligned. Record architecture decisions, source/branch, changed paths, tests, CI, artifacts and physical-device evidence on the message board. Never turn a proposal, queued workflow, host test or IPA into a claim of physical guest execution.
+
+
+## 15. Expanded upstream inventory and edition routing
+
+The detailed, file-level screening list is maintained in [GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md](GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md). The companion [Akatsubaki Plus integration plan](https://github.com/Akatsubaki-Emu/akatsubaki-plus/blob/main/docs/plan.md) contains the optional Plus-only candidates. Keep one canonical owner per subsystem; a project appearing here is a candidate or reference, not an integrated backend.
+
+| Subsystem | Standard Akatsubaki Emu candidates | Akatsubaki Plus candidates / external references |
+|---|---|---|
+| x86-64 translation and code generation | Clean MIT FEXCore baseline, Box64, Kenran Butō AOT/interpreter, MIR, QBE, sljit, AsmJit, Capstone, Keystone, blink, libjit, LLVM (LLVM-exception-only closure) | Madeira-modified FEXCore; GPL-3-affected FEX forks/patches; keep one translator per guest process |
+| Full-system emulation and guest devices | QEMU with audited GPLv2-compatible source/object closure; UTM only as build/reference inputs whose Apache-2.0 files are not linked into the host | No Plus assignment cures a combined-work QEMU/UTM licence issue; retain exact source-closure and release gates |
+| Linux and Windows compatibility | Wine LGPL-2.1-or-later subject to LGPL compliance; selected Proton components individually screened; libslirp, zstd, SDL2/3 | Madeira-specific GPL-3-affected Wine/D3D12 modifications and Plus-only patches; GPL-3-only Android runtime projects are references, not direct ports |
+| Graphics and shaders | DXVK, D7VK, VKD3D-Proton (LGPL compliance), ANGLE BSD-3-Clause-only closure, virglrenderer, compatible Mesa files, DwarFS MIT reader | MoltenVK, SPIRV-Cross, SPIRV-Tools, OpenXR SDK and Apache-2.0 ANGLE components; GPL-3-affected graphics forks; DwarFS GPL-3 writer |
+| Input, deck UX and XR | SDL, native GameController/keyboard/touch APIs, independently authored mapping adapters | DroidDeck, iDeck, AntiMicroX, OpenXR SDK, WiVRn, OpenVINS, OpenCV and MediaPipe; WinNative/Bannerlator as Android-only design references |
+| Streaming and device integration | Native Network.framework and project-owned narrow host bridges | Sunshine and ADB only as optional interoperability/tooling candidates; authentication, pairing and command restrictions required |
+| Packaging and storage | Project-owned sandbox storage; MIT-only DwarFS reader candidate | DroidDeck-Components as a build/pipeline reference; uruntime is MIT but Linux AppImage-only and not an iOS runtime |
+
+**Edition boundary:** the standalone host remains GPL-2.0-only; Plus's original project code is GPL-3.0-or-later. GPL-3.0-or-later, GPL-3.0-only and Apache-2.0 candidates are assigned to Plus evaluation, not to the host. LGPL-2.1-or-later, MIT, BSD, ISC and zlib/libpng components are not automatically Plus-only; they may be considered for the standard app when their exact selected files, patches, dependencies and linking model pass review. A GPL-3.0-only dependency can constrain a Plus release containing it to GPL-3.0-only terms. AGPL-3.0 projects remain excluded unless the owner explicitly accepts the stronger network-copyleft terms. A separate repository or .akatsubakiPI archive does not prove that Plus can legally be combined with the GPL-2.0-only host.
+
+**Platform boundary:** Linux/Android components such as Turnip, uruntime, DwarFS packaging tools, WinNative and Bannerlator are not iOS backends merely because their licence family is usable. Physical iOS ARM64 support, Apple GPU APIs, 16 KiB host pages, no-JIT operation, signing, performance and device acceptance are independent gates.

@@ -52,6 +52,10 @@ The following projects were named in the wider integration review. They are incl
 | Apple `csops` / `CS_DEBUGGED`, EAGL and other system APIs | Apple SDK/system APIs | Platform diagnostics and legacy graphics integration | Not third-party libraries. API availability, deprecation and entitlement behavior must be tested on target iOS versions. |
 | `stikdebug://` handoff | Project URL-scheme integration; external app has its own licence | Optional developer JIT handoff | The URL handoff itself can be project-authored; do not copy or link an external StikJIT implementation without a separate licence review. |
 
+| [D7VK](https://github.com/WinterSnowfall/d7vk) | zlib/libpng | Direct3D 7/6/5/3 → Vulkan for legacy Windows applications | Candidate for the GPL-2.0-only app | Licence family is compatible; audit exact fork, submodules and dependencies. It still requires a usable Vulkan host backend and does not solve Vulkan-on-Metal. |
+| [DwarFS](https://github.com/mhx/dwarfs) read libraries | MIT for reader libraries; GPL-3.0 for writer/rewrite libraries | Read-only compressed guest/rootfs image access | Reader-only code is a candidate; writer code is not for the base app | Select only MIT reader libraries and audit their dependency closure. Do not link GPL-3.0 writer/rewrite code into the host. |
+| [uruntime](https://github.com/VHSgunzo/uruntime) | MIT | AppImage/RunImage launcher with SquashFS/DwarFS support | Licence-compatible but external-only | Linux executable/runtime assumptions make it unsuitable as an iOS runtime; retain as a packaging reference only. |
+| Mesa Turnip / Freedreno | Mesa mixed per-file licensing | Adreno Vulkan driver used by Android/Linux gaming stacks | External/platform reference only | Apple iOS devices use Apple GPUs, not Adreno; no iOS driver path. Never infer a whole-tree licence from Mesa's top-level files. |
 ### Explicit exclusions and Plus/external-only research
 
 These are not approved for the GPL-2.0-only combined application under the current screening policy. Listing them in Akatsubaki Plus is a roadmap/reference decision only; it does not make incompatible code safe to load as a plugin or redistribute alongside the app.
@@ -72,6 +76,12 @@ These are not approved for the GPL-2.0-only combined application under the curre
 | ADB | Apache-2.0 | Do not bundle the Apache-2.0 implementation in the GPL-2.0-only app; a user-installed external Android platform-tools workflow is a separate option. |
 | DroidDeck / iDeck | Fork-specific and mixed licensing/provenance; platform-specific code | Reuse only independently cleared compatible files; otherwise keep UI/feature research in Plus and do not copy code into the base app. |
 
+| [WinNative](https://github.com/WinNative-Emu/WinNative) | GPL-3.0 | Android Windows-game launcher/runtime reference | Plus reference-only | Android app and its bundled dependency inventory are not an iOS backend; no wholesale port or source copy. |
+| [Bannerlator](https://github.com/The412Banner/Bannerlator) | GPL-3.0 | Android Wine/Box64 game-runtime and controller-feature reference | Plus reference-only | Android/Linux assumptions and component-specific notices require per-file review; no wholesale import. |
+| [DroidDeck-Components](https://github.com/Droid-Deck/DroidDeck-Components) | Repository build/patch infrastructure GPL-3.0; each published payload retains its own licence | Reproducible component catalog/build pipeline reference | Plus reference-only | Do not treat every downloaded binary as GPL-3.0 or assume its licence from the repository wrapper. Audit each payload, patch and source revision independently. |
+| OpenCV | Apache-2.0 | Optional camera/image processing for XR and tracking | Plus candidate only | Apache-2.0 is compatible with GPL-3.0, not the GPL-2.0-only combined host; audit enabled modules and iOS build support. |
+| MediaPipe | Apache-2.0 | Optional hand/pose tracking pipeline | Plus candidate only | Audit model assets, transitive dependencies, notices, platform support and camera permission/data handling. |
+| Valve Steam client, Steamworks components and commercial games | Proprietary / Valve or publisher terms | Optional user-installed game platform and content | External/user-supplied only | Do not bundle, mirror or redistribute proprietary client/game/account data. Use official user-directed downloads and authentication. |
 ## Architecture and ordering
 
 1. Keep the P0 physical-device first-playable milestone ahead of this expansion.

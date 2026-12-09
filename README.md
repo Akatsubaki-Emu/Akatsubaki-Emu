@@ -99,7 +99,7 @@ For sideloading guidance, consult the [SideStore documentation](https://docs.sid
 
 ## Extended architecture plan
 
-The full component-by-component architecture is maintained in **[docs/ARCHITECTURE_PLAN.md](docs/ARCHITECTURE_PLAN.md)**. It covers the application and launch lifecycle, Kenran Butō routing, translation cache, AOT and interpreter, CPU backend boundaries, Linux/Windows guest personalities, graphics translation, QEMU/UTM full-system emulation, host services, Apple memory constraints, licensing and implementation milestones. The plan distinguishes existing diagnostic functionality from proposed integrations; it does not claim physical-device guest execution.
+The full component-by-component architecture is maintained in **[docs/ARCHITECTURE_PLAN.md](docs/ARCHITECTURE_PLAN.md)**. It covers the application and launch lifecycle, Kenran Butō routing, translation cache, AOT and interpreter, CPU backend boundaries, Linux/Windows guest personalities, graphics translation, QEMU/UTM full-system emulation, host services, Apple memory constraints, licensing and implementation milestones. The plan distinguishes existing diagnostic functionality from proposed integrations; it does not claim physical-device guest execution. The detailed [upstream component/licensing matrix](docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md) separates standard-edition candidates from Plus-only and external references; Plus's [integration roadmap](https://github.com/Akatsubaki-Emu/akatsubaki-plus/blob/main/docs/plan.md) tracks its independent GPL-3.0-or-later edition.
 
 ## Kenran Butō hybrid architecture
 
