@@ -33,6 +33,10 @@ QEMU Build & Release [#48084281474](https://github.com/Akatsubaki-Emu/Akatsubaki
 
 **未有實體 iPad guest execution 驗證。** Host tests、hosted ARM64 execution、simulator build 同 IPA packaging 都唔可以代替實機驗收。
 
+## 完整架構計劃
+
+完整嘅逐個元件架構、連接流程同開發里程碑已整理喺[延伸架構計劃](docs/ARCHITECTURE_PLAN.md)。內容包括 Kenran Butō 執行路由、翻譯快取、AOT／Interpreter、CPU backend、Linux／Windows guest、圖像轉換、QEMU／UTM 全系統模擬、輸入／聲音／網絡／儲存、Apple 記憶體限制同 licence 邊界。計劃中嘅元件唔代表已經整合，亦唔代表已經喺實體 iPad 成功執行 guest。
+
 ## Kenran Butō 混合执行架構
 
 **Kenran Butō（絢爛舞踏）** 係 Akatsubaki Emu 入面负責客體执行嘅混合架構。佢将客體載入器、x86-64 解譯器、可選 ARM64 AOT 翻譯路径，同 Linux 风格係統調用層整合埋一齐。
