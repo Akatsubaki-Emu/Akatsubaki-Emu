@@ -159,7 +159,6 @@ The planner's availability set must be populated only by concrete runtime probes
 - Do not disable, bypass, spoof or tamper with anti-cheat.
 - A planned composition is not a working runtime. Verify physical-device boot, process launch, graphics, input/audio, shutdown and persistence before claiming compatibility.
 
- 
 ## Kenran Butō AOT execution subset
 
 The translator is now connected to a versioned ARM64 guest-state ABI, a W^X executable-memory provider, a bounded executable-block cache and interpreter side exits. ABI details and field offsets are documented in [KENRAN_BUTO_AOT_ABI.md](KENRAN_BUTO_AOT_ABI.md).
@@ -168,23 +167,17 @@ Translator version 29 emits NOP, multi-byte NOP (`0F 1F /0`, including ModRM/SIB
 
 AOT is injected at the Linux ELF launch boundary. Generic GuestMachine instances remain interpreter-only unless an executor is explicitly supplied. The C invocation boundary rechecks JIT readiness for every block; unavailable or revoked JIT returns to the interpreter. The ARM64 workflow validates the ABI, register preservation, side-exit RIP, cache bounds and a static ELF hybrid run. This is a validated execution subset, not a general-purpose x86-64 backend or proof of physical-iPad compatibility.
 
+The native ABI is versioned and size-checked. Guest registers are copied into ARM64 call registers and written back on return. The executor validates state pointers, budgets, register state and exact byte accounting; failed native invocation restores the original registers. The C invocation boundary rechecks live JIT readiness before each block, so revoked or unavailable JIT falls back to interpretation.
+
+Executable blocks use separate writable and executable mappings and are capped at 64 blocks / 16 MiB of page-rounded executable memory. Cache identity includes the ABI and resource budgets, and cached artifacts are compared with a canonical translation before reuse. Translation uses bounded input/output budgets and a fixed eight-word instruction-emission buffer.
+
+The dedicated ARM64 workflow validates ABI, memory callbacks, side exits, differential interpreter behavior, cache limits and a static-ELF hybrid run. These are hosted validation gates only; physical iPad execution, signing, graphics/input, persistent guest state and repeat-launch cleanup still require device verification.
+
 ## AOT decoder correctness contract
 
 Translator version 29 enforces the x86-64 architectural 15-byte instruction limit across prefixes, opcode, ModRM and immediate. The interpreter start probe admits the full 0x90–0x97 accumulator XCHG range, including REX.B extended registers, and CBW/CWD/CWDE/CDQE/CDQ/CQO sign-extension forms, including 16-bit-prefixed block entries. MOVZX/MOVSX and MOVSXD are translated inside an active AOT block; their memory forms remain interpreter fallbacks, and block-entry eligibility remains conservative. RIP-relative LEA requires the exact guest block RIP; that RIP is included in both compiler and executor cache identities so identical guest bytes at different addresses cannot alias. PAUSE (`F3 90`) and ENDBR64 (`F3 0F 1E FA`) are emitted as AArch64 NOPs; ENDBR64 is valid because guest CPUID does not advertise CET, while other F3 prefixes remain interpreter fallbacks. Guest-input, instruction-count and output-byte budgets stop only at instruction boundaries; unsupported and truncated instructions report the original guest offset.
 
 The focused regression harness is scripts/tests/test_kenran_buto_aot_translator.swift. It checks AArch64 MOVZ/MOVK/BFI/REV encodings, byte-immediate MOV and high-byte preservation, 16-bit MOV/XCHG/MOVZX/MOVSX upper-bit preservation, C6/C7 immediates, full signed disp32 and RIP-relative LEA, 16/32/64-bit accumulator/register XCHG, BSWAP and REX.B high-register forms, and CBW/CWD/CWDE/CDQE/CDQ/CQO sign-extension, legal 15-byte and rejected 16-byte instructions, multi-instruction blocks, hard budget clamps, input limits, ENDBR64 NOP translation (other F3 prefixes fallback), unsupported/truncated boundaries and output/instruction budgets. Interpreter regressions verify XCHG block entry after an interpreter-only side exit and compare guest registers, flags and stack memory. A separate allocation-contract test guards the borrowed input buffer, fixed eight-word instruction buffer and single final Data copy.
-
-## Kenran Butō executable AOT subset
-
-The ARM64 executable-memory provider and Swift execution adapter now connect the bounded translator to the x86-64 interpreter. The launch path injects this adapter only for Linux ELF guests; generic GuestMachine users remain interpreter-only unless they explicitly inject an executor.
-
-The current translated subset is deliberately narrow: NOP; MOV r8,imm8 (B0–B7); register-only C6 /0 MOV r/m8,imm8; MOV r32/r64,imm32/imm64 (B8–BF); register-only MOV (89/8B); C7 /0 register-immediate MOV; base/index/SIB LEA with full signed disp32 (large offsets materialized in reserved x16) and guest-RIP-relative LEA; register-only MOVZX/MOVSX (0F B6/B7/BE/BF); register-only MOVSXD r16/r32/r64 register forms (0x63); accumulator/register XCHG (0x90–0x97); register-only XCHG (0x87 with ModRM mod=3, including 16-bit operand-size override); CBW/CWDE/CDQE and CWD/CDQ/CQO (0x98/0x99); and BSWAP (0F C8–CF). arithmetic, guest memory operations, control flow, syscalls and all other unsupported instructions side-exit to the interpreter at the exact guest RIP. No full Linux ABI or general x86-64 compatibility is implied. Memory XCHG, arithmetic, branches, syscalls and other unsupported instructions side-exit to the interpreter.
-
-The native ABI is versioned and size-checked. Guest registers are copied into the ARM64 call registers and written back on return. The executor validates state pointers, budgets, register state and exact byte accounting; failed native invocation restores the original registers. The C invocation boundary rechecks live JIT readiness before each block, so a revoked or unavailable JIT session falls back to interpretation.
-
-Executable blocks use separate writable and executable mappings and are capped at 64 blocks / 16 MiB of page-rounded executable memory. The translation cache identity includes ABI and resource budgets, and cached artifacts are compared with a canonical translation before reuse. The translator uses bounded input/output budgets and a fixed eight-word instruction emission buffer.
-
-The dedicated ARM64 workflow now has ABI, memory-callback, side-exit, differential interpreter, cache-limit and static-ELF hybrid tests. These are hosted validation gates only. Physical iPad execution, JIT entitlement behavior, app signing, graphics/input, persistent guest state and repeat-launch cleanup still require device verification.
 
 ## Process-lifetime QEMU and VNC frame ownership
 
@@ -202,7 +195,6 @@ Immediately before QEMU startup, `VMConfiguration.validateForStart` rechecks cur
 
 The available-memory API is advisory and changes during the app lifecycle; the implementation rechecks at launch rather than caching a device-wide RAM figure. See [Apple's `os_proc_available_memory` documentation](https://developer.apple.com/documentation/os/os_proc_available_memory).
 
-
 ## Evaluated iOS Box64 snapshot — reference only, not integrated
 
 A third-party [BoxiOS static-library snapshot](https://github.com/cloverfield11/box64-ios-library) was inspected because Box64 is already a planned alternate user-mode backend. Its port notes identify MIT licensing, an upstream Box64 base of `2deb99ae4aa4b326819806ac2541477273244741`, and a build-126 checkpoint validated on 2026-04-27. The notes report an ARM64 static library with JIT/dynarec disabled, a MetalGL rendering bridge, and Powder Toy input/rendering at approximately 4.5–5 FPS. The port documentation reports app-linked library SHA-256 `08155073e1ac68b3dba1cd93016efbb1613b067f42576599a3e0921bbd725bbb`.
@@ -217,66 +209,18 @@ This is useful evidence that a no-JIT Box64 user-mode path can be made to execut
 
 **Decision:** do not replace Kenran Butō or merge this game-specific fork. Keep Box64 as a secondary Linux x86-64 user-mode candidate. If evaluated further, pin and audit the full fork diff and every dependency, reproduce the no-JIT static-library build, and benchmark the same Akatsubaki smoke ELF and broader Linux test corpus on a physical iPad. FEXCore and Box64 remain alternatives for one process, never simultaneous translators for the same guest thread. This is user-mode execution, not full-system OS emulation.
 
-
 Track A now includes a second static guest, hybrid_runtime_smoke.elf, which exercises uname, write and exit through the no-JIT interpreter with separate RX/RW PT_LOAD segments. Verify its Linux/x86_64 output and exit status 0 on the physical device.
 
-
 See [FEXCore and Box64 iOS integration audit](FEXCORE_IOS_PORT_AUDIT.md) for the current upstream platform boundary, embedding requirements, Windows/graphics gaps and first-playable sequence.
-
 
 ## iOS JIT lifecycle split
 
 On iOS 26+ hardware, either TXM or SPTM selects StikDebug `universal.js`. QEMU keeps its existing no-op detach callback because its JIT regions can be created lazily. Kenran Butō instead prepares one 96 MiB executable arena, creates its writable alias, and uses the separate `iSteamJITDetachPreparedArena` breakpoint. Its arena-ready state is independent of QEMU’s debugger-attached state. This is source-level protocol integration only; physical iPad execution, JIT revocation and interpreter fallback still require device verification.
 
-
 The first TXM/SPTM prepare requires a live StikDebug attachment and a separate explicit prepare call. Availability checks are side-effect-free; after the prepared-arena detach returns, the arena-ready state is reused for subsequent AOT work.
-
 
 See [Legacy feature parity and remaining requirements](LEGACY_FEATURE_PARITY.md) for the older launcher, storage, controller, keyboard, Steam, Android, VR, tvOS and visionOS requests and their current implementation boundaries.
 
+## Linux user-mode and Windows graphics architecture
 
-## 2026-12-08 iOS Linux user-mode and Windows graphics architecture
-
-**Decision:** host the minimum x86-64 Linux userspace ABI required by FEXCore and Wine/Proton directly on Darwin/iOS. Do not boot or emulate a complete ARM64 Linux kernel, and do not build an ARM64 Linux guest root filesystem. The iPad is already the ARM64 host; the guest environment is an x86-64 Linux userspace whose CPU instructions FEXCore translates to ARM64.
-
-### Planned execution composition
-
-```text
-Windows x86-64 application/game
-            |
-            v
-Wine + selected Proton components (x86-64 Linux userspace)
-            |
-            v
-FEXCore: x86-64 guest instructions -> native ARM64
-            |
-            v
-Kenran Butō Linux user-mode personality on Darwin
-  - Linux syscall and errno semantics
-  - guest memory, ELF dynamic loader and x86-64 rootfs
-  - processes, threads, TLS, signals and futexes
-  - files, IPC, clocks, sockets and required device calls
-            |
-            v
-iOS / Darwin / ARM64 host services and existing Metal renderer
-```
-
-The Linux personality is an ABI/runtime adapter, not a Linux kernel. It should implement only the syscalls and process behavior demanded by the pinned FEXCore build, rootfs and selected Wine/Proton workload, based on traces and conformance fixtures. Extend the existing `GuestMachine`, `LinuxSyscallDispatcher`, `GuestMemory`, ELF loader, `LinuxGuestFileSystem`, process/thread and graphics owners. Preserve 4 KiB guest-page semantics over 16 KiB-capable iOS host mappings, enforce W^X, and keep Linux errno/structures separate from Darwin errno/structures.
-
-Build the Linux runtime in dependency order: dynamic ELF loader and shared objects; guest mappings and W^X; per-thread state/TLS; clone and process lifecycle; signals and signal frames; futexes/synchronisation; descriptor/event APIs; clocks/random; sockets/IPC; then only workload-proven device/ioctl calls. Unsupported calls must fail deterministically. No generic Linux distribution or desktop session is implied.
-
-FEXCore is the primary x86-64 translator candidate; Box64 is a measured alternative. A process selects one translator only. Wine supplies Win32/NT compatibility; Proton adds selected game-oriented Wine patches/configuration and runtime components after Wine console applications work. Proton's Steam client, container, pressure-vessel, namespaces, DRM and anti-cheat assumptions are not automatically part of the iOS port.
-
-### DirectX translation target
-
-| DirectX | Planned route | Gate |
-|---|---|---|
-| D3D8 | DXVK D3D8 → Vulkan → MoltenVK → Metal | DXVK has a D3D8 implementation; do not add a separate d3d8to9 stage unless a pinned revision proves it necessary. |
-| D3D9 | DXVK → Vulkan → MoltenVK → Metal | Preferred first graphics target after Wine; WineD3D → ANGLE is experimental and requires a proven GLES/EGL bridge. |
-| D3D10 | DXVK → Vulkan → MoltenVK → Metal | Validate shader, format, synchronization and extension coverage on the actual iPad. |
-| D3D11 | DXVK → Vulkan → MoltenVK → Metal | Current DXVK requirements may exceed MoltenVK's exposed iOS Vulkan subset; feature-probe the exact versions. Apple's Metal Shader Converter is not a drop-in D3D11 API wrapper. |
-| D3D12 | VKD3D-Proton → Vulkan → MoltenVK → Metal, only if the complete required Vulkan feature set exists | High-risk and not assumed viable on iOS. Otherwise a custom D3D12-to-Metal RHI/API implementation is required; Apple's Metal Shader Converter converts shader IR and does not implement D3D12 devices, queues, descriptors, command lists, barriers or fences. |
-
-MoltenVK is a Vulkan-on-Metal candidate, not desktop Vulkan parity. Its Apache-2.0 licence currently blocks bundling it into this GPL-2.0-only combined app absent a compatible permission/licensing path. The pinned FEXCore archive is separately blocked by GPL-3.0-or-later modifications. Keep both private/unlinked until their exact licensing gates are resolved. See [the detailed iOS Linux host and DirectX plan](IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md).
-
-**Priority boundary:** this is a later compatibility expansion. Complete the existing P0 no-JIT physical-device guest acceptance path first. Nothing in this section marks FEXCore, Linux dynamic linking, Wine, Proton, DXVK, VKD3D-Proton, MoltenVK or DirectX as implemented.
+The staged x86-64 Linux personality, FEXCore/Wine/Proton integration order, DirectX translation matrix and associated licence gates are maintained in [the dedicated iOS Linux host-runtime and DirectX plan](IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md). This architecture guide focuses on Kenran Butō ownership and currently connected runtime paths.
