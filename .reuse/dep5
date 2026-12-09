@@ -52,7 +52,7 @@ Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
 
 # Root-level project docs, build configuration, CI and generated Xcode project metadata.
-Files: .gitignore .github/FUNDING.yml CONTRIBUTING.md INSTALL.md README* THIRD_PARTY_NOTICES.md docusaurus.config.js project.yml Test iSteam.xcodeproj/* runtime/qemu/README.md
+Files: .gitignore .github/FUNDING.yml CONTRIBUTING.md INSTALL.md README* THIRD_PARTY_NOTICES.md docusaurus.config.js project.yml iSteam.xcodeproj/* runtime/qemu/README.md
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
 

@@ -151,7 +151,7 @@ class ReuseLicenseFilesTests(unittest.TestCase):
             ".gitignore", ".gitlab-ci.yml", "CONTRIBUTING.md", "INSTALL.md",
             "README.md", "README.ja.md", "README.zh-HK.md", "README_HK.md",
             "README_JP.md", "THIRD_PARTY_NOTICES.md", "docusaurus.config.js",
-            "project.yml", "scripts.sh", "Test",
+            "project.yml", "scripts.sh",
         )
         for relative in root_files:
             if (ROOT / relative).is_file() and not any(
@@ -163,6 +163,28 @@ class ReuseLicenseFilesTests(unittest.TestCase):
             [],
             "Project-authored source, documentation and configuration files are missing from REUSE DEP5",
         )
+
+    def test_legacy_readme_paths_are_compatibility_pointers(self):
+        for legacy, canonical in (
+            ("README_HK.md", "README.zh-HK.md"),
+            ("README_JP.md", "README.ja.md"),
+        ):
+            with self.subTest(legacy=legacy):
+                content = (ROOT / legacy).read_text(encoding="utf-8")
+                self.assertLess(len(content), 512)
+                self.assertIn(f"({canonical})", content)
+                self.assertTrue((ROOT / canonical).is_file())
+
+
+    def test_removed_placeholders_and_duplicate_guides_are_not_reintroduced(self):
+        for path in (
+            "Test",
+            "docs/DROIDDECK_PORT_PLAN.md",
+            "docs/DROIDDECK_PORT_STATUS.md",
+            "docs/IOS_ENTITLEMENTS.md",
+        ):
+            self.assertFalse((ROOT / path).exists(), f"Obsolete duplicate path returned: {path}")
+        self.assertNotIn("project.yml Test", DEP5.read_text(encoding="utf-8"))
 
     def test_required_jit_activation_sources_remain(self):
         for path in (

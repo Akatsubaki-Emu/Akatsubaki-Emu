@@ -1,4 +1,4 @@
-# Automatic QEMU JIT activation
+# JIT activation and iOS executable-memory limits
 
 - **Status:** Implemented at source level; not yet verified on a physical device.
 - **Scope:** General StikDebug JIT acquisition supports physical iOS 17.4+ devices. QEMU TCG specifically requires iOS 26+ and a recognised protocol (standard split-WX or TXM); simulator and Mac Catalyst are excluded from the device activation path.
@@ -111,3 +111,16 @@ QEMU's [TCI backend](https://github.com/qemu/qemu/blob/master/tcg/tci/README) in
 
 The upstream [QEMU license policy](https://github.com/qemu/qemu/blob/master/LICENSE) is file-specific: QEMU is distributed under GPL version 2, unannotated files default to GPL-2.0-or-later, and some paths accept GPL-2.0-only contributions. TCG itself contains a mixture of BSD/MIT and GPL-covered files. The TCI README being BSD-licensed does not make the complete QEMU system-emulator binary BSD-licensed. Continue to require `scripts/audit_qemu_runtime_licenses.py` and the actual runtime link-map inventory; do not open the QEMU distribution gate based only on the TCI backend's individual license.
 
+## Memory entitlements and provisioning
+
+The app declares `com.apple.developer.kernel.increased-memory-limit` and `com.apple.developer.kernel.extended-virtual-addressing` in `iSteam/iSteam.entitlements`. A declaration is only a request; the final code signature and provisioning profile must authorize each entitlement.
+
+The in-app Apple Developer authentication and capability-management screen has been removed. Akatsubaki Emu does not authenticate to Apple Developer Services, create or modify App IDs, or refresh provisioning profiles from inside the app. If increased memory or extended virtual addressing is required, manage the App ID capability through Apple's [official developer account portal](https://developer.apple.com/help/account/identifiers/enable-app-capabilities) and use a signing workflow authorized to apply the resulting profile. Apple controls eligibility and may reject a request; a capability shown in the portal does not prove that the installed app received it.
+
+- The app cannot grant itself a privileged entitlement at runtime, rewrite its code signature or replace its installed provisioning profile from its sandbox.
+- Apple invalidates provisioning profiles when an App ID's capabilities change; re-provisioning and reinstalling are required.
+- The account must have permission to modify the existing App ID. This does not bypass Apple's eligibility rules for free or paid developer accounts.
+- `get-task-allow` is a development-signing entitlement and is not granted by Increased Memory Limit. The JIT helper workflow still requires its own effective `get-task-allow=true` check.
+- Extended Virtual Addressing remains declared in the entitlements file, but no in-app workflow requests it. Do not assume it is active until the installed app's effective entitlements and provisioning profile are inspected.
+
+Validate the installed app's code-signature entitlements and provisioning profile, then measure memory headroom on a supported physical device. A source declaration or successful App ID capability update is not proof that the installed application received the capability. See Apple's [iOS, iPadOS and visionOS runtime security guide](https://support.apple.com/en-al/guide/security/sec15bfe098e/web) for executable-memory restrictions.

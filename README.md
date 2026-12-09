@@ -6,6 +6,7 @@
   <p>
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/releases">Downloads</a> ·
     <a href="https://akatsubaki-emu.github.io/docs/">Documentation</a> ·
+    <a href="docs/README.md">Repository docs</a> ·
     <a href="https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues">Issues</a> ·
     <a href="LICENSE">License</a> ·
     <a href="THIRD_PARTY_NOTICES.md">Third-party notices</a> ·
@@ -240,6 +241,8 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 
 ## Documentation
 
+- [Repository documentation index](docs/README.md)
+- [DroidDeck feature-port plan and status](docs/DROIDDECK_PORT.md)
 - [CAHighFPS-inspired display pacing integration](docs/CAHIGHFPS_DISPLAY_PACING_INTEGRATION.md)
 - [Official documentation site](https://akatsubaki-emu.github.io/docs/)
 - [Installation guide](https://akatsubaki-emu.github.io/docs/installation)
@@ -253,11 +256,11 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 
 Translated READMEs: [繁體中文（香港粵語）](README.zh-HK.md) · [日本語](README.ja.md). The old [README_HK.md](README_HK.md) and [README_JP.md](README_JP.md) filenames remain as short compatibility pointers to the maintained translations. GitHub always renders `README.md` as the repository homepage README; use the language links above to open a translation. The [official website](https://akatsubaki-emu.github.io/?region=auto) can select its regional presentation using browser language preferences.
 
-## Credits and upstream projects
+## Credits and licensing
 
 Akatsubaki Emu uses, builds against, or studies several independent open-source projects. The table distinguishes code actually used from reference-only projects. Upstream licences and copyright notices remain with their respective projects; none of these attributions grants permission to relicense upstream code.
 
-- **[QEMU](https://www.qemu.org/)** — full-system emulator in the separate iOS TCI/JIT build path. The current runtime build is compiling UTM dependencies; no full-system guest boot is verified. QEMU's project-level licence is GPL version 2, with file-level SPDX notices and permissively licensed TCG components. The exact JIT/TCI linked-object and dependency closure must pass the distribution audit.
+- **[QEMU](https://www.qemu.org/)** — full-system emulator in the separate iOS TCI/JIT build path. The separate QEMU JIT and standard-TCI build paths do not by themselves prove a full-system guest boot. No physical-device full-system guest boot is verified, and public distribution remains gated by the exact source/dependency review. QEMU's project-level licence is GPL version 2, with file-level SPDX notices and permissively licensed TCG components. The exact JIT/TCI linked-object and dependency closure must pass the distribution audit.
 - **[UTM](https://github.com/utmapp/UTM)** — pinned build system and QEMU integration source. UTM's repository-level licence is Apache-2.0 and remains applicable to UTM-authored build inputs and patches. The app-side `QEMUNativeBridge.c` has been replaced with an independently authored Akatsubaki adapter and is classified GPL-2.0-only; this does not clear UTM-origin patches, linked dependencies or the final QEMU runtime for distribution.
 - **[FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX)** — the upstream baseline is MIT, but the pinned FEXCore subtree contains Madeira/accepted GPL-3.0-or-later modifications. The iOS ARM64 static artifact and consumer link probe passed, but the combined SDK is incompatible with the app's GPL-2.0-only licence. It remains a private research artifact: **do not link or ship it**. The 16 KiB host-page/W^X runtime adapter is also incomplete.
 - **[Box64](https://github.com/ptitSeb/box64)** — upstream Box64 is MIT-licensed. It is an architectural/runtime reference; no Box64 engine source is copied into this repository or shipped as an enabled backend. Akatsubaki's bridge interfaces are project-authored.
@@ -269,8 +272,6 @@ Akatsubaki Emu uses, builds against, or studies several independent open-source 
 - **The Akatsubaki Emu team** - maintainers and contributors of Akatsubaki Emu
 
 These acknowledgements do not imply endorsement, affiliation, redistribution of upstream source, or an operational backend unless explicitly stated above. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for exact pinned revisions and licence boundaries.
-## Credits & Licensing
-
 Read the complete [project licence](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md), including upstream attributions, SPDX identifiers, bundled/reference distinctions and GPLv2 Section 3 source-availability information. These documents are bundled in the iOS, tvOS and visionOS app targets and exposed through first-launch credits and Settings.
 
 Project-authored software, build/test code, CI workflows, project configuration and documentation are licensed under **GNU GPL-2.0-only**, except for third-party and reserved-brand files recorded in [`.reuse/dep5`](.reuse/dep5). The native QEMU bridge is now independently authored and classified GPL-2.0-only. The QEMU runtime publication gate remains closed pending review of UTM-origin build/patch inputs, the exact linked dependency closure, corresponding source and the combined distribution model by a qualified reviewer; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The GPL-2.0-only licence does not prohibit commercial distribution or charging for copies; distributors must comply with its licence terms, including the corresponding-source obligations for covered works. The separate branding restrictions protect the project name and artwork, not the GPL freedoms granted to the software.
