@@ -125,6 +125,14 @@ Imported guest executable
 
 The AOT path is an optimisation, not a prerequisite for execution. It may only run when the platform's executable-memory provider and the translated block's validation requirements permit it. Unsupported instructions and ineligible blocks must use the interpreter. The iOS diagnostic route is designed not to depend on an unavailable JIT entitlement.
 
+### ARM64e and optional capability plugins
+
+A device's pointer-authentication hardware capabilities and an application's executable ABI are separate concerns. The current generated iOS build configuration in `project.yml` targets `arm64`; the project does **not** currently build or ship an `arm64e` app slice. Do not describe the current app binary as ARM64e merely because the host device may implement pointer-authentication features.
+
+An **optional ARM64e capability plugin** is planned for Akatsubaki Plus. Its proposed role is to report host capabilities and provide diagnostics or configuration for PAC-aware integrations exposed by a compatible signed host build. It cannot convert the running process ABI, add an architecture slice, or load downloaded native executable code. Any ARM64e-specific native implementation must be compiled into the signed host app through an Apple-supported build and distribution path.
+
+Akatsubaki Emu and Kenran Butō remain standalone: the standard `arm64` app, interpreter and existing ARM64 translation path must continue to work with the plugin absent. The plugin is optional and is **not implemented**; it is not required to launch the base app or run its existing diagnostic path.
+
 ### Planned Linux and Windows execution architecture
 
 The intended route does **not** emulate a complete ARM64 Linux kernel or boot an ARM64 Linux guest. iOS is already the native ARM64/Darwin host. Kenran Butō will provide the minimum x86-64 Linux user-mode ABI and host adapters needed by a versioned x86-64 rootfs and FEXCore:
