@@ -35,7 +35,7 @@ QEMU Build & Release [#48084281474](https://github.com/Akatsubaki-Emu/Akatsubaki
 
 ## 完整架構計劃
 
-完整嘅逐個元件架構、連接流程同開發里程碑已整理喺[延伸架構計劃](docs/ARCHITECTURE_PLAN.md)。內容包括 Kenran Butō 執行路由、翻譯快取、AOT／Interpreter、CPU backend、Linux／Windows guest、圖像轉換、QEMU／UTM 全系統模擬、輸入／聲音／網絡／儲存、Apple 記憶體限制同 licence 邊界。計劃中嘅元件唔代表已經整合，亦唔代表已經喺實體 iPad 成功執行 guest。
+完整嘅逐個元件架構、連接流程同開發里程碑已整理喺[延伸架構計劃](docs/ARCHITECTURE_PLAN.md)。內容包括 Kenran Butō 執行路由、翻譯快取、AOT／Interpreter、CPU backend、Linux／Windows guest、圖像轉換、QEMU／UTM 全系統模擬、輸入／聲音／網絡／儲存、Apple 記憶體限制同 licence 邊界。計劃中嘅元件唔代表已經整合，亦唔代表已經喺實體 iPad 成功執行 guest。 完整上游元件及授權分流見[元件／授權清單](docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md)；GPL-3.x 同 Apache-2.0 候選項目只會喺獨立嘅 [Akatsubaki Plus](https://github.com/Akatsubaki-Emu/akatsubaki-plus) 評估，唔會直接放入 GPL-2.0-only 主程式。
 
 ## Kenran Butō 混合执行架構
 

@@ -35,7 +35,7 @@ QEMU Build & Release [#48084281474](https://github.com/Akatsubaki-Emu/Akatsubaki
 
 ## 拡張アーキテクチャ計画
 
-コンポーネント別の構成、接続フロー、実装マイルストーンを[拡張アーキテクチャ計画](docs/ARCHITECTURE_PLAN.md)にまとめています。Kenran Butōの実行ルーター、翻訳キャッシュ、AOT／インタープリター、CPUバックエンド、Linux／Windowsゲスト、graphics、QEMU／UTMフルシステムエミュレーション、入力／音声／ネットワーク／ストレージ、Appleのメモリ制約、ライセンス境界を扱います。計画中のコンポーネントは統合済み機能を意味せず、実機iPadでのguest executionを証明するものでもありません。
+コンポーネント別の構成、接続フロー、実装マイルストーンを[拡張アーキテクチャ計画](docs/ARCHITECTURE_PLAN.md)にまとめています。Kenran Butōの実行ルーター、翻訳キャッシュ、AOT／インタープリター、CPUバックエンド、Linux／Windowsゲスト、graphics、QEMU／UTMフルシステムエミュレーション、入力／音声／ネットワーク／ストレージ、Appleのメモリ制約、ライセンス境界を扱います。計画中のコンポーネントは統合済み機能を意味せず、実機iPadでのguest executionを証明するものでもありません。 上流コンポーネントとライセンスの振り分けは[コンポーネント／ライセンス一覧](docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md)を参照してください。GPL-3.xおよびApache-2.0の候補は独立した[Akatsubaki Plus](https://github.com/Akatsubaki-Emu/akatsubaki-plus)で評価し、GPL-2.0-onlyの本体には直接組み込みません。
 
 ## Kenran Butō ハイブリッド実行アーキテクチャ
 
