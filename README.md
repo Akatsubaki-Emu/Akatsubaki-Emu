@@ -251,7 +251,7 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 - [Contributing](CONTRIBUTING.md)
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 
-Translated READMEs: [繁體中文（香港粵語）](README.zh-HK.md) · [日本語](README.ja.md). Legacy copies remain available as [README_HK.md](README_HK.md) and [README_JP.md](README_JP.md). GitHub always renders `README.md` as the repository homepage README; use the language links above to open a translation. The [official website](https://akatsubaki-emu.github.io/?region=auto) can select its regional presentation using browser language preferences.
+Translated READMEs: [繁體中文（香港粵語）](README.zh-HK.md) · [日本語](README.ja.md). The old [README_HK.md](README_HK.md) and [README_JP.md](README_JP.md) filenames remain as short compatibility pointers to the maintained translations. GitHub always renders `README.md` as the repository homepage README; use the language links above to open a translation. The [official website](https://akatsubaki-emu.github.io/?region=auto) can select its regional presentation using browser language preferences.
 
 ## Credits and upstream projects
 
