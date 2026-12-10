@@ -128,6 +128,17 @@ def patch_filesystem(path: Path) -> None:
     )
     path.write_text(source, encoding="utf-8")
 
+
+def patch_profiler(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        "#ifndef _WIN32\n#include <linux/magic.h>\n#include <sys/stat.h>\n#include <sys/vfs.h>\n#endif",
+        "#if !defined(_WIN32) && !defined(__APPLE__)\n#include <linux/magic.h>\n#include <sys/stat.h>\n#include <sys/vfs.h>\n#endif",
+        "Profiler Linux-only headers",
+    )
+    path.write_text(source, encoding="utf-8")
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, required=True)
@@ -148,6 +159,7 @@ def main() -> None:
     patch_signal_scope(root / "FEXCore/include/FEXCore/Utils/SignalScopeGuards.h")
     patch_write_priority_mutex(root / "FEXCore/include/FEXCore/Utils/WritePriorityMutex.h")
     patch_filesystem(root / "FEXHeaderUtils/FEXHeaderUtils/Filesystem.h")
+    patch_profiler(root / "FEXCore/Source/Utils/Profiler.cpp")
     already.write_text("Project-owned Apple compatibility overlay; upstream source unchanged.\n", encoding="utf-8")
     print("Applied clean FEXCore Apple signal-mask and shared-mutex adaptations")
 
