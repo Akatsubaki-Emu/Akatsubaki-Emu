@@ -8,5 +8,11 @@
   "file_count": 373,
   "total_bytes": 6024821,
   "symlink_count": 0,
-  "integration_status": "vendored-source-only"
+  "integration_status": "vendored-source-only",
+  "exceptions": [
+    "Only manifest include_paths are imported; no submodules are imported.",
+    "Exclude Madeira GPL-3.0-or-later fork modifications and optional dependency trees; retain SoftFloat BSD-3-Clause and Cephes notices."
+  ],
+  "file_license_audit_status": "pending",
+  "audit_evidence": []
 }

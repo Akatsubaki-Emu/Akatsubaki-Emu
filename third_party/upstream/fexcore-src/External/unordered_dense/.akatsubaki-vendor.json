@@ -8,5 +8,8 @@
   "file_count": 2393,
   "total_bytes": 4082537,
   "symlink_count": 0,
-  "integration_status": "vendored-source-only"
+  "integration_status": "vendored-source-only",
+  "exceptions": [],
+  "file_license_audit_status": "pending",
+  "audit_evidence": []
 }

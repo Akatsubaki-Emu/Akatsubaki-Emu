@@ -5,8 +5,11 @@
   "sources": [
     {
       "archive_sha256": "14b6aea571f10b1d0f937c7bbb45dfda7faed751bb13a501c78e930eb2714a30",
+      "audit_evidence": [],
       "commit": "3c3aa710ae1513dfb5fe51ab00b572cf26c10834",
+      "exceptions": [],
       "file_count": 2691,
+      "file_license_audit_status": "pending",
       "integration_status": "vendored-source-only",
       "license": "MIT",
       "license_file": "LICENSE",
@@ -17,8 +20,13 @@
     },
     {
       "archive_sha256": "51a0bd1ab413dc79aaa29a5f7d82c4556a31dbdcb63bdf16585fc45787af3fd3",
+      "audit_evidence": [],
       "commit": "cac867d3352bfccf55b714d82ef501fc39309ab1",
+      "exceptions": [
+        "HIDAPI contains an optional GPL-3.0 licence choice; select only the BSD/original compatible option and keep the backend disabled until file-level review."
+      ],
       "file_count": 2433,
+      "file_license_audit_status": "pending",
       "integration_status": "vendored-source-only",
       "license": "Zlib",
       "license_file": "LICENSE.txt",
@@ -29,8 +37,14 @@
     },
     {
       "archive_sha256": "4c8ded646dbded6dfc1165a0e0a68ece257cba165c07e021d154b8ea1867d43a",
+      "audit_evidence": [],
       "commit": "f9c0c5acf58cac6d553ead1c79224d4283e1d2c1",
+      "exceptions": [
+        "Only manifest include_paths are imported; no submodules are imported.",
+        "Exclude Madeira GPL-3.0-or-later fork modifications and optional dependency trees; retain SoftFloat BSD-3-Clause and Cephes notices."
+      ],
       "file_count": 373,
+      "file_license_audit_status": "pending",
       "integration_status": "vendored-source-only",
       "license": "MIT",
       "license_file": "FEXCore/LICENSE",
@@ -41,8 +55,11 @@
     },
     {
       "archive_sha256": "51603b49eedb909c1cc8b2e1bfddfdd8400d839d32df4c7120bcd671714f8179",
+      "audit_evidence": [],
       "commit": "c07e2aa4b130b4fd359a1c6455a5201b17af01fa",
+      "exceptions": [],
       "file_count": 145,
+      "file_license_audit_status": "pending",
       "integration_status": "vendored-source-only",
       "license": "MIT",
       "license_file": "LICENSE",
@@ -53,8 +70,11 @@
     },
     {
       "archive_sha256": "e776118585772cdec089191339575ac706e34bc795ce505f370be4e704c69435",
+      "audit_evidence": [],
       "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+      "exceptions": [],
       "file_count": 87,
+      "file_license_audit_status": "pending",
       "integration_status": "vendored-source-only",
       "license": "BSD-2-Clause",
       "license_file": "LICENSE",
@@ -65,8 +85,11 @@
     },
     {
       "archive_sha256": "0eb7e4ed58a34e4deea34c121f5954f07d595a7de72d79d5f337e09a925e0ce5",
+      "audit_evidence": [],
       "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+      "exceptions": [],
       "file_count": 2393,
+      "file_license_audit_status": "pending",
       "integration_status": "vendored-source-only",
       "license": "MIT",
       "license_file": "LICENSE",

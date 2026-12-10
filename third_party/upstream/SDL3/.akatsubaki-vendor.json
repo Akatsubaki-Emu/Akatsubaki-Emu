@@ -8,5 +8,10 @@
   "file_count": 2433,
   "total_bytes": 55528881,
   "symlink_count": 0,
-  "integration_status": "vendored-source-only"
+  "integration_status": "vendored-source-only",
+  "exceptions": [
+    "HIDAPI contains an optional GPL-3.0 licence choice; select only the BSD/original compatible option and keep the backend disabled until file-level review."
+  ],
+  "file_license_audit_status": "pending",
+  "audit_evidence": []
 }
