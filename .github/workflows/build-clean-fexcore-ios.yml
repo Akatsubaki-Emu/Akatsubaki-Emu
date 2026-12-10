@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Check out canonical main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
@@ -34,7 +34,7 @@ jobs:
         run: bash scripts/build_clean_fexcore_ios.sh
 
       - name: Upload source-only FEXCore build probe
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: clean-upstream-fexcore-ios-arm64
           path: |
