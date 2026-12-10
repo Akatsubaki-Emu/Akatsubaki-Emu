@@ -244,6 +244,27 @@ inline int32_t getcpu(uint32_t* cpu, uint32_t* node) {
     source = replace_once(source, windows_branch, apple_branch, "FEXHeaderUtils Apple syscall compatibility")
     path.write_text(source, encoding="utf-8")
 
+
+def patch_f80_sincos(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        """#ifdef _WIN32
+    sin = ::sin(src);
+    cos = ::cos(src);
+#else
+    sincos(src, &sin, &cos);
+#endif""",
+        """#if defined(_WIN32) || defined(__APPLE__)
+    sin = ::sin(src);
+    cos = ::cos(src);
+#else
+    sincos(src, &sin, &cos);
+#endif""",
+        "F80Fallbacks Apple sincos compatibility",
+    )
+    path.write_text(source, encoding="utf-8")
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, required=True)
@@ -267,6 +288,7 @@ def main() -> None:
     patch_profiler(root / "FEXCore/Source/Utils/Profiler.cpp")
     patch_misc_ops(root / "FEXCore/Source/Interface/Core/JIT/MiscOps.cpp")
     patch_syscalls(root / "FEXHeaderUtils/FEXHeaderUtils/Syscalls.h")
+    patch_f80_sincos(root / "FEXCore/Source/Interface/Core/Interpreter/Fallbacks/F80Fallbacks.h")
     already.write_text("Project-owned Apple compatibility overlay; upstream source unchanged.\n", encoding="utf-8")
     print("Applied clean FEXCore Apple signal-mask and shared-mutex adaptations")
 
