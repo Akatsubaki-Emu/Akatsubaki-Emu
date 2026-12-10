@@ -8,12 +8,12 @@ The following projects have licence families that can be compatible with the cur
 
 | Project | Stated upstream licence | Intended role | Current boundary |
 |---|---|---|---|
-| [Box64](https://github.com/ptitSeb/box64) | MIT | Alternative x86-64 Linux userspace translator | Candidate only; Linux host assumptions require Darwin/iOS adaptation and full dependency audit |
+| [Box64](https://github.com/ptitSeb/box64) | MIT | Alternative x86-64 Linux userspace translator | Source snapshot vendored at `third_party/upstream/box64` (commit `3c3aa710ae1513dfb5fe51ab00b572cf26c10834`); not linked, enabled or packaged as a runtime |
 | [Clean upstream FEXCore](https://github.com/FEX-Emu/FEX) | MIT upstream baseline | Primary x86-64 → ARM64 translator candidate | Only a clean MIT-only source baseline is eligible; the existing Madeira-modified GPL-3.0-or-later archive remains private and unlinked |
 | [QEMU](https://github.com/qemu/qemu) | GPL version 2 for the emulator as a whole; per-file licences vary | Full-system emulator / TCG-TCI | Candidate only after exact GPLv2-compatible linked-object closure and UTM-origin input review; owner-confirmed QEMU/UTM issue resolution is recorded separately |
 | [DXVK](https://github.com/doitsujin/dxvk) | zlib/libpng | D3D8/9/10/11 → Vulkan | Its own licence is compatible; the current MoltenVK Apache-2.0 Vulkan-to-Metal route is not cleared for this GPL-2.0-only combined app |
 | [VKD3D-Proton](https://github.com/HansKristian-Work/vkd3d-proton) | LGPL-2.1-or-later | D3D12 → Vulkan | Candidate subject to LGPL source/relinking obligations, dependency audit and Vulkan feature probes |
-| [SDL2 / SDL3](https://github.com/libsdl-org/SDL) | zlib | Optional input/audio backend | Candidate; select one version and audit enabled platform backends/dependencies |
+| [SDL2 / SDL3](https://github.com/libsdl-org/SDL) | zlib | Optional input/audio backend | SDL3 source snapshot vendored at `third_party/upstream/SDL3` (commit `cac867d3352bfccf55b714d82ef501fc39309ab1`); SDL2 not vendored; neither is linked or enabled |
 | [ANGLE](https://github.com/google/angle) | BSD-3-Clause for project code | OpenGL ES → Metal | Only a curated BSD-compatible closure; optional Apache-2.0 and other third-party components must be excluded or separately cleared |
 | [virglrenderer](https://gitlab.freedesktop.org/virgl/virglrenderer) | MIT | QEMU VirGL virtual 3D GPU | Candidate only; Mesa-derived files and EGL/GLES/libepoxy/other dependencies need review; not a Metal backend |
 
@@ -40,12 +40,22 @@ Do not add these external, unvendored candidates to .reuse/dep5 as if their sour
 | Project | Copyright holders / maintainers | Upstream SPDX licence | Use in Akatsubaki Emu |
 |---|---|---|---|
 | [FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX) | FEX-Emu contributors (MIT upstream portions); Madeira contributors (GPL-3.0-or-later modifications) | MIT upstream baseline plus GPL-3.0-or-later Madeira changes inside the pinned FEXCore subtree | Private iOS ARM64 static-library build pinned to `c306f03fb5b5fdc82844b6884ed6c63db2de9ce3`; archives contain GPL-3.0-or-later-affected core objects (`Core.cpp.o`, `CPUBackend.cpp.o`, `Arm64Emitter.cpp.o`, `Allocator.cpp.o`, `AllocatorHooks.cpp.o`). Not linked into the app or shipped. Private engineering/research only; see `docs/FEXCORE_IOS_FORK_BUILD.md`. |
-| [Box64](https://github.com/ptitSeb/box64) | ptitSeb and Box64 contributors | MIT | Runtime architecture/reference only; no Box64 engine source is copied or shipped as an enabled backend. |
+| [Box64](https://github.com/ptitSeb/box64) | ptitSeb and Box64 contributors | MIT | Full source snapshot vendored at `third_party/upstream/box64`, commit `3c3aa710ae1513dfb5fe51ab00b572cf26c10834`; source-only, not linked or enabled. |
 | [DroidDeck](https://github.com/Droid-Deck/DroidDeck) | DroidDeck contributors | GPL-3.0-only (see upstream LICENSE) | Feature and architecture reference only; zero upstream source copied. This GPLv3 project is not integrated into Akatsubaki. |
 | [MeloNX](https://github.com/emuPlace/MeloNX) | MeloNX contributors | Refer to upstream repository | Conceptual/architectural reference only; zero source code copied or integrated. |
 | [a32rt](https://github.com/zw3rk/a32rt) | zw3rk and contributors | Apache-2.0 | ARM32 candidate/reference only; no upstream source imported. |
+| [SDL3](https://github.com/libsdl-org/SDL) | Sam Lantinga and SDL contributors | zlib | Full source snapshot vendored at `third_party/upstream/SDL3`, commit `cac867d3352bfccf55b714d82ef501fc39309ab1`; source-only, not linked or enabled. |
 | [Wine](https://github.com/wine-mirror/wine) | Wine contributors | LGPL family; check per-file | Windows compatibility research only; not integrated. |
 | [Proton](https://github.com/ValveSoftware/Proton) | Valve and upstream component contributors | Mixed; check submodules and components | Game-runtime research only; not integrated. |
+
+## Vendored source snapshots — not linked or enabled
+
+The following exact upstream trees are stored in this repository for reproducible engineering and later isolated integration. Their presence does not make them operational backends or approve their complete transitive dependency closures for distribution.
+
+- **Box64:** MIT, upstream `ptitSeb/box64`, commit `3c3aa710ae1513dfb5fe51ab00b572cf26c10834`, path `third_party/upstream/box64`. Linux process/syscall assumptions still require a Darwin/iOS host adapter; this remains an alternative backend, not a second engine for a process.
+- **SDL3:** zlib, upstream `libsdl-org/SDL`, commit `cac867d3352bfccf55b714d82ef501fc39309ab1`, path `third_party/upstream/SDL3`. SDL subdirectory notices such as HIDAPI and test licences remain in the source tree; only separately audited files may later be linked.
+- Both snapshots are source-only. `project.yml` does not compile them, and runtime capability flags must remain unavailable until Apple-target builds, adapter work, tests and physical-device acceptance exist.
+- The vendor workflow rejects unpinned revisions, incompatible licence families, submodules and unsafe archive members. It never downloads Plus-only material.
 
 ## FEXCore pinned iOS build — GPL-3.0-or-later affected; private only
 

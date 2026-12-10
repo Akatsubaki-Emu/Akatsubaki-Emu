@@ -1,0 +1,43 @@
+# Vendored upstream sources
+
+**Edition:** Akatsubaki Emu only  
+**Application licence:** GPL-2.0-only  
+**Policy:** immutable upstream snapshots; preserve original licences; never import Plus-only material.
+
+## Current vendored set
+
+| Component | Upstream | Pinned commit | Licence screening | Repository path | Runtime state |
+|---|---|---|---|---|---|
+| Box64 | [ptitSeb/box64](https://github.com/ptitSeb/box64) | `3c3aa710ae1513dfb5fe51ab00b572cf26c10834` | MIT | `third_party/upstream/box64` | Source-only; not built, linked or enabled |
+| SDL3 | [libsdl-org/SDL](https://github.com/libsdl-org/SDL) | `cac867d3352bfccf55b714d82ef501fc39309ab1` | zlib | `third_party/upstream/SDL3` | Source-only; not built, linked or enabled |
+
+The vendor workflow downloads exact commits, verifies the checked-out SHA and required root licence file, rejects submodules and unsafe archive entries, preserves upstream licence files and subdirectory notices, and writes `third_party/upstream/LOCK.json` with archive hashes and file counts. Re-running the workflow is idempotent; it refuses to overwrite an unrecognised existing directory.
+
+## Architecture and integration boundaries
+
+- **Box64** is an alternative x86-64 Linux userspace translator. It is not a Darwin/iOS runtime. The existing Box64 bridge is not proof that the engine is linked or operational. Extend the existing Kenran Butō backend router and host adapters; do not create a second process dispatcher or run Box64 and FEXCore on the same process.
+- **SDL3** is optional. Prefer existing UIKit/GameController/Metal and audio services where they already satisfy the guest-service contracts. SDL3 must not create a parallel input, audio or display stack.
+- Both snapshots are deliberately excluded from `project.yml` and application link settings. Vendoring is not integration. Keep backend capability flags disabled until an Apple ARM64 build, adapter implementation, tests, packaging/licence audit and physical-device acceptance pass.
+- QEMU/UTM remains its separate full-system subsystem and existing pinned source/build workflow; do not duplicate it with a second QEMU source tree.
+- Clean MIT-only FEXCore remains a candidate, but the existing Madeira-patched revision contains GPL-3.0-or-later modifications and is prohibited from this Emu vendor set. The clean upstream dependency/submodule closure must be audited before any source import.
+- Wine and selected Proton components remain later work after the Darwin-hosted Linux dynamic runtime and Wine process/wineserver lifecycle are implemented.
+- DXVK/VKD3D-Proton remain later candidates; the current Vulkan-to-Metal route is not cleared because MoltenVK is Apache-2.0 under the present GPL-2.0-only application policy.
+
+## Explicit exclusions
+
+No Akatsubaki Plus source, binaries, patches or package payloads are included. In particular, this vendor set excludes GPL-3.0-affected Madeira FEXCore, a32rt, MoltenVK, Apache-2.0 Vulkan components, DroidDeck/iDeck GPL-3 additions, StikDebug AGPL-3, StikJIT MPL-2, proprietary Steam components and commercial game files.
+
+## Reproducibility
+
+The source-of-truth is `third_party/upstream/manifest.json`. The workflow is `.github/workflows/vendor-upstream-sources.yml`; run it from GitHub Actions after reviewing any manifest change. It writes only the declared vendor paths and lock record, then makes a normal fast-forward push to the existing `main` branch. If another commit advances `main` during the job, the push is rejected rather than force-updating the branch.
+
+A vendor lock records the Git commit, source URL, screened licence identifier, licence-file path, Git archive SHA-256, file count and total source bytes. The original upstream source trees and their licence notices remain unmodified apart from the separate lock metadata stored alongside them.
+
+## Next admission gates
+
+1. Audit every file, generated source and bundled dependency in each snapshot; a root licence is not a complete dependency-closure audit.
+2. Add Apple-target compile probes without adding the vendored trees to the app target.
+3. Implement or adapt one backend at a time through existing Kenran Butō interfaces.
+4. Add interpreter/backend differential tests and lifecycle/fault tests.
+5. Keep unproven backends unavailable in the capability registry.
+6. Verify a physical iPad guest workload before advertising operational support.

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "edition": "Akatsubaki Emu",
+  "project_license": "GPL-2.0-only",
+  "policy": "Only pinned source snapshots screened for GPL-2.0-only distribution are admitted. No Plus-only sources, binaries, patches or build outputs.",
+  "sources": [
+    {
+      "name": "box64",
+      "repository": "https://github.com/ptitSeb/box64.git",
+      "commit": "3c3aa710ae1513dfb5fe51ab00b572cf26c10834",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "path": "third_party/upstream/box64",
+      "role": "Alternative x86-64 Linux userspace translator candidate",
+      "submodules": false,
+      "build_enabled": false,
+      "integration_status": "vendored-source-only"
+    },
+    {
+      "name": "SDL3",
+      "repository": "https://github.com/libsdl-org/SDL.git",
+      "commit": "cac867d3352bfccf55b714d82ef501fc39309ab1",
+      "license": "Zlib",
+      "license_file": "LICENSE.txt",
+      "path": "third_party/upstream/SDL3",
+      "role": "Optional input, controller and audio abstraction candidate",
+      "submodules": false,
+      "build_enabled": false,
+      "integration_status": "vendored-source-only"
+    }
+  ]
+}

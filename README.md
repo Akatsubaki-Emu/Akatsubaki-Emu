@@ -255,6 +255,7 @@ Do not infer a successful build from a queued workflow or a successful unrelated
 - [Ubuntu 24.04 x86-64 guest image](docs/UBUNTU_GUEST_IMAGE.md)
 - [iOS Linux user-mode personality and DirectX translation plan](docs/IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md)
 - [GPL-2.0-only-compatible upstream component shortlist](docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md)
+- [Vendored upstream source inventory and workflow](docs/VENDORED_UPSTREAM_SOURCES.md)
 - [Contributing](CONTRIBUTING.md)
 - [Report a bug or request a feature](https://github.com/Akatsubaki-Emu/Akatsubaki-Emu/issues)
 
@@ -267,7 +268,7 @@ Akatsubaki Emu uses, builds against, or studies several independent open-source 
 - **[QEMU](https://www.qemu.org/)** — full-system emulator in the separate iOS TCI/JIT build path. The separate QEMU JIT and standard-TCI build paths do not by themselves prove a full-system guest boot. No physical-device full-system guest boot is verified, and public distribution remains gated by the exact source/dependency review. QEMU's project-level licence is GPL version 2, with file-level SPDX notices and permissively licensed TCG components. The exact JIT/TCI linked-object and dependency closure must pass the distribution audit.
 - **[UTM](https://github.com/utmapp/UTM)** — pinned build system and QEMU integration source. UTM's repository-level licence is Apache-2.0 and remains applicable to UTM-authored material under its licence. The app-side `QEMUNativeBridge.c` is an independently authored Akatsubaki adapter classified GPL-2.0-only. The owner-confirmed QEMU/UTM licensing issue was resolved on 2026-12-02; separate exact source/object provenance, dependency, corresponding-source and release checks still apply.
 - **[FEX-Emu / FEXCore](https://github.com/FEX-Emu/FEX)** — the upstream baseline is MIT, but the pinned FEXCore subtree contains Madeira/accepted GPL-3.0-or-later modifications. The iOS ARM64 static artifact and consumer link probe passed, but the combined SDK is incompatible with the app's GPL-2.0-only licence. It remains a private research artifact: **do not link or ship it**. The 16 KiB host-page/W^X runtime adapter is also incomplete.
-- **[Box64](https://github.com/ptitSeb/box64)** — upstream Box64 is MIT-licensed. It is an architectural/runtime reference; no Box64 engine source is copied into this repository or shipped as an enabled backend. Akatsubaki's bridge interfaces are project-authored.
+- **[Box64](https://github.com/ptitSeb/box64)** — MIT-licensed source snapshot vendored at `third_party/upstream/box64` (commit `3c3aa710ae1513dfb5fe51ab00b572cf26c10834`). It is not compiled, linked or enabled as a runtime backend; Darwin/iOS process, syscall, memory and threading adaptations remain incomplete.
 - **[DroidDeck](https://github.com/Droid-Deck/DroidDeck)** — the linked upstream repository's current LICENSE is **GPL-3.0-only**, not Apache-2.0. It is used as a feature and architecture reference only; no DroidDeck source code is copied or integrated into Akatsubaki Emu.
 - **[MeloNX](https://github.com/emuPlace/MeloNX)** — conceptual and architectural reference only. **Zero MeloNX source code is copied or integrated.**
 - **[a32rt](https://github.com/zw3rk/a32rt)** — Apache-2.0 ARM32 runtime candidate/reference; no upstream source is currently imported or integrated.

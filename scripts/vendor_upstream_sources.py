@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Fetch immutable, licence-screened upstream source snapshots for Akatsubaki Emu."""
+from __future__ import annotations
+import argparse, hashlib, json, os, posixpath, re, shutil, subprocess, sys, tarfile, tempfile
+from pathlib import Path, PurePosixPath
+
+ROOT=Path(__file__).resolve().parents[1]
+DEFAULT_MANIFEST=ROOT/"third_party/upstream/manifest.json"
+LOCK_PATH=ROOT/"third_party/upstream/LOCK.json"
+ALLOWED_LICENSES={"MIT","Zlib"}
+COMMIT_PATTERN=re.compile(r"^[0-9a-f]{40}$")
+REPOSITORY_PATTERN=re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$")
+
+class VendorError(RuntimeError):
+    pass
+
+def validate_manifest(document: dict) -> list[dict]:
+    if document.get("schema_version")!=1 or document.get("edition")!="Akatsubaki Emu":
+        raise VendorError("manifest schema/edition is not Akatsubaki Emu")
+    if document.get("project_license")!="GPL-2.0-only":
+        raise VendorError("unexpected application licence")
+    sources=document.get("sources")
+    if not isinstance(sources,list) or not sources:
+        raise VendorError("vendor manifest has no sources")
+    names=set(); paths=set()
+    for source in sources:
+        if not isinstance(source,dict): raise VendorError("source entries must be objects")
+        name=source.get("name"); repository=source.get("repository"); commit=source.get("commit")
+        licence=source.get("license"); licence_file=source.get("license_file"); target=source.get("path")
+        if not isinstance(name,str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*",name) or name in names:
+            raise VendorError("invalid or duplicate source name")
+        names.add(name)
+        if not isinstance(repository,str) or not REPOSITORY_PATTERN.fullmatch(repository):
+            raise VendorError(f"repository must be an HTTPS GitHub .git URL: {name}")
+        if not isinstance(commit,str) or not COMMIT_PATTERN.fullmatch(commit):
+            raise VendorError(f"source must pin a full immutable commit SHA: {name}")
+        if licence not in ALLOWED_LICENSES:
+            raise VendorError(f"licence is not admitted to the Emu vendor set: {name}: {licence}")
+        if not isinstance(licence_file,str) or not licence_file or PurePosixPath(licence_file).is_absolute() or ".." in PurePosixPath(licence_file).parts:
+            raise VendorError(f"invalid licence file path: {name}")
+        if not isinstance(target,str) or not target.startswith("third_party/upstream/") or PurePosixPath(target).is_absolute() or ".." in PurePosixPath(target).parts:
+            raise VendorError(f"unsafe vendor path: {name}")
+        if target in paths: raise VendorError(f"duplicate vendor path: {target}")
+        paths.add(target)
+        if source.get("submodules") is not False: raise VendorError(f"unadmitted submodule closure: {name}")
+        if source.get("build_enabled") is not False or source.get("integration_status")!="vendored-source-only":
+            raise VendorError(f"vendored sources must remain disabled: {name}")
+    return sources
+
+def run_git(arguments: list[str], cwd: Path|None=None, stdout=None):
+    return subprocess.run(["git",*arguments],cwd=cwd,stdout=stdout if stdout is not None else subprocess.PIPE,
+                          stderr=subprocess.PIPE,check=True,text=stdout is None)
+
+def safe_extract_archive(archive_path: Path,destination: Path)->tuple[int,int,int]:
+    destination.mkdir(parents=True,exist_ok=False)
+    file_count=0; total_bytes=0; symlink_count=0
+    with tarfile.open(archive_path,mode="r:") as archive:
+        for member in archive:
+            path=PurePosixPath(member.name)
+            if path.is_absolute() or not path.parts or any(part in {"",".",".."} for part in path.parts):
+                raise VendorError(f"unsafe archive path: {member.name}")
+            output=destination.joinpath(*path.parts)
+            if member.isdir():
+                output.mkdir(parents=True,exist_ok=True); output.chmod(0o755); continue
+            output.parent.mkdir(parents=True,exist_ok=True)
+            if member.isfile():
+                source=archive.extractfile(member)
+                if source is None: raise VendorError(f"missing archive payload: {member.name}")
+                with source,output.open("xb") as target: shutil.copyfileobj(source,target)
+                output.chmod(member.mode&0o755); file_count+=1; total_bytes+=member.size; continue
+            if member.issym():
+                if PurePosixPath(member.linkname).is_absolute(): raise VendorError(f"absolute symlink: {member.name}")
+                resolved=posixpath.normpath(posixpath.join(str(path.parent),member.linkname))
+                if resolved==".." or resolved.startswith("../"): raise VendorError(f"symlink escapes vendor root: {member.name}")
+                os.symlink(member.linkname,output); symlink_count+=1; continue
+            raise VendorError(f"unsupported archive member type: {member.name}")
+    return file_count,total_bytes,symlink_count
+
+def vendor_one(source: dict)->dict:
+    target=ROOT/source["path"]; marker_name=".akatsubaki-vendor.json"
+    if target.exists():
+        marker=target/marker_name
+        if not marker.is_file(): raise VendorError(f"refusing to overwrite unrecognised path: {target}")
+        metadata=json.loads(marker.read_text(encoding="utf-8"))
+        if metadata.get("commit")!=source["commit"] or metadata.get("repository")!=source["repository"]:
+            raise VendorError(f"existing vendor path has different upstream identity: {target}")
+        if not (target/source["license_file"]).is_file(): raise VendorError(f"vendored licence missing: {target}")
+        return metadata
+    target.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="akatsubaki-vendor-") as temporary:
+        work=Path(temporary); checkout=work/"checkout"; checkout.mkdir()
+        run_git(["init",str(checkout)])
+        run_git(["-C",str(checkout),"remote","add","origin",source["repository"]])
+        run_git(["-C",str(checkout),"fetch","--depth=1","origin",source["commit"]])
+        resolved=run_git(["-C",str(checkout),"rev-parse","FETCH_HEAD"]).stdout.strip()
+        if resolved!=source["commit"]: raise VendorError(f"upstream SHA mismatch: {source['name']}: {resolved}")
+        entries=run_git(["-C",str(checkout),"ls-tree","-r","FETCH_HEAD"]).stdout.splitlines()
+        if any(line.startswith("160000 ") for line in entries): raise VendorError(f"upstream contains unpinned submodules: {source['name']}")
+        archive_path=work/"source.tar"
+        with archive_path.open("wb") as output: run_git(["-C",str(checkout),"archive","--format=tar","FETCH_HEAD"],stdout=output)
+        digest=hashlib.sha256()
+        with archive_path.open("rb") as source_file:
+            for chunk in iter(lambda:source_file.read(1024*1024),b""): digest.update(chunk)
+        staging=work/"staging"
+        count,size,links=safe_extract_archive(archive_path,staging)
+        license_path=staging/source["license_file"]
+        if not license_path.is_file() or license_path.stat().st_size==0: raise VendorError(f"upstream licence file missing: {source['name']}")
+        metadata={"name":source["name"],"repository":source["repository"],"commit":source["commit"],
+                  "license":source["license"],"license_file":source["license_file"],"archive_sha256":digest.hexdigest(),
+                  "file_count":count,"total_bytes":size,"symlink_count":links,"integration_status":"vendored-source-only"}
+        (staging/marker_name).write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
+        staging.rename(target)
+        return metadata
+
+def main()->int:
+    parser=argparse.ArgumentParser(description=__doc__); parser.add_argument("--manifest",type=Path,default=DEFAULT_MANIFEST)
+    args=parser.parse_args(); document=json.loads(args.manifest.read_text(encoding="utf-8"))
+    sources=validate_manifest(document)
+    lock={"schema_version":1,"edition":"Akatsubaki Emu","project_license":"GPL-2.0-only","sources":[vendor_one(item) for item in sources]}
+    LOCK_PATH.parent.mkdir(parents=True,exist_ok=True)
+    LOCK_PATH.write_text(json.dumps(lock,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    print(f"Vendored {len(sources)} pinned Akatsubaki Emu source snapshots.")
+    for item in lock["sources"]: print(f"{item['name']}: {item['commit']} ({item['file_count']} files, {item['total_bytes']} bytes)")
+    return 0
+
+if __name__=="__main__":
+    try: raise SystemExit(main())
+    except (VendorError,OSError,subprocess.CalledProcessError,json.JSONDecodeError) as error:
+        print(f"vendor-upstream-sources: {error}",file=sys.stderr); raise SystemExit(1)

@@ -1,0 +1,46 @@
+name: Vendor upstream sources
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - third_party/upstream/manifest.json
+      - scripts/vendor_upstream_sources.py
+      - scripts/tests/test_vendor_upstream_sources.py
+      - .github/workflows/vendor-upstream-sources.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vendor-upstream-sources-main
+  cancel-in-progress: false
+
+jobs:
+  vendor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out canonical main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate vendor policy and fetch pinned sources
+        run: |
+          python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
+          python3 scripts/vendor_upstream_sources.py
+
+      - name: Commit vendored source snapshots to existing main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add third_party/upstream/box64 third_party/upstream/SDL3 third_party/upstream/LOCK.json
+          if git diff --cached --quiet; then
+            echo "Pinned upstream source snapshots are already current."
+            exit 0
+          fi
+          git commit -m "Vendor GPL-2-compatible upstream source snapshots"
+          git push origin HEAD:main

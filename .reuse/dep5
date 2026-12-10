@@ -96,3 +96,9 @@ License: GPL-2.0-only
 Files: docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
+
+
+# Project-authored upstream vendoring automation and regression tests.
+Files: scripts/vendor_upstream_sources.py scripts/tests/test_vendor_upstream_sources.py
+Copyright: 2026 Akatsubaki Emu contributors
+License: GPL-2.0-only
