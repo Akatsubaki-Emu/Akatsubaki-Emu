@@ -1,0 +1,12 @@
+{
+  "name": "fexcore-fmt",
+  "repository": "https://github.com/fmtlib/fmt.git",
+  "commit": "c07e2aa4b130b4fd359a1c6455a5201b17af01fa",
+  "license": "MIT",
+  "license_file": "LICENSE",
+  "archive_sha256": "51603b49eedb909c1cc8b2e1bfddfdd8400d839d32df4c7120bcd671714f8179",
+  "file_count": 145,
+  "total_bytes": 3140256,
+  "symlink_count": 0,
+  "integration_status": "vendored-source-only"
+}

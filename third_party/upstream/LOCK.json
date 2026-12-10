@@ -26,6 +26,54 @@
       "repository": "https://github.com/libsdl-org/SDL.git",
       "symlink_count": 0,
       "total_bytes": 55528881
+    },
+    {
+      "archive_sha256": "4c8ded646dbded6dfc1165a0e0a68ece257cba165c07e021d154b8ea1867d43a",
+      "commit": "f9c0c5acf58cac6d553ead1c79224d4283e1d2c1",
+      "file_count": 373,
+      "integration_status": "vendored-source-only",
+      "license": "MIT",
+      "license_file": "FEXCore/LICENSE",
+      "name": "fexcore-clean-upstream",
+      "repository": "https://github.com/FEX-Emu/FEX.git",
+      "symlink_count": 0,
+      "total_bytes": 6024821
+    },
+    {
+      "archive_sha256": "51603b49eedb909c1cc8b2e1bfddfdd8400d839d32df4c7120bcd671714f8179",
+      "commit": "c07e2aa4b130b4fd359a1c6455a5201b17af01fa",
+      "file_count": 145,
+      "integration_status": "vendored-source-only",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "name": "fexcore-fmt",
+      "repository": "https://github.com/fmtlib/fmt.git",
+      "symlink_count": 0,
+      "total_bytes": 3140256
+    },
+    {
+      "archive_sha256": "e776118585772cdec089191339575ac706e34bc795ce505f370be4e704c69435",
+      "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+      "file_count": 87,
+      "integration_status": "vendored-source-only",
+      "license": "BSD-2-Clause",
+      "license_file": "LICENSE",
+      "name": "fexcore-xxhash",
+      "repository": "https://github.com/Cyan4973/xxHash.git",
+      "symlink_count": 0,
+      "total_bytes": 5440024
+    },
+    {
+      "archive_sha256": "0eb7e4ed58a34e4deea34c121f5954f07d595a7de72d79d5f337e09a925e0ce5",
+      "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+      "file_count": 2393,
+      "integration_status": "vendored-source-only",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "name": "fexcore-unordered-dense",
+      "repository": "https://github.com/martinus/unordered_dense.git",
+      "symlink_count": 0,
+      "total_bytes": 4082537
     }
   ]
 }

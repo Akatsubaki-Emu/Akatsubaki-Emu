@@ -1,0 +1,12 @@
+{
+  "name": "fexcore-xxhash",
+  "repository": "https://github.com/Cyan4973/xxHash.git",
+  "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+  "license": "BSD-2-Clause",
+  "license_file": "LICENSE",
+  "archive_sha256": "e776118585772cdec089191339575ac706e34bc795ce505f370be4e704c69435",
+  "file_count": 87,
+  "total_bytes": 5440024,
+  "symlink_count": 0,
+  "integration_status": "vendored-source-only"
+}

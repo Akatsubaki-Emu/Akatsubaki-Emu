@@ -1,0 +1,12 @@
+{
+  "name": "fexcore-unordered-dense",
+  "repository": "https://github.com/martinus/unordered_dense.git",
+  "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+  "license": "MIT",
+  "license_file": "LICENSE",
+  "archive_sha256": "0eb7e4ed58a34e4deea34c121f5954f07d595a7de72d79d5f337e09a925e0ce5",
+  "file_count": 2393,
+  "total_bytes": 4082537,
+  "symlink_count": 0,
+  "integration_status": "vendored-source-only"
+}
