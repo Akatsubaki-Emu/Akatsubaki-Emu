@@ -52,6 +52,22 @@ class VendorManifestTests(unittest.TestCase):
             source["audit_evidence"]=["docs/upstream-audits/box64.json"]
             self.assertEqual(validate_new_source_admission(source,root)["files"][0]["path"],"LICENSE")
 
+    def test_audit_inventory_rejects_incompatible_file_and_dependency_licences(self):
+        source=json.loads(json.dumps(self.manifest["sources"][0]))
+        source["file_license_audit_status"]="verified"
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); audit=root/"docs/upstream-audits/box64.json"; audit.parent.mkdir(parents=True)
+            inventory={"schema_version":1,"source":source["name"],"commit":source["commit"],
+                       "selected_license":source["license"],"files":[{"path":"LICENSE","license":"Apache-2.0"}],
+                       "dependencies":[],"excluded_paths":[],"exceptions":source["exceptions"],"notices":[]}
+            audit.write_text(json.dumps(inventory),encoding="utf-8")
+            source["audit_evidence"]=["docs/upstream-audits/box64.json"]
+            with self.assertRaises(VendorError): validate_new_source_admission(source,root)
+            inventory["files"][0]["license"]="MIT"
+            inventory["dependencies"]=[{"name":"bad-dep","license":"GPL-3.0-or-later"}]
+            audit.write_text(json.dumps(inventory),encoding="utf-8")
+            with self.assertRaises(VendorError): validate_new_source_admission(source,root)
+
     def test_audit_inventory_must_cover_archive_files_exactly(self):
         with tempfile.TemporaryDirectory() as temp:
             staging=Path(temp); (staging/"LICENSE").write_text("MIT",encoding="utf-8")

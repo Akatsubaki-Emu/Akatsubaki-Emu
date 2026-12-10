@@ -8,6 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST=ROOT/"third_party/upstream/manifest.json"
 LOCK_PATH=ROOT/"third_party/upstream/LOCK.json"
 ALLOWED_LICENSES={"MIT","Zlib","BSD-2-Clause","BSD-3-Clause","ISC","LGPL-2.1-only","LGPL-2.1-or-later","GPL-2.0-only","GPL-2.0-or-later"}
+ALLOWED_FILE_LICENSES=ALLOWED_LICENSES|{"GPL-2.0-only WITH Linux-syscall-note","GPL-2.0-or-later WITH Linux-syscall-note"}
 COMMIT_PATTERN=re.compile(r"^[0-9a-f]{40}$")
 REPOSITORY_PATTERN=re.compile(r"^https://(?:github\.com|gitlab\.freedesktop\.org)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$")
 
@@ -46,10 +47,29 @@ def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
         path=PurePosixPath(item["path"])
         if path.is_absolute() or ".." in path.parts or item["path"] in seen:
             raise VendorError(f"unsafe or duplicate audited file path: {name}: {item['path']}")
+        if item["license"] not in ALLOWED_FILE_LICENSES:
+            raise VendorError(f"incompatible or unrecognised per-file licence in audit inventory: {name}: {item['path']}: {item['license']}")
         seen.add(item["path"])
     for field in ("dependencies","excluded_paths","exceptions","notices"):
         if not isinstance(inventory.get(field),list):
             raise VendorError(f"audit inventory requires a {field} array: {name}")
+    for dependency in inventory["dependencies"]:
+        if not isinstance(dependency,dict) or not isinstance(dependency.get("name"),str) or not dependency["name"].strip():
+            raise VendorError(f"invalid dependency record in audit inventory: {name}")
+        if dependency.get("license") not in ALLOWED_FILE_LICENSES:
+            raise VendorError(f"incompatible or unrecognised dependency licence: {name}: {dependency.get('name')}")
+        if dependency.get("repository") and (not REPOSITORY_PATTERN.fullmatch(dependency["repository"]) or not COMMIT_PATTERN.fullmatch(str(dependency.get("commit","")))):
+            raise VendorError(f"dependency must have an allowed upstream URL and exact commit: {name}: {dependency['name']}")
+        dependency_paths=dependency.get("paths",[])
+        if not isinstance(dependency_paths,list) or any(path not in seen for path in dependency_paths):
+            raise VendorError(f"dependency paths must refer to audited archive files: {name}: {dependency['name']}")
+    for field in ("excluded_paths","notices"):
+        if any(not isinstance(item,str) or not item.strip() for item in inventory[field]):
+            raise VendorError(f"audit inventory {field} entries must be non-empty strings: {name}")
+    for item in inventory["excluded_paths"]:
+        path=PurePosixPath(item)
+        if path.is_absolute() or ".." in path.parts or item in seen:
+            raise VendorError(f"unsafe or included path listed as excluded: {name}: {item}")
     if inventory["exceptions"]!=source.get("exceptions"):
         raise VendorError(f"audit inventory exceptions do not match manifest: {name}")
     return inventory
