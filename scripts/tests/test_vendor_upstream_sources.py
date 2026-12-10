@@ -127,4 +127,10 @@ class SafeArchiveTests(unittest.TestCase):
             self.assertEqual(safe_extract_archive(archive,dest),(1,7,1))
             self.assertEqual((dest/"lib/link.so").read_bytes(),b"library")
 
+class VendorWorkflowTests(unittest.TestCase):
+    def test_workflow_stages_new_vendor_paths_without_a_fixed_allowlist(self):
+        workflow=(ROOT/".github/workflows/vendor-upstream-sources.yml").read_text(encoding="utf-8")
+        self.assertIn("git add --all -- third_party/upstream/",workflow)
+        self.assertNotIn("git add third_party/upstream/box64",workflow)
+
 if __name__=="__main__": unittest.main()
