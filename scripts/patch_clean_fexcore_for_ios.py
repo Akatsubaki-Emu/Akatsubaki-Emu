@@ -265,6 +265,23 @@ def patch_f80_sincos(path: Path) -> None:
     )
     path.write_text(source, encoding="utf-8")
 
+def patch_crc32_apple(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        "#if defined(ARCHITECTURE_arm64)\n#include <arm_acle.h>\n#endif",
+        "#if defined(ARCHITECTURE_arm64) && !defined(__APPLE__)\n#include <arm_acle.h>\n#endif",
+        "CRC32 Apple avoids optional ARM CRC intrinsics",
+    )
+    source = replace_once(
+        source,
+        "#if defined(ARCHITECTURE_arm64)\n#define do_crc",
+        "#if defined(ARCHITECTURE_arm64) && !defined(__APPLE__)\n#define do_crc",
+        "CRC32 Apple selects portable software fallback",
+    )
+    path.write_text(source, encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, required=True)
@@ -289,8 +306,9 @@ def main() -> None:
     patch_misc_ops(root / "FEXCore/Source/Interface/Core/JIT/MiscOps.cpp")
     patch_syscalls(root / "FEXHeaderUtils/FEXHeaderUtils/Syscalls.h")
     patch_f80_sincos(root / "FEXCore/Source/Interface/Core/Interpreter/Fallbacks/F80Fallbacks.h")
+    patch_crc32_apple(root / "FEXCore/Source/Utils/crc32.h")
     already.write_text("Project-owned Apple compatibility overlay; upstream source unchanged.\n", encoding="utf-8")
-    print("Applied clean FEXCore Apple signal-mask and shared-mutex adaptations")
+    print("Applied clean FEXCore Apple host compatibility adaptations")
 
 if __name__ == "__main__":
     main()

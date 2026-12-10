@@ -8,6 +8,7 @@ on:
       - third_party/upstream/fexcore-src/**
       - scripts/build_clean_fexcore_ios.sh
       - scripts/patch_clean_fexcore_for_ios.py
+      - scripts/tests/test_clean_fexcore_ios_patch.py
       - cmake/fexcore-ios/**
       - patches/fexcore-ios/**
       - .github/workflows/build-clean-fexcore-ios.yml
@@ -29,6 +30,9 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+
+      - name: Test Apple compatibility overlay
+        run: python3 -m unittest scripts/tests/test_clean_fexcore_ios_patch.py
 
       - name: Build clean upstream FEXCore static libraries for iOS ARM64
         run: bash scripts/build_clean_fexcore_ios.sh
