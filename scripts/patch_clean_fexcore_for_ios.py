@@ -139,6 +139,32 @@ def patch_profiler(path: Path) -> None:
     )
     path.write_text(source, encoding="utf-8")
 
+
+def patch_misc_ops(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        "#ifndef _WIN32\n#include <syscall.h>\n#endif",
+        "#if !defined(_WIN32) && !defined(__APPLE__)\n#include <syscall.h>\n#endif",
+        "MiscOps Linux syscall header",
+    )
+    start_marker = "  // Allocate some temporary space for storing the uint32_t CPU and Node IDs"
+    start = source.index(start_marker)
+    end_marker = "  // Now that we are done in the syscall we need to carefully peel back the state"
+    end = source.index(end_marker, start)
+    original = source[start:end]
+    apple = """#if defined(__APPLE__)
+  // iOS exposes no Linux getcpu syscall; use CPU 0 and NUMA node 0.
+  LoadConstant(ARMEmitter::Size::i64Bit, ARMEmitter::Reg::r0, 0);
+  LoadConstant(ARMEmitter::Size::i64Bit, ARMEmitter::Reg::r1, 0);
+#else
+""" + original + """
+#endif
+
+"""
+    source = source[:start] + apple + source[end:]
+    path.write_text(source, encoding="utf-8")
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, required=True)
@@ -160,6 +186,7 @@ def main() -> None:
     patch_write_priority_mutex(root / "FEXCore/include/FEXCore/Utils/WritePriorityMutex.h")
     patch_filesystem(root / "FEXHeaderUtils/FEXHeaderUtils/Filesystem.h")
     patch_profiler(root / "FEXCore/Source/Utils/Profiler.cpp")
+    patch_misc_ops(root / "FEXCore/Source/Interface/Core/JIT/MiscOps.cpp")
     already.write_text("Project-owned Apple compatibility overlay; upstream source unchanged.\n", encoding="utf-8")
     print("Applied clean FEXCore Apple signal-mask and shared-mutex adaptations")
 
