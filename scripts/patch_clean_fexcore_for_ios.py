@@ -165,6 +165,85 @@ def patch_misc_ops(path: Path) -> None:
     source = source[:start] + apple + source[end:]
     path.write_text(source, encoding="utf-8")
 
+
+def patch_syscalls(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        "#ifndef _WIN32\n#include <syscall.h>\n#else\n#include <processthreadsapi.h>\n#endif",
+        "#if !defined(_WIN32) && !defined(__APPLE__)\n#include <syscall.h>\n#elif defined(__APPLE__)\n#include <errno.h>\n#include <limits.h>\n#include <pthread.h>\n#include <stdlib.h>\n#else\n#include <processthreadsapi.h>\n#endif",
+        "FEXHeaderUtils syscall platform headers",
+    )
+    source = replace_once(
+        source,
+        "#ifndef _WIN32\ninline int32_t getcpu",
+        "#if !defined(_WIN32) && !defined(__APPLE__)\ninline int32_t getcpu",
+        "FEXHeaderUtils Linux syscall implementations",
+    )
+    windows_branch = """#else
+
+inline int32_t getcpu(uint32_t* cpu, uint32_t* node) {
+  if (cpu) {
+    *cpu = GetCurrentProcessorNumber();"""
+    apple_branch = """#elif defined(__APPLE__)
+
+inline int32_t getcpu(uint32_t* cpu, uint32_t* node) {
+  if (cpu) *cpu = 0;
+  if (node) *node = 0;
+  return 0;
+}
+
+inline int32_t gettid() {
+  uint64_t ThreadID {};
+  const auto Result = pthread_threadid_np(nullptr, &ThreadID);
+  if (Result != 0) {
+    errno = Result;
+    return -1;
+  }
+  return static_cast<int32_t>(ThreadID & 0x7fffffffU);
+}
+
+inline int32_t tgkill(pid_t, pid_t, int) {
+  errno = ENOSYS;
+  return -1;
+}
+
+inline int32_t statx(int, const char*, int32_t, uint32_t, void*) {
+  errno = ENOSYS;
+  return -1;
+}
+
+inline int32_t renameat2(int OldDirFD, const char* OldPath, int NewDirFD, const char* NewPath, unsigned int Flags) {
+  if (Flags == 0) {
+    return ::renameat(OldDirFD, OldPath, NewDirFD, NewPath);
+  }
+  errno = ENOTSUP;
+  return -1;
+}
+
+inline int32_t pidfd_open(pid_t, unsigned int) {
+  errno = ENOSYS;
+  return -1;
+}
+
+inline ssize_t getrandom(void* Buffer, size_t BufferLength, unsigned int Flags) {
+  (void)Flags;
+  if (BufferLength > static_cast<size_t>(SSIZE_MAX)) {
+    errno = EINVAL;
+    return -1;
+  }
+  arc4random_buf(Buffer, BufferLength);
+  return static_cast<ssize_t>(BufferLength);
+}
+
+#else
+
+inline int32_t getcpu(uint32_t* cpu, uint32_t* node) {
+  if (cpu) {
+    *cpu = GetCurrentProcessorNumber();"""
+    source = replace_once(source, windows_branch, apple_branch, "FEXHeaderUtils Apple syscall compatibility")
+    path.write_text(source, encoding="utf-8")
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, required=True)
@@ -187,6 +266,7 @@ def main() -> None:
     patch_filesystem(root / "FEXHeaderUtils/FEXHeaderUtils/Filesystem.h")
     patch_profiler(root / "FEXCore/Source/Utils/Profiler.cpp")
     patch_misc_ops(root / "FEXCore/Source/Interface/Core/JIT/MiscOps.cpp")
+    patch_syscalls(root / "FEXHeaderUtils/FEXHeaderUtils/Syscalls.h")
     already.write_text("Project-owned Apple compatibility overlay; upstream source unchanged.\n", encoding="utf-8")
     print("Applied clean FEXCore Apple signal-mask and shared-mutex adaptations")
 
