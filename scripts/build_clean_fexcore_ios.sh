@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
-FEX_SOURCE_DIR="\${FEX_SOURCE_DIR:-$ROOT/third_party/upstream/fexcore-src}"
-BUILD_DIR="\${BUILD_DIR:-$ROOT/build/clean-fexcore-ios}"
-IOS_DEPLOYMENT_TARGET="\${IOS_DEPLOYMENT_TARGET:-16.0}"
-BUILD_JOBS="\${BUILD_JOBS:-2}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FEX_SOURCE_DIR="${FEX_SOURCE_DIR:-$ROOT/third_party/upstream/fexcore-src}"
+BUILD_DIR="${BUILD_DIR:-$ROOT/build/clean-fexcore-ios}"
+IOS_DEPLOYMENT_TARGET="${IOS_DEPLOYMENT_TARGET:-16.0}"
+BUILD_JOBS="${BUILD_JOBS:-2}"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "clean FEXCore iOS build requires macOS and Xcode" >&2
