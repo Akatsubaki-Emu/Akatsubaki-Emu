@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 ROOT=Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST=ROOT/"third_party/upstream/manifest.json"
 LOCK_PATH=ROOT/"third_party/upstream/LOCK.json"
-ALLOWED_LICENSES={"MIT","Zlib"}
+ALLOWED_LICENSES={"MIT","Zlib","BSD-2-Clause"}
 COMMIT_PATTERN=re.compile(r"^[0-9a-f]{40}$")
 REPOSITORY_PATTERN=re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$")
 
@@ -42,6 +42,14 @@ def validate_manifest(document: dict) -> list[dict]:
             raise VendorError(f"unsafe vendor path: {name}")
         if target in paths: raise VendorError(f"duplicate vendor path: {target}")
         paths.add(target)
+        include_paths=source.get("include_paths")
+        if include_paths is not None:
+            if not isinstance(include_paths,list) or not include_paths:
+                raise VendorError(f"include_paths must be a non-empty list: {name}")
+            for item in include_paths:
+                path=PurePosixPath(item) if isinstance(item,str) else PurePosixPath("/")
+                if path.is_absolute() or not path.parts or ".." in path.parts or item in {"",".",".."}:
+                    raise VendorError(f"unsafe source path filter: {name}: {item}")
         if source.get("submodules") is not False: raise VendorError(f"unadmitted submodule closure: {name}")
         if source.get("build_enabled") is not False or source.get("integration_status")!="vendored-source-only":
             raise VendorError(f"vendored sources must remain disabled: {name}")
@@ -94,10 +102,13 @@ def vendor_one(source: dict)->dict:
         run_git(["-C",str(checkout),"fetch","--depth=1","origin",source["commit"]])
         resolved=run_git(["-C",str(checkout),"rev-parse","FETCH_HEAD"]).stdout.strip()
         if resolved!=source["commit"]: raise VendorError(f"upstream SHA mismatch: {source['name']}: {resolved}")
-        entries=run_git(["-C",str(checkout),"ls-tree","-r","FETCH_HEAD"]).stdout.splitlines()
+        include_paths=source.get("include_paths",[])
+        tree_args=["-C",str(checkout),"ls-tree","-r","FETCH_HEAD",*include_paths]
+        entries=run_git(tree_args).stdout.splitlines()
         if any(line.startswith("160000 ") for line in entries): raise VendorError(f"upstream contains unpinned submodules: {source['name']}")
         archive_path=work/"source.tar"
-        with archive_path.open("wb") as output: run_git(["-C",str(checkout),"archive","--format=tar","FETCH_HEAD"],stdout=output)
+        archive_args=["-C",str(checkout),"archive","--format=tar","FETCH_HEAD",*include_paths]
+        with archive_path.open("wb") as output: run_git(archive_args,stdout=output)
         digest=hashlib.sha256()
         with archive_path.open("rb") as source_file:
             for chunk in iter(lambda:source_file.read(1024*1024),b""): digest.update(chunk)

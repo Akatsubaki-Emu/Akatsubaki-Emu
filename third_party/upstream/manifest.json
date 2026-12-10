@@ -2,7 +2,7 @@
   "schema_version": 1,
   "edition": "Akatsubaki Emu",
   "project_license": "GPL-2.0-only",
-  "policy": "Root licence and immutable source commit are screened at intake. Every file and transitive dependency remains source-only until a per-file licence audit; no incompatible code may be built, linked, enabled or shipped in Akatsubaki Emu.",
+  "policy": "Immutable source pins only. Root licence families are screened at intake; every file and transitive dependency remains source-only until a per-file licence audit. No incompatible code may be built, linked, enabled or shipped in Akatsubaki Emu.",
   "sources": [
     {
       "name": "box64",
@@ -29,6 +29,66 @@
       "build_enabled": false,
       "integration_status": "vendored-source-only",
       "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending"
+    },
+    {
+      "name": "fexcore-clean-upstream",
+      "repository": "https://github.com/FEX-Emu/FEX.git",
+      "commit": "f9c0c5acf58cac6d553ead1c79224d4283e1d2c1",
+      "license": "MIT",
+      "license_file": "FEXCore/LICENSE",
+      "path": "third_party/upstream/fexcore-src",
+      "role": "Clean upstream FEXCore ARM64 translation core and required in-tree support sources",
+      "include_paths": [
+        "FEXCore",
+        "CodeEmitter",
+        "FEXHeaderUtils",
+        "External/cephes",
+        "External/SoftFloat-3e",
+        "Data/CMake"
+      ],
+      "submodules": false,
+      "build_enabled": false,
+      "integration_status": "vendored-source-only",
+      "license_review_status": "clean-upstream-root-MIT-confirmed; BSD/SoftFloat/Cephes and per-file dependency audit-pending"
+    },
+    {
+      "name": "fexcore-fmt",
+      "repository": "https://github.com/fmtlib/fmt.git",
+      "commit": "c07e2aa4b130b4fd359a1c6455a5201b17af01fa",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "path": "third_party/upstream/fexcore-src/External/fmt",
+      "role": "Pinned FEXCore fmt dependency",
+      "submodules": false,
+      "build_enabled": false,
+      "integration_status": "vendored-source-only",
+      "license_review_status": "root-MIT-confirmed; per-file-audit-pending"
+    },
+    {
+      "name": "fexcore-xxhash",
+      "repository": "https://github.com/Cyan4973/xxHash.git",
+      "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+      "license": "BSD-2-Clause",
+      "license_file": "LICENSE",
+      "path": "third_party/upstream/fexcore-src/External/xxhash",
+      "role": "Pinned FEXCore xxHash dependency",
+      "submodules": false,
+      "build_enabled": false,
+      "integration_status": "vendored-source-only",
+      "license_review_status": "root-BSD-2-Clause-confirmed; per-file-audit-pending"
+    },
+    {
+      "name": "fexcore-unordered-dense",
+      "repository": "https://github.com/martinus/unordered_dense.git",
+      "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+      "license": "MIT",
+      "license_file": "LICENSE",
+      "path": "third_party/upstream/fexcore-src/External/unordered_dense",
+      "role": "Pinned FEXCore unordered_dense dependency",
+      "submodules": false,
+      "build_enabled": false,
+      "integration_status": "vendored-source-only",
+      "license_review_status": "root-MIT-confirmed; per-file-audit-pending"
     }
   ]
 }

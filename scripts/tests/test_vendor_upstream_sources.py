@@ -25,6 +25,17 @@ class VendorManifestTests(unittest.TestCase):
     def test_rejects_branch_names_instead_of_commit_sha(self):
         changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["commit"]="main"
         with self.assertRaises(VendorError): validate_manifest(changed)
+    def test_accepts_clean_fexcore_source_filter(self):
+        item=next(source for source in self.manifest["sources"] if source["name"]=="fexcore-clean-upstream")
+        self.assertIn("FEXCore",item["include_paths"])
+        self.assertNotIn(".gitmodules",item["include_paths"])
+        self.assertEqual(item["license"],"MIT")
+
+    def test_rejects_unsafe_source_path_filters(self):
+        changed=json.loads(json.dumps(self.manifest))
+        changed["sources"][2]["include_paths"]=["../LICENSE"]
+        with self.assertRaises(VendorError): validate_manifest(changed)
+
     def test_rejects_submodules_and_enabled_backend_flags(self):
         changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["submodules"]=True
         with self.assertRaises(VendorError): validate_manifest(changed)

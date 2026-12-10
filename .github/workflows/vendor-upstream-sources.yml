@@ -37,7 +37,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add third_party/upstream/box64 third_party/upstream/SDL3 third_party/upstream/LOCK.json
+          git add third_party/upstream/box64 third_party/upstream/SDL3 third_party/upstream/fexcore-src third_party/upstream/LOCK.json
           if git diff --cached --quiet; then
             echo "Pinned upstream source snapshots are already current."
             exit 0
