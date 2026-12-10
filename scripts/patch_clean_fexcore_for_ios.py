@@ -99,6 +99,35 @@ class Mutex final {""",
     )
     path.write_text(source, encoding="utf-8")
 
+
+def patch_filesystem(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    source = replace_once(
+        source,
+        "#include <string_view>\n",
+        "#include <string_view>\n#ifdef __APPLE__\n#include <limits.h>\n#include <stdio.h>\n#include <unistd.h>\n#endif\n",
+        "Filesystem Apple host headers",
+    )
+    source = replace_once(
+        source,
+        "#ifndef _WIN32\n#include <linux/limits.h>\n#include <sys/sendfile.h>\n#else\n#include <filesystem>\n#endif",
+        "#if !defined(_WIN32) && !defined(__APPLE__)\n#include <linux/limits.h>\n#include <sys/sendfile.h>\n#else\n#include <filesystem>\n#endif",
+        "Filesystem platform includes",
+    )
+    source = replace_once(
+        source,
+        "#ifndef _WIN32\ninline bool ExistsAt",
+        "#if !defined(_WIN32) && !defined(__APPLE__)\ninline bool ExistsAt",
+        "Filesystem Linux implementation guard",
+    )
+    source = replace_once(
+        source,
+        "#else\ninline fextl::string PathToString",
+        "#else\n#ifdef __APPLE__\ninline bool ExistsAt(int FD, const fextl::string& Path) {\n  return faccessat(FD, Path.c_str(), F_OK, 0) == 0;\n}\n#endif\ninline fextl::string PathToString",
+        "Filesystem Apple ExistsAt implementation",
+    )
+    path.write_text(source, encoding="utf-8")
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, required=True)
@@ -118,6 +147,7 @@ def main() -> None:
         return
     patch_signal_scope(root / "FEXCore/include/FEXCore/Utils/SignalScopeGuards.h")
     patch_write_priority_mutex(root / "FEXCore/include/FEXCore/Utils/WritePriorityMutex.h")
+    patch_filesystem(root / "FEXHeaderUtils/FEXHeaderUtils/Filesystem.h")
     already.write_text("Project-owned Apple compatibility overlay; upstream source unchanged.\n", encoding="utf-8")
     print("Applied clean FEXCore Apple signal-mask and shared-mutex adaptations")
 
