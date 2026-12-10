@@ -37,7 +37,7 @@ GitHub Actions runs the same script through `.github/workflows/build-clean-fexco
 ## Known limitations
 
 - Upstream FEXCore is not a complete Linux guest runtime. Linux process, syscall, signal, memory-map, thread, file-descriptor and loader integration remains separate work.
-- The wrapper does not patch upstream source. Apple-specific linker garbage collection is left to the final application link.
+- The wrapper does not patch upstream source. Apple-specific linker garbage collection is left to the final application link. Its iOS compatibility headers map `malloc_usable_size` to Apple's `malloc_size`, map thread naming to `pthread_setname_np`, and return `ENOTSUP` for unsupported `prctl` operations. Huge-page advice constants are compile-time compatibility only; iOS does not provide Linux transparent-huge-page semantics.
 - iOS 16 KiB page-size handling, executable-memory/W^X policy, code-cache placement, cache maintenance, signal delivery and host ABI adaptations remain unimplemented or unverified.
 - A successful static-library build is not proof of runtime correctness, app integration, performance or physical iPad execution.
 - Keep the FEXCore backend capability disabled until the complete licence audit, app link, runtime tests and physical-device acceptance pass.
