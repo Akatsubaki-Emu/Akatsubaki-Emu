@@ -1,0 +1,42 @@
+name: Build clean upstream FEXCore for iOS ARM64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - third_party/upstream/fexcore-src/**
+      - scripts/build_clean_fexcore_ios.sh
+      - cmake/fexcore-ios/**
+      - .github/workflows/build-clean-fexcore-ios.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-fexcore-ios-main
+  cancel-in-progress: false
+
+jobs:
+  build-clean-fexcore:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out canonical main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Build clean upstream FEXCore static libraries for iOS ARM64
+        run: bash scripts/build_clean_fexcore_ios.sh
+
+      - name: Upload source-only FEXCore build probe
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-upstream-fexcore-ios-arm64
+          path: |
+            build/clean-fexcore-ios/**/Release-iphoneos/*.a
+            build/clean-fexcore-ios/BUILD-MANIFEST.txt
+          if-no-files-found: error
+          retention-days: 14

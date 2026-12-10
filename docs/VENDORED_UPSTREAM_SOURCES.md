@@ -17,6 +17,10 @@
 
 The vendor workflow downloads exact commits, verifies the checked-out SHA and required root licence file, rejects submodules and unsafe archive entries, preserves upstream licence files and subdirectory notices, and writes `third_party/upstream/LOCK.json` with archive hashes and file counts. Re-running the workflow is idempotent; it refuses to overwrite an unrecognised existing directory.
 
+## Clean FEXCore source build
+
+The clean upstream FEXCore bundle is exercised by a separate Apple ARM64 build probe. The wrapper in `cmake/fexcore-ios/CMakeLists.txt` creates the upstream targets from vendored source and pinned dependencies while disabling VIXL/Zydis disassemblers, profiling, rpmalloc and jemalloc paths. The workflow produces static libraries as a CI artifact only; it does not add them to the app target or claim that Linux userspace/runtime adapters work on iOS. See [Clean upstream FEXCore iOS build](CLEAN_FEXCORE_IOS_BUILD.md).
+
 ## Architecture and integration boundaries
 
 - **Box64** is an alternative x86-64 Linux userspace translator. It is not a Darwin/iOS runtime. The existing Box64 bridge is not proof that the engine is linked or operational. Extend the existing Kenran Butō backend router and host adapters; do not create a second process dispatcher or run Box64 and FEXCore on the same process.
