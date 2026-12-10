@@ -2,7 +2,7 @@
   "schema_version": 1,
   "edition": "Akatsubaki Emu",
   "project_license": "GPL-2.0-only",
-  "policy": "Only pinned source snapshots screened for GPL-2.0-only distribution are admitted. No Plus-only sources, binaries, patches or build outputs.",
+  "policy": "Root licence and immutable source commit are screened at intake. Every file and transitive dependency remains source-only until a per-file licence audit; no incompatible code may be built, linked, enabled or shipped in Akatsubaki Emu.",
   "sources": [
     {
       "name": "box64",
@@ -14,7 +14,8 @@
       "role": "Alternative x86-64 Linux userspace translator candidate",
       "submodules": false,
       "build_enabled": false,
-      "integration_status": "vendored-source-only"
+      "integration_status": "vendored-source-only",
+      "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending"
     },
     {
       "name": "sdl3",
@@ -26,7 +27,8 @@
       "role": "Optional input, controller and audio abstraction candidate",
       "submodules": false,
       "build_enabled": false,
-      "integration_status": "vendored-source-only"
+      "integration_status": "vendored-source-only",
+      "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending"
     }
   ]
 }

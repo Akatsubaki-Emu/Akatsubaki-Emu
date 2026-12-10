@@ -2,7 +2,7 @@
 
 **Edition:** Akatsubaki Emu only  
 **Application licence:** GPL-2.0-only  
-**Policy:** immutable upstream snapshots; preserve original licences; never import Plus-only material.
+**Policy:** immutable upstream snapshots; preserve original licences; never import Plus-only material. Root-level licence screening is not a substitute for per-file review.
 
 ## Current vendored set
 
@@ -25,13 +25,13 @@ The vendor workflow downloads exact commits, verifies the checked-out SHA and re
 
 ## Explicit exclusions
 
-No Akatsubaki Plus source, binaries, patches or package payloads are included. In particular, this vendor set excludes GPL-3.0-affected Madeira FEXCore, a32rt, MoltenVK, Apache-2.0 Vulkan components, DroidDeck/iDeck GPL-3 additions, StikDebug AGPL-3, StikJIT MPL-2, proprietary Steam components and commercial game files.
+No Akatsubaki Plus source, binaries, patches or package payloads are included. In particular, this vendor set excludes GPL-3.0-affected Madeira FEXCore, a32rt, MoltenVK, Apache-2.0 Vulkan components, DroidDeck/iDeck GPL-3 additions, StikDebug AGPL-3, StikJIT MPL-2, proprietary Steam components and commercial game files. SDL3's HIDAPI directory includes a GPL-3.0 alternative licence text; only its BSD-style or original compatible licence option may be selected for Emu use. That directory remains unbuilt and unlinked pending file-level review.
 
 ## Reproducibility
 
 The source-of-truth is `third_party/upstream/manifest.json`. The workflow is `.github/workflows/vendor-upstream-sources.yml`; run it from GitHub Actions after reviewing any manifest change. It writes only the declared vendor paths and lock record, then makes a normal fast-forward push to the existing `main` branch. If another commit advances `main` during the job, the push is rejected rather than force-updating the branch.
 
-A vendor lock records the Git commit, source URL, screened licence identifier, licence-file path, Git archive SHA-256, file count and total source bytes. The original upstream source trees and their licence notices remain unmodified apart from the separate lock metadata stored alongside them.
+A vendor lock records the Git commit, source URL, root-level screened licence identifier, licence-file path, Git archive SHA-256, file count and total source bytes. It does not assert that every file or transitive dependency has passed the GPL-2.0-only admission audit. The original upstream source trees and their licence notices remain unmodified apart from the separate lock metadata stored alongside them.
 
 ## Next admission gates
 

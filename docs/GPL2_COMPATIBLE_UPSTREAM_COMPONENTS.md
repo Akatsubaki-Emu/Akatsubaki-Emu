@@ -8,10 +8,10 @@
 
 | Project | Exact upstream revision | Source location | Licence screening | Runtime status |
 |---|---|---|---|---|
-| Box64 | `3c3aa710ae1513dfb5fe51ab00b572cf26c10834` | `third_party/upstream/box64` | MIT upstream root; preserve source notices and audit file/dependency closure | Source-only; not built, linked or enabled |
-| SDL3 | `cac867d3352bfccf55b714d82ef501fc39309ab1` | `third_party/upstream/SDL3` | zlib upstream root; preserve HIDAPI and other subdirectory notices | Source-only; not built, linked or enabled |
+| Box64 | `3c3aa710ae1513dfb5fe51ab00b572cf26c10834` | `third_party/upstream/box64` | MIT root licence confirmed; per-file/dependency audit pending | Source-only; not built, linked or enabled |
+| SDL3 | `cac867d3352bfccf55b714d82ef501fc39309ab1` | `third_party/upstream/SDL3` | zlib root licence confirmed; retain BSD/original HIDAPI option only; per-file/dependency audit pending | Source-only; not built, linked or enabled |
 
-These are the first Emu-only source imports, not proof of a working backend. No GPL-3.0-or-later, Apache-2.0, AGPL, MPL or Plus-only material is admitted by this vendor set.
+These are the first Emu-only source imports, not proof of a working backend. The intake allowlist screens root licence families only. SDL3 carries additional file-level notices, including an optional GPL-3.0 HIDAPI licence text; that option is not selected. No GPL-3.0-or-later, Apache-2.0, AGPL or MPL code may be compiled, linked, enabled or shipped in the Emu. Complete per-file and dependency-closure audits remain mandatory.
 
 ## Candidate matrix
 
