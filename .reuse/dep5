@@ -99,6 +99,6 @@ License: GPL-2.0-only
 
 
 # Project-authored upstream vendoring automation and regression tests.
-Files: scripts/vendor_upstream_sources.py scripts/tests/test_vendor_upstream_sources.py scripts/build_clean_fexcore_ios.sh cmake/fexcore-ios/CMakeLists.txt cmake/fexcore-ios/include/*.h cmake/fexcore-ios/include/sys/*.h
+Files: scripts/vendor_upstream_sources.py scripts/tests/test_vendor_upstream_sources.py scripts/build_clean_fexcore_ios.sh scripts/patch_clean_fexcore_for_ios.py cmake/fexcore-ios/CMakeLists.txt cmake/fexcore-ios/include/*.h cmake/fexcore-ios/include/sys/*.h
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
