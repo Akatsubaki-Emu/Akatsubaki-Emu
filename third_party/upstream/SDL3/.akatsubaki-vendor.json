@@ -1,0 +1,12 @@
+{
+  "name": "sdl3",
+  "repository": "https://github.com/libsdl-org/SDL.git",
+  "commit": "cac867d3352bfccf55b714d82ef501fc39309ab1",
+  "license": "Zlib",
+  "license_file": "LICENSE.txt",
+  "archive_sha256": "51a0bd1ab413dc79aaa29a5f7d82c4556a31dbdcb63bdf16585fc45787af3fd3",
+  "file_count": 2433,
+  "total_bytes": 55528881,
+  "symlink_count": 0,
+  "integration_status": "vendored-source-only"
+}

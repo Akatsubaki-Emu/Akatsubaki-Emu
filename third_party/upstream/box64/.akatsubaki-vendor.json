@@ -1,0 +1,12 @@
+{
+  "name": "box64",
+  "repository": "https://github.com/ptitSeb/box64.git",
+  "commit": "3c3aa710ae1513dfb5fe51ab00b572cf26c10834",
+  "license": "MIT",
+  "license_file": "LICENSE",
+  "archive_sha256": "14b6aea571f10b1d0f937c7bbb45dfda7faed751bb13a501c78e930eb2714a30",
+  "file_count": 2691,
+  "total_bytes": 76174168,
+  "symlink_count": 3,
+  "integration_status": "vendored-source-only"
+}

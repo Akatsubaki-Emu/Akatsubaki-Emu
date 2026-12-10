@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: MIT
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <dlfcn.h>
+
+#include "wrappedlibs.h"
+
+#include "wrapper.h"
+#include "bridge.h"
+#include "librarian/library_private.h"
+#include "x64emu.h"
+
+const char* xkbcommonx11Name = "libxkbcommon-x11.so.0";
+#define ALTNAME "libxkbcommon-x11.so"
+
+#define LIBNAME xkbcommonx11
+
+#include "wrappedlib_init.h"
+
