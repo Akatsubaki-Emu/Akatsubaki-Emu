@@ -14,13 +14,54 @@ REPOSITORY_PATTERN=re.compile(r"^https://(?:github\.com|gitlab\.freedesktop\.org
 class VendorError(RuntimeError):
     pass
 
-def validate_new_source_admission(source: dict) -> None:
-    """Require a completed file/dependency audit before creating a new vendor tree."""
+def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
+    """Load a checked-in, commit-bound per-file audit inventory for a new import."""
+    name=source.get("name","unknown")
     if source.get("file_license_audit_status") != "verified":
-        raise VendorError(f"refusing new import before file-level and dependency audit: {source.get('name', 'unknown')}")
+        raise VendorError(f"refusing new import before file-level and dependency audit: {name}")
     evidence=source.get("audit_evidence")
-    if not isinstance(evidence,list) or not evidence or any(not isinstance(item,str) or not item.strip() for item in evidence):
-        raise VendorError(f"verified source requires non-empty audit evidence: {source.get('name', 'unknown')}")
+    if not isinstance(evidence,list) or len(evidence)!=1 or not isinstance(evidence[0],str):
+        raise VendorError(f"verified source requires exactly one consolidated audit inventory: {name}")
+    relative=PurePosixPath(evidence[0])
+    if relative.is_absolute() or ".." in relative.parts or relative.parts[:2] != ("docs","upstream-audits") or relative.suffix != ".json":
+        raise VendorError(f"audit evidence must be a repository JSON inventory under docs/upstream-audits: {name}")
+    inventory_path=root.joinpath(*relative.parts)
+    if not inventory_path.is_file():
+        raise VendorError(f"audited inventory file is missing: {evidence[0]}")
+    try:
+        inventory=json.loads(inventory_path.read_text(encoding="utf-8"))
+    except (OSError,json.JSONDecodeError) as error:
+        raise VendorError(f"cannot read audit inventory for {name}: {error}") from error
+    if inventory.get("schema_version")!=1 or inventory.get("source")!=name or inventory.get("commit")!=source.get("commit"):
+        raise VendorError(f"audit inventory identity does not match pinned source: {name}")
+    if inventory.get("selected_license")!=source.get("license"):
+        raise VendorError(f"audit inventory selected licence does not match manifest: {name}")
+    files=inventory.get("files")
+    if not isinstance(files,list) or not files:
+        raise VendorError(f"audit inventory has no per-file records: {name}")
+    seen=set()
+    for item in files:
+        if not isinstance(item,dict) or not isinstance(item.get("path"),str) or not item["path"] or not isinstance(item.get("license"),str) or not item["license"].strip():
+            raise VendorError(f"invalid per-file licence record in audit inventory: {name}")
+        path=PurePosixPath(item["path"])
+        if path.is_absolute() or ".." in path.parts or item["path"] in seen:
+            raise VendorError(f"unsafe or duplicate audited file path: {name}: {item['path']}")
+        seen.add(item["path"])
+    for field in ("dependencies","excluded_paths","exceptions","notices"):
+        if not isinstance(inventory.get(field),list):
+            raise VendorError(f"audit inventory requires a {field} array: {name}")
+    if inventory["exceptions"]!=source.get("exceptions"):
+        raise VendorError(f"audit inventory exceptions do not match manifest: {name}")
+    return inventory
+
+def validate_archive_file_inventory(staging: Path, inventory: dict) -> None:
+    """Require the audit inventory to cover every extracted file and symlink exactly."""
+    actual={path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file() or path.is_symlink()}
+    expected={item["path"] for item in inventory["files"]}
+    if actual!=expected:
+        missing=sorted(actual-expected)[:8]
+        extra=sorted(expected-actual)[:8]
+        raise VendorError(f"per-file audit inventory does not match archive; unaudited={missing}, absent={extra}")
 
 def validate_manifest(document: dict) -> list[dict]:
     if document.get("schema_version")!=1 or document.get("edition")!="Akatsubaki Emu":
@@ -117,7 +158,7 @@ def vendor_one(source: dict)->dict:
                          "audit_evidence":source.get("audit_evidence",[])})
         marker.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
         return metadata
-    validate_new_source_admission(source)
+    inventory=validate_new_source_admission(source)
     target.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="akatsubaki-vendor-") as temporary:
         work=Path(temporary); checkout=work/"checkout"; checkout.mkdir()
@@ -138,6 +179,7 @@ def vendor_one(source: dict)->dict:
             for chunk in iter(lambda:source_file.read(1024*1024),b""): digest.update(chunk)
         staging=work/"staging"
         count,size,links=safe_extract_archive(archive_path,staging)
+        validate_archive_file_inventory(staging,inventory)
         license_path=staging/source["license_file"]
         if not license_path.is_file() or license_path.stat().st_size==0: raise VendorError(f"upstream licence file missing: {source['name']}")
         metadata={"name":source["name"],"repository":source["repository"],"commit":source["commit"],

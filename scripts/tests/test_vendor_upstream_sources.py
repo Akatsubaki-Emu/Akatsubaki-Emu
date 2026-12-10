@@ -4,7 +4,7 @@ import io,json,sys,tarfile,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
-from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission
+from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory
 
 class VendorManifestTests(unittest.TestCase):
     def setUp(self):
@@ -35,13 +35,30 @@ class VendorManifestTests(unittest.TestCase):
         changed["sources"][0]["repository"]="https://gitlab.freedesktop.org/virgl/virglrenderer.git"
         validate_manifest(changed)
 
-    def test_new_source_import_requires_completed_file_and_dependency_audit(self):
+    def test_new_source_import_requires_checked_in_commit_bound_inventory(self):
         source=json.loads(json.dumps(self.manifest["sources"][0]))
         with self.assertRaises(VendorError): validate_new_source_admission(source)
         source["file_license_audit_status"]="verified"
-        with self.assertRaises(VendorError): validate_new_source_admission(source)
         source["audit_evidence"]=["https://example.invalid/file-inventory"]
-        validate_new_source_admission(source)
+        with self.assertRaises(VendorError): validate_new_source_admission(source)
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            inventory_path=root/"docs/upstream-audits/box64.json"
+            inventory_path.parent.mkdir(parents=True)
+            inventory={"schema_version":1,"source":source["name"],"commit":source["commit"],
+                       "selected_license":source["license"],"files":[{"path":"LICENSE","license":"MIT"}],
+                       "dependencies":[],"excluded_paths":[],"exceptions":source["exceptions"],"notices":[]}
+            inventory_path.write_text(json.dumps(inventory),encoding="utf-8")
+            source["audit_evidence"]=["docs/upstream-audits/box64.json"]
+            self.assertEqual(validate_new_source_admission(source,root)["files"][0]["path"],"LICENSE")
+
+    def test_audit_inventory_must_cover_archive_files_exactly(self):
+        with tempfile.TemporaryDirectory() as temp:
+            staging=Path(temp); (staging/"LICENSE").write_text("MIT",encoding="utf-8")
+            inventory={"files":[{"path":"LICENSE","license":"MIT"}]}
+            validate_archive_file_inventory(staging,inventory)
+            inventory["files"].append({"path":"missing.cpp","license":"MIT"})
+            with self.assertRaises(VendorError): validate_archive_file_inventory(staging,inventory)
 
     def test_rejects_branch_names_instead_of_commit_sha(self):
         changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["commit"]="main"

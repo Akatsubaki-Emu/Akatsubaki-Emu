@@ -15,7 +15,7 @@
 | xxHash | [Cyan4973/xxHash](https://github.com/Cyan4973/xxHash) | `e626a72bc2321cd320e953a0ccf1584cad60f363` | BSD-2-Clause | `third_party/upstream/fexcore-src/External/xxhash` | Pinned FEXCore dependency |
 | unordered_dense | [martinus/unordered_dense](https://github.com/martinus/unordered_dense) | `3234af2c03549bc85656bfd3a86993bf1cd8aef1` | MIT | `third_party/upstream/fexcore-src/External/unordered_dense` | Pinned FEXCore dependency |
 
-The vendor workflow downloads exact commits, verifies the checked-out SHA and required root licence file, rejects unpinned submodules and unsafe archive entries, preserves upstream licence files and subdirectory notices, and writes archive hashes and file counts. New vendor directories are refused unless the manifest records a completed file-level and dependency audit plus non-empty audit evidence. Existing snapshots remain marked pending and source-only; this gate does not retroactively certify them.
+The vendor workflow downloads exact commits, verifies the checked-out SHA and required root licence file, rejects unpinned submodules and unsafe archive entries, preserves upstream licence files and subdirectory notices, and writes archive hashes and file counts. New vendor directories are refused unless the manifest points to a checked-in JSON inventory under docs/upstream-audits. The inventory is bound to the exact source commit, records every file and its licence, dependencies, exclusions, exceptions and notices, and must match the extracted archive file-for-file. Existing snapshots remain marked pending and source-only; this gate does not retroactively certify them.
 
 ## Selected upstream inspection evidence (2026-12-10)
 
@@ -54,7 +54,7 @@ No Akatsubaki Plus source, binaries, patches or package payloads are included. I
 
 The source-of-truth is `third_party/upstream/manifest.json`. The workflow is `.github/workflows/vendor-upstream-sources.yml`; run it from GitHub Actions after reviewing any manifest change. It writes only the declared vendor paths and lock record, then makes a normal fast-forward push to the existing `main` branch. If another commit advances `main` during the job, the push is rejected rather than force-updating the branch.
 
-A vendor lock records the Git commit, source URL, selected root licence identifier, licence-file path, explicit exceptions, file-level audit status/evidence, Git archive SHA-256, file count and total source bytes. A root licence allowlist never substitutes for the per-file/dependency admission gate. The original upstream source trees and their licence notices remain unmodified apart from the separate lock metadata stored alongside them.
+A vendor lock records the Git commit, source URL, selected root licence identifier, licence-file path, explicit exceptions, file-level audit status and checked-in inventory path, Git archive SHA-256, file count and total source bytes. A root licence allowlist never substitutes for the per-file/dependency admission gate. The original upstream source trees and their licence notices remain unmodified apart from the separate lock metadata stored alongside them.
 
 ## Next admission gates
 
