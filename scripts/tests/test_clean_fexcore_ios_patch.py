@@ -64,7 +64,7 @@ class CleanFEXCoreAppleCRC32PatchTests(unittest.TestCase):
             patched = path.read_text(encoding="utf-8")
 
         self.assertEqual(patched.count("#if defined(ARCHITECTURE_arm64) && !defined(__APPLE__)"), 2)
-        self.assertIn("#if defined(ARCHITECTURE_arm64) && !defined(__APPLE__)\\n#include <arm_acle.h>\\n#endif", patched)
+        self.assertIn("#if defined(ARCHITECTURE_arm64) && !defined(__APPLE__)\n#include <arm_acle.h>\n#endif", patched)
         self.assertIn("// Emulate arm64 crc32.", patched)
         self.assertIn("Result = SoftwareCRC32(Ptr, Size);", patched)
 
