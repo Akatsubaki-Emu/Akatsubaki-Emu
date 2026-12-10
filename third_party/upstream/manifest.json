@@ -2,7 +2,7 @@
   "schema_version": 1,
   "edition": "Akatsubaki Emu",
   "project_license": "GPL-2.0-only",
-  "policy": "Immutable source pins only. Root licence families are screened at intake; every file and transitive dependency remains source-only until a per-file licence audit. No incompatible code may be built, linked, enabled or shipped in Akatsubaki Emu.",
+  "policy": "Immutable source pins only. Existing legacy snapshots remain source-only with file-level/dependency audit pending. New vendor paths are refused until every selected file, generated source, submodule, patch and transitive dependency has a completed compatible-licence audit with recorded evidence.",
   "sources": [
     {
       "name": "box64",
@@ -15,7 +15,10 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending"
+      "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending",
+      "exceptions": [],
+      "file_license_audit_status": "pending",
+      "audit_evidence": []
     },
     {
       "name": "sdl3",
@@ -28,7 +31,12 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending"
+      "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending",
+      "exceptions": [
+        "HIDAPI contains an optional GPL-3.0 licence choice; select only the BSD/original compatible option and keep the backend disabled until file-level review."
+      ],
+      "file_license_audit_status": "pending",
+      "audit_evidence": []
     },
     {
       "name": "fexcore-clean-upstream",
@@ -49,7 +57,13 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "clean-upstream-root-MIT-confirmed; BSD/SoftFloat/Cephes and per-file dependency audit-pending"
+      "license_review_status": "clean-upstream-root-MIT-confirmed; BSD/SoftFloat/Cephes and per-file dependency audit-pending",
+      "exceptions": [
+        "Only manifest include_paths are imported; no submodules are imported.",
+        "Exclude Madeira GPL-3.0-or-later fork modifications and optional dependency trees; retain SoftFloat BSD-3-Clause and Cephes notices."
+      ],
+      "file_license_audit_status": "pending",
+      "audit_evidence": []
     },
     {
       "name": "fexcore-fmt",
@@ -62,7 +76,10 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-MIT-confirmed; per-file-audit-pending"
+      "license_review_status": "root-MIT-confirmed; per-file-audit-pending",
+      "exceptions": [],
+      "file_license_audit_status": "pending",
+      "audit_evidence": []
     },
     {
       "name": "fexcore-xxhash",
@@ -75,7 +92,10 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-BSD-2-Clause-confirmed; per-file-audit-pending"
+      "license_review_status": "root-BSD-2-Clause-confirmed; per-file-audit-pending",
+      "exceptions": [],
+      "file_license_audit_status": "pending",
+      "audit_evidence": []
     },
     {
       "name": "fexcore-unordered-dense",
@@ -88,7 +108,10 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-MIT-confirmed; per-file-audit-pending"
+      "license_review_status": "root-MIT-confirmed; per-file-audit-pending",
+      "exceptions": [],
+      "file_license_audit_status": "pending",
+      "audit_evidence": []
     }
   ]
 }

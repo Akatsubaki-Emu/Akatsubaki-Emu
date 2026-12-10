@@ -7,12 +7,20 @@ from pathlib import Path, PurePosixPath
 ROOT=Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST=ROOT/"third_party/upstream/manifest.json"
 LOCK_PATH=ROOT/"third_party/upstream/LOCK.json"
-ALLOWED_LICENSES={"MIT","Zlib","BSD-2-Clause"}
+ALLOWED_LICENSES={"MIT","Zlib","BSD-2-Clause","BSD-3-Clause","ISC","LGPL-2.1-only","LGPL-2.1-or-later","GPL-2.0-only","GPL-2.0-or-later"}
 COMMIT_PATTERN=re.compile(r"^[0-9a-f]{40}$")
-REPOSITORY_PATTERN=re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$")
+REPOSITORY_PATTERN=re.compile(r"^https://(?:github\.com|gitlab\.freedesktop\.org)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$")
 
 class VendorError(RuntimeError):
     pass
+
+def validate_new_source_admission(source: dict) -> None:
+    """Require a completed file/dependency audit before creating a new vendor tree."""
+    if source.get("file_license_audit_status") != "verified":
+        raise VendorError(f"refusing new import before file-level and dependency audit: {source.get('name', 'unknown')}")
+    evidence=source.get("audit_evidence")
+    if not isinstance(evidence,list) or not evidence or any(not isinstance(item,str) or not item.strip() for item in evidence):
+        raise VendorError(f"verified source requires non-empty audit evidence: {source.get('name', 'unknown')}")
 
 def validate_manifest(document: dict) -> list[dict]:
     if document.get("schema_version")!=1 or document.get("edition")!="Akatsubaki Emu":
@@ -36,6 +44,17 @@ def validate_manifest(document: dict) -> list[dict]:
             raise VendorError(f"source must pin a full immutable commit SHA: {name}")
         if licence not in ALLOWED_LICENSES:
             raise VendorError(f"licence is not admitted to the Emu vendor set: {name}: {licence}")
+        exceptions=source.get("exceptions")
+        if not isinstance(exceptions,list) or any(not isinstance(item,str) or not item.strip() for item in exceptions):
+            raise VendorError(f"exceptions must be an array of non-empty strings: {name}")
+        audit_status=source.get("file_license_audit_status")
+        if audit_status not in {"pending","verified"}:
+            raise VendorError(f"file_license_audit_status must be pending or verified: {name}")
+        audit_evidence=source.get("audit_evidence",[])
+        if not isinstance(audit_evidence,list) or any(not isinstance(item,str) or not item.strip() for item in audit_evidence):
+            raise VendorError(f"audit_evidence must be an array of non-empty strings: {name}")
+        if audit_status=="verified" and not audit_evidence:
+            raise VendorError(f"verified source requires audit evidence: {name}")
         if not isinstance(licence_file,str) or not licence_file or PurePosixPath(licence_file).is_absolute() or ".." in PurePosixPath(licence_file).parts:
             raise VendorError(f"invalid licence file path: {name}")
         if not isinstance(target,str) or not target.startswith("third_party/upstream/") or PurePosixPath(target).is_absolute() or ".." in PurePosixPath(target).parts:
@@ -93,7 +112,12 @@ def vendor_one(source: dict)->dict:
         if metadata.get("commit")!=source["commit"] or metadata.get("repository")!=source["repository"]:
             raise VendorError(f"existing vendor path has different upstream identity: {target}")
         if not (target/source["license_file"]).is_file(): raise VendorError(f"vendored licence missing: {target}")
+        metadata.update({"exceptions":source["exceptions"],
+                         "file_license_audit_status":source["file_license_audit_status"],
+                         "audit_evidence":source.get("audit_evidence",[])})
+        marker.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
         return metadata
+    validate_new_source_admission(source)
     target.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="akatsubaki-vendor-") as temporary:
         work=Path(temporary); checkout=work/"checkout"; checkout.mkdir()
@@ -118,7 +142,9 @@ def vendor_one(source: dict)->dict:
         if not license_path.is_file() or license_path.stat().st_size==0: raise VendorError(f"upstream licence file missing: {source['name']}")
         metadata={"name":source["name"],"repository":source["repository"],"commit":source["commit"],
                   "license":source["license"],"license_file":source["license_file"],"archive_sha256":digest.hexdigest(),
-                  "file_count":count,"total_bytes":size,"symlink_count":links,"integration_status":"vendored-source-only"}
+                  "file_count":count,"total_bytes":size,"symlink_count":links,"integration_status":"vendored-source-only",
+                  "exceptions":source["exceptions"],"file_license_audit_status":source["file_license_audit_status"],
+                  "audit_evidence":source.get("audit_evidence",[])}
         (staging/marker_name).write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
         staging.rename(target)
         return metadata

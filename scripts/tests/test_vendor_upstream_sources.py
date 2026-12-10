@@ -4,7 +4,7 @@ import io,json,sys,tarfile,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
-from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest
+from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission
 
 class VendorManifestTests(unittest.TestCase):
     def setUp(self):
@@ -15,6 +15,8 @@ class VendorManifestTests(unittest.TestCase):
         self.assertEqual(self.manifest["project_license"],"GPL-2.0-only")
         self.assertTrue(all(len(item["commit"])==40 for item in sources))
         self.assertTrue(all(item["build_enabled"] is False for item in sources))
+        self.assertTrue(all(isinstance(item["exceptions"],list) for item in sources))
+        self.assertTrue(all(item["file_license_audit_status"]=="pending" for item in sources))
         self.assertNotIn("DroidDeck",json.dumps(self.manifest))
         self.assertNotIn("Akatsubaki Plus",json.dumps(self.manifest))
     def test_rejects_plus_only_or_incompatible_licences(self):
@@ -22,6 +24,25 @@ class VendorManifestTests(unittest.TestCase):
             with self.subTest(licence=licence):
                 changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["license"]=licence
                 with self.assertRaises(VendorError): validate_manifest(changed)
+    def test_accepts_gpl2_compatible_root_license_families(self):
+        for licence in ("BSD-3-Clause","ISC","LGPL-2.1-only","LGPL-2.1-or-later","GPL-2.0-only","GPL-2.0-or-later"):
+            with self.subTest(licence=licence):
+                changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["license"]=licence
+                validate_manifest(changed)
+
+    def test_supports_freedesktop_gitlab_upstream_urls(self):
+        changed=json.loads(json.dumps(self.manifest))
+        changed["sources"][0]["repository"]="https://gitlab.freedesktop.org/virgl/virglrenderer.git"
+        validate_manifest(changed)
+
+    def test_new_source_import_requires_completed_file_and_dependency_audit(self):
+        source=json.loads(json.dumps(self.manifest["sources"][0]))
+        with self.assertRaises(VendorError): validate_new_source_admission(source)
+        source["file_license_audit_status"]="verified"
+        with self.assertRaises(VendorError): validate_new_source_admission(source)
+        source["audit_evidence"]=["https://example.invalid/file-inventory"]
+        validate_new_source_admission(source)
+
     def test_rejects_branch_names_instead_of_commit_sha(self):
         changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["commit"]="main"
         with self.assertRaises(VendorError): validate_manifest(changed)

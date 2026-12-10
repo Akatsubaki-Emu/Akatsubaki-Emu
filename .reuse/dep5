@@ -93,7 +93,7 @@ Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
 
 # GPL-2.0-only-compatible upstream dependency shortlist documentation.
-Files: docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md
+Files: docs/GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md third_party/upstream/EXCLUDED_CANDIDATES.md third_party/upstream/manifest.json third_party/upstream/LOCK.json
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
 

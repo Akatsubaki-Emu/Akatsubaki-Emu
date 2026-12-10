@@ -15,7 +15,22 @@
 | xxHash | [Cyan4973/xxHash](https://github.com/Cyan4973/xxHash) | `e626a72bc2321cd320e953a0ccf1584cad60f363` | BSD-2-Clause | `third_party/upstream/fexcore-src/External/xxhash` | Pinned FEXCore dependency |
 | unordered_dense | [martinus/unordered_dense](https://github.com/martinus/unordered_dense) | `3234af2c03549bc85656bfd3a86993bf1cd8aef1` | MIT | `third_party/upstream/fexcore-src/External/unordered_dense` | Pinned FEXCore dependency |
 
-The vendor workflow downloads exact commits, verifies the checked-out SHA and required root licence file, rejects submodules and unsafe archive entries, preserves upstream licence files and subdirectory notices, and writes `third_party/upstream/LOCK.json` with archive hashes and file counts. Re-running the workflow is idempotent; it refuses to overwrite an unrecognised existing directory.
+The vendor workflow downloads exact commits, verifies the checked-out SHA and required root licence file, rejects unpinned submodules and unsafe archive entries, preserves upstream licence files and subdirectory notices, and writes archive hashes and file counts. New vendor directories are refused unless the manifest records a completed file-level and dependency audit plus non-empty audit evidence. Existing snapshots remain marked pending and source-only; this gate does not retroactively certify them.
+
+## Selected upstream inspection evidence (2026-12-10)
+
+This section records repository-level and selected file/submodule evidence. Observed branch revisions are research references only: none of these additional candidates has been pinned or imported, so no archive SHA-256 is claimed.
+
+- **QEMU — https://github.com/qemu/qemu:** root licence identifies GPL version 2, but .gitmodules declares numerous independent firmware and test submodules, including SeaBIOS, SLOF, iPXE, OpenBIOS, U-Boot, EDK II and OpenSBI. Preserve the existing QEMU/UTM subsystem; any new source closure must pin and audit every linked file, patch, generated input, firmware and dependency independently.
+- **Wine — https://github.com/wine-mirror/wine:** root LICENSE selects LGPL-2.1-or-later. The repository includes separately licensed bundled libraries including Capstone, compiler-rt, FAudio, FFmpeg, FluidSynth, ICU, JPEG/JXR, LCMS2, LDAP, mpg123, PNG, SymCrypt, libunwind, VKD3D, libxml2, libxslt and zlib. Do not import the complete tree until each library and build/link closure is audited; preserve LGPL corresponding-source and relinking obligations.
+- **DXVK — https://github.com/doitsujin/dxvk:** root licence is zlib/libpng. .gitmodules declares DirectX headers, Vulkan-Headers, SPIRV-Headers, libdisplay-info and dxbc-spirv. Pin and audit each selected dependency. SPIRV-Headers is distinct from excluded SPIRV-Cross; MoltenVK remains excluded.
+- **Capstone — https://github.com/capstone-engine/capstone:** primary licence text is LICENSES/LICENSE.TXT. The repository also contains an Apache-2.0 licence for its VB6 binding and a separate LLVM/University of Illinois licence text. Exclude the Apache-2.0 VB6 binding; the LLVM/University of Illinois notice is not itself Apache-2.0, but still requires per-file provenance review.
+- **Zydis — https://github.com/zyantific/zydis:** root LICENSE is MIT; .gitmodules points dependencies/zycore to zyantific/zycore-c. Generated decoder/encoder tables and enum sources are checked in. Pin the matching Zycore gitlink and audit generated files and generator inputs together.
+- **Zycore — https://github.com/zyantific/zycore-c:** root LICENSE is MIT. Audit all source/header notices and pin the exact revision matching the selected Zydis gitlink.
+- **zstd — https://github.com/facebook/zstd:** upstream README describes a selectable BSD OR GPLv2 route; LICENSE is the BSD option and COPYING is GPLv2. Select BSD explicitly, retain both texts as provenance and audit bundled tools/generated sources before import. See [upstream licensing description](https://github.com/meta/zstd) and [BSD licence text](https://github.com/facebook/zstd/blob/dev/LICENSE).
+- **ANGLE — https://github.com/google/angle:** root LICENSE is BSD-3-Clause. .gitmodules includes Chromium build/test trees and optional LLVM, Mesa, Dawn and other third-party dependencies. No wholesale import; only a curated file-level compatible closure may be considered.
+- **virglrenderer — https://gitlab.freedesktop.org/virgl/virglrenderer:** Mesa-derived files and EGL/GLES/libepoxy/libdrm dependencies need per-file review. Exact upstream commit/tree was not retrievable through the available GitLab project connector in this pass.
+- **libslirp — https://gitlab.freedesktop.org/slirp/libslirp:** separate user-mode networking component. Exact upstream commit/tree was not retrievable through the available GitLab project connector in this pass.
 
 ## Clean FEXCore source build
 
@@ -39,7 +54,7 @@ No Akatsubaki Plus source, binaries, patches or package payloads are included. I
 
 The source-of-truth is `third_party/upstream/manifest.json`. The workflow is `.github/workflows/vendor-upstream-sources.yml`; run it from GitHub Actions after reviewing any manifest change. It writes only the declared vendor paths and lock record, then makes a normal fast-forward push to the existing `main` branch. If another commit advances `main` during the job, the push is rejected rather than force-updating the branch.
 
-A vendor lock records the Git commit, source URL, root-level screened licence identifier, licence-file path, Git archive SHA-256, file count and total source bytes. It does not assert that every file or transitive dependency has passed the GPL-2.0-only admission audit. The original upstream source trees and their licence notices remain unmodified apart from the separate lock metadata stored alongside them.
+A vendor lock records the Git commit, source URL, selected root licence identifier, licence-file path, explicit exceptions, file-level audit status/evidence, Git archive SHA-256, file count and total source bytes. A root licence allowlist never substitutes for the per-file/dependency admission gate. The original upstream source trees and their licence notices remain unmodified apart from the separate lock metadata stored alongside them.
 
 ## Next admission gates
 

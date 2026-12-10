@@ -29,16 +29,16 @@ These projects were requested for vendoring, but are **not imported by this chan
 
 | Project | Candidate licence family / review direction | Admission gate |
 |---|---|---|
-| QEMU | GPL-2.0-compatible files only; repository is mixed at file level | Inventory exact source/object closure, patches, generated files, submodules, configure profile and linked objects. Admit only files whose exact terms are compatible with GPL-2.0-only. Do not clone the entire tree into the host blindly. |
-| Wine | LGPL-2.1-or-later is potentially compatible with GPL-2.0 when obligations are met | Pin exact upstream revision; audit per-file notices, bundled libraries, generated files, patches and build closure; preserve LGPL source/relink obligations. |
-| DXVK | zlib/libpng project licence is a candidate | Audit submodules, compiler/shader dependencies, generated files and Vulkan headers. Its Vulkan backend must be evaluated separately; MoltenVK is excluded. |
-| Capstone | BSD-family candidate | Verify exact revision, every source/header notice and build dependency. Avoid duplicating the existing decoder without a demonstrated need. |
-| Zydis | MIT candidate | Verify exact revision and full dependency closure, including Zycore. |
+| QEMU | GPL-2.0-compatible files only; repository is mixed at file level | .gitmodules declares firmware/test submodules including SeaBIOS, SLOF, iPXE, OpenBIOS, U-Boot, EDK II and OpenSBI. Inventory exact files, patches, generated inputs, submodule pins, configure profile and linked objects. Preserve the existing QEMU subsystem; do not duplicate its tree. |
+| Wine | LGPL-2.1-or-later is potentially compatible with GPL-2.0 when obligations are met | Root LICENSE selects LGPL-2.1-or-later, but libs/ contains separately licensed Capstone, compiler-rt, FAudio, FFmpeg, FluidSynth, ICU, JPEG/JXR, LCMS2, LDAP, mpg123, PNG, SymCrypt, libunwind, VKD3D, libxml2, libxslt and zlib. Audit each library and preserve LGPL source/relink obligations. |
+| DXVK | zlib/libpng project licence is a candidate | .gitmodules declares DirectX headers, Vulkan-Headers, SPIRV-Headers, libdisplay-info and dxbc-spirv. Pin/audit each; SPIRV-Headers is distinct from excluded SPIRV-Cross. Its Vulkan backend must be evaluated separately; MoltenVK is excluded. |
+| Capstone | BSD-family candidate | Primary LICENSES/LICENSE.TXT is permissive; tree also contains an Apache-2.0 VB6 binding licence and separate LLVM/University of Illinois licence text. Exclude the VB6 binding and audit every selected source/header/generated file. |
+| Zydis | MIT candidate | .gitmodules points dependencies/zycore to zyantific/zycore-c; generated decoder/encoder tables and enum files need provenance review. Pin the matching Zycore gitlink. |
 | Zycore | MIT candidate | Verify exact revision and all file-level notices; audit together with the selected Zydis revision. |
 | virglrenderer | MIT candidate | Audit Mesa-derived files and EGL/GLES/GL/Vulkan, libepoxy, libdrm and other linked dependencies. |
 | libslirp | BSD-3-Clause candidate | Verify exact revision, file notices, submodules and host socket/event-loop dependencies. |
-| zstd | BSD-3-Clause option is a candidate | Pin the revision and explicitly select/preserve the BSD-3-Clause licensing path; audit every included file and generated source. |
-| ANGLE | BSD-3-Clause project core is a candidate | Admit only an individually inventoried compatible closure. Exclude Apache-2.0 and other incompatible third-party components; audit third_party/, GN configuration and generated files. |
+| zstd | Selectable BSD OR GPLv2; select BSD | Upstream README documents BSD OR GPLv2; LICENSE is BSD and COPYING is GPLv2. Select BSD explicitly, retain both texts as provenance, then audit every included file and generated source. |
+| ANGLE | BSD-3-Clause project core is a candidate | .gitmodules includes Chromium build/test trees and optional LLVM, Mesa, Dawn and other third-party dependencies. Admit only an individually inventoried compatible closure; exclude Apache-2.0 and other incompatible components. |
 
 ## Already vendored, but not cleared for integration
 
