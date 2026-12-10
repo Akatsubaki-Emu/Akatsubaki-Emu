@@ -49,6 +49,7 @@ macro(LinkerGC target)
   endif()
 endmacro()
 
+include_directories(BEFORE SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/include")
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 find_package(Threads REQUIRED)
 
