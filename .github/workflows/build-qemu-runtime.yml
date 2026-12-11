@@ -410,14 +410,6 @@ jobs:
           mkdir -p "$SOURCE_DIR"
           bash scripts/package-qemu-corresponding-source.sh UTM "$SOURCE_DIR"
 
-      - name: Upload exact patched QEMU corresponding source
-        uses: actions/upload-artifact@v7
-        with:
-          name: AkatsubakiEmu-qemu-corresponding-source-${{ github.sha }}
-          path: build/qemu-runtime/QEMU/Legal/Source/
-          if-no-files-found: error
-          retention-days: 90
-
       - name: Enforce GPL-2.0-only runtime dependency policy
         shell: bash
         run: |
@@ -548,8 +540,21 @@ jobs:
               raise SystemExit("Refusing QEMU runtime artifact: both JIT and TCI require verified QEMU Meson source/object coverage and complete linked-object source/license mapping.")
           PY
 
+      - name: Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review
+        if: vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
+        run: echo "::notice::QEMU binary and corresponding-source artifacts are withheld until the exact commit has qualified distribution approval."
+
+      - name: Upload exact patched QEMU corresponding source
+        if: ${gate}
+        uses: actions/upload-artifact@v7
+        with:
+          name: AkatsubakiEmu-qemu-corresponding-source-${{ github.sha }}
+          path: build/qemu-runtime/QEMU/Legal/Source/
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Upload verified QEMU runtime artifact
-        if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'
+        if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
