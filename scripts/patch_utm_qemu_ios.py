@@ -302,12 +302,14 @@ def patch_idempotent_iokit_header_copy(source: str) -> str:
         '    mkdir -p "$OUTPUT_INCLUDES/IOKit"\n'
         '    cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"'
     )
-    if new in source:
-        if old in source:
-            raise SystemExit("UTM IOKit header copy contains both old and resume-safe commands")
+    old_count = source.count(old)
+    new_count = source.count(new)
+    if new_count:
+        if new_count != 1 or old_count:
+            raise SystemExit("UTM IOKit header copy contains duplicate or mixed old and resume-safe commands")
         return source
-    if source.count(old) != 1:
-        raise SystemExit("UTM IOKit header copy command changed; review the resume-safe copy patch")
+    if old_count != 1:
+        raise SystemExit(f"expected exactly one upstream IOKit header copy command, found {old_count}")
     return source.replace(old, new, 1)
 
 
@@ -315,10 +317,14 @@ def patch_optional_iomedia_header_removal(source: str) -> str:
     """Tolerate SDKs where the private IOMedia header is already absent."""
     old = '    rm "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check'
     new = '    rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check'
-    if new in source:
+    old_count = source.count(old)
+    new_count = source.count(new)
+    if new_count:
+        if new_count != 1 or old_count:
+            raise SystemExit("UTM IOMedia removal contains duplicate or mixed old and resume-safe commands")
         return source
-    if old not in source:
-        raise SystemExit("UTM private-header removal command changed; review the IOMedia compatibility patch")
+    if old_count != 1:
+        raise SystemExit(f"expected exactly one upstream IOMedia removal command, found {old_count}")
     return source.replace(old, new, 1)
 
 
