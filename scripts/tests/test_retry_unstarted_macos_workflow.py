@@ -40,6 +40,16 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             if step.get("name") == "Retry cancelled hosted macOS jobs"
         )
 
+    def test_supersede_step_preserves_workflow_run_retry_events(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Supersede obsolete retry-maintenance runs"
+        )
+        self.assertIn('select(.event == "push" or .event == "schedule")', step["run"])
+        self.assertNotIn('select(.event == "workflow_run")', step["run"])
+        self.assertIn("Force-cancelling superseded retry-maintenance run", step["run"])
+
     def test_retry_runs_on_ubuntu_with_bounded_attempts_and_permissions(self):
         self.assertEqual(
             self.workflow["permissions"],
