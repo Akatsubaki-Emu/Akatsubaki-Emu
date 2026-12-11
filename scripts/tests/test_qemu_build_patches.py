@@ -324,6 +324,17 @@ rm -rf "$PREFIX/"*
             'rm "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
             patched,
         )
+        legacy = patched.replace(
+            '    mkdir -p "$OUTPUT_INCLUDES/IOKit"\\n'
+            '    cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"',
+            '    cp -r "$IOKIT_HEADERS_PATH" "$OUTPUT_INCLUDES/IOKit"',
+        ).replace(
+            '    rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
+            '    rm "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
+        )
+        upgraded = patch_utm_qemu_ios.patch_resumable_builds(legacy)
+        self.assertIn('cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"', upgraded)
+        self.assertIn('rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h"', upgraded)
         clone_ready = patched.index('touch "$CLONE_READY"')
         self.assertLess(patched.index('retry git -C "$DIR" checkout "$COMMIT"'), clone_ready)
         self.assertLess(patched.index('retry git -C "$DIR" submodule update --init --recursive --filter=tree:0'), clone_ready)
