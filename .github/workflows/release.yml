@@ -1,4 +1,5 @@
 name: Akatsubaki Emu Build & Release
+run-name: Akatsubaki Emu ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'Nightly' }} Build & Release
 
 on:
   # Build the runtime in this workflow before any platform app builds.

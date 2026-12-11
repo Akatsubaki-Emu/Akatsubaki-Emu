@@ -423,10 +423,18 @@ jobs:
             sleep $((attempt * 10))
           done
 
-          completed_success_sha="$(jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].head_sha // empty' <<< "${runs_json}")"
+          # The push/schedule fallback is Nightly-only; do not coalesce manual Main releases.
+          nightly_release_runs_json="$(jq '
+            .workflow_runs |= map(select(
+              .event != "workflow_dispatch" or
+              ((.display_title // "") | ascii_downcase | startswith("akatsubaki emu nightly"))
+            ))
+          ' <<< "${runs_json}")"
+
+          completed_success_sha="$(jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].head_sha // empty' <<< "${nightly_release_runs_json}")"
           if [ -n "${completed_success_sha}" ]; then
             if bash scripts/check-build-freshness.sh "${completed_success_sha}" full; then
-              active_ids="$(jq -r '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | .id' <<< "${runs_json}")"
+              active_ids="$(jq -r '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | .id' <<< "${nightly_release_runs_json}")"
               while read -r duplicate_id; do
                 [ -n "${duplicate_id}" ] || continue
                 echo "Cancelling active release run ${duplicate_id}; successful release ${completed_success_sha} already matches current build inputs."
@@ -476,7 +484,7 @@ jobs:
                   .created_at
                 ])[]
               | "\(.id) \(.head_sha) \(.status)"
-            ' <<< "${runs_json}"
+            ' <<< "${nightly_release_runs_json}"
           )
 
           if [ -n "${keep_run_id}" ]; then
@@ -488,13 +496,13 @@ jobs:
             exit 0
           fi
 
-          current_run_ids="$(jq -r --arg sha "${current_main_sha}" '.workflow_runs[] | select(.head_sha == $sha) | .id' <<< "${runs_json}")"
+          current_run_ids="$(jq -r --arg sha "${current_main_sha}" '.workflow_runs[] | select(.head_sha == $sha) | .id' <<< "${nightly_release_runs_json}")"
           if [ -n "${current_run_ids}" ]; then
             echo "A release workflow run already exists for current main ${current_main_sha}; no fallback dispatch is needed."
             exit 0
           fi
 
-          latest_release_sha="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "${runs_json}")"
+          latest_release_sha="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "${nightly_release_runs_json}")"
           if [ -z "${latest_release_sha}" ]; then
             echo "No previous release run exists; dispatching the initial Nightly build."
             gh workflow run release.yml --ref main -f channel=Nightly

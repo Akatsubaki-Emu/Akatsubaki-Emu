@@ -8,6 +8,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_PATH = ROOT / ".github" / "workflows" / "retry-unstarted-macos.yml"
+RELEASE_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "release.yml"
 
 EXPECTED_WORKFLOWS = {
     "Build Core-Only iOS IPA",
@@ -25,6 +26,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
     def setUpClass(cls):
         cls.source = WORKFLOW_PATH.read_text(encoding="utf-8")
         cls.workflow = yaml.load(cls.source, Loader=yaml.BaseLoader)
+        cls.release_source = RELEASE_WORKFLOW_PATH.read_text(encoding="utf-8")
+        cls.release_workflow = yaml.load(cls.release_source, Loader=yaml.BaseLoader)
 
     def test_only_completed_main_workflow_runs_trigger_retry(self):
         trigger = self.workflow["on"]["workflow_run"]
@@ -240,6 +243,9 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("gh workflow run release.yml --ref main -f channel=Nightly", step["run"])
         self.assertIn("already exists for current main", step["run"])
         self.assertIn("completed_success_sha", step["run"])
+        self.assertIn("nightly_release_runs_json", step["run"])
+        self.assertIn('startswith("akatsubaki emu nightly")', step["run"])
+        self.assertEqual(step["run"].count('<<< "${nightly_release_runs_json}"'), 5)
         self.assertIn('select(.status == "completed" and .conclusion == "success")', step["run"])
         self.assertIn("successful release", step["run"].lower())
         self.assertIn("sort_by([", step["run"])
@@ -252,6 +258,40 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
         self.assertIn("latest release run's full build scope is still current", step["run"])
 
+    def test_release_run_name_exposes_channel_for_retry_coalescing(self):
+        self.assertEqual(
+            self.release_workflow["run-name"],
+            "Akatsubaki Emu ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'Nightly' }} Build & Release",
+        )
+
+    def test_nightly_fallback_excludes_manual_main_release_runs(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Dispatch missing release for build-relevant main changes"
+        )
+        script = step["run"]
+        start = script.index(".workflow_runs |= map(select(")
+        end = script.index("' <<< \"${runs_json}\")", start)
+        jq_filter = script[start:end]
+        sample = {
+            "workflow_runs": [
+                {"id": 11, "event": "workflow_dispatch", "display_title": "Akatsubaki Emu Main Build & Release"},
+                {"id": 12, "event": "workflow_dispatch", "display_title": "Akatsubaki Emu Nightly Build & Release"},
+                {"id": 13, "event": "push", "display_title": "docs update"},
+            ]
+        }
+        result = subprocess.run(
+            ["jq", "-c", jq_filter],
+            input=json.dumps(sample),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        filtered = json.loads(result.stdout)
+        self.assertEqual([run["id"] for run in filtered["workflow_runs"]], [12, 13])
+
     def test_active_release_selection_prefers_running_current_build(self):
         script = next(
             item["run"]
@@ -259,7 +299,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             if item.get("name") == "Dispatch missing release for build-relevant main changes"
         )
         prefix = 'jq -r --arg current_main_sha "${current_main_sha}" \''
-        suffix = '\' <<< "${runs_json}"'
+        suffix = '\' <<< "${nightly_release_runs_json}"'
         start = script.index(prefix) + len(prefix)
         end = script.index(suffix, start)
         jq_filter = script[start:end]
