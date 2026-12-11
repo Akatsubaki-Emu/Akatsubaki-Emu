@@ -260,10 +260,12 @@ jobs:
               raise SystemExit("Platform compile validation must not serialize independent builds.")
           if "QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in release or "QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in qemu:
               raise SystemExit("The resolved QEMU/UTM issue must not retain a manual Actions-variable release gate.")
+          if "QEMU_DISTRIBUTION_REVIEW_APPROVED" in build_job:
+              raise SystemExit("Public distribution approval must gate release publication, not private CI artifacts.")
           for required in (
-              "if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')",
-              "if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))",
-              "needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly'",
+              "if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true'",
+              "if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true')",
+              "needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly'",
               "Build and package QEMU-free diagnostic iOS IPA",
               'bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa',
               'echo "publish=false" >> "$GITHUB_OUTPUT"',
@@ -285,13 +287,15 @@ jobs:
               if required not in release_job:
                   raise SystemExit("Public QEMU release review gate is missing: " + required)
           for required in (
-              "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')",
-              "Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review",
+              "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'",
+              "actions/upload-artifact@v7",
               "if not complete:",
               "Refusing QEMU runtime artifact",
           ):
               if required not in qemu:
-                  raise SystemExit("QEMU runtime publication must require a complete fresh inventory: " + required)
+                  raise SystemExit("Private QEMU artifact upload must require a complete fresh inventory: " + required)
+          if "QEMU_DISTRIBUTION_REVIEW_APPROVED" in qemu or "Withhold QEMU runtime and corresponding-source artifacts" in qemu:
+              raise SystemExit("Public distribution approval must gate release publication, not private CI artifacts.")
           for required in (
               "needs.validate-release-channel.result",
               "needs.check-push-freshness.result",
