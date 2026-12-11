@@ -333,6 +333,35 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             ],
         )
 
+    def test_dynamic_release_run_names_use_full_build_freshness_scope(self):
+        script = self.retry_script()
+        start = script.index("workflow_scope() {")
+        end = script.index("\n\n          run_is_current()", start)
+        scope_function = script[start:end]
+        names = (
+            "Akatsubaki Emu Build & Release",
+            "Akatsubaki Emu Nightly Build & Release",
+            "Akatsubaki Emu nightly Build & Release",
+            "Akatsubaki Emu stable Build & Release",
+            "Akatsubaki Emu Stable Build & Release",
+        )
+        probe = scope_function + "\n" + "\n".join(
+            f'workflow_scope "{name}"' for name in names
+        ) + "\n"
+        result = subprocess.run(
+            ["bash"],
+            input=probe,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["full"] * len(names))
+        self.assertIn(
+            "run-name: Akatsubaki Emu ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'Nightly' }} Build & Release",
+            self.release_source,
+        )
+
     def test_release_fallback_script_passes_bash_syntax_check(self):
         step = next(
             item
