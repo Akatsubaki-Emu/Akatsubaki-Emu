@@ -388,6 +388,13 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             self.release_source,
         )
 
+    def test_validator_builds_retry_group_expression_without_actions_interpolation(self):
+        validator = (ROOT / ".github/workflows/validate-repository.yml").read_text()
+        self.assertIn(
+            'retry_concurrency_group = "group: stale-macos-run-cleanup-v4-" + chr(36)',
+            validator,
+        )
+
     def test_retry_workflow_has_one_copy_of_each_maintenance_step(self):
         steps = self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
         names = [step.get("name") for step in steps]
