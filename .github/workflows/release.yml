@@ -406,7 +406,7 @@ jobs:
     # Run the publisher job on every workflow invocation, but fail closed before publishing.
     if: ${{ always() && !cancelled() }}
     concurrency:
-      group: isteam-release-publish-${{ matrix.channel }}
+      group: akatsubaki-release-publish-${{ matrix.channel }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
