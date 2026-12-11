@@ -10,6 +10,7 @@ on:
       - '.github/workflows/build-qemu-runtime.yml'
       - '.github/workflows/validate-repository.yml'
       - '.github/workflows/retry-unstarted-macos.yml'
+      - 'docs/QEMU_BUILD_WORKFLOW.md'
       - 'project.yml'
       - 'iSteam.xcodeproj/**'
       - 'iSteam/**'
