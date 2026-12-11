@@ -251,9 +251,9 @@ jobs:
           if "QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in release or "QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in qemu:
               raise SystemExit("The resolved QEMU/UTM issue must not retain a manual Actions-variable release gate.")
           for required in (
-              "if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')",
-              "if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))",
-              "needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly'",
+              "if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true'",
+              "if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true')",
+              "needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly'",
               "Build and package QEMU-free diagnostic iOS IPA",
               'bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa',
               'echo "publish=false" >> "$GITHUB_OUTPUT"',
@@ -263,6 +263,19 @@ jobs:
           ):
               if required not in release:
                   raise SystemExit("Release licensing-gate contract is missing: " + required)
+          if "QEMU_DISTRIBUTION_REVIEW_APPROVED" in build_job:
+              raise SystemExit("Private CI artifacts must not be blocked by public distribution review.")
+          release_job = release.split("  release:", 1)[1].split("  enforce-no-skipped-jobs:", 1)[0]
+          for required in (
+              "QEMU_DISTRIBUTION_REVIEW_APPROVED",
+              "QEMU_DISTRIBUTION_REVIEWED_SHA",
+              "QEMU_DISTRIBUTION_REVIEW_REPORT_URL",
+              "QEMU-enabled public release is blocked until qualified distribution review is approved.",
+              'if [ "$QEMU_DISTRIBUTION_REVIEWED_SHA" != "$GITHUB_SHA" ]; then',
+              'case "$QEMU_DISTRIBUTION_REVIEW_REPORT_URL" in',
+          ):
+              if required not in release_job:
+                  raise SystemExit("Public QEMU release review gate is missing: " + required)
           for required in (
               "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'",
               "if not complete:",
