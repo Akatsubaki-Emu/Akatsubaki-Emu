@@ -49,7 +49,9 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         )
         self.assertIn('select(.event == "push" or .event == "schedule")', step["run"])
         self.assertNotIn('select(.event == "workflow_run")', step["run"])
-        self.assertIn("Force-cancelling superseded retry-maintenance run", step["run"])
+        self.assertIn("Force-cancelling older retry-maintenance run", step["run"])
+        self.assertIn("GITHUB_RUN_NUMBER", step["run"])
+        self.assertIn("run_number < $current_run_number", step["run"])
 
     def test_retry_runs_on_ubuntu_with_bounded_attempts_and_permissions(self):
         self.assertEqual(
@@ -316,6 +318,35 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("for attempt in 1 2 3", step["run"])
         self.assertIn("sleep $((attempt * 10))", step["run"])
         self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"', step["run"])
+
+    def test_supersede_step_only_cancels_older_retry_runs(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Supersede obsolete retry-maintenance runs"
+        )
+        prefix = 'jq -r --argjson current_run_number "${CURRENT_RUN_NUMBER}" \''
+        suffix = '\' <<< "${retry_runs}"'
+        start = step["run"].index(prefix) + len(prefix)
+        end = step["run"].index(suffix, start)
+        jq_filter = step["run"][start:end]
+        sample = {
+            "workflow_runs": [
+                {"id": 5635, "run_number": 5635, "event": "push", "status": "in_progress"},
+                {"id": 5637, "run_number": 5637, "event": "push", "status": "queued"},
+                {"id": 5634, "run_number": 5634, "event": "workflow_run", "status": "in_progress"},
+                {"id": 5633, "run_number": 5633, "event": "schedule", "status": "completed"},
+            ]
+        }
+        result = subprocess.run(
+            ["jq", "-r", "--argjson", "current_run_number", "5636", jq_filter],
+            input=json.dumps(sample),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["5635"])
 
     def test_supersede_script_passes_bash_syntax_check(self):
         step = next(
