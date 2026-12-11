@@ -22,7 +22,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("path: build/qemu-license-review/", report_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
-        self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'", binary_upload)
+        self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')", binary_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
     def test_manual_dispatch_reuses_dependency_cache_by_default(self):
@@ -72,7 +72,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "Upload verified QEMU runtime artifact", 1
         )[1]
         self.assertIn(
-            "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'",
+            "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')",
             binary_upload,
         )
 
@@ -82,8 +82,35 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("build/qemu-runtime/QEMU/Legal/ThirdParty", self.workflow)
         self.assertIn("copied_license_count == license_count", self.workflow)
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
-        self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'", binary_upload)
+        self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')", binary_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
+
+    def test_qemu_binary_and_corresponding_source_artifacts_require_exact_review_approval(self):
+        review_gate = (
+            "vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
+            "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
+            "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
+        )
+        source_upload = self.workflow.split(
+            "Upload exact patched QEMU corresponding source", 1
+        )[1].split("Upload verified QEMU runtime artifact", 1)[0]
+        runtime_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
+        self.assertIn(review_gate, source_upload)
+        self.assertIn(review_gate, runtime_upload)
+        self.assertIn("steps.qemu-meson-inventory.outputs.complete == 'true'", source_upload)
+        self.assertIn("steps.qemu-meson-inventory.outputs.complete == 'true'", runtime_upload)
+        self.assertLess(
+            self.workflow.index("Enforce GPL-2.0-only runtime dependency policy"),
+            self.workflow.index("Upload exact patched QEMU corresponding source"),
+        )
+        self.assertLess(
+            self.workflow.index("Enforce complete JIT and TCI QEMU Meson source/object inventory"),
+            self.workflow.index("Upload exact patched QEMU corresponding source"),
+        )
+        self.assertIn(
+            "Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review",
+            self.workflow,
+        )
 
     def test_public_combined_release_requires_qualified_review_for_exact_sha(self):
         release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
@@ -100,8 +127,8 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("https://*)", preflight)
         self.assertIn("QEMU distribution review", release)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", release)
-        # Private CI runtime artifacts remain available for engineering validation.
-        self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", self.workflow)
+        # Actions artifacts are downloadable by repository readers, so QEMU binary/source uploads share the public release review gate.
+        self.assertIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", self.workflow)
 
     def test_main_pushes_use_release_workflow_without_duplicate_qemu_build(self):
         event_header = self.workflow.split("  workflow_dispatch:", 1)[0]
