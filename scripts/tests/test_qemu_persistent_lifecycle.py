@@ -46,7 +46,7 @@ class QEMUPersistentLifecycleTests(unittest.TestCase):
     def test_qemu_build_pins_the_verified_upstream_utm_revision(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "build-qemu-runtime.yml").read_text(encoding="utf-8")
-        checkout = workflow.split("- name: Checkout UTM with submodules", 1)[1].split("- name: Select Xcode", 1)[0]
+        checkout = workflow.split("- name: Checkout UTM source with submodules", 1)[1].split("- name: Select Xcode", 1)[0]
         self.assertIn("repository: utmapp/UTM", checkout)
         self.assertIn("ref: 3d4b8d8cb1ce93a8b1a9610695c12487685f0c15", checkout)
         self.assertNotIn("ref: main", checkout)
