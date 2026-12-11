@@ -55,6 +55,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("Force-cancelling older retry-maintenance run", step["run"])
         self.assertIn("GITHUB_RUN_NUMBER", step["run"])
         self.assertIn("run_number < $current_run_number", step["run"])
+        self.assertEqual(step.get("if"), "github.event_name == 'push' || github.event_name == 'schedule'")
 
     def test_public_artifact_cleanup_runs_only_on_maintenance_events(self):
         step = next(
@@ -75,7 +76,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         job = self.workflow["jobs"]["retry-unstarted-macos"]
         self.assertEqual(job["runs-on"], "ubuntu-latest")
         self.assertEqual(str(job["timeout-minutes"]), "70")
-        self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup-v3")
+        self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup-v4-${{ github.event_name == 'workflow_run' && 'workflow-run' || 'maintenance' }}")
         self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
         self.assertEqual(self.workflow["concurrency"]["queue"], "max")
         self.assertNotIn("if", job)
