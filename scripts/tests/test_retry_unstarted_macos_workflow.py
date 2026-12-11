@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import subprocess
 import unittest
 
@@ -239,12 +240,52 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("completed_success_sha", step["run"])
         self.assertIn('select(.status == "completed" and .conclusion == "success")', step["run"])
         self.assertIn("successful release", step["run"].lower())
-        self.assertIn("sort_by(.created_at)", step["run"])
-        self.assertIn("Keeping earliest active release run", step["run"])
+        self.assertIn("sort_by([", step["run"])
+        self.assertIn('(if .status == "in_progress" then 0 else 1 end)', step["run"])
+        self.assertIn('(if .head_sha == $current_main_sha then 0 else 1 end)', step["run"])
+        self.assertIn("Keeping preferred active release run", step["run"])
         self.assertIn("Cancelling duplicate active release run", step["run"])
+        self.assertIn("status=${run_status}", step["run"])
         self.assertIn("active_run_unknown", step["run"])
         self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
         self.assertIn("latest release run's full build scope is still current", step["run"])
+
+    def test_active_release_selection_prefers_running_current_build(self):
+        script = next(
+            item["run"]
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Dispatch missing release for build-relevant main changes"
+        )
+        prefix = 'jq -r --arg current_main_sha "${current_main_sha}" \''
+        suffix = '\' <<< "${runs_json}"'
+        start = script.index(prefix) + len(prefix)
+        end = script.index(suffix, start)
+        jq_filter = script[start:end]
+        sample = {
+            "workflow_runs": [
+                {"id": 1540, "head_sha": "older", "status": "queued", "created_at": "2026-12-11T19:00:00Z"},
+                {"id": 1542, "head_sha": "current-main", "status": "in_progress", "created_at": "2026-12-11T19:05:00Z"},
+                {"id": 1541, "head_sha": "current-main", "status": "queued", "created_at": "2026-12-11T19:02:00Z"},
+                {"id": 1543, "head_sha": "older", "status": "in_progress", "created_at": "2026-12-11T19:01:00Z"},
+            ]
+        }
+        result = subprocess.run(
+            ["jq", "-r", "--arg", "current_main_sha", "current-main", jq_filter],
+            input=json.dumps(sample),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.splitlines(),
+            [
+                "1542 current-main in_progress",
+                "1543 older in_progress",
+                "1541 current-main queued",
+                "1540 older queued",
+            ],
+        )
 
     def test_release_fallback_script_passes_bash_syntax_check(self):
         step = next(
