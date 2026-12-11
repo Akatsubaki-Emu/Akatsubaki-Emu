@@ -99,7 +99,7 @@ def patch_resumable_builds(source: str) -> str:
         'cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"',
         'rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
         'host_build/meson-private/coredata.dat',
-        'meson setup --reconfigure host_build',
+        'mesa_host_configure setup --reconfigure host_build',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
     )
@@ -323,7 +323,7 @@ def patch_mesa_host_resume(source: str) -> str:
     )
     marker_count = source.count(marker)
     if marker_count:
-        if marker_count != 1 or "meson setup --reconfigure host_build" not in source or old in source:
+        if marker_count != 1 or "mesa_host_configure setup --reconfigure host_build" not in source or old in source:
             raise SystemExit("UTM Mesa host resume patch contains duplicate or incomplete state")
         return source
     if source.count(old) != 1:
