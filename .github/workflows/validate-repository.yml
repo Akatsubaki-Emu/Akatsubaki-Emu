@@ -209,11 +209,16 @@ jobs:
               raise SystemExit("Release must rerun when retry orchestration regression tests change.")
           always_if = "if: " + chr(36) + "{{ always() }}"
           always_if_not_cancelled = "if: " + chr(36) + "{{ always() && !cancelled() }}"
-          if release.count(always_if) + release.count(always_if_not_cancelled) < 4:
-              raise SystemExit("QEMU, platform freshness, platform builds and publication must always execute.")
+          invalid_dispatch_guard = "if: " + chr(36) + "{{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}"
+          if release.count(always_if) + release.count(always_if_not_cancelled) + release.count(invalid_dispatch_guard) < 4:
+              raise SystemExit("QEMU, platform freshness, platform builds and publication must always execute for valid release invocations.")
+          if invalid_dispatch_guard not in qemu_job:
+              raise SystemExit("QEMU runtime must not run after a rejected non-main manual dispatch.")
           if "if: needs.check-push-freshness.outputs.build" in release:
               raise SystemExit("Push freshness must not skip the QEMU runtime job.")
           build_job = release.split("  build:", 1)[1].split("  release:", 1)[0]
+          if invalid_dispatch_guard not in build_job:
+              raise SystemExit("Platform builds must not run after a rejected non-main manual dispatch.")
           freshness_job_condition = "if: " + chr(36) + "{{ needs.check-platform-build-freshness.outputs.build"
           if freshness_job_condition in build_job:
               raise SystemExit("Freshness must not skip the platform build matrix.")
