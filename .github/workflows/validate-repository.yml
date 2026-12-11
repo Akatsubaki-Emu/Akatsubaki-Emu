@@ -205,8 +205,14 @@ jobs:
               raise SystemExit("Release must rerun when its repository workflow validator changes.")
           if "'.github/workflows/retry-unstarted-macos.yml'" not in release:
               raise SystemExit("Release must rerun when macOS retry orchestration changes.")
-          if "'scripts/tests/test_retry_unstarted_macos_workflow.py'" not in release:
-              raise SystemExit("Release must rerun when retry orchestration regression tests change.")
+          for regression_test in (
+              "'scripts/tests/test_retry_unstarted_macos_workflow.py'",
+              "'scripts/tests/test_qemu_build_patches.py'",
+              "'scripts/tests/test_qemu_license_audit_workflow.py'",
+              "'scripts/tests/test_release_workflow_license_gate.py'",
+          ):
+              if regression_test not in release:
+                  raise SystemExit("Release must rerun when release/QEMU regression tests change: " + regression_test)
           always_if = "if: " + chr(36) + "{{ always() }}"
           always_if_not_cancelled = "if: " + chr(36) + "{{ always() && !cancelled() }}"
           always_if_with_dispatch_guard = "if: " + chr(36) + "{{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}"
