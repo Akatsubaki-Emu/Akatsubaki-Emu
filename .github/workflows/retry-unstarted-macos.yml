@@ -121,7 +121,21 @@ jobs:
           fi
 
           deleted=0
-          while IFS=        env:
+          while read -r artifact_id artifact_name artifact_sha; do
+            [[ -n "${artifact_id}" ]] || continue
+            if [[ -z "${allowed_sha}" || "${artifact_sha}" != "${allowed_sha}" ]]; then
+              echo "Deleting unapproved public QEMU artifact ${artifact_name} (id=${artifact_id}, sha=${artifact_sha})."
+              if gh api --method DELETE "repos/${GH_REPO}/actions/artifacts/${artifact_id}" >/dev/null; then
+                deleted=$((deleted + 1))
+              else
+                echo "::warning::Unable to delete artifact ${artifact_id}; a later cleanup pass will retry."
+              fi
+            fi
+          done <<< "${artifact_rows}"
+          echo "Removed ${deleted} unapproved QEMU runtime/source or non-CoreOnly iOS artifacts."
+
+      - name: Retry cancelled hosted macOS jobs
+        env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id || 0 }}
