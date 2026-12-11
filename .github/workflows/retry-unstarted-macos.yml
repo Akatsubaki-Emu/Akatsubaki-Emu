@@ -43,6 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           retry_runs=""
+          CURRENT_RUN_NUMBER="${GITHUB_RUN_NUMBER:?GITHUB_RUN_NUMBER is required}"
           for attempt in 1 2 3; do
             if retry_runs="$(gh api "repos/${GH_REPO}/actions/workflows/retry-unstarted-macos.yml/runs?branch=main&per_page=100")"; then
               break
@@ -59,9 +60,17 @@ jobs:
             if [[ "${run_id}" == "${GITHUB_RUN_ID}" ]]; then
               continue
             fi
-            echo "Force-cancelling superseded retry-maintenance run ${run_id}; current run is ${GITHUB_RUN_ID}."
+            echo "Force-cancelling older retry-maintenance run ${run_id}; current run is ${GITHUB_RUN_ID} (${CURRENT_RUN_NUMBER})."
             gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"
-          done < <(jq -r '.workflow_runs[] | select(.status != "completed") | select(.event == "push" or .event == "schedule") | .id' <<< "${retry_runs}")
+          done < <(
+            jq -r --argjson current_run_number "${CURRENT_RUN_NUMBER}" '
+              .workflow_runs[]
+              | select(.status != "completed")
+              | select(.event == "push" or .event == "schedule")
+              | select(.run_number < $current_run_number)
+              | .id
+            ' <<< "${retry_runs}"
+          )
 
       - name: Retry cancelled hosted macOS jobs
         env:
