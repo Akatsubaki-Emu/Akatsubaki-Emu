@@ -246,7 +246,7 @@ jobs:
               raise SystemExit("macOS retry automation must skip runs whose SHA is no longer main.")
           if "group: stale-macos-run-cleanup-v3" not in retry or "cancel-in-progress: false" not in retry or "queue: max" not in retry or "timeout-minutes: 70" not in retry:
               raise SystemExit("macOS stale-run cleanup must retain retry events and allow cache restore/checkpoint grace periods without interrupting active cleanup.")
-          if "Supersede older retry-maintenance runs" not in retry or "CURRENT_RUN_NUMBER" not in retry or "for cancel_attempt in 1 2 3" not in retry:
+          if "Supersede obsolete retry-maintenance runs" not in retry or "CURRENT_RUN_NUMBER" not in retry or "cancel_retry_run" not in retry or "for cancel_attempt in 1 2 3" not in retry:
               raise SystemExit("Retry maintenance must supersede older runs and retry transient cancellation API failures.")
           if "actions/runs/${stale_run_id}/force-cancel" not in retry or "actions/jobs/${stale_job_id}/cancel" in retry or "][:5][]" not in retry or "GitHub API rate limit reached" not in retry:
               raise SystemExit("macOS retry automation must cancel queued/in-progress stale main runs.")
