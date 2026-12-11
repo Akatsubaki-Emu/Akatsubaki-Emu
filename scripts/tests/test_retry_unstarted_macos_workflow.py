@@ -453,6 +453,16 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             self.source,
         )
 
+    def test_workflow_run_events_skip_global_stale_cleanup(self):
+        script = self.retry_script()
+        guard = script.index('if [[ "${RUN_ID}" == "0" ]]; then')
+        cleanup = script.index(
+            "# Cancel only runs whose build inputs have actually been superseded."
+        )
+        retry_limit = script.index("if (( RUN_ATTEMPT >= 5 )); then")
+        self.assertLess(guard, cleanup)
+        self.assertLess(cleanup, retry_limit)
+
     def test_release_fallback_script_passes_bash_syntax_check(self):
         step = next(
             item
