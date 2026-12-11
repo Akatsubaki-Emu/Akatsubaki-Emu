@@ -110,13 +110,18 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')", binary_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
-    def test_runtime_workflow_exposes_only_manual_and_reusable_entrypoints(self):
-        self.assertIn("workflow_call:", self.workflow)
-        self.assertIn("workflow_dispatch:", self.workflow)
-        self.assertNotIn("workflow_run:", self.workflow)
+    def test_failed_or_noop_reconciliation_is_rejected_before_qemu_checkout(self):
+        marker = "- name: Reject unsuccessful or no-op reconciliation trigger"
+        self.assertEqual(self.workflow.count(marker), 1)
+        guard = self.workflow.split(marker, 1)[1].split("      - name:", 1)[0]
+        self.assertIn(
+            "if: github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)",
+            guard,
+        )
+        self.assertIn("exit 1", guard)
         self.assertLess(
-            self.workflow.index("Reject non-main manual QEMU dispatch"),
-            self.workflow.index("Checkout Akatsubaki Emu"),
+            self.workflow.index(marker),
+            self.workflow.index("- name: Checkout UTM source with submodules"),
         )
 
     def test_qemu_binary_and_corresponding_source_artifacts_require_exact_review_approval(self):
@@ -131,6 +136,11 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         runtime_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
         self.assertIn(review_gate, source_upload)
         self.assertIn(review_gate, runtime_upload)
+        self.assertEqual(self.workflow.count(review_gate), 2)
+        self.assertEqual(
+            self.workflow.count("- name: Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review"),
+            1,
+        )
         self.assertIn("steps.qemu-meson-inventory.outputs.complete == 'true'", source_upload)
         self.assertIn("steps.qemu-meson-inventory.outputs.complete == 'true'", runtime_upload)
         self.assertLess(
