@@ -412,6 +412,12 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             ],
         )
 
+    def test_stale_run_filter_matches_release_workflow_path(self):
+        self.assertIn(
+            '.path == ".github/workflows/release.yml"',
+            self.source,
+        )
+
     def test_release_fallback_script_passes_bash_syntax_check(self):
         step = next(
             item
