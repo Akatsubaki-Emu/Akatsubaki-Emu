@@ -370,6 +370,48 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             self.release_source,
         )
 
+    def test_public_qemu_artifact_cleanup_selects_only_unapproved_payloads(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Remove unapproved public QEMU artifacts"
+        )
+        self.assertIn("QEMU_REVIEW_APPROVED", step["run"])
+        self.assertIn("QEMU_REVIEWED_SHA", step["run"])
+        self.assertIn("QEMU_REVIEW_REPORT_URL", step["run"])
+        self.assertIn("gh api --method DELETE", step["run"])
+        prefix = 'gh api --paginate "repos/${GH_REPO}/actions/artifacts?per_page=100" --jq ' + "'"
+        suffix = "'" + ')"' + "; then"
+        start = step["run"].index(prefix) + len(prefix)
+        end = step["run"].index(suffix, start)
+        jq_filter = step["run"][start:end]
+        sample = {
+            "artifacts": [
+                {"id": 11, "name": "AkatsubakiEmu-qemu-corresponding-source-old", "workflow_run": {"head_sha": "old"}},
+                {"id": 12, "name": "AkatsubakiEmu-qemu-runtime-old", "workflow_run": {"head_sha": "old"}},
+                {"id": 13, "name": "AkatsubakiEmu-qemu-license-review-old", "workflow_run": {"head_sha": "old"}},
+                {"id": 14, "name": "AkatsubakiEmu-iOS-nightly", "workflow_run": {"head_sha": "old"}},
+                {"id": 15, "name": "AkatsubakiEmu-iOS-nightly-CoreOnly", "workflow_run": {"head_sha": "old"}},
+                {"id": 16, "name": "Akatsubaki-FEXCore-iOS-arm64-27", "workflow_run": {"head_sha": "old"}},
+            ]
+        }
+        result = subprocess.run(
+            ["jq", "-r", jq_filter],
+            input=json.dumps(sample),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.splitlines(),
+            [
+                "11\\tAkatsubakiEmu-qemu-corresponding-source-old\\told",
+                "12\\tAkatsubakiEmu-qemu-runtime-old\\told",
+                "14\\tAkatsubakiEmu-iOS-nightly\\told",
+            ],
+        )
+
     def test_release_fallback_script_passes_bash_syntax_check(self):
         step = next(
             item
