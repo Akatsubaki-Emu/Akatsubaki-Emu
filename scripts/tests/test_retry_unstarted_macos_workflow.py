@@ -370,6 +370,14 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             self.release_source,
         )
 
+    def test_retry_workflow_has_one_copy_of_each_maintenance_step(self):
+        steps = self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+        names = [step.get("name") for step in steps]
+        self.assertEqual(names.count("Remove unapproved public QEMU artifacts"), 1)
+        self.assertEqual(names.count("Retry cancelled hosted macOS jobs"), 1)
+        self.assertEqual(names.count("Dispatch missing release for build-relevant main changes"), 1)
+        self.assertNotIn("\\t' read -r artifact_id", self.source)
+
     def test_public_qemu_artifact_cleanup_selects_only_unapproved_payloads(self):
         step = next(
             item
