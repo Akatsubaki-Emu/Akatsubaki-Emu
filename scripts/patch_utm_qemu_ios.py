@@ -94,6 +94,7 @@ def patch_resumable_builds(source: str) -> str:
         "meson setup --reconfigure utm_build",
         'CMakeCache.txt',
         "Preserving existing sysroot",
+        'rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
     )
@@ -117,6 +118,12 @@ def patch_resumable_builds(source: str) -> str:
         found = sum(source.count(anchor) for anchor in retry_anchors)
         raise SystemExit(f"expected exactly one upstream retry delay anchor, found {found}")
     retry_anchor = retry_anchor_matches[0]
+    source = replace_resume_once(
+        source,
+        '    rm "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
+        '    rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
+        "optional IOKit private header removal",
+    )
     source = replace_resume_once(
         source,
         retry_anchor,
