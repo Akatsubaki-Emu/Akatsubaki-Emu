@@ -44,6 +44,14 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         manual = self.workflow.split("  workflow_dispatch:", 1)[1].split("  workflow_call:", 1)[0]
         self.assertIn("default: false", manual)
 
+    def test_dependency_cache_restore_keys_are_clean_and_include_resume_migration(self):
+        restore_keys = self.workflow.split("restore-keys: |", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("#", restore_keys)
+        self.assertIn(
+            "utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-0a1406939502e8e94de560aa1e2602b0453137af0687d24e35b87bf9578ebc29-48845951846-",
+            restore_keys,
+        )
+
     def test_qemu_meson_inventory_gate_requires_both_runtime_modes(self):
         self.assertIn("id: qemu-meson-inventory", self.workflow)
         self.assertIn('counts.get("JIT", 0) > 0', self.workflow)
