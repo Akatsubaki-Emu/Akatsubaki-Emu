@@ -22,6 +22,7 @@ on:
       - 'scripts/**'
       - '!scripts/tests/**'
       - 'scripts/tests/test_retry_unstarted_macos_workflow.py'
+      - 'scripts/tests/test_qemu_build_patches.py'
       - '!scripts/build_fexcore_ios.sh'
       - '!scripts/build_hybrid_*_smoke_elf.py'
   schedule:
