@@ -20,6 +20,8 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "      - name: Enforce complete JIT and TCI QEMU Meson source/object inventory", 1
         )[0]
         self.assertIn("path: build/qemu-license-review/", report_upload)
+        report_step = self.workflow.split("Upload QEMU runtime license review report", 1)[1].split("      - name:", 1)[0]
+        self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", report_step)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
         source_upload = self.workflow.split("Upload exact patched QEMU corresponding source", 1)[1].split(
             "Upload verified QEMU runtime artifact", 1
@@ -107,6 +109,20 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
         self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')", binary_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
+
+    def test_failed_or_noop_reconciliation_is_rejected_before_qemu_checkout(self):
+        guard = self.workflow.split(
+            "Reject unsuccessful or no-op reconciliation trigger", 1
+        )[1].split("      - name:", 1)[0]
+        self.assertIn(
+            "github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha",
+            guard,
+        )
+        self.assertIn("exit 1", guard)
+        self.assertLess(
+            self.workflow.index("Reject unsuccessful or no-op reconciliation trigger"),
+            self.workflow.index("Checkout UTM source"),
+        )
 
     def test_qemu_binary_and_corresponding_source_artifacts_require_exact_review_approval(self):
         review_gate = (
