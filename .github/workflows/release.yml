@@ -88,7 +88,7 @@ jobs:
   qemu-runtime:
     needs: [validate-release-channel, check-push-freshness]
     # Invalid manual refs fail validation; do not launch the multi-hour QEMU build.
-    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ always() && !cancelled() }}
     uses: ./.github/workflows/build-qemu-runtime.yml
     with:
       rebuild_dependencies: false
@@ -121,7 +121,7 @@ jobs:
     needs: [qemu-runtime, check-platform-build-freshness]
     # Execute the platform matrix after valid dispatches even when QEMU fails; report failures explicitly.
     # A rejected non-main manual dispatch must not consume hosted Xcode runners.
-    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ always() && !cancelled() }}
     name: Build ${{ matrix.platform }} (${{ matrix.channel }})
     runs-on: xcode-27
     timeout-minutes: 45
