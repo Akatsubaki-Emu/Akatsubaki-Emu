@@ -260,8 +260,8 @@ jobs:
               raise SystemExit("Platform compile validation must not serialize independent builds.")
           if "QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in release or "QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED" in qemu:
               raise SystemExit("The resolved QEMU/UTM issue must not retain a manual Actions-variable release gate.")
-          if "QEMU_DISTRIBUTION_REVIEW_APPROVED" in build_job:
-              raise SystemExit("Public distribution approval must gate release publication, not private CI artifacts.")
+          if "QEMU_DISTRIBUTION_REVIEW_APPROVED" not in build_job:
+              raise SystemExit("QEMU-enabled IPA artifacts must require exact-commit distribution review before upload.")
           for required in (
               "if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true'",
               "if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true')",
@@ -286,16 +286,23 @@ jobs:
           ):
               if required not in release_job:
                   raise SystemExit("Public QEMU release review gate is missing: " + required)
+          qemu_review_gate = (
+              "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' "
+              "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
+              "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
+              "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
+          )
           for required in (
-              "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'",
+              qemu_review_gate,
               "actions/upload-artifact@v7",
+              "Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review",
               "if not complete:",
               "Refusing QEMU runtime artifact",
           ):
               if required not in qemu:
-                  raise SystemExit("Private QEMU artifact upload must require a complete fresh inventory: " + required)
-          if "QEMU_DISTRIBUTION_REVIEW_APPROVED" in qemu or "Withhold QEMU runtime and corresponding-source artifacts" in qemu:
-              raise SystemExit("Public distribution approval must gate release publication, not private CI artifacts.")
+                  raise SystemExit("Public QEMU artifact review contract is missing: " + required)
+          if qemu.count(qemu_review_gate) < 2:
+              raise SystemExit("Both QEMU runtime and corresponding-source uploads must require exact-commit review.")
           for required in (
               "needs.validate-release-channel.result",
               "needs.check-push-freshness.result",
