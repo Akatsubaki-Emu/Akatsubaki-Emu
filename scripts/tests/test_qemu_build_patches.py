@@ -195,6 +195,17 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
                 'xcodebuild archive -derivedDataPath "$OTHER" -archivePath "$OUTPUT"'
             )
 
+    def test_utm_private_iomedia_header_removal_is_optional_and_idempotent(self):
+        source = '    rm "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check'
+        patched = patch_utm_qemu_ios.patch_optional_iomedia_header_removal(source)
+        self.assertIn('rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h"', patched)
+        self.assertEqual(
+            patched,
+            patch_utm_qemu_ios.patch_optional_iomedia_header_removal(patched),
+        )
+        with self.assertRaisesRegex(SystemExit, "IOMedia compatibility patch"):
+            patch_utm_qemu_ios.patch_optional_iomedia_header_removal("rm unexpected-header")
+
     def test_utm_dependency_resume_patch_is_idempotent_and_shell_valid(self):
         source = r'''RETRY_DELAY=3
 copy_private_headers () {
