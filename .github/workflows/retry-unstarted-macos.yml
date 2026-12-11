@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stale-macos-run-cleanup-v5-${{ github.event_name }}
+  group: stale-macos-run-cleanup-v6-${{ github.run_id }}
   cancel-in-progress: false
   queue: max
 
