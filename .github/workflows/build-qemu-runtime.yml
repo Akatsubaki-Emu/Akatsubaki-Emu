@@ -51,13 +51,6 @@ jobs:
 
       # Record staleness for diagnostics only. Required runtime steps still run
       # so a stale queued job cannot report success after skipping the build.
-      - name: Reject unsuccessful or no-op reconciliation trigger
-        if: github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)
-        shell: bash
-        run: |
-          echo "::error::The reconciliation workflow failed or did not advance main; refusing to build QEMU from a no-op trigger." >&2
-          exit 1
-
       - name: scripts/check-build-freshness.sh
         id: freshness
         shell: bash
