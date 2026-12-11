@@ -223,6 +223,18 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
         with self.assertRaisesRegex(SystemExit, "expected exactly one upstream IOMedia removal command"):
             patch_utm_qemu_ios.patch_optional_iomedia_header_removal("rm unexpected-header")
 
+    def test_utm_mesa_host_build_reconfigures_existing_meson_state(self):
+        source = (
+            '    env -i PATH="$HOST_PATH" meson host_build --prefix="$PREFIX/host" --buildtype=release \\\n'
+            '        -Dllvm=enabled -Dstrip=true -Dopengl=false -Dgallium-drivers= -Dvulkan-drivers=kosmickrisp -Dplatforms=macos -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true'
+        )
+        patched = patch_utm_qemu_ios.patch_mesa_host_resume(source)
+        self.assertIn('host_build/meson-private/coredata.dat', patched)
+        self.assertIn('meson setup --reconfigure host_build', patched)
+        self.assertEqual(patched, patch_utm_qemu_ios.patch_mesa_host_resume(patched))
+        with self.assertRaisesRegex(SystemExit, "expected exactly one upstream Mesa host Meson configure command"):
+            patch_utm_qemu_ios.patch_mesa_host_resume("meson host_build")
+
     def test_utm_iokit_header_copy_patch_rejects_ambiguous_commands(self):
         source = '    cp -r "$IOKIT_HEADERS_PATH" "$OUTPUT_INCLUDES/IOKit"'
         patched = patch_utm_qemu_ios.patch_idempotent_iokit_header_copy(source)
@@ -302,6 +314,11 @@ cmake_build () {
         cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$buildtype" "$@"
     fi
 }
+build_mesa_host () {
+    HOST_PATH="$(brew --prefix llvm)/bin:$CLEAN_PATH"
+    env -i PATH="$HOST_PATH" meson host_build --prefix="$PREFIX/host" --buildtype=release \
+        -Dllvm=enabled -Dstrip=true -Dopengl=false -Dgallium-drivers= -Dvulkan-drivers=kosmickrisp -Dplatforms=macos -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true
+}
 build_angle () {
     env -i PATH=$PATH xcodebuild archive -archivePath "ANGLE" \
         -scheme "ANGLE"
@@ -326,6 +343,8 @@ rm -rf "$PREFIX/"*
             'mkdir -p "$OUTPUT_INCLUDES/IOKit"',
             'cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"',
             'rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
+            'host_build/meson-private/coredata.dat',
+            'meson setup --reconfigure host_build',
             '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
             '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
         ):
