@@ -220,11 +220,17 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
 
     def test_api_failures_are_retried(self):
         script = self.retry_script()
+        supersede_script = next(
+            step["run"]
+            for step in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if step.get("name") == "Supersede obsolete retry-maintenance runs"
+        )
         self.assertGreaterEqual(script.count("for attempt in 1 2 3"), 2)
-        self.assertGreaterEqual(script.count("for cancel_attempt in 1 2 3"), 2)
+        self.assertGreaterEqual(script.count("for cancel_attempt in 1 2 3"), 1)
+        self.assertGreaterEqual(supersede_script.count("for cancel_attempt in 1 2 3"), 1)
         self.assertIn("sleep $((attempt * 10))", script)
         self.assertIn("sleep $((attempt * 15))", script)
-        self.assertIn("Unable to force-cancel older retry-maintenance run", script)
+        self.assertIn("Unable to force-cancel older retry-maintenance run", supersede_script)
         self.assertIn("Unable to cancel duplicate release run", script)
 
     def test_no_escaped_expressions_or_shell_variables(self):
