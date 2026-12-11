@@ -406,9 +406,9 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                "11\\tAkatsubakiEmu-qemu-corresponding-source-old\\told",
-                "12\\tAkatsubakiEmu-qemu-runtime-old\\told",
-                "14\\tAkatsubakiEmu-iOS-nightly\\told",
+                "11\tAkatsubakiEmu-qemu-corresponding-source-old\told",
+                "12\tAkatsubakiEmu-qemu-runtime-old\told",
+                "14\tAkatsubakiEmu-iOS-nightly\told",
             ],
         )
 
