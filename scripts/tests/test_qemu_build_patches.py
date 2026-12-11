@@ -230,7 +230,7 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
         )
         patched = patch_utm_qemu_ios.patch_mesa_host_resume(source)
         self.assertIn('host_build/meson-private/coredata.dat', patched)
-        self.assertIn('meson setup --reconfigure host_build', patched)
+        self.assertIn('mesa_host_configure setup --reconfigure host_build', patched)
         self.assertEqual(patched, patch_utm_qemu_ios.patch_mesa_host_resume(patched))
         with self.assertRaisesRegex(SystemExit, "expected exactly one upstream Mesa host Meson configure command"):
             patch_utm_qemu_ios.patch_mesa_host_resume("meson host_build")
@@ -344,7 +344,7 @@ rm -rf "$PREFIX/"*
             'cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"',
             'rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
             'host_build/meson-private/coredata.dat',
-            'meson setup --reconfigure host_build',
+            'mesa_host_configure setup --reconfigure host_build',
             '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
             '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
         ):
