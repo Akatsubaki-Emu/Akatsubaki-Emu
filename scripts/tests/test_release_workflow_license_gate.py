@@ -15,6 +15,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             "'.github/workflows/build-qemu-runtime.yml'",
             "'.github/workflows/validate-repository.yml'",
             "'.github/workflows/retry-unstarted-macos.yml'",
+            "'docs/QEMU_BUILD_WORKFLOW.md'",
             "'src/**'",
             "'iSteam/**'",
             "'scripts/**'",
