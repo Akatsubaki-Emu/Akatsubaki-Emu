@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stale-macos-run-cleanup-v2
+  group: stale-macos-run-cleanup-v3
   cancel-in-progress: false
   queue: max
 
