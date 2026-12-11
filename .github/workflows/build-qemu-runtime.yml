@@ -239,6 +239,16 @@ jobs:
         if: ${{ success() }}
         run: touch UTM/.akatsubaki-dependency-build-started
 
+      - name: Make cached UTM sysroots writable before dependency copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in UTM/sysroot-iOS-arm64 UTM/sysroot-iOS-TCI-arm64; do
+            if [ -d "$path" ]; then
+              chmod -R u+rwX "$path"
+            fi
+          done
+
       - name: Build UTM dependencies for physical iOS arm64
         shell: bash
         env:
