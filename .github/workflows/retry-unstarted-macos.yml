@@ -436,14 +436,16 @@ jobs:
 
           keep_run_id=""
           active_run_unknown=false
-          while read -r run_id run_sha; do
+          # Prefer a run already consuming a runner; within that status prefer the current main SHA,
+          # then the oldest run so resumable cache work is not discarded unnecessarily.
+          while read -r run_id run_sha run_status; do
             [ -n "${run_id}" ] || continue
             if bash scripts/check-build-freshness.sh "${run_sha}" full; then
               if [ -z "${keep_run_id}" ]; then
                 keep_run_id="${run_id}"
-                echo "Keeping earliest active release run ${run_id} (${run_sha}) with current build inputs."
+                echo "Keeping preferred active release run ${run_id} (${run_sha}, status=${run_status}) with current build inputs."
               else
-                echo "Cancelling duplicate active release run ${run_id} (${run_sha}); keeping earlier run ${keep_run_id}."
+                echo "Cancelling duplicate active release run ${run_id} (${run_sha}, status=${run_status}); keeping preferred run ${keep_run_id}."
                 gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"
               fi
             else
@@ -453,7 +455,20 @@ jobs:
                 echo "::warning::Unable to compare active release run ${run_id}; leaving it untouched."
               fi
             fi
-          done < <(jq -r '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | sort_by(.created_at)[] | "\(.id) \(.head_sha)"' <<< "${runs_json}")
+          done < <(
+            jq -r --arg current_main_sha "${current_main_sha}" '
+              [
+                .workflow_runs[]
+                | select(.status == "queued" or .status == "in_progress")
+              ]
+              | sort_by([
+                  (if .status == "in_progress" then 0 else 1 end),
+                  (if .head_sha == $current_main_sha then 0 else 1 end),
+                  .created_at
+                ])[]
+              | "\(.id) \(.head_sha) \(.status)"
+            ' <<< "${runs_json}"
+          )
 
           if [ -n "${keep_run_id}" ]; then
             echo "Active release run ${keep_run_id} remains current; no new release dispatch is needed."
