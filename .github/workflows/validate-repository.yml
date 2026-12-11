@@ -266,7 +266,7 @@ jobs:
               raise SystemExit("macOS stale-run cleanup must retain retry events and allow cache restore/checkpoint grace periods without interrupting active cleanup.")
           if "Supersede obsolete retry-maintenance runs" not in retry or "CURRENT_RUN_NUMBER" not in retry or "cancel_retry_run" not in retry or "cancel_run_with_retry" not in retry or "cancel_release_run" not in retry or retry.count("for cancel_attempt in 1 2 3") < 3:
               raise SystemExit("Retry maintenance must supersede older runs and retry transient cancellation API failures in every cancellation stage.")
-          if "actions/runs/${stale_run_id}/force-cancel" not in retry or "actions/jobs/${stale_job_id}/cancel" in retry or "][:5][]" not in retry or "GitHub API rate limit reached" not in retry:
+          if "actions/runs/${run_id}/${endpoint}" not in retry or "force-cancel" not in retry or "actions/jobs/${job_id}/rerun" not in retry or "actions/jobs/${job_id}/cancel" in retry or "][:5][]" not in retry or "GitHub API rate limit reached" not in retry:
               raise SystemExit("macOS retry automation must cancel queued/in-progress stale main runs.")
           if "if: needs.check-validation-freshness.outputs.current == 'true'" in platform_validation:
               raise SystemExit("Validation freshness must not skip simulator/device compilation.")
