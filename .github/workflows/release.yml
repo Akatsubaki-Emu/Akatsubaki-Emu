@@ -166,8 +166,9 @@ jobs:
           fi
           echo "Using Xcode $XCODE_VERSION at $XCODE_DEVELOPER_DIR"
           xcodebuild -version
+# Only embed/publish the QEMU-enabled IPA after the exact-commit distribution review gate passes.
       - name: Download required iOS QEMU runtime artifact from this run
-        if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true'
+        if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/download-artifact@v8
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
@@ -188,7 +189,7 @@ jobs:
         run: xcodegen generate --spec project.yml
 
       - name: Build and package iOS IPA
-        if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true'
+        if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' && needs.check-platform-build-freshness.outputs.build == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         shell: bash
         run: |
           set -euo pipefail
@@ -299,7 +300,7 @@ jobs:
           bash scripts/validate-apple-package.sh build/iSteam-ios.ipa iSteam.app "$EXPECTED_BUNDLE"
           shasum -a 256 build/iSteam-ios.ipa > build/iSteam-ios.ipa.sha256
       - name: Build and package QEMU-free diagnostic iOS IPA
-        if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true')
+        if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))
         shell: bash
         run: |
           set -euo pipefail
@@ -379,7 +380,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: AkatsubakiEmu-${{ matrix.platform }}-${{ matrix.channel }}${{ matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly' || '' }}
+          name: AkatsubakiEmu-${{ matrix.platform }}-${{ matrix.channel }}${{ matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly' || '' }}
           path: |
             build/iSteam-${{ matrix.platform == 'iOS' && 'ios' || matrix.platform == 'tvOS' && 'tvOS' || 'visionOS' }}.ipa
             build/iSteam-${{ matrix.platform == 'iOS' && 'ios' || matrix.platform == 'tvOS' && 'tvOS' || 'visionOS' }}.ipa.sha256
