@@ -253,7 +253,8 @@ jobs:
                   | select(.head_sha != $current_sha)
                   | select((.id | tostring) != $trigger_run_id)
                   | select(
-                      .name == "Build Core-Only iOS IPA"
+                      .path == ".github/workflows/release.yml"
+                      or .name == "Build Core-Only iOS IPA"
                       or .name == "FEXCore iOS ARM64 build"
                       or .name == "Build UTM iOS QEMU runtime (manual)"
                       or .name == "Akatsubaki Emu Build & Release"
