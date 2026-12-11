@@ -154,7 +154,7 @@ def patch_resumable_builds(source: str) -> str:
         "partial download cleanup",
     )
     source_completion_pattern = re.compile(
-        r'(?m)(    if \\[ -d "\\$DATA" \\]; then\\n.*?^    fi\\n)(})'
+        r'(?m)(    if \[ -d "\$DATA" \]; then\n.*?^    fi\n)(})'
     )
     source_completion_matches = list(source_completion_pattern.finditer(source))
     if len(source_completion_matches) != 1:
@@ -165,9 +165,9 @@ def patch_resumable_builds(source: str) -> str:
     match = source_completion_matches[0]
     completed_source_block = (
         match.group(1)
-        + '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\\n'
-        + '        touch "$SOURCE_READY"\\n'
-        + '    fi\\n'
+        + '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\n'
+        + '        touch "$SOURCE_READY"\n'
+        + '    fi\n'
         + match.group(2)
     )
     source = source[:match.start()] + completed_source_block + source[match.end():]
