@@ -145,21 +145,48 @@ def patch_resumable_builds(source: str) -> str:
         '        retry curl -f -L -O "$URL"',
         "partial download cleanup",
     )
+    source_completion_variants = (
+        (
+            '    if [ -d "$DATA" ]; then\\n'
+            '        echo "${GREEN}Patching data ${NAME}... ${NC}"\\n'
+            '        cp -r "$DATA/" "$DIR"\\n'
+            '    fi\\n'
+            '}',
+            '    if [ -d "$DATA" ]; then\\n'
+            '        echo "${GREEN}Patching data ${NAME}... ${NC}"\\n'
+            '        cp -r "$DATA/" "$DIR"\\n'
+            '    fi\\n'
+            '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\\n'
+            '        touch "$SOURCE_READY"\\n'
+            '    fi\\n'
+            '}',
+        ),
+        (
+            '    if [ -d "$DATA" ]; then\\n'
+            '        echo "${GREEN}Copying data from ${DATA} to ${DIR}${NC}"\\n'
+            '        cp -r "$DATA" "$DIR"\\n'
+            '    fi\\n'
+            '}',
+            '    if [ -d "$DATA" ]; then\\n'
+            '        echo "${GREEN}Copying data from ${DATA} to ${DIR}${NC}"\\n'
+            '        cp -r "$DATA" "$DIR"\\n'
+            '    fi\\n'
+            '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\\n'
+            '        touch "$SOURCE_READY"\\n'
+            '    fi\\n'
+            '}',
+        ),
+    )
+    matching_source_completion = [
+        variant for variant in source_completion_variants
+        if source.count(variant[0]) == 1
+    ]
+    if len(matching_source_completion) != 1:
+        found = sum(source.count(variant[0]) for variant in source_completion_variants)
+        raise SystemExit(f"expected exactly one upstream source completion marker anchor, found {found}")
     source = replace_resume_once(
         source,
-        '    if [ -d "$DATA" ]; then\n'
-        '        echo "${GREEN}Patching data ${NAME}...${NC}"\n'
-        '        cp -r "$DATA/" "$DIR"\n'
-        '    fi\n'
-        '}',
-        '    if [ -d "$DATA" ]; then\n'
-        '        echo "${GREEN}Patching data ${NAME}...${NC}"\n'
-        '        cp -r "$DATA/" "$DIR"\n'
-        '    fi\n'
-        '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\n'
-        '        touch "$SOURCE_READY"\n'
-        '    fi\n'
-        '}',
+        *matching_source_completion[0],
         "source completion marker",
     )
     source = replace_resume_once(
@@ -286,12 +313,25 @@ def patch_resumable_builds(source: str) -> str:
     return source
 
 
+def patch_optional_iomedia_header_removal(source: str) -> str:
+    """Tolerate SDKs where the private IOMedia header is already absent."""
+    old = '    rm "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check'
+    new = '    rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check'
+    if new in source:
+        return source
+    if old not in source:
+        raise SystemExit("UTM private-header removal command changed; review the IOMedia compatibility patch")
+    return source.replace(old, new, 1)
+
+
 def patch_script(source: str) -> str:
     source = patch_tci_target_list(source)
     # Keep the reusable workflow's freshness guard available before patching/building UTM.
     freshness_script = Path(__file__).with_name("check-build-freshness.sh")
     if not freshness_script.is_file():
         raise SystemExit("Required build freshness guard is missing: scripts/check-build-freshness.sh")
+
+    source = patch_optional_iomedia_header_removal(source)
 
     download_hook = "download () {\n    URL=$1"
     download_patch = (
