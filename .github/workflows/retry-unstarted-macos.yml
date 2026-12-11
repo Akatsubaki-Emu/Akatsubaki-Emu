@@ -55,13 +55,29 @@ jobs:
             sleep $((attempt * 10))
           done
 
+          cancel_retry_run() {
+            local run_id="$1"
+            local cancel_output=""
+            for cancel_attempt in 1 2 3; do
+              if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel" 2>&1)"; then
+                echo "Force-cancelled older retry-maintenance run ${run_id}."
+                return 0
+              fi
+              if (( cancel_attempt < 3 )); then
+                sleep $((cancel_attempt * 5))
+              fi
+            done
+            echo "::warning::Unable to force-cancel older retry-maintenance run ${run_id} after three attempts: ${cancel_output}"
+            return 0
+          }
+
           while read -r run_id; do
             [ -n "${run_id}" ] || continue
             if [[ "${run_id}" == "${GITHUB_RUN_ID}" ]]; then
               continue
             fi
             echo "Force-cancelling older retry-maintenance run ${run_id}; current run is ${GITHUB_RUN_ID} (${CURRENT_RUN_NUMBER})."
-            gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"
+            cancel_retry_run "${run_id}"
           done < <(
             jq -r --argjson current_run_number "${CURRENT_RUN_NUMBER}" '
               .workflow_runs[]
@@ -396,6 +412,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          cancel_release_run() {
+            local run_id="$1"
+            local cancel_output=""
+            for cancel_attempt in 1 2 3; do
+              if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel" 2>&1)"; then
+                echo "Requested cancellation of duplicate release run ${run_id}."
+                return 0
+              fi
+              if (( cancel_attempt < 3 )); then
+                sleep $((cancel_attempt * 5))
+              fi
+            done
+            echo "::warning::Unable to cancel duplicate release run ${run_id} after three attempts: ${cancel_output}"
+            return 0
+          }
+
           # Let a normal push-triggered release run appear before checking for a fallback.
           sleep 15
 
@@ -438,7 +471,7 @@ jobs:
               while read -r duplicate_id; do
                 [ -n "${duplicate_id}" ] || continue
                 echo "Cancelling active release run ${duplicate_id}; successful release ${completed_success_sha} already matches current build inputs."
-                gh api -X POST "repos/${GH_REPO}/actions/runs/${duplicate_id}/cancel"
+                cancel_release_run "${duplicate_id}"
               done <<< "${active_ids}"
               echo "Successful release run ${completed_success_sha} remains build-current; no new build is needed."
               exit 0
@@ -463,7 +496,7 @@ jobs:
                 echo "Keeping preferred active release run ${run_id} (${run_sha}, status=${run_status}) with current build inputs."
               else
                 echo "Cancelling duplicate active release run ${run_id} (${run_sha}, status=${run_status}); keeping preferred run ${keep_run_id}."
-                gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"
+                cancel_release_run "${run_id}"
               fi
             else
               freshness_status=$?
