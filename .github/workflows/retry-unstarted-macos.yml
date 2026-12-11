@@ -129,7 +129,7 @@ jobs:
               "Kenran Butō AOT validation")
                 printf 'aot\n'
                 ;;
-              "Build UTM iOS QEMU runtime (manual)"|"Akatsubaki Emu Build & Release")
+              "Build UTM iOS QEMU runtime (manual)"|"Akatsubaki Emu Build & Release"|"Akatsubaki Emu Nightly Build & Release"|"Akatsubaki Emu nightly Build & Release"|"Akatsubaki Emu stable Build & Release"|"Akatsubaki Emu Stable Build & Release")
                 printf 'full\n'
                 ;;
               *)
