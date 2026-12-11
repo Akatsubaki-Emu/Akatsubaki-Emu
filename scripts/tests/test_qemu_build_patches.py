@@ -325,7 +325,7 @@ rm -rf "$PREFIX/"*
             patched,
         )
         legacy = patched.replace(
-            '    mkdir -p "$OUTPUT_INCLUDES/IOKit"\\n'
+            '    mkdir -p "$OUTPUT_INCLUDES/IOKit"\n'
             '    cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"',
             '    cp -r "$IOKIT_HEADERS_PATH" "$OUTPUT_INCLUDES/IOKit"',
         ).replace(
