@@ -842,6 +842,27 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
             self.assertEqual(result.returncode, 0 if accepted else 1, version)
 
 
+    def test_cached_utm_sysroots_are_made_writable_before_dependency_copy(self):
+        workflow = (
+            Path(__file__).resolve().parents[2]
+            / ".github"
+            / "workflows"
+            / "build-qemu-runtime.yml"
+        ).read_text(encoding="utf-8")
+        chmod_step = workflow.index(
+            "name: Make cached UTM sysroots writable before dependency copy"
+        )
+        build_step = workflow.index(
+            "name: Build UTM dependencies for physical iOS arm64"
+        )
+        self.assertLess(chmod_step, build_step)
+        chmod_block = workflow[chmod_step:build_step]
+        self.assertIn(
+            "for path in UTM/sysroot-iOS-arm64 UTM/sysroot-iOS-TCI-arm64; do",
+            chmod_block,
+        )
+        self.assertIn('chmod -R u+rwX "$path"', chmod_block)
+
     def test_build_freshness_script_ignores_only_non_build_paths(self):
         root = Path(__file__).resolve().parents[2]
         script_source = root / "scripts/check-build-freshness.sh"
