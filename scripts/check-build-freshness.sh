@@ -10,9 +10,9 @@ if [ -z "$base_sha" ]; then
   exit 2
 fi
 case "$scope" in
-  full|core-only|fexcore|platform|aot) ;;
+  full|core-only|fexcore|platform|aot|validation) ;;
   *)
-    echo "Unknown build freshness scope: $scope (expected full, core-only, fexcore, platform or aot)." >&2
+    echo "Unknown build freshness scope: $scope (expected full, core-only, fexcore, platform, aot or validation)." >&2
     exit 2
     ;;
 esac
@@ -45,7 +45,16 @@ fi
 
 build_relevant_change=false
 while IFS= read -r -d '' path; do
-  if [ "$scope" = "core-only" ]; then
+  if [ "$scope" = "validation" ]; then
+    case "$path" in
+      .github/workflows/*|.gitmodules|.gitlab-ci.yml|project.yml|src/*|iSteam/*|scripts/*|.reuse/*|LICENSE|LICENSES/*|THIRD_PARTY_NOTICES.md)
+        build_relevant_change=true
+        break
+        ;;
+      *)
+        ;;
+    esac
+  elif [ "$scope" = "core-only" ]; then
     case "$path" in
       .github/workflows/build-core-only-ios.yml|project.yml|iSteam.xcodeproj/*|iSteam/*|src/*|Icons/*|scripts/prepare-app-icons.sh|scripts/build_hybrid_xchg_smoke_elf.py|scripts/build_hybrid_runtime_smoke_elf.py|scripts/build_hybrid_stdin_smoke_elf.py|scripts/build_hybrid_fileio_smoke_elf.py|scripts/validate-core-only-ipa.sh)
         build_relevant_change=true

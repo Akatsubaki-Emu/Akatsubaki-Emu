@@ -213,6 +213,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("printf 'platform\\n'", script)
         self.assertIn('"Kenran Butō AOT validation")', script)
         self.assertIn("printf 'aot\\n'", script)
+        self.assertIn('"Akatsubaki Emu GitHub Actions validation")', script)
+        self.assertIn("printf 'validation\\n'", script)
         self.assertIn('"Akatsubaki Emu Build & Release")', script)
         self.assertIn("printf 'full\\n'", script)
         self.assertIn('bash scripts/check-build-freshness.sh "$run_sha" "$scope"', script)

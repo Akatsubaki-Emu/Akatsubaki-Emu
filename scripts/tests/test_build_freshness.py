@@ -110,10 +110,29 @@ class BuildFreshnessScopeTests(unittest.TestCase):
 
     def test_all_scopes_ignore_unrelated_documentation_only_changes(self):
         self.commit_file("docs/ALTSTORE_INSTALL.md")
-        for scope in ("full", "core-only", "fexcore", "platform", "aot"):
+        for scope in ("full", "core-only", "fexcore", "platform", "aot", "validation"):
             result = self.run_guard(scope)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "true")
+
+    def test_validation_scope_tracks_validation_trigger_inputs(self):
+        for relative in (
+            ".github/workflows/validate-repository.yml",
+            ".gitmodules",
+            ".gitlab-ci.yml",
+            "project.yml",
+            "src/Runtime/GuestMachine.swift",
+            "iSteam/NativeGuestMemory.cpp",
+            "scripts/tests/test_build_freshness.py",
+            ".reuse/dep5",
+            "LICENSE",
+            "LICENSES/README.md",
+            "THIRD_PARTY_NOTICES.md",
+        ):
+            self.commit_file(relative)
+            result = self.run_guard("validation")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "false")
 
     def test_full_and_platform_scopes_ignore_test_only_changes(self):
         self.commit_file("scripts/tests/test_build_freshness.py")

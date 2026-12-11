@@ -11,6 +11,10 @@ on:
       - src/**
       - iSteam/**
       - scripts/**
+      - .reuse/**
+      - LICENSE
+      - LICENSES/**
+      - THIRD_PARTY_NOTICES.md
   pull_request:
     paths:
       - .github/workflows/**
@@ -20,6 +24,10 @@ on:
       - src/**
       - iSteam/**
       - scripts/**
+      - .reuse/**
+      - LICENSE
+      - LICENSES/**
+      - THIRD_PARTY_NOTICES.md
   workflow_dispatch:
 
 permissions:
