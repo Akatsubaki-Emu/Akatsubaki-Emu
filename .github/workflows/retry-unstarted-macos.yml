@@ -548,15 +548,18 @@ jobs:
 
           completed_success_sha="$(jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].head_sha // empty' <<< "${nightly_release_runs_json}")"
           if [ -n "${completed_success_sha}" ]; then
-            if bash scripts/check-build-freshness.sh "${completed_success_sha}" full; then
-              active_ids="$(jq -r '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | .id' <<< "${nightly_release_runs_json}")"
+            completed_success_freshness=""
+            if completed_success_freshness="$(bash scripts/check-build-freshness.sh "${completed_success_sha}" full 2>/dev/null)"; then
+              if [[ "${completed_success_freshness}" == "true" ]]; then
+                active_ids="$(jq -r '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | .id' <<< "${nightly_release_runs_json}")"
               while read -r duplicate_id; do
                 [ -n "${duplicate_id}" ] || continue
                 echo "Cancelling active release run ${duplicate_id}; successful release ${completed_success_sha} already matches current build inputs."
                 cancel_release_run "${duplicate_id}"
               done <<< "${active_ids}"
-              echo "Successful release run ${completed_success_sha} remains build-current; no new build is needed."
-              exit 0
+                echo "Successful release run ${completed_success_sha} remains build-current; no new build is needed."
+                exit 0
+              fi
             else
               freshness_status=$?
               if (( freshness_status == 2 )); then
