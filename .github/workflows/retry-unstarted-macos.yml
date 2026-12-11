@@ -9,9 +9,6 @@ on:
     workflows:
       - "Build Core-Only iOS IPA"
       - "FEXCore iOS ARM64 build"
-              "Akatsubaki Emu GitHub Actions validation")
-                printf 'validation\n'
-                ;;
       - "Build UTM iOS QEMU runtime (manual)"
       - "Akatsubaki Emu Build & Release"
       - "Akatsubaki Emu platform compile validation"
@@ -163,6 +160,9 @@ jobs:
                 ;;
               "Kenran Butō AOT validation")
                 printf 'aot\n'
+                ;;
+              "Akatsubaki Emu GitHub Actions validation")
+                printf 'validation\n'
                 ;;
               "Build UTM iOS QEMU runtime (manual)"|"Akatsubaki Emu Build & Release"|"Akatsubaki Emu Nightly Build & Release"|"Akatsubaki Emu nightly Build & Release"|"Akatsubaki Emu stable Build & Release"|"Akatsubaki Emu Stable Build & Release")
                 printf 'full\n'
