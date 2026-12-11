@@ -545,7 +545,7 @@ jobs:
         run: echo "::notice::QEMU binary and corresponding-source artifacts are withheld until the exact commit has qualified distribution approval."
 
       - name: Upload exact patched QEMU corresponding source
-        if: ${gate}
+        if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-corresponding-source-${{ github.sha }}
