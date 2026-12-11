@@ -205,7 +205,7 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
             patched,
             patch_utm_qemu_ios.patch_idempotent_iokit_header_copy(patched),
         )
-        with self.assertRaisesRegex(SystemExit, "resume-safe copy patch"):
+        with self.assertRaisesRegex(SystemExit, "expected exactly one upstream IOKit header copy command"):
             patch_utm_qemu_ios.patch_idempotent_iokit_header_copy("cp unexpected-headers")
 
     def test_utm_private_iomedia_header_removal_is_optional_and_idempotent(self):
