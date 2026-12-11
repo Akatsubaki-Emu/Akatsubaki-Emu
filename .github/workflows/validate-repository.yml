@@ -270,7 +270,7 @@ jobs:
               raise SystemExit("Stale-run cleanup must run on every main push.")
           if "RUN_SHA: " not in retry or "Skipping stale workflow run" not in retry:
               raise SystemExit("macOS retry automation must skip runs whose SHA is no longer main.")
-          retry_concurrency_group = "group: stale-macos-run-cleanup-v4-" + chr(36) + "{{ github.event_name == 'workflow_run' && 'workflow-run' || 'maintenance' }}"
+          retry_concurrency_group = "group: stale-macos-run-cleanup-v5-" + chr(36) + "{{ github.event_name }}"
           if retry_concurrency_group not in retry or "cancel-in-progress: false" not in retry or "queue: max" not in retry or "timeout-minutes: 70" not in retry:
               raise SystemExit("macOS stale-run cleanup must retain retry events and allow cache restore/checkpoint grace periods without interrupting active cleanup.")
           if "Supersede obsolete retry-maintenance runs" not in retry or "if: github.event_name == 'push' || github.event_name == 'schedule'" not in retry or "CURRENT_RUN_NUMBER" not in retry or "cancel_retry_run" not in retry or "cancel_run_with_retry" not in retry or "cancel_release_run" not in retry or retry.count("for cancel_attempt in 1 2 3") < 3:
