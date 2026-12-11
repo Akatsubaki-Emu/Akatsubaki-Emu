@@ -65,7 +65,10 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         workflow = WORKFLOW.read_text()
         required_condition = (
             "if: matrix.platform == 'iOS' && needs.qemu-runtime.result == 'success' "
-            "&& needs.check-platform-build-freshness.outputs.build == 'true'"
+            "&& needs.check-platform-build-freshness.outputs.build == 'true' "
+            "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
+            "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
+            "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
         )
         self.assertIn(
             required_condition + "\n        uses: actions/download-artifact@v8",
@@ -79,12 +82,15 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         fallback_condition = (
             "if: matrix.platform == 'iOS' && "
             "(needs.qemu-runtime.result != 'success' || "
-            "needs.check-platform-build-freshness.outputs.build != 'true')"
+            "needs.check-platform-build-freshness.outputs.build != 'true' || "
+            "vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || "
+            "vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || "
+            "!startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))"
         )
         self.assertIn("Build and package QEMU-free diagnostic iOS IPA", workflow)
         self.assertIn(fallback_condition, workflow)
         self.assertIn(
-            "(needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true') && '-CoreOnly'",
+            "(needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly'",
             workflow,
         )
         self.assertIn("ARCHS=arm64 archive", workflow)
@@ -117,6 +123,36 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow + qemu_workflow)
         self.assertIn('bash scripts/package-license-notices.sh "$APP_PATH"', core_only)
         self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"', core_only)
+
+    def test_qemu_binary_and_corresponding_source_artifacts_require_exact_review_approval(self):
+        qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        review_gate = (
+            "vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
+            "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
+            "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
+        )
+        source_upload = qemu.split("      - name: Upload exact patched QEMU corresponding source", 1)[1].split(
+            "      - name: Upload verified QEMU runtime artifact", 1
+        )[0]
+        runtime_upload = qemu.split("      - name: Upload verified QEMU runtime artifact", 1)[1].split(
+            "      # Save after both dependency stages", 1
+        )[0]
+        self.assertIn(review_gate, source_upload)
+        self.assertIn("steps.qemu-meson-inventory.outputs.complete == 'true'", source_upload)
+        self.assertIn(review_gate, runtime_upload)
+        self.assertIn("steps.qemu-meson-inventory.outputs.complete == 'true'", runtime_upload)
+        self.assertLess(
+            qemu.index("Enforce GPL-2.0-only runtime dependency policy"),
+            qemu.index("Upload exact patched QEMU corresponding source"),
+        )
+        self.assertLess(
+            qemu.index("Enforce complete JIT and TCI QEMU Meson source/object inventory"),
+            qemu.index("Upload exact patched QEMU corresponding source"),
+        )
+        self.assertIn("Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review", qemu)
+        self.assertIn(review_gate, workflow)
+        self.assertIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", workflow)
 
     def test_qemu_release_requires_gpl2_policy_and_corresponding_source(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
