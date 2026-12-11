@@ -23,6 +23,8 @@ on:
       - '!scripts/tests/**'
       - 'scripts/tests/test_retry_unstarted_macos_workflow.py'
       - 'scripts/tests/test_qemu_build_patches.py'
+      - 'scripts/tests/test_qemu_license_audit_workflow.py'
+      - 'scripts/tests/test_release_workflow_license_gate.py'
       - '!scripts/build_fexcore_ios.sh'
       - '!scripts/build_hybrid_*_smoke_elf.py'
   schedule:
