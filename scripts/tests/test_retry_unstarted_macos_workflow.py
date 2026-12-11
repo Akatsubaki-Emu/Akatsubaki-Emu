@@ -122,7 +122,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('run_is_current "$RUN_SHA" "$RUN_NAME"', script)
         self.assertIn("Skipping stale workflow run", script)
         self.assertLess(script.index('if run_is_current "$RUN_SHA"'), script.index("mapfile -t job_ids"))
-        self.assertIn("cancel_run_with_retry "$stale_run_id" "force-cancel"", script)
+        self.assertIn('cancel_run_with_retry "$stale_run_id" "force-cancel"', script)
         self.assertNotIn("actions/jobs/${stale_job_id}/cancel", script)
         self.assertIn("Force-cancelled stale queued workflow run", script)
         self.assertIn("Force-cancelled stale workflow run", script)
@@ -135,11 +135,11 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("head_sha != $current_sha", script)
         self.assertIn("| [.id, .head_sha, .name] | @tsv", script)
         self.assertIn('run_is_current "$stale_run_sha" "$stale_run_name"', script)
-        self.assertIn("cancel_run_with_retry "$stale_run_id" "force-cancel"", script)
+        self.assertIn('cancel_run_with_retry "$stale_run_id" "force-cancel"', script)
         self.assertNotIn("actions/jobs/${stale_job_id}/cancel", script)
         self.assertIn("][:5][]", script)
         self.assertIn("GitHub API rate limit reached", script)
-        self.assertLess(script.index('if run_is_current "$stale_run_sha"'), script.index("cancel_run_with_retry "$stale_run_id" "force-cancel""))
+        self.assertLess(script.index('if run_is_current "$stale_run_sha"'), script.index('cancel_run_with_retry "$stale_run_id" "force-cancel"'))
 
     def test_qemu_dependency_cache_saves_partial_state_when_cancelled(self):
         qemu = (ROOT / ".github" / "workflows" / "build-qemu-runtime.yml").read_text(encoding="utf-8")
@@ -364,7 +364,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
     def test_dynamic_release_run_names_use_full_build_freshness_scope(self):
         script = self.retry_script()
         start = script.index("workflow_scope() {")
-        end = script.index("\\n\\nrun_is_current()", start)
+        end = script.index("\n\nrun_is_current()", start)
         scope_function = script[start:end]
         names = (
             "Akatsubaki Emu Build & Release",
