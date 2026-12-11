@@ -373,6 +373,11 @@ jobs:
               raise SystemExit("QEMU dependency cache must retain v16 and v15 migration restore prefixes.")
           if "uses: actions/cache/restore@v6" not in qemu or "uses: actions/cache/save@v6" not in qemu:
               raise SystemExit("QEMU dependency cache must restore and save resumable checkpoints.")
+          restore_keys = qemu.split("restore-keys: |", 1)[1].split("\\n\\n", 1)[0]
+          if "#" in restore_keys:
+              raise SystemExit("QEMU cache restore-key scalar must contain only cache prefixes, not YAML comments.")
+          if "0a1406939502e8e94de560aa1e2602b0453137af0687d24e35b87bf9578ebc29-48845951846-" not in restore_keys:
+              raise SystemExit("QEMU cache must restore the last resumable v17 checkpoint during IOKit migration.")
           if "github.run_id" not in qemu or "github.run_attempt" not in qemu:
               raise SystemExit("QEMU cache keys must distinguish workflow runs and retry attempts.")
           if "RESUME_INCOMPLETE:" not in qemu:
