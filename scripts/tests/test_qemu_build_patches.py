@@ -216,8 +216,22 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
             patched,
             patch_utm_qemu_ios.patch_optional_iomedia_header_removal(patched),
         )
-        with self.assertRaisesRegex(SystemExit, "IOMedia compatibility patch"):
+        with self.assertRaisesRegex(SystemExit, "expected exactly one upstream IOMedia removal command"):
+            patch_utm_qemu_ios.patch_optional_iomedia_header_removal(source + "\n" + source)
+        with self.assertRaisesRegex(SystemExit, "duplicate or mixed old and resume-safe"):
+            patch_utm_qemu_ios.patch_optional_iomedia_header_removal(patched + "\n" + source)
+        with self.assertRaisesRegex(SystemExit, "expected exactly one upstream IOMedia removal command"):
             patch_utm_qemu_ios.patch_optional_iomedia_header_removal("rm unexpected-header")
+
+    def test_utm_iokit_header_copy_patch_rejects_ambiguous_commands(self):
+        source = '    cp -r "$IOKIT_HEADERS_PATH" "$OUTPUT_INCLUDES/IOKit"'
+        patched = patch_utm_qemu_ios.patch_idempotent_iokit_header_copy(source)
+        self.assertIn('cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"', patched)
+        self.assertEqual(patched, patch_utm_qemu_ios.patch_idempotent_iokit_header_copy(patched))
+        with self.assertRaisesRegex(SystemExit, "expected exactly one upstream IOKit header copy command"):
+            patch_utm_qemu_ios.patch_idempotent_iokit_header_copy(source + "\n" + source)
+        with self.assertRaisesRegex(SystemExit, "duplicate or mixed old and resume-safe"):
+            patch_utm_qemu_ios.patch_idempotent_iokit_header_copy(patched + "\n" + source)
 
     def test_utm_dependency_resume_patch_is_idempotent_and_shell_valid(self):
         source = r'''RETRY_DELAY=3
