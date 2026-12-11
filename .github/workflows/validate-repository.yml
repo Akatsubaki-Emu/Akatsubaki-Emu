@@ -209,7 +209,12 @@ jobs:
               raise SystemExit("Release must rerun when retry orchestration regression tests change.")
           always_if = "if: " + chr(36) + "{{ always() }}"
           always_if_not_cancelled = "if: " + chr(36) + "{{ always() && !cancelled() }}"
-          if release.count(always_if) + release.count(always_if_not_cancelled) < 4:
+          always_if_with_dispatch_guard = "if: " + chr(36) + "{{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}"
+          if (
+              release.count(always_if)
+              + release.count(always_if_not_cancelled)
+              + release.count(always_if_with_dispatch_guard)
+          ) < 4:
               raise SystemExit("QEMU, platform freshness, platform builds and publication must always execute.")
           invalid_dispatch_step = "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'"
           if "Reject non-main manual QEMU dispatch" not in qemu or invalid_dispatch_step not in qemu:
