@@ -1638,7 +1638,7 @@ if "--extra-ldflags=-Wl,-force_load" in qemu_workflow:
 release_workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
 for token in [
     'bash scripts/check-build-freshness.sh "$GITHUB_SHA"',
-    "group: isteam-release-publish-${{ matrix.channel }}",
+    "group: akatsubaki-release-publish-${{ matrix.channel }}",
     "if: steps.freshness.outputs.publish == 'true'",
 ]:
     if token not in release_workflow:
