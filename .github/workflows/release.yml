@@ -87,7 +87,7 @@ jobs:
   # source/object checks before uploading a current runtime artifact.
   qemu-runtime:
     needs: [validate-release-channel, check-push-freshness]
-    # Invalid manual refs fail validation; do not launch the multi-hour QEMU build.
+    # Keep the job in the required-job graph; the reusable workflow rejects invalid manual refs immediately.
     if: ${{ always() && !cancelled() }}
     uses: ./.github/workflows/build-qemu-runtime.yml
     with:
@@ -119,8 +119,7 @@ jobs:
 
   build:
     needs: [qemu-runtime, check-platform-build-freshness]
-    # Execute the platform matrix after valid dispatches even when QEMU fails; report failures explicitly.
-    # A rejected non-main manual dispatch must not consume hosted Xcode runners.
+    # Execute the platform matrix even when QEMU fails; reject invalid manual refs before checkout/Xcode setup.
     if: ${{ always() && !cancelled() }}
     name: Build ${{ matrix.platform }} (${{ matrix.channel }})
     runs-on: xcode-27
@@ -133,6 +132,13 @@ jobs:
     env:
       RELEASE_CHANNEL: ${{ matrix.channel }}
     steps:
+      - name: Reject non-main manual release dispatch
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          echo "::error::Nightly and Main releases can only be dispatched from refs/heads/main (got $GITHUB_REF)." >&2
+          exit 1
+
       - name: Refuse stale platform build
         if: needs.check-platform-build-freshness.outputs.build != 'true'
         shell: bash
