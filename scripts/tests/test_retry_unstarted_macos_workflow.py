@@ -56,6 +56,17 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("GITHUB_RUN_NUMBER", step["run"])
         self.assertIn("run_number < $current_run_number", step["run"])
 
+    def test_public_artifact_cleanup_runs_only_on_maintenance_events(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Remove unapproved public QEMU artifacts"
+        )
+        self.assertEqual(
+            step.get("if"),
+            "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')",
+        )
+
     def test_retry_runs_on_ubuntu_with_bounded_attempts_and_permissions(self):
         self.assertEqual(
             self.workflow["permissions"],
