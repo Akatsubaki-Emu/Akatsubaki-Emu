@@ -101,6 +101,10 @@ def patch_resumable_builds(source: str) -> str:
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
     )
+    # Apply compatibility updates before the marker fast-path so older v1-patched
+    # checkouts receive the newer idempotent private-header handling as well.
+    source = patch_idempotent_iokit_header_copy(source)
+    source = patch_optional_iomedia_header_removal(source)
     if marker in source:
         missing = [item for item in required if item not in source]
         if missing:
@@ -121,8 +125,6 @@ def patch_resumable_builds(source: str) -> str:
         found = sum(source.count(anchor) for anchor in retry_anchors)
         raise SystemExit(f"expected exactly one upstream retry delay anchor, found {found}")
     retry_anchor = retry_anchor_matches[0]
-    source = patch_idempotent_iokit_header_copy(source)
-    source = patch_optional_iomedia_header_removal(source)
     source = replace_resume_once(
         source,
         retry_anchor,
