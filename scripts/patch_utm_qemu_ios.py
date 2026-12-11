@@ -111,10 +111,16 @@ def patch_resumable_builds(source: str) -> str:
             raise SystemExit(f"expected exactly one upstream {label} anchor, found {count}")
         return text.replace(old, new, 1)
 
+    retry_anchors = ("RETRY_DELAY=3\n", 'RETRY_DELAY="${RETRY_DELAY:-15}"\n')
+    retry_anchor_matches = [anchor for anchor in retry_anchors if source.count(anchor) == 1]
+    if len(retry_anchor_matches) != 1:
+        found = sum(source.count(anchor) for anchor in retry_anchors)
+        raise SystemExit(f"expected exactly one upstream retry delay anchor, found {found}")
+    retry_anchor = retry_anchor_matches[0]
     source = replace_resume_once(
         source,
-        "RETRY_DELAY=3\n",
-        'RETRY_DELAY=3\n\n' + marker + '\nRESUME_INCOMPLETE="${RESUME_INCOMPLETE:-0}"\n',
+        retry_anchor,
+        retry_anchor + "\n" + marker + '\nRESUME_INCOMPLETE="${RESUME_INCOMPLETE:-0}"\n',
         "retry delay",
     )
     source = replace_resume_once(
@@ -142,13 +148,13 @@ def patch_resumable_builds(source: str) -> str:
     source = replace_resume_once(
         source,
         '    if [ -d "$DATA" ]; then\n'
-        '        echo "${GREEN}Copying data from ${DATA} to ${DIR}${NC}"\n'
-        '        cp -r "$DATA" "$DIR"\n'
+        '        echo "${GREEN}Patching data ${NAME}...${NC}"\n'
+        '        cp -r "$DATA/" "$DIR"\n'
         '    fi\n'
         '}',
         '    if [ -d "$DATA" ]; then\n'
-        '        echo "${GREEN}Copying data from ${DATA} to ${DIR}${NC}"\n'
-        '        cp -r "$DATA" "$DIR"\n'
+        '        echo "${GREEN}Patching data ${NAME}...${NC}"\n'
+        '        cp -r "$DATA/" "$DIR"\n'
         '    fi\n'
         '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\n'
         '        touch "$SOURCE_READY"\n'
@@ -208,8 +214,7 @@ def patch_resumable_builds(source: str) -> str:
         '    fi',
         "Meson build-directory resume",
     )
-    source = replace_resume_once(
-        source,
+    cmake_anchors = (
         '    if [ -z "$REBUILD" ]; then\n'
         '        rm -rf "$BUILDDIR"\n'
         '        mkdir -p "$BUILDDIR"\n'
@@ -217,23 +222,40 @@ def patch_resumable_builds(source: str) -> str:
         '        cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$buildtype" "$@"\n'
         '    fi',
         '    if [ -z "$REBUILD" ]; then\n'
+        '        rm -rf "$BUILDDIR"\n'
+        '        mkdir -p "$BUILDDIR"\n'
+        '\n'
+        '        echo "${GREEN}Configuring ${NAME}...${NC}"\n'
+        '        cmake_clean_env -S . -B "$BUILDDIR" \\\n'
+        '            -DCMAKE_INSTALL_PREFIX="$PREFIX" \\\n'
+        '            -DCMAKE_BUILD_TYPE="$BUILD_CONFIGURATION" \\\n'
+        '            -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" \\\n'
+        '            "$@"\n'
+        '    fi',
+    )
+    cmake_anchor = next((anchor for anchor in cmake_anchors if source.count(anchor) == 1), None)
+    if cmake_anchor is None:
+        raise SystemExit("expected exactly one upstream CMake build-directory resume anchor, found 0")
+    cmake_build_type = "BUILD_CONFIGURATION" if cmake_anchor == cmake_anchors[1] else "buildtype"
+    cmake_reconfigure = (
+        '    if [ -z "$REBUILD" ]; then\n'
         '        if [ "$RESUME_INCOMPLETE" = "1" ] && [ -f "$BUILDDIR/CMakeCache.txt" ]; then\n'
         '            echo "${GREEN}Reconfiguring existing CMake build for ${NAME}...${NC}"\n'
-        '            if ! cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$buildtype" "$@"; then\n'
+        '            if ! cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$' + cmake_build_type + '" "$@"; then\n'
         '                echo "${YELLOW}Discarding invalid CMake state for ${NAME} and configuring cleanly.${NC}"\n'
         '                rm -rf "$BUILDDIR"\n'
         '                mkdir -p "$BUILDDIR"\n'
-        '                cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$buildtype" "$@"\n'
+        '                cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$' + cmake_build_type + '" "$@"\n'
         '            fi\n'
         '        else\n'
         '            rm -rf "$BUILDDIR"\n'
         '            mkdir -p "$BUILDDIR"\n'
         '            echo "${GREEN}Configuring ${NAME}...${NC}"\n'
-        '            cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$buildtype" "$@"\n'
+        '            cmake_clean_env -S . -B "$BUILDDIR" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN" -DCMAKE_BUILD_TYPE="$' + cmake_build_type + '" "$@"\n'
         '        fi\n'
-        '    fi',
-        "CMake build-directory resume",
+        '    fi'
     )
+    source = source.replace(cmake_anchor, cmake_reconfigure, 1)
     source = replace_resume_once(
         source,
         'echo "${GREEN}Deleting old sysroot!${NC}"\n'
