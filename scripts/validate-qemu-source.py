@@ -1541,11 +1541,11 @@ for cache_token in (
         failed = True
 for step in (
     "Checkout Akatsubaki Emu",
-    "Checkout UTM with submodules",
+    "Reject unsuccessful or no-op reconciliation trigger",
+    "Checkout UTM source with submodules",
     "Select Xcode",
     "Verify Objective-C class-selector stub compatibility",
     "Verify iOS vm_map compatibility",
-    "scripts/check-build-freshness.sh",
     "scripts/check-build-freshness.sh",
     "Install UTM build dependencies",
     "Cache UTM dependency build and sysroot",
@@ -1554,12 +1554,24 @@ for step in (
     "Build UTM iOS archive",
     "Build UTM iOS TCI archive",
     "Package and verify in-process QEMU runtime",
+    "Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review",
+    "Upload exact patched QEMU corresponding source",
     "Upload verified QEMU runtime artifact",
 ):
     marker = "- name: " + step
     if qemu_workflow.count(marker) != 1:
         print(f"QEMU workflow: expected exactly one {marker!r} step", file=sys.stderr)
         failed = True
+review_gate = (
+    "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' "
+    "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
+    "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
+    "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
+)
+if qemu_workflow.count(review_gate) != 2:
+    print("QEMU workflow: both binary and corresponding-source uploads must use one exact-commit review gate", file=sys.stderr)
+    failed = True
+
 for token in (
     "UTM/build-iOS-TCI-arm64",
     "UTM/sysroot-iOS-TCI-arm64",
