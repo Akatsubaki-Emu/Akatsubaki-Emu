@@ -568,38 +568,91 @@ jobs:
 
           keep_run_id=""
           active_run_unknown=false
-          # Prefer a run already consuming a runner; within that status prefer the current main SHA,
-          # then the oldest run so resumable cache work is not discarded unnecessarily.
-          while read -r run_id run_sha run_status; do
+          active_release_candidates_json="[]"
+          # Inspect the actual QEMU job before preferring a top-level in-progress workflow.
+          # A workflow can remain in_progress while its QEMU job has already been cancelled.
+          while IFS=$'\t' read -r run_id run_sha run_status run_created; do
             [ -n "${run_id}" ] || continue
-            if bash scripts/check-build-freshness.sh "${run_sha}" full; then
-              if [ -z "${keep_run_id}" ]; then
-                keep_run_id="${run_id}"
-                echo "Keeping preferred active release run ${run_id} (${run_sha}, status=${run_status}) with current build inputs."
-              else
-                echo "Cancelling duplicate active release run ${run_id} (${run_sha}, status=${run_status}); keeping preferred run ${keep_run_id}."
-                cancel_release_run "${run_id}"
-              fi
-            else
+            if ! bash scripts/check-build-freshness.sh "${run_sha}" full; then
               freshness_status=$?
               if (( freshness_status == 2 )); then
                 active_run_unknown=true
                 echo "::warning::Unable to compare active release run ${run_id}; leaving it untouched."
+              else
+                echo "Cancelling stale release run ${run_id} (${run_sha})."
+                cancel_release_run "${run_id}"
               fi
+              continue
+            fi
+
+            jobs_json=""
+            if ! jobs_json="$(gh api "repos/${GH_REPO}/actions/runs/${run_id}/jobs?per_page=100")"; then
+              active_run_unknown=true
+              echo "::warning::Unable to inspect jobs for active release run ${run_id}; leaving it untouched."
+              continue
+            fi
+
+            qemu_job_status="$(jq -r '[.jobs[] | select(.name == "qemu-runtime / build-utm-runtime")][0].status // "missing"' <<< "${jobs_json}")"
+            qemu_job_conclusion="$(jq -r '[.jobs[] | select(.name == "qemu-runtime / build-utm-runtime")][0].conclusion // ""' <<< "${jobs_json}")"
+            platform_jobs_in_progress="$(jq '[.jobs[] | select((.name // "") | startswith("Build ")) | select(.status == "in_progress")] | length' <<< "${jobs_json}")"
+
+            if [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" != "success" ]]; then
+              echo "Cancelling release run ${run_id}: QEMU job concluded ${qemu_job_conclusion:-unknown}."
+              cancel_release_run "${run_id}"
+              continue
+            fi
+            if [[ "${qemu_job_status}" == "missing" ]]; then
+              active_run_unknown=true
+              echo "::warning::QEMU job is missing from release run ${run_id}; leaving it untouched."
+              continue
+            fi
+
+            macos_active=false
+            if [[ "${qemu_job_status}" == "in_progress" ]] || { [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" == "success" ]] && (( platform_jobs_in_progress > 0 )); }; then
+              macos_active=true
+            fi
+
+            candidate_json="$(jq -n \
+              --arg id "${run_id}" \
+              --arg sha "${run_sha}" \
+              --arg status "${run_status}" \
+              --arg created "${run_created}" \
+              --arg qemu_status "${qemu_job_status}" \
+              --arg qemu_conclusion "${qemu_job_conclusion}" \
+              --argjson platform_jobs_in_progress "${platform_jobs_in_progress}" \
+              --argjson macos_active "${macos_active}" \
+              '{id: ($id | tonumber), head_sha: $sha, status: $status, created_at: $created, qemu_status: $qemu_status, qemu_conclusion: $qemu_conclusion, platform_jobs_in_progress: $platform_jobs_in_progress, macos_active: $macos_active}')"
+            active_release_candidates_json="$(jq --argjson candidate "${candidate_json}" '. + [$candidate]' <<< "${active_release_candidates_json}")"
+          done < <(
+            jq -r '
+              [.workflow_runs[] | select(.status == "queued" or .status == "in_progress")]
+              | sort_by(.created_at)
+              | reverse
+              | .[:20][]
+              | [.id, .head_sha, .status, .created_at]
+              | @tsv
+            ' <<< "${nightly_release_runs_json}"
+          )
+
+          while read -r run_id run_sha run_status qemu_job_status macos_active; do
+            [ -n "${run_id}" ] || continue
+            if [ -z "${keep_run_id}" ]; then
+              keep_run_id="${run_id}"
+              echo "Keeping preferred release run ${run_id} (${run_sha}, workflow_status=${run_status}, qemu_status=${qemu_job_status}, macos_active=${macos_active})."
+            else
+              echo "Cancelling duplicate release run ${run_id} (${run_sha}, workflow_status=${run_status}, qemu_status=${qemu_job_status}); keeping preferred run ${keep_run_id}."
+              cancel_release_run "${run_id}"
             fi
           done < <(
             jq -r --arg current_main_sha "${current_main_sha}" '
-              [
-                .workflow_runs[]
-                | select(.status == "queued" or .status == "in_progress")
-              ]
-              | sort_by([
-                  (if .status == "in_progress" then 0 else 1 end),
-                  (if .head_sha == $current_main_sha then 0 else 1 end),
-                  .created_at
-                ])[]
-              | "\(.id) \(.head_sha) \(.status)"
-            ' <<< "${nightly_release_runs_json}"
+              sort_by([
+                (if .macos_active then 0 else 1 end),
+                (if .head_sha == $current_main_sha then 0 else 1 end),
+                (if .status == "in_progress" then 0 else 1 end),
+                .created_at
+              ])[]
+              | "\(.id) \(.head_sha) \(.status) \(.qemu_status) \(.macos_active)"
+            ' <<< "${active_release_candidates_json}"
           )
 
           if [ -n "${keep_run_id}" ]; then
@@ -611,29 +664,5 @@ jobs:
             exit 0
           fi
 
-          current_run_ids="$(jq -r --arg sha "${current_main_sha}" '.workflow_runs[] | select(.head_sha == $sha) | .id' <<< "${nightly_release_runs_json}")"
-          if [ -n "${current_run_ids}" ]; then
-            echo "A release workflow run already exists for current main ${current_main_sha}; no fallback dispatch is needed."
-            exit 0
-          fi
-
-          latest_release_sha="$(jq -r '.workflow_runs[0].head_sha // empty' <<< "${nightly_release_runs_json}")"
-          if [ -z "${latest_release_sha}" ]; then
-            echo "No previous release run exists; dispatching the initial Nightly build."
-            gh workflow run release.yml --ref main -f channel=Nightly
-            exit 0
-          fi
-
-          if bash scripts/check-build-freshness.sh "${latest_release_sha}" full; then
-            echo "The latest release run's full build scope is still current; no fallback dispatch is needed."
-            exit 0
-          else
-            freshness_status=$?
-            if (( freshness_status == 2 )); then
-              echo "::warning::Unable to determine release build freshness; a later scheduled pass will retry."
-              exit 0
-            fi
-          fi
-
-          echo "No release run exists for current main ${current_main_sha}, and the latest release build is stale; dispatching Nightly build."
+          echo "No active build-current release run remains; dispatching a fresh Nightly build for ${current_main_sha}."
           gh workflow run release.yml --ref main -f channel=Nightly
