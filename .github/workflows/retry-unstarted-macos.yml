@@ -193,6 +193,26 @@ jobs:
             return 1
           }
 
+          cancel_run_with_retry() {
+            local run_id="$1"
+            local endpoint="$2"
+            local api_output=""
+            for cancel_attempt in 1 2 3; do
+              if api_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${run_id}/${endpoint}" 2>&1)"; then
+                return 0
+              fi
+              if grep -qi "rate limit" <<< "$api_output"; then
+                echo "::warning::GitHub API rate limit reached while requesting ${endpoint} for stale workflow run ${run_id}." >&2
+                return 2
+              fi
+              if (( cancel_attempt < 3 )); then
+                sleep $((cancel_attempt * 5))
+              fi
+            done
+            echo "::warning::Unable to ${endpoint} stale workflow run ${run_id} after three attempts: ${api_output}" >&2
+            return 1
+          }
+
           # Cancel only runs whose build inputs have actually been superseded.
           # Finish active QEMU cache restores before cancelling so the restored tree can be checkpointed.
           stale_in_progress_run_ids=()
@@ -245,16 +265,18 @@ jobs:
               fi
 
               if [[ "$status" == "queued" ]]; then
-                if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/force-cancel" 2>&1)"; then
+                if cancel_run_with_retry "$stale_run_id" "force-cancel"; then
                   echo "Force-cancelled stale queued workflow run ${stale_run_id}."
-                elif grep -qi "rate limit" <<< "$cancel_output"; then
-                  echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
-                  break 2
                 else
-                  echo "Stale queued workflow run ${stale_run_id} could not be force-cancelled; it may have completed."
+                  cancel_status=$?
+                  if (( cancel_status == 2 )); then
+                    echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
+                    break 2
+                  fi
+                  echo "Stale queued workflow run ${stale_run_id} could not be force-cancelled after retries; it may have completed."
                 fi
               else
-                stale_in_progress_run_ids+=("$stale_run_id")
+                stale_in_progress_run_ids+=("${stale_run_id}")
               fi
             done
           done
@@ -314,15 +336,17 @@ jobs:
           # Normal cancellation now allows always() cache-save steps to persist restored/partial trees.
           stale_in_progress_run_ids=()
           for stale_run_id in "${ready_to_cancel_run_ids[@]}"; do
-            if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/cancel" 2>&1)"; then
+            if cancel_run_with_retry "$stale_run_id" "cancel"; then
               echo "Requested graceful cancellation of stale in-progress workflow run ${stale_run_id}; waiting for always() cache checkpoints."
-              stale_in_progress_run_ids+=("$stale_run_id")
-            elif grep -qi "rate limit" <<< "$cancel_output"; then
-              echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
-              break
+              stale_in_progress_run_ids+=("${stale_run_id}")
             else
-              echo "::warning::Could not request graceful cancellation of stale workflow run ${stale_run_id}; it will be checked during the grace window."
-              stale_in_progress_run_ids+=("$stale_run_id")
+              cancel_status=$?
+              if (( cancel_status == 2 )); then
+                echo "::warning::GitHub API rate limit reached; pausing stale-run cleanup for a later pass."
+                break
+              fi
+              echo "::warning::Could not request graceful cancellation of stale workflow run ${stale_run_id} after retries; it will be checked during the grace window."
+              stale_in_progress_run_ids+=("${stale_run_id}")
             fi
           done
 
@@ -361,12 +385,15 @@ jobs:
                   echo "Stale workflow run ${stale_run_id} completed during the graceful-cancel window."
                   continue
                 fi
-                if cancel_output="$(gh api --method POST "repos/${GH_REPO}/actions/runs/${stale_run_id}/force-cancel" 2>&1)"; then
+                if cancel_run_with_retry "$stale_run_id" "force-cancel"; then
                   echo "Force-cancelled stale workflow run ${stale_run_id} after the $((CANCEL_GRACE_ATTEMPTS * CANCEL_GRACE_INTERVAL_SECONDS))-second graceful-cancel window (status=${run_status})."
-                elif grep -qi "rate limit" <<< "$cancel_output"; then
-                  echo "::warning::GitHub API rate limit reached; leaving stale workflow run ${stale_run_id} for a later cleanup pass."
                 else
-                  echo "::warning::Stale workflow run ${stale_run_id} remained ${run_status} after graceful cancellation and could not be force-cancelled."
+                  cancel_status=$?
+                  if (( cancel_status == 2 )); then
+                    echo "::warning::GitHub API rate limit reached; leaving stale workflow run ${stale_run_id} for a later cleanup pass."
+                  else
+                    echo "::warning::Stale workflow run ${stale_run_id} remained ${run_status} after graceful cancellation and could not be force-cancelled after retries."
+                  fi
                 fi
               else
                 echo "::warning::Unable to confirm stale workflow run ${stale_run_id} status after graceful cancellation; leaving it untouched."
