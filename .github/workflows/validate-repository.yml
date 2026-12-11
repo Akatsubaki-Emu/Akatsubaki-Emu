@@ -205,6 +205,8 @@ jobs:
               raise SystemExit("Release must rerun when its repository workflow validator changes.")
           if "'.github/workflows/retry-unstarted-macos.yml'" not in release:
               raise SystemExit("Release must rerun when macOS retry orchestration changes.")
+          if "'docs/QEMU_BUILD_WORKFLOW.md'" not in release:
+              raise SystemExit("Release must rerun when QEMU build workflow documentation changes.")
           for regression_test in (
               "'scripts/tests/test_retry_unstarted_macos_workflow.py'",
               "'scripts/tests/test_qemu_build_patches.py'",
