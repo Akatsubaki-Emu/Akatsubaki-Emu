@@ -39,6 +39,13 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 350
     steps:
+      - name: Reject non-main manual QEMU dispatch
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          echo "::error::QEMU runtime builds can only be dispatched from refs/heads/main." >&2
+          exit 1
+
       - name: Checkout Akatsubaki Emu
         uses: actions/checkout@v7
 
