@@ -221,8 +221,11 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
     def test_api_failures_are_retried(self):
         script = self.retry_script()
         self.assertGreaterEqual(script.count("for attempt in 1 2 3"), 2)
+        self.assertGreaterEqual(script.count("for cancel_attempt in 1 2 3"), 2)
         self.assertIn("sleep $((attempt * 10))", script)
         self.assertIn("sleep $((attempt * 15))", script)
+        self.assertIn("Unable to force-cancel older retry-maintenance run", script)
+        self.assertIn("Unable to cancel duplicate release run", script)
 
     def test_no_escaped_expressions_or_shell_variables(self):
         self.assertNotIn("\\${", self.source)
@@ -255,7 +258,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("Cancelling duplicate active release run", step["run"])
         self.assertIn("status=${run_status}", step["run"])
         self.assertIn("active_run_unknown", step["run"])
-        self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
+        self.assertIn("cancel_release_run", step["run"])
+        self.assertIn('gh api --method POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
         self.assertIn("latest release run's full build scope is still current", step["run"])
 
     def test_release_run_name_exposes_channel_for_retry_coalescing(self):
@@ -357,7 +361,9 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('select(.status != "completed")', step["run"])
         self.assertIn("for attempt in 1 2 3", step["run"])
         self.assertIn("sleep $((attempt * 10))", step["run"])
-        self.assertIn('gh api -X POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"', step["run"])
+        self.assertIn("cancel_retry_run", step["run"])
+        self.assertIn('gh api --method POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"', step["run"])
+        self.assertIn("after three attempts", step["run"])
 
     def test_supersede_step_only_cancels_older_retry_runs(self):
         step = next(
