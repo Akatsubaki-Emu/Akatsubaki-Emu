@@ -2,6 +2,7 @@
 """Install narrow, idempotent iOS/QEMU fixes into UTM's dependency build script."""
 from pathlib import Path
 import sys
+import re
 
 
 TCI_BUILD_FAMILY_MARKER = 'PLATFORM_FAMILY_NAME="$PLATFORM_FAMILY_PREFIX-TCI"'
@@ -152,50 +153,24 @@ def patch_resumable_builds(source: str) -> str:
         '        retry curl -f -L -O "$URL"',
         "partial download cleanup",
     )
-    source_completion_variants = (
-        (
-            '    if [ -d "$DATA" ]; then\\n'
-            '        echo "${GREEN}Patching data ${NAME}... ${NC}"\\n'
-            '        cp -r "$DATA/" "$DIR"\\n'
-            '    fi\\n'
-            '}',
-            '    if [ -d "$DATA" ]; then\\n'
-            '        echo "${GREEN}Patching data ${NAME}... ${NC}"\\n'
-            '        cp -r "$DATA/" "$DIR"\\n'
-            '    fi\\n'
-            '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\\n'
-            '        touch "$SOURCE_READY"\\n'
-            '    fi\\n'
-            '}',
-        ),
-        (
-            '    if [ -d "$DATA" ]; then\\n'
-            '        echo "${GREEN}Copying data from ${DATA} to ${DIR}${NC}"\\n'
-            '        cp -r "$DATA" "$DIR"\\n'
-            '    fi\\n'
-            '}',
-            '    if [ -d "$DATA" ]; then\\n'
-            '        echo "${GREEN}Copying data from ${DATA} to ${DIR}${NC}"\\n'
-            '        cp -r "$DATA" "$DIR"\\n'
-            '    fi\\n'
-            '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\\n'
-            '        touch "$SOURCE_READY"\\n'
-            '    fi\\n'
-            '}',
-        ),
+    source_completion_pattern = re.compile(
+        r'(?m)(    if \\[ -d "\\$DATA" \\]; then\\n.*?^    fi\\n)(})'
     )
-    matching_source_completion = [
-        variant for variant in source_completion_variants
-        if source.count(variant[0]) == 1
-    ]
-    if len(matching_source_completion) != 1:
-        found = sum(source.count(variant[0]) for variant in source_completion_variants)
-        raise SystemExit(f"expected exactly one upstream source completion marker anchor, found {found}")
-    source = replace_resume_once(
-        source,
-        *matching_source_completion[0],
-        "source completion marker",
+    source_completion_matches = list(source_completion_pattern.finditer(source))
+    if len(source_completion_matches) != 1:
+        raise SystemExit(
+            "expected exactly one upstream source completion marker anchor, "
+            f"found {len(source_completion_matches)}"
+        )
+    match = source_completion_matches[0]
+    completed_source_block = (
+        match.group(1)
+        + '    if [ "$RESUME_INCOMPLETE" = "1" ]; then\\n'
+        + '        touch "$SOURCE_READY"\\n'
+        + '    fi\\n'
+        + match.group(2)
     )
+    source = source[:match.start()] + completed_source_block + source[match.end():]
     source = replace_resume_once(
         source,
         '    SUBDIRS="$3"\n'
@@ -337,8 +312,6 @@ def patch_script(source: str) -> str:
     freshness_script = Path(__file__).with_name("check-build-freshness.sh")
     if not freshness_script.is_file():
         raise SystemExit("Required build freshness guard is missing: scripts/check-build-freshness.sh")
-
-    source = patch_optional_iomedia_header_removal(source)
 
     download_hook = "download () {\n    URL=$1"
     download_patch = (
