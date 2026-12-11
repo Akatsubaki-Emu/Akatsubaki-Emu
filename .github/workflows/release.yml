@@ -66,6 +66,13 @@ jobs:
           echo "Nightly and Main releases can only be dispatched from refs/heads/main (got $GITHUB_REF)." >&2
           exit 1
 
+      - name: Reject unsuccessful or no-op reconciliation trigger
+        if: github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)
+        shell: bash
+        run: |
+          echo "::error::GitLab reconciliation must succeed and advance main before a release build can start." >&2
+          exit 1
+
   # Record staleness for diagnostics; never use it to suppress required jobs.
   check-push-freshness:
     name: Check whether this push is still current
@@ -92,7 +99,7 @@ jobs:
   qemu-runtime:
     needs: [validate-release-channel, check-push-freshness]
     # Keep the job in the required-job graph; the reusable workflow rejects invalid manual refs immediately.
-    if: ${{ always() && !cancelled() }}
+    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)) }}
     uses: ./.github/workflows/build-qemu-runtime.yml
     with:
       rebuild_dependencies: false
@@ -124,7 +131,7 @@ jobs:
   build:
     needs: [qemu-runtime, check-platform-build-freshness]
     # Execute the platform matrix even when QEMU fails; reject invalid manual refs before checkout/Xcode setup.
-    if: ${{ always() && !cancelled() }}
+    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)) }}
     name: Build ${{ matrix.platform }} (${{ matrix.channel }})
     runs-on: xcode-27
     timeout-minutes: 45
