@@ -388,6 +388,9 @@ jobs:
 
   release:
     name: Publish combined ${{ matrix.channel }} release
+    concurrency:
+      group: isteam-release-publish-${{ matrix.channel }}
+      cancel-in-progress: false
     permissions:
       contents: write
     needs: [validate-release-channel, check-push-freshness, qemu-runtime, check-platform-build-freshness, build]
