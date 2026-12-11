@@ -95,6 +95,8 @@ def patch_resumable_builds(source: str) -> str:
         "meson setup --reconfigure utm_build",
         'CMakeCache.txt',
         "Preserving existing sysroot",
+        'mkdir -p "$OUTPUT_INCLUDES/IOKit"',
+        'cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"',
         'rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
@@ -119,6 +121,7 @@ def patch_resumable_builds(source: str) -> str:
         found = sum(source.count(anchor) for anchor in retry_anchors)
         raise SystemExit(f"expected exactly one upstream retry delay anchor, found {found}")
     retry_anchor = retry_anchor_matches[0]
+    source = patch_idempotent_iokit_header_copy(source)
     source = patch_optional_iomedia_header_removal(source)
     source = replace_resume_once(
         source,
@@ -288,6 +291,22 @@ def patch_resumable_builds(source: str) -> str:
     if missing:
         raise SystemExit("UTM resumable-build patch verification failed: " + ", ".join(missing))
     return source
+
+
+def patch_idempotent_iokit_header_copy(source: str) -> str:
+    """Copy IOKit header contents into a stable directory on clean and resumed builds."""
+    old = '    cp -r "$IOKIT_HEADERS_PATH" "$OUTPUT_INCLUDES/IOKit"'
+    new = (
+        '    mkdir -p "$OUTPUT_INCLUDES/IOKit"\n'
+        '    cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"'
+    )
+    if new in source:
+        if old in source:
+            raise SystemExit("UTM IOKit header copy contains both old and resume-safe commands")
+        return source
+    if source.count(old) != 1:
+        raise SystemExit("UTM IOKit header copy command changed; review the resume-safe copy patch")
+    return source.replace(old, new, 1)
 
 
 def patch_optional_iomedia_header_removal(source: str) -> str:
