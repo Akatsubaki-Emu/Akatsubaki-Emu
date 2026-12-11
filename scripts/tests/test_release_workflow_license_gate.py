@@ -32,6 +32,13 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("docs/**", push_paths)
         self.assertIn("workflow_run:", workflow)
 
+    def test_validator_splits_workflow_jobs_on_real_newlines(self):
+        validator = (ROOT / ".github/workflows/validate-repository.yml").read_text()
+        self.assertIn('release.split("\\n  build:\\n", 1)', validator)
+        self.assertIn('release.split("\\n  release:\\n", 1)', validator)
+        self.assertNotIn('release.split("\\\\n  build:\\\\n", 1)', validator)
+        self.assertNotIn('release.split("\\\\n  release:\\\\n", 1)', validator)
+
     def test_stale_platform_build_fails_before_checkout_or_xcode_setup(self):
         workflow = WORKFLOW.read_text()
         build_job = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
