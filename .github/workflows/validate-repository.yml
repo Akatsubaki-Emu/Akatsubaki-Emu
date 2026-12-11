@@ -247,7 +247,7 @@ jobs:
               raise SystemExit("QEMU runtime must reject invalid manual refs before checkout and dependency compilation.")
           if "if: needs.check-push-freshness.outputs.build" in release:
               raise SystemExit("Push freshness must not skip the QEMU runtime job.")
-          build_job = release.split("\\n  build:\\n", 1)[1].split("\\n  release:\\n", 1)[0]
+          build_job = release.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
           reconciliation_guard = "github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)"
           if (
               "Reject unsuccessful or no-op reconciliation trigger" not in release
@@ -301,7 +301,7 @@ jobs:
           ):
               if required not in release:
                   raise SystemExit("Release licensing-gate contract is missing: " + required)
-          release_job = release.split("\\n  release:\\n", 1)[1].split("\\n  enforce-no-skipped-jobs:\\n", 1)[0]
+          release_job = release.split("\n  release:\n", 1)[1].split("\n  enforce-no-skipped-jobs:\n", 1)[0]
           for required in (
               "QEMU_DISTRIBUTION_REVIEW_APPROVED",
               "QEMU_DISTRIBUTION_REVIEWED_SHA",

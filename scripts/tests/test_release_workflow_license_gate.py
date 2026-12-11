@@ -34,7 +34,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
 
     def test_stale_platform_build_fails_before_checkout_or_xcode_setup(self):
         workflow = WORKFLOW.read_text()
-        build_job = workflow.split("\\n  build:\\n", 1)[1].split("  release:", 1)[0]
+        build_job = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
         guard = build_job.split("      - name: Refuse stale platform build", 1)[1].split(
             "      - uses: actions/checkout@v7", 1
         )[0]
@@ -45,9 +45,9 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
 
     def test_cancelled_runs_do_not_launch_qemu_platform_or_release_jobs(self):
         workflow = WORKFLOW.read_text()
-        qemu = workflow.split("\\n  qemu-runtime:\\n", 1)[1].split("  build:", 1)[0]
-        build = workflow.split("\\n  build:\\n", 1)[1].split("  release:", 1)[0]
-        release = workflow.split("\\n  release:\\n", 1)[1].split("  enforce-no-skipped-jobs:", 1)[0]
+        qemu = workflow.split("\n  qemu-runtime:\n", 1)[1].split("\n  build:\n", 1)[0]
+        build = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
+        release = workflow.split("\n  release:\n", 1)[1].split("\n  enforce-no-skipped-jobs:\n", 1)[0]
         for job in (qemu, build, release):
             self.assertIn("always()", job)
             self.assertIn("!cancelled()", job)
@@ -56,7 +56,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         workflow = WORKFLOW.read_text()
         qemu_workflow = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text()
         qemu = qemu_workflow.split("  build-utm-runtime:", 1)[1]
-        build = workflow.split("\\n  build:\\n", 1)[1].split("  release:", 1)[0]
+        build = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
         invalid_dispatch_guard = "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'"
         self.assertIn("name: Reject non-main manual QEMU dispatch", qemu)
         self.assertIn(invalid_dispatch_guard, qemu)
@@ -67,13 +67,13 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
 
     def test_failed_or_noop_reconciliation_does_not_start_xcode_jobs(self):
         workflow = WORKFLOW.read_text()
-        validate_job = workflow.split("\\n  validate-release-channel:\\n", 1)[1].split(
-            "\\n  check-push-freshness:\\n", 1
+        validate_job = workflow.split("\n  validate-release-channel:\n", 1)[1].split(
+            "\n  check-push-freshness:\n", 1
         )[0]
-        qemu_job = workflow.split("\\n  qemu-runtime:\\n", 1)[1].split(
-            "\\n  check-platform-build-freshness:\\n", 1
+        qemu_job = workflow.split("\n  qemu-runtime:\n", 1)[1].split(
+            "\n  check-platform-build-freshness:\n", 1
         )[0]
-        build_job = workflow.split("\\n  build:\\n", 1)[1].split("\\n  release:\\n", 1)[0]
+        build_job = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
         reconciliation_guard = (
             "github.event_name != 'workflow_run' || "
             "(github.event.workflow_run.conclusion == 'success' && "
@@ -89,7 +89,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("enforce-no-skipped-jobs:", workflow)
         self.assertLess(
             workflow.index("Reject unsuccessful or no-op reconciliation trigger"),
-            workflow.index("\\n  qemu-runtime:\\n"),
+            workflow.index("\n  qemu-runtime:\n"),
         )
 
     def test_qemu_artifact_is_downloaded_when_runtime_and_source_are_current(self):
@@ -158,8 +158,8 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
     def test_qemu_binary_and_corresponding_source_artifacts_require_exact_review_approval_and_complete_inventory(self):
         qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         workflow = WORKFLOW.read_text(encoding="utf-8")
-        build_job = workflow.split("\\n  build:\\n", 1)[1].split("  release:", 1)[0]
-        release_job = workflow.split("\\n  release:\\n", 1)[1].split("  enforce-no-skipped-jobs:", 1)[0]
+        build_job = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
+        release_job = workflow.split("\n  release:\n", 1)[1].split("\n  enforce-no-skipped-jobs:\n", 1)[0]
         review_gate = (
             "if: steps.freshness.outputs.build == 'true' "
             "&& steps.qemu-meson-inventory.outputs.complete == 'true' "
