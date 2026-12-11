@@ -86,8 +86,8 @@ jobs:
   # source/object checks before uploading a current runtime artifact.
   qemu-runtime:
     needs: [validate-release-channel, check-push-freshness]
-    # Always build the runtime; incompatible policy or incomplete inventory fails closed.
-    if: ${{ always() && !cancelled() }}
+    # Invalid manual refs fail validation; do not launch the multi-hour QEMU build.
+    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     uses: ./.github/workflows/build-qemu-runtime.yml
     with:
       rebuild_dependencies: false
@@ -118,8 +118,9 @@ jobs:
 
   build:
     needs: [qemu-runtime, check-platform-build-freshness]
-    # Execute the platform matrix even when an upstream job fails; report failures explicitly.
-    if: ${{ always() && !cancelled() }}
+    # Execute the platform matrix after valid dispatches even when QEMU fails; report failures explicitly.
+    # A rejected non-main manual dispatch must not consume hosted Xcode runners.
+    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     name: Build ${{ matrix.platform }} (${{ matrix.channel }})
     runs-on: xcode-27
     timeout-minutes: 45
