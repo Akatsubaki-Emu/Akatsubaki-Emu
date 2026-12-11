@@ -573,15 +573,17 @@ jobs:
           # A workflow can remain in_progress while its QEMU job has already been cancelled.
           while IFS=$'\t' read -r run_id run_sha run_status run_created; do
             [ -n "${run_id}" ] || continue
-            if ! bash scripts/check-build-freshness.sh "${run_sha}" full; then
-              freshness_status=$?
-              if (( freshness_status == 2 )); then
-                active_run_unknown=true
-                echo "::warning::Unable to compare active release run ${run_id}; leaving it untouched."
-              else
+            freshness_value=""
+            if freshness_value="$(bash scripts/check-build-freshness.sh "${run_sha}" full 2>/dev/null)"; then
+              if [[ "${freshness_value}" != "true" ]]; then
                 echo "Cancelling stale release run ${run_id} (${run_sha})."
                 cancel_release_run "${run_id}"
+                continue
               fi
+            else
+              freshness_status=$?
+              active_run_unknown=true
+              echo "::warning::Unable to compare active release run ${run_id} (freshness check exit ${freshness_status}); leaving it untouched."
               continue
             fi
 
