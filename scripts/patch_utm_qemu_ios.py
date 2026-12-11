@@ -98,6 +98,8 @@ def patch_resumable_builds(source: str) -> str:
         'mkdir -p "$OUTPUT_INCLUDES/IOKit"',
         'cp -R "$IOKIT_HEADERS_PATH/." "$OUTPUT_INCLUDES/IOKit/"',
         'rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
+        'host_build/meson-private/coredata.dat',
+        'meson setup --reconfigure host_build',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
         '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
     )
@@ -105,6 +107,7 @@ def patch_resumable_builds(source: str) -> str:
     # checkouts receive the newer idempotent private-header handling as well.
     source = patch_idempotent_iokit_header_copy(source)
     source = patch_optional_iomedia_header_removal(source)
+    source = patch_mesa_host_resume(source)
     if marker in source:
         missing = [item for item in required if item not in source]
         if missing:
@@ -293,6 +296,39 @@ def patch_resumable_builds(source: str) -> str:
     if missing:
         raise SystemExit("UTM resumable-build patch verification failed: " + ", ".join(missing))
     return source
+
+
+def patch_mesa_host_resume(source: str) -> str:
+    """Reconfigure Mesa's separate host build tree when resuming cached dependencies."""
+    marker = '    if [ "$RESUME_INCOMPLETE" = "1" ] && [ -f host_build/meson-private/coredata.dat ]; then'
+    old = (
+        '    env -i PATH="$HOST_PATH" meson host_build --prefix="$PREFIX/host" --buildtype=release \\\n'
+        '        -Dllvm=enabled -Dstrip=true -Dopengl=false -Dgallium-drivers= -Dvulkan-drivers=kosmickrisp -Dplatforms=macos -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true'
+    )
+    new = (
+        '    mesa_host_configure () {\n'
+        '        env -i PATH="$HOST_PATH" meson "$@" --prefix="$PREFIX/host" --buildtype=release -Dllvm=enabled -Dstrip=true -Dopengl=false -Dgallium-drivers= -Dvulkan-drivers=kosmickrisp -Dplatforms=macos -Dmesa-clc=enabled -Dinstall-mesa-clc=true -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true\n'
+        '    }\n'
+        + marker + '\n'
+        '        echo "\${GREEN}Reconfiguring existing Mesa host build.\${NC}"\n'
+        '        if ! mesa_host_configure setup --reconfigure host_build; then\n'
+        '            echo "\${YELLOW}Discarding invalid Mesa host build state and configuring cleanly.\${NC}"\n'
+        '            rm -rf host_build\n'
+        '            mesa_host_configure host_build\n'
+        '        fi\n'
+        '    else\n'
+        '        rm -rf host_build\n'
+        '        mesa_host_configure host_build\n'
+        '    fi'
+    )
+    marker_count = source.count(marker)
+    if marker_count:
+        if marker_count != 1 or "meson setup --reconfigure host_build" not in source or old in source:
+            raise SystemExit("UTM Mesa host resume patch contains duplicate or incomplete state")
+        return source
+    if source.count(old) != 1:
+        raise SystemExit(f"expected exactly one upstream Mesa host Meson configure command, found {source.count(old)}")
+    return source.replace(old, new, 1)
 
 
 def patch_idempotent_iokit_header_copy(source: str) -> str:
