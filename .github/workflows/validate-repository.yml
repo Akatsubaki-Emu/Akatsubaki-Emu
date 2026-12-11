@@ -395,9 +395,8 @@ jobs:
               if not (case_guard or awk_guard):
                   raise SystemExit(f"{label} workflow does not enforce Xcode 27.1 or later.")
           release_job = release.split("\n  release:\n", 1)[1]
-          release_group = "group: isteam-release-publish-" + chr(36) + "{{ matrix.channel }}"
-          if release_group not in release_job or "cancel-in-progress: false" not in release_job:
-              raise SystemExit("Release-channel publication must remain serialized.")
+          if "concurrency:" in release_job:
+              raise SystemExit("Release publication must not be serialized by a concurrency group.")
           if "runs-on: ubuntu-24.04" not in release_job or "sha256sum -c" not in release_job:
               raise SystemExit("Release publication should verify assets on Ubuntu, not consume a macOS runner.")
           push_contract = "push:\n    branches: [main]\n    paths:\n      - .github/workflows/validate-ios-build.yml"

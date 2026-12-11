@@ -238,7 +238,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn('bash scripts/package-license-notices.sh "$APP"', workflow)
         self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP"', workflow)
 
-    def test_only_release_publication_is_serialized(self):
+    def test_release_build_and_publication_jobs_are_not_serialized(self):
         release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         platform = (ROOT / ".github/workflows/validate-ios-build.yml").read_text(encoding="utf-8")
@@ -249,38 +249,23 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             start = lines.index(heading)
             next_jobs = [
                 index for index, line in enumerate(lines)
-                if index > start
-                and line.startswith("  ")
-                and not line.startswith("    ")
-                and not line.lstrip().startswith("#")
-                and line.rstrip().endswith(":")
+                if index > start and line.startswith("  ") and not line.startswith("    ")
+                and not line.lstrip().startswith("#") and line.rstrip().endswith(":")
             ]
             end = min(next_jobs) if next_jobs else len(lines)
             return "\n".join(lines[start:end])
 
-        # Expensive QEMU builds and independent platform builds must remain
-        # concurrent; only the mutating rolling-release publisher is serialized.
         jobs_index = lines.index("jobs:")
         self.assertNotIn("concurrency:", "\n".join(lines[:jobs_index]))
         self.assertNotIn("concurrency:", qemu)
         self.assertNotIn("concurrency:", platform)
-
-        qemu_job = job_section("qemu-runtime")
-        build_job = job_section("build")
-        release_job = job_section("release")
-        self.assertNotIn("concurrency:", qemu_job)
-        self.assertNotIn("concurrency:", build_job)
-        self.assertIn("concurrency:", release_job)
-        self.assertIn("group: isteam-release-publish-${{ matrix.channel }}", release_job)
-        self.assertIn("cancel-in-progress: false", release_job)
-
-    def test_repository_validator_preserves_release_matrix_expression_literally(self):
+        for name in ("qemu-runtime", "build", "release"):
+            with self.subTest(job=name):
+                self.assertNotIn("concurrency:", job_section(name))
+    def test_repository_validator_rejects_release_serialization(self):
         validator = (ROOT / ".github/workflows/validate-repository.yml").read_text()
-        self.assertIn(
-            'release_group = "group: isteam-release-publish-" + chr(36) + "{{ matrix.channel }}"',
-            validator,
-        )
-
+        self.assertNotIn("release_group =", validator)
+        self.assertIn("Release publication must not be serialized by a concurrency group.", validator)
     def test_real_build_failures_and_skipped_jobs_remain_fatal(self):
         workflow = WORKFLOW.read_text()
         self.assertIn('if [ "$result" != "success" ]; then', workflow)

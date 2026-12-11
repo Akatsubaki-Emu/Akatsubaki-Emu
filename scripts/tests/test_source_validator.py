@@ -703,7 +703,7 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn("min(UInt64(999_999)", timeval)
 
 
-    def test_qemu_runtime_allows_parallel_builds_and_serializes_release_publication(self):
+    def test_qemu_runtime_and_release_publication_allow_parallel_builds(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "build-qemu-runtime.yml").read_text(encoding="utf-8")
         qemu_job = workflow.split("\n  build-utm-runtime:\n", 1)[1].split("\n    steps:\n", 1)[0]
@@ -711,10 +711,8 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertNotIn("group: qemu-runtime-", qemu_job)
 
         release = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        release_job = release.split("\n  release:\n", 1)[1]
-        self.assertIn("group: isteam-release-publish-${{ matrix.channel }}", release_job)
-        self.assertIn("cancel-in-progress: false", release_job)
-
+        release_job = release.split("\n  release:\n", 1)[1].split("\n  enforce-no-skipped-jobs:\n", 1)[0]
+        self.assertNotIn("concurrency:", release_job)
     def test_qemu_runtime_uses_the_xcode_27_runner_toolchain(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github" / "workflows" / "build-qemu-runtime.yml").read_text(encoding="utf-8")
