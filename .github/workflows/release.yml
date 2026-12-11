@@ -88,7 +88,7 @@ jobs:
   qemu-runtime:
     needs: [validate-release-channel, check-push-freshness]
     # Keep the job in the required-job graph; the reusable workflow rejects invalid manual refs immediately.
-    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ always() && !cancelled() }}
     uses: ./.github/workflows/build-qemu-runtime.yml
     with:
       rebuild_dependencies: false
@@ -120,7 +120,7 @@ jobs:
   build:
     needs: [qemu-runtime, check-platform-build-freshness]
     # Execute the platform matrix even when QEMU fails; reject invalid manual refs before checkout/Xcode setup.
-    if: ${{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ always() && !cancelled() }}
     name: Build ${{ matrix.platform }} (${{ matrix.channel }})
     runs-on: xcode-27
     timeout-minutes: 45
