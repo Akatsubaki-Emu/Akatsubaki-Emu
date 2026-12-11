@@ -364,7 +364,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
     def test_dynamic_release_run_names_use_full_build_freshness_scope(self):
         script = self.retry_script()
         start = script.index("workflow_scope() {")
-        end = script.index("\n\nrun_is_current()", start)
+        end = script.index("\\n\\nrun_is_current()", start)
         scope_function = script[start:end]
         names = (
             "Akatsubaki Emu Build & Release",
