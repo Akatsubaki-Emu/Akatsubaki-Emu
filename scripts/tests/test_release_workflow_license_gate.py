@@ -48,13 +48,18 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             self.assertIn("always()", job)
             self.assertIn("!cancelled()", job)
 
-    def test_invalid_release_dispatch_does_not_start_expensive_builds(self):
+    def test_invalid_release_dispatch_fails_before_expensive_build_steps(self):
         workflow = WORKFLOW.read_text()
-        qemu = workflow.split("  qemu-runtime:", 1)[1].split("  check-platform-build-freshness:", 1)[0]
+        qemu_workflow = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text()
+        qemu = qemu_workflow.split("  build-utm-runtime:", 1)[1]
         build = workflow.split("  build:", 1)[1].split("  release:", 1)[0]
-        invalid_dispatch_guard = "github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'"
+        invalid_dispatch_guard = "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'"
+        self.assertIn("name: Reject non-main manual QEMU dispatch", qemu)
         self.assertIn(invalid_dispatch_guard, qemu)
+        self.assertIn("name: Reject non-main manual release dispatch", build)
         self.assertIn(invalid_dispatch_guard, build)
+        self.assertLess(build.index("Reject non-main manual release dispatch"), build.index("Refuse stale platform build"))
+        self.assertLess(qemu.index("Reject non-main manual QEMU dispatch"), qemu.index("Checkout Akatsubaki Emu"))
 
     def test_qemu_artifact_is_downloaded_when_runtime_and_source_are_current(self):
         workflow = WORKFLOW.read_text()
