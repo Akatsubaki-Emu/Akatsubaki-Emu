@@ -259,36 +259,40 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertNotIn("\\${", self.source)
 
 
-    def test_release_fallback_dispatches_only_when_latest_release_build_is_stale(self):
+    def test_release_fallback_dispatches_when_no_viable_active_or_successful_run_remains(self):
         step = next(
             item
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
             if item.get("name") == "Dispatch missing release for build-relevant main changes"
         )
+        script = step["run"]
         self.assertIn("always()", step["if"])
         self.assertIn("github.event_name == 'push'", step["if"])
         self.assertIn("github.event_name == 'schedule'", step["if"])
         self.assertIn("actions: write", self.source)
-        self.assertIn("actions/workflows/release.yml/runs?branch=main&per_page=100", step["run"])
-        self.assertIn('bash scripts/check-build-freshness.sh "${latest_release_sha}" full', step["run"])
-        self.assertIn("gh workflow run release.yml --ref main -f channel=Nightly", step["run"])
-        self.assertIn("already exists for current main", step["run"])
-        self.assertIn("completed_success_sha", step["run"])
-        self.assertIn("nightly_release_runs_json", step["run"])
-        self.assertIn('startswith("akatsubaki emu nightly")', step["run"])
-        self.assertEqual(step["run"].count('<<< "${nightly_release_runs_json}"'), 5)
-        self.assertIn('select(.status == "completed" and .conclusion == "success")', step["run"])
-        self.assertIn("successful release", step["run"].lower())
-        self.assertIn("sort_by([", step["run"])
-        self.assertIn('(if .status == "in_progress" then 0 else 1 end)', step["run"])
-        self.assertIn('(if .head_sha == $current_main_sha then 0 else 1 end)', step["run"])
-        self.assertIn("Keeping preferred active release run", step["run"])
-        self.assertIn("Cancelling duplicate active release run", step["run"])
-        self.assertIn("status=${run_status}", step["run"])
-        self.assertIn("active_run_unknown", step["run"])
-        self.assertIn("cancel_release_run", step["run"])
-        self.assertIn('gh api --method POST "repos/${GH_REPO}/actions/runs/${run_id}/cancel"', step["run"])
-        self.assertIn("latest release run's full build scope is still current", step["run"])
+        self.assertIn("actions/workflows/release.yml/runs?branch=main&per_page=100", script)
+        self.assertIn("completed_success_sha", script)
+        self.assertIn('select(.status == "completed" and .conclusion == "success")', script)
+        self.assertIn('bash scripts/check-build-freshness.sh "${completed_success_sha}" full', script)
+        self.assertIn('bash scripts/check-build-freshness.sh "${run_sha}" full 2>/dev/null', script)
+        self.assertIn('if [[ "${freshness_value}" != "true" ]]; then', script)
+        self.assertIn('gh api "repos/${GH_REPO}/actions/runs/${run_id}/jobs?per_page=100"', script)
+        self.assertIn('select(.name == "qemu-runtime / build-utm-runtime")', script)
+        self.assertIn(
+            'if [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" != "success" ]]; then',
+            script,
+        )
+        self.assertIn("active_release_candidates_json", script)
+        self.assertIn("macos_active", script)
+        self.assertIn("No active build-current release run remains; dispatching a fresh Nightly build", script)
+        self.assertIn("Keeping preferred release run", script)
+        self.assertIn("Cancelling duplicate release run", script)
+        self.assertIn("active_run_unknown", script)
+        self.assertIn("cancel_release_run", script)
+        self.assertNotIn("current_run_ids=", script)
+        self.assertNotIn("latest_release_sha=", script)
+        self.assertIn("gh workflow run release.yml --ref main -f channel=Nightly", script)
+
 
     def test_release_run_name_exposes_channel_for_retry_coalescing(self):
         self.assertEqual(
@@ -324,25 +328,51 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         filtered = json.loads(result.stdout)
         self.assertEqual([run["id"] for run in filtered["workflow_runs"]], [12, 13])
 
-    def test_active_release_selection_prefers_running_current_build(self):
+    def test_active_release_selection_prefers_actual_qemu_activity_then_current_sha(self):
         script = next(
             item["run"]
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
             if item.get("name") == "Dispatch missing release for build-relevant main changes"
         )
         prefix = 'jq -r --arg current_main_sha "${current_main_sha}" \''
-        suffix = '\' <<< "${nightly_release_runs_json}"'
+        suffix = '\' <<< "${active_release_candidates_json}"'
         start = script.index(prefix) + len(prefix)
         end = script.index(suffix, start)
         jq_filter = script[start:end]
-        sample = {
-            "workflow_runs": [
-                {"id": 1540, "head_sha": "older", "status": "queued", "created_at": "2026-12-11T19:00:00Z"},
-                {"id": 1542, "head_sha": "current-main", "status": "in_progress", "created_at": "2026-12-11T19:05:00Z"},
-                {"id": 1541, "head_sha": "current-main", "status": "queued", "created_at": "2026-12-11T19:02:00Z"},
-                {"id": 1543, "head_sha": "older", "status": "in_progress", "created_at": "2026-12-11T19:01:00Z"},
-            ]
-        }
+        sample = [
+            {
+                "id": 1540,
+                "head_sha": "older",
+                "status": "queued",
+                "created_at": "2026-12-11T19:00:00Z",
+                "qemu_status": "queued",
+                "macos_active": False,
+            },
+            {
+                "id": 1542,
+                "head_sha": "older",
+                "status": "in_progress",
+                "created_at": "2026-12-11T19:05:00Z",
+                "qemu_status": "queued",
+                "macos_active": False,
+            },
+            {
+                "id": 1541,
+                "head_sha": "current-main",
+                "status": "queued",
+                "created_at": "2026-12-11T19:02:00Z",
+                "qemu_status": "queued",
+                "macos_active": False,
+            },
+            {
+                "id": 1543,
+                "head_sha": "older",
+                "status": "in_progress",
+                "created_at": "2026-12-11T19:01:00Z",
+                "qemu_status": "in_progress",
+                "macos_active": True,
+            },
+        ]
         result = subprocess.run(
             ["jq", "-r", "--arg", "current_main_sha", "current-main", jq_filter],
             input=json.dumps(sample),
@@ -354,12 +384,13 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                "1542 current-main in_progress",
-                "1543 older in_progress",
-                "1541 current-main queued",
-                "1540 older queued",
+                "1543 older in_progress in_progress true",
+                "1541 current-main queued queued false",
+                "1542 older in_progress queued false",
+                "1540 older queued queued false",
             ],
         )
+
 
     def test_dynamic_release_run_names_use_full_build_freshness_scope(self):
         script = self.retry_script()
