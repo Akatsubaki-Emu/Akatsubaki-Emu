@@ -197,6 +197,11 @@ xcodebuild archive -archivePath "$OUTPUT" -scheme "$SCHEME" -destination "generi
 
     def test_utm_dependency_resume_patch_is_idempotent_and_shell_valid(self):
         source = r'''RETRY_DELAY=3
+copy_private_headers () {
+    mkdir -p "$OUTPUT_INCLUDES"
+    cp -r "$IOKIT_HEADERS_PATH" "$OUTPUT_INCLUDES/IOKit"
+    rm "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check
+}
 download () {
     URL=$1
     FILE="$(basename $URL)"
@@ -280,10 +285,19 @@ rm -rf "$PREFIX/"*
             "meson setup --reconfigure utm_build",
             'CMakeCache.txt',
             "Preserving existing sysroot",
+            'rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
             '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/ANGLE"',
             '-derivedDataPath "$BASEDIR/$BUILD_DIR/DerivedData/Hypervisor"',
         ):
             self.assertIn(token, patched)
+        self.assertIn(
+            'rm -f "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
+            patched,
+        )
+        self.assertNotIn(
+            'rm "$OUTPUT_INCLUDES/IOKit/storage/IOMedia.h" # needed to pass QEMU check',
+            patched,
+        )
         clone_ready = patched.index('touch "$CLONE_READY"')
         self.assertLess(patched.index('retry git -C "$DIR" checkout "$COMMIT"'), clone_ready)
         self.assertLess(patched.index('retry git -C "$DIR" submodule update --init --recursive --filter=tree:0'), clone_ready)
