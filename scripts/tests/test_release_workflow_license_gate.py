@@ -124,26 +124,31 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn('bash scripts/package-license-notices.sh "$APP_PATH"', core_only)
         self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP_PATH"', core_only)
 
-    def test_qemu_binary_and_corresponding_source_artifacts_are_private_and_require_complete_inventory(self):
+    def test_qemu_binary_and_corresponding_source_artifacts_require_exact_review_approval_and_complete_inventory(self):
         qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         workflow = WORKFLOW.read_text(encoding="utf-8")
+        build_job = workflow.split("  build:", 1)[1].split("  release:", 1)[0]
+        release_job = workflow.split("  release:", 1)[1].split("  enforce-no-skipped-jobs:", 1)[0]
         review_gate = (
-            "vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
+            "if: steps.freshness.outputs.build == 'true' "
+            "&& steps.qemu-meson-inventory.outputs.complete == 'true' "
+            "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
             "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
         )
-        inventory_gate = "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true'"
         source_upload = qemu.split("      - name: Upload exact patched QEMU corresponding source", 1)[1].split(
             "      - name: Upload verified QEMU runtime artifact", 1
         )[0]
         runtime_upload = qemu.split("      - name: Upload verified QEMU runtime artifact", 1)[1].split(
             "      # Save after both dependency stages", 1
         )[0]
-        self.assertIn(inventory_gate, source_upload)
-        self.assertIn(inventory_gate, runtime_upload)
-        self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", source_upload + runtime_upload)
-        self.assertIn("retention-days: 90", source_upload)
-        self.assertIn("retention-days: 14", runtime_upload)
+        self.assertIn(review_gate, source_upload)
+        self.assertIn(review_gate, runtime_upload)
+        self.assertIn("Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review", qemu)
+        self.assertIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", build_job)
+        self.assertIn("QEMU-enabled public release is blocked until qualified distribution review is approved.", release_job)
+        self.assertIn('if [ "$QEMU_DISTRIBUTION_REVIEWED_SHA" != "$GITHUB_SHA" ]; then', release_job)
+        self.assertIn('case "$QEMU_DISTRIBUTION_REVIEW_REPORT_URL" in', release_job)
         self.assertLess(
             qemu.index("Enforce GPL-2.0-only runtime dependency policy"),
             qemu.index("Upload exact patched QEMU corresponding source"),
@@ -152,9 +157,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             qemu.index("Enforce complete JIT and TCI QEMU Meson source/object inventory"),
             qemu.index("Upload exact patched QEMU corresponding source"),
         )
-        self.assertNotIn("Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review", qemu)
-        self.assertIn(review_gate, workflow)
-        self.assertIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", workflow)
+
     def test_qemu_release_requires_gpl2_policy_and_corresponding_source(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text()
