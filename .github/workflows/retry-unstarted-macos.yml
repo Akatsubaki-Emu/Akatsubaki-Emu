@@ -232,6 +232,7 @@ jobs:
             return 1
           }
 
+          if [[ "${RUN_ID}" == "0" ]]; then
           # Cancel only runs whose build inputs have actually been superseded.
           # Finish active QEMU cache restores before cancelling so the restored tree can be checkpointed.
           stale_in_progress_run_ids=()
@@ -419,6 +420,8 @@ jobs:
                 echo "::warning::Unable to confirm stale workflow run ${stale_run_id} status after graceful cancellation; leaving it untouched."
               fi
             done
+          fi
+
           fi
 
           if (( RUN_ATTEMPT >= 5 )); then
