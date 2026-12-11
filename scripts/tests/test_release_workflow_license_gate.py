@@ -45,7 +45,16 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         build = workflow.split("  build:", 1)[1].split("  release:", 1)[0]
         release = workflow.split("  release:", 1)[1].split("  enforce-no-skipped-jobs:", 1)[0]
         for job in (qemu, build, release):
-            self.assertIn("if: ${{ always() && !cancelled() }}", job)
+            self.assertIn("always()", job)
+            self.assertIn("!cancelled()", job)
+
+    def test_invalid_release_dispatch_does_not_start_expensive_builds(self):
+        workflow = WORKFLOW.read_text()
+        qemu = workflow.split("  qemu-runtime:", 1)[1].split("  check-platform-build-freshness:", 1)[0]
+        build = workflow.split("  build:", 1)[1].split("  release:", 1)[0]
+        invalid_dispatch_guard = "github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'"
+        self.assertIn(invalid_dispatch_guard, qemu)
+        self.assertIn(invalid_dispatch_guard, build)
 
     def test_qemu_artifact_is_downloaded_when_runtime_and_source_are_current(self):
         workflow = WORKFLOW.read_text()
