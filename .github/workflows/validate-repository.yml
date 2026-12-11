@@ -309,8 +309,12 @@ jobs:
           ):
               if required not in qemu:
                   raise SystemExit("Public QEMU artifact review contract is missing: " + required)
-          if qemu.count(qemu_review_gate) < 2:
-              raise SystemExit("Both QEMU runtime and corresponding-source uploads must require exact-commit review.")
+          if qemu.count(qemu_review_gate) != 2:
+              raise SystemExit("Both QEMU runtime and corresponding-source uploads must each have exactly one exact-commit review gate.")
+          if qemu.count("- name: Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review") != 1:
+              raise SystemExit("QEMU artifact withholding notice must appear exactly once.")
+          if qemu.count("- name: Reject unsuccessful or no-op reconciliation trigger") != 1:
+              raise SystemExit("QEMU workflow must reject failed/no-op reconciliation exactly once before UTM checkout.")
           for required in (
               "needs.validate-release-channel.result",
               "needs.check-push-freshness.result",
