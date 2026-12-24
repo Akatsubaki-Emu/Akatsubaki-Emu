@@ -989,7 +989,8 @@ struct StaticELFExecutionTests {
         try Data([0xFA, 0xCE, 0x01]).write(to: replacementURL)
         try FileManager.default.moveItem(at: sourceURL, to: displacedURL)
         try FileManager.default.moveItem(at: replacementURL, to: sourceURL)
-        precondition(try pinnedSource.read() == expectedBytes,
+        let pinnedBytes = try pinnedSource.read()
+        precondition(pinnedBytes == expectedBytes,
                      "An opened executable source must remain tied to its original file object")
 
         let expandingURL = workspace.appendingPathComponent("expanding.bin")
