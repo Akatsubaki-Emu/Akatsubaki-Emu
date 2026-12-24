@@ -584,7 +584,7 @@ final class LinuxSyscallDispatcher {
         case 39, 186:
             return .returned(1)
         case 63:
-            return .returned(writeUname(at: arg0))
+            return .returned(writeLinuxUtsName(at: arg0))
         case 72:
             return .returned(UInt64(bitPattern: fcntl(fd: arg0, command: arg1, argument: arg2)))
         case 79:
@@ -1416,17 +1416,22 @@ final class LinuxSyscallDispatcher {
         return 0
     }
 
-    /// Returns a stable, virtual Linux x86-64 identity without exposing host details.
-    /// The Linux x86-64 utsname ABI is six fixed 65-byte, NUL-terminated fields.
-    private func writeUname(at address: UInt64) -> UInt64 {
-        let fields = ["Linux", "akatsubaki", "6.0.0-akatsubaki", "Kenran Buto", "x86_64", "localdomain"]
-        var bytes = [UInt8](repeating: 0, count: 65 * fields.count)
-        for (index, field) in fields.enumerated() {
-            let encoded = Array(field.utf8.prefix(64))
-            let start = index * 65
-            bytes.replaceSubrange(start..<(start + encoded.count), with: encoded)
+    /// Populate the Linux x86-64 utsname record without leaking host identity.
+    /// Each ABI member occupies 65 bytes and must contain a terminating NUL.
+    private func writeLinuxUtsName(at address: UInt64) -> UInt64 {
+        let values = ["Linux", "akatsubaki", "6.0.0-akatsubaki",
+                      "Kenran Buto", "x86_64", "localdomain"]
+        var record = Data()
+        record.reserveCapacity(values.count * 65)
+
+        for value in values {
+            let encoded = Array(value.utf8.prefix(64))
+            record.append(contentsOf: encoded)
+            record.append(contentsOf: repeatElement(UInt8(0), count: 65 - encoded.count))
         }
-        return memory.write(Data(bytes), offset: address) ? 0 : errno(14)
+
+        guard memory.write(record, offset: address) else { return errno(14) }
+        return 0
     }
 
     private func getRandom(at address: UInt64, length: UInt64, flags: UInt64) -> UInt64 {
