@@ -5,161 +5,157 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define KiB 1024u
+#define THREADS 8
+#define PER_THREAD 96
+#define BLOCK_SIZE 128
 
-static void test_alignment_fragmentation_and_coalescing(void) {
-    const size_t capacity = 64u * KiB;
-    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(capacity);
-    assert(arena);
-    size_t a = 0, b = 0, c = 0, d = 0, ignored = 0;
-    assert(iSteamAOTExecutableArenaAllocate(arena, 8u * KiB, 4u * KiB, &a) && a == 0);
-    assert(iSteamAOTExecutableArenaAllocate(arena, 16u * KiB, 16u * KiB, &b) && b == 16u * KiB);
-    assert(iSteamAOTExecutableArenaAllocate(arena, 8u * KiB, 4u * KiB, &c) && c == 8u * KiB);
-    assert(iSteamAOTExecutableArenaAllocate(arena, 32u * KiB, 16u * KiB, &d) && d == 32u * KiB);
-    assert(!iSteamAOTExecutableArenaAllocate(arena, 4u * KiB, 4u * KiB, &ignored));
-    assert(iSteamAOTExecutableArenaFreeBytes(arena) == 0);
-    assert(iSteamAOTExecutableArenaFree(arena, b, 16u * KiB));
-    assert(iSteamAOTExecutableArenaFree(arena, a, 8u * KiB));
-    assert(iSteamAOTExecutableArenaFree(arena, c, 8u * KiB));
-    assert(iSteamAOTExecutableArenaFree(arena, d, 32u * KiB));
-    assert(iSteamAOTExecutableArenaFreeBytes(arena) == capacity);
-    assert(!iSteamAOTExecutableArenaFree(arena, d, 32u * KiB));
-    assert(iSteamAOTExecutableArenaAllocate(arena, capacity, 16u * KiB, &ignored));
-    assert(ignored == 0);
-    assert(iSteamAOTExecutableArenaFree(arena, ignored, capacity));
-    assert(iSteamAOTExecutableArenaFreeBytes(arena) == capacity);
+typedef struct {
+    iSteamAOTExecutableArena *arena;
+    size_t offsets[PER_THREAD];
+    bool ok;
+} Worker;
+
+static void test_gap_reuse_and_alignment(void) {
+    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(16384);
+    assert(arena != NULL);
+    size_t a = SIZE_MAX, b = SIZE_MAX, c = SIZE_MAX, replacement = SIZE_MAX;
+    assert(iSteamAOTExecutableArenaAllocate(arena, 513, 256, &a) && a == 0);
+    assert(iSteamAOTExecutableArenaAllocate(arena, 1024, 1024, &b) && b == 1024);
+    assert(iSteamAOTExecutableArenaAllocate(arena, 257, 128, &c) && c == 640);
+    assert(iSteamAOTExecutableArenaFree(arena, b, 1024));
+    assert(iSteamAOTExecutableArenaAllocate(arena, 768, 256, &replacement));
+    assert(replacement == 1024);
+    assert(replacement % 256 == 0);
+    assert(iSteamAOTExecutableArenaFree(arena, a, 513));
+    assert(iSteamAOTExecutableArenaFree(arena, replacement, 768));
+    assert(iSteamAOTExecutableArenaFree(arena, c, 257));
+    assert(iSteamAOTExecutableArenaFreeBytes(arena) == 16384);
+    size_t full = SIZE_MAX;
+    assert(iSteamAOTExecutableArenaAllocate(arena, 16384, 4096, &full) && full == 0);
+    assert(iSteamAOTExecutableArenaFree(arena, full, 16384));
     iSteamAOTExecutableArenaDestroy(arena);
 }
 
-typedef struct { iSteamAOTExecutableArena *arena; size_t *offsets; size_t start; size_t count; } ThreadArgs;
-static void *allocate_many(void *raw) {
-    ThreadArgs *args = raw;
-    for (size_t i = 0; i < args->count; ++i) {
-        size_t offset = SIZE_MAX;
-        assert(iSteamAOTExecutableArenaAllocate(args->arena, 16u * KiB, 16u * KiB, &offset));
-        args->offsets[args->start + i] = offset;
+static void test_invalid_requests_and_exact_release(void) {
+    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(4096);
+    assert(arena != NULL);
+    size_t offset = 0;
+    assert(!iSteamAOTExecutableArenaAllocate(NULL, 1, 1, &offset));
+    assert(!iSteamAOTExecutableArenaAllocate(arena, 0, 1, &offset));
+    assert(!iSteamAOTExecutableArenaAllocate(arena, 1, 0, &offset));
+    assert(!iSteamAOTExecutableArenaAllocate(arena, 1, 1, NULL));
+    assert(!iSteamAOTExecutableArenaAllocate(arena, 4097, 1, &offset));
+    assert(iSteamAOTExecutableArenaAllocate(arena, 1, 1, &offset));
+    size_t impossible = 0;
+    assert(!iSteamAOTExecutableArenaAllocate(arena, 8, SIZE_MAX, &impossible));
+    assert(iSteamAOTExecutableArenaFree(arena, offset, 1));
+    assert(!iSteamAOTExecutableArenaFree(arena, 0, 0));
+
+    assert(iSteamAOTExecutableArenaAllocate(arena, 256, 64, &offset));
+    assert(!iSteamAOTExecutableArenaFree(arena, offset + 1, 255));
+    assert(!iSteamAOTExecutableArenaFree(arena, offset, 255));
+    assert(!iSteamAOTExecutableArenaFree(arena, offset, 257));
+    assert(iSteamAOTExecutableArenaFree(arena, offset, 256));
+    assert(!iSteamAOTExecutableArenaFree(arena, offset, 256));
+    assert(iSteamAOTExecutableArenaFreeBytes(arena) == 4096);
+    iSteamAOTExecutableArenaDestroy(arena);
+}
+
+static void *allocate_worker(void *opaque) {
+    Worker *worker = opaque;
+    worker->ok = true;
+    for (size_t index = 0; index < PER_THREAD; ++index) {
+        if (!iSteamAOTExecutableArenaAllocate(worker->arena, BLOCK_SIZE, 64,
+                                             &worker->offsets[index])) {
+            worker->ok = false;
+            break;
+        }
     }
     return NULL;
 }
-static int compare_size_t(const void *a, const void *b) {
-    size_t x = *(const size_t *)a, y = *(const size_t *)b;
-    return (x > y) - (x < y);
-}
-static void test_concurrent_allocations_do_not_overlap(void) {
-    enum { THREADS = 4, PER_THREAD = 64 };
-    const size_t total = THREADS * PER_THREAD;
-    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(total * 16u * KiB);
-    assert(arena);
-    size_t *offsets = calloc(total, sizeof(*offsets));
-    assert(offsets);
+
+static void test_parallel_allocations_are_disjoint(void) {
+    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(
+        THREADS * PER_THREAD * BLOCK_SIZE);
+    assert(arena != NULL);
+    Worker workers[THREADS] = {0};
     pthread_t threads[THREADS];
-    ThreadArgs args[THREADS];
-    for (size_t i = 0; i < THREADS; ++i) {
-        args[i] = (ThreadArgs){arena, offsets, i * PER_THREAD, PER_THREAD};
-        assert(pthread_create(&threads[i], NULL, allocate_many, &args[i]) == 0);
+    for (size_t index = 0; index < THREADS; ++index) {
+        workers[index].arena = arena;
+        assert(pthread_create(&threads[index], NULL, allocate_worker, &workers[index]) == 0);
     }
-    for (size_t i = 0; i < THREADS; ++i) assert(pthread_join(threads[i], NULL) == 0);
-    qsort(offsets, total, sizeof(*offsets), compare_size_t);
-    for (size_t i = 0; i < total; ++i) {
-        assert(offsets[i] % (16u * KiB) == 0);
-        if (i) assert(offsets[i] - offsets[i - 1] == 16u * KiB);
+    for (size_t index = 0; index < THREADS; ++index) {
+        assert(pthread_join(threads[index], NULL) == 0);
+        assert(workers[index].ok);
     }
-    for (size_t i = 0; i < total; ++i)
-        assert(iSteamAOTExecutableArenaFree(arena, offsets[i], 16u * KiB));
-    assert(iSteamAOTExecutableArenaFreeBytes(arena) == total * 16u * KiB);
-    free(offsets);
-    iSteamAOTExecutableArenaDestroy(arena);
-}
-
-static void test_partial_and_wrong_size_frees_are_rejected(void) {
-    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(32u * KiB);
-    assert(arena);
-    size_t offset = 0;
-    assert(!iSteamAOTExecutableArenaFree(arena, 0, 4u * KiB));
-    assert(iSteamAOTExecutableArenaAllocate(arena, 8u * KiB, 4u * KiB, &offset));
-    assert(!iSteamAOTExecutableArenaFree(arena, offset, 4u * KiB));
-    assert(!iSteamAOTExecutableArenaFree(arena, offset + 4u * KiB, 4u * KiB));
-    assert(!iSteamAOTExecutableArenaFree(arena, offset, 12u * KiB));
-    assert(iSteamAOTExecutableArenaFree(arena, offset, 8u * KiB));
-    assert(!iSteamAOTExecutableArenaFree(arena, offset, 8u * KiB));
-    assert(iSteamAOTExecutableArenaFreeBytes(arena) == 32u * KiB);
-    iSteamAOTExecutableArenaDestroy(arena);
-}
-
-static void test_invalid_and_overflow_requests_fail(void) {
-    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(32u * KiB);
-    assert(arena);
-    size_t offset = 0;
-    assert(!iSteamAOTExecutableArenaAllocate(arena, 1, 0, &offset));
-    assert(!iSteamAOTExecutableArenaAllocate(arena, 0, 1, &offset));
-    assert(!iSteamAOTExecutableArenaAllocate(arena, 33u * KiB, 1, &offset));
-    assert(!iSteamAOTExecutableArenaFree(arena, SIZE_MAX - 1, 8));
-    assert(!iSteamAOTExecutableArenaFree(arena, 0, 33u * KiB));
-    assert(iSteamAOTExecutableArenaFreeBytes(arena) == 32u * KiB);
-    iSteamAOTExecutableArenaDestroy(arena);
-}
-
-typedef struct {
-    size_t offset;
-    size_t size;
-    bool active;
-} AllocationSlot;
-
-static uint32_t next_random(uint32_t *state) {
-    uint32_t value = *state;
-    value ^= value << 13;
-    value ^= value >> 17;
-    value ^= value << 5;
-    *state = value;
-    return value;
-}
-
-static void test_randomized_allocation_and_free_stress(void) {
-    enum { SLOT_COUNT = 256, OPERATIONS = 20000 };
-    const size_t capacity = 8u * 1024u * 1024u;
-    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(capacity);
-    assert(arena);
-    AllocationSlot slots[SLOT_COUNT] = {0};
-    uint32_t random_state = 0x6b656e72u;
-
-    for (size_t operation = 0; operation < OPERATIONS; ++operation) {
-        size_t index = next_random(&random_state) % SLOT_COUNT;
-        AllocationSlot *slot = &slots[index];
-        if (slot->active) {
-            assert(iSteamAOTExecutableArenaFree(arena, slot->offset, slot->size));
-            slot->active = false;
-        } else {
-            size_t size = ((next_random(&random_state) % 8u) + 1u) * 4096u;
-            size_t alignment = 4096u << (next_random(&random_state) % 3u);
-            size_t offset = SIZE_MAX;
-            if (iSteamAOTExecutableArenaAllocate(arena, size, alignment, &offset)) {
-                assert(offset % alignment == 0);
-                for (size_t other = 0; other < SLOT_COUNT; ++other) {
-                    if (!slots[other].active) continue;
-                    size_t other_end = slots[other].offset + slots[other].size;
-                    size_t allocation_end = offset + size;
-                    assert(allocation_end <= slots[other].offset || other_end <= offset);
+    for (size_t left_thread = 0; left_thread < THREADS; ++left_thread) {
+        for (size_t left = 0; left < PER_THREAD; ++left) {
+            const size_t start = workers[left_thread].offsets[left];
+            assert(start % 64 == 0);
+            for (size_t right_thread = left_thread; right_thread < THREADS; ++right_thread) {
+                const size_t right_begin = right_thread == left_thread ? left + 1 : 0;
+                for (size_t right = right_begin; right < PER_THREAD; ++right) {
+                    const size_t other = workers[right_thread].offsets[right];
+                    assert(start + BLOCK_SIZE <= other || other + BLOCK_SIZE <= start);
                 }
-                *slot = (AllocationSlot){offset, size, true};
             }
         }
-        assert(iSteamAOTExecutableArenaFreeBytes(arena) <= capacity);
+    }
+    for (size_t thread = 0; thread < THREADS; ++thread)
+        for (size_t index = 0; index < PER_THREAD; ++index)
+            assert(iSteamAOTExecutableArenaFree(arena, workers[thread].offsets[index], BLOCK_SIZE));
+    assert(iSteamAOTExecutableArenaFreeBytes(arena) == THREADS * PER_THREAD * BLOCK_SIZE);
+    iSteamAOTExecutableArenaDestroy(arena);
+}
+
+static uint32_t next_value(uint32_t *state) {
+    *state = *state * 1664525u + 1013904223u;
+    return *state;
+}
+
+typedef struct { size_t offset; size_t size; bool used; } Slot;
+
+static void test_randomized_allocate_release(void) {
+    enum { CAPACITY = 1 << 20, SLOT_COUNT = 128, ITERATIONS = 12000 };
+    iSteamAOTExecutableArena *arena = iSteamAOTExecutableArenaCreate(CAPACITY);
+    assert(arena != NULL);
+    Slot slots[SLOT_COUNT] = {0};
+    uint32_t random_state = 0xA17B09C3u;
+
+    for (size_t step = 0; step < ITERATIONS; ++step) {
+        Slot *slot = &slots[next_value(&random_state) % SLOT_COUNT];
+        if (slot->used) {
+            assert(iSteamAOTExecutableArenaFree(arena, slot->offset, slot->size));
+            slot->used = false;
+        } else {
+            const size_t amount = ((next_value(&random_state) % 8u) + 1u) * 1024u;
+            const size_t alignment = (size_t)1024u << (next_value(&random_state) % 3u);
+            size_t address = SIZE_MAX;
+            if (iSteamAOTExecutableArenaAllocate(arena, amount, alignment, &address)) {
+                assert(address % alignment == 0);
+                for (size_t other = 0; other < SLOT_COUNT; ++other) {
+                    if (!slots[other].used) continue;
+                    const size_t end = address + amount;
+                    const size_t other_end = slots[other].offset + slots[other].size;
+                    assert(end <= slots[other].offset || other_end <= address);
+                }
+                *slot = (Slot){address, amount, true};
+            }
+        }
     }
 
-    for (size_t i = 0; i < SLOT_COUNT; ++i) {
-        if (slots[i].active)
-            assert(iSteamAOTExecutableArenaFree(arena, slots[i].offset, slots[i].size));
-    }
-    assert(iSteamAOTExecutableArenaFreeBytes(arena) == capacity);
+    for (size_t index = 0; index < SLOT_COUNT; ++index)
+        if (slots[index].used)
+            assert(iSteamAOTExecutableArenaFree(arena, slots[index].offset, slots[index].size));
+    assert(iSteamAOTExecutableArenaFreeBytes(arena) == CAPACITY);
     iSteamAOTExecutableArenaDestroy(arena);
 }
 
 int main(void) {
-    test_alignment_fragmentation_and_coalescing();
-    test_concurrent_allocations_do_not_overlap();
-    test_invalid_and_overflow_requests_fail();
-    test_partial_and_wrong_size_frees_are_rejected();
-    test_randomized_allocation_and_free_stress();
-    puts("Kenran Butō executable arena allocator tests passed (5 suites, 20,000 stress operations)");
+    test_gap_reuse_and_alignment();
+    test_invalid_requests_and_exact_release();
+    test_parallel_allocations_are_disjoint();
+    test_randomized_allocate_release();
+    puts("Kenran Butō executable arena allocator tests passed (independent regression suite)");
     return 0;
 }

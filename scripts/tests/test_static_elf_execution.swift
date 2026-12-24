@@ -973,72 +973,53 @@ struct StaticELFExecutionTests {
         print("PUSHFQ/POPFQ, LAHF/SAHF and flag-control interpreter fallback tests passed")
     }
 
-    static func testDescriptorBoundELFSnapshot() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+    static func testOpenedELFSourceIdentityAndMutationChecks() throws {
+        let workspace = FileManager.default.temporaryDirectory
+            .appendingPathComponent("elf-source-check-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workspace) }
 
+        let sourceURL = workspace.appendingPathComponent("guest.bin")
+        let displacedURL = workspace.appendingPathComponent("opened-object.bin")
+        let replacementURL = workspace.appendingPathComponent("new-path-object.bin")
+        let expectedBytes = Data((0..<96).map { UInt8($0) })
+        try expectedBytes.write(to: sourceURL)
+
+        let pinnedSource = try ELF64Loader.OpenedFileSnapshot(url: sourceURL)
+        try Data([0xFA, 0xCE, 0x01]).write(to: replacementURL)
+        try FileManager.default.moveItem(at: sourceURL, to: displacedURL)
+        try FileManager.default.moveItem(at: replacementURL, to: sourceURL)
+        precondition(try pinnedSource.read() == expectedBytes,
+                     "An opened executable source must remain tied to its original file object")
+
+        let expandingURL = workspace.appendingPathComponent("expanding.bin")
+        try expectedBytes.write(to: expandingURL)
+        let expandingSource = try ELF64Loader.OpenedFileSnapshot(url: expandingURL)
+        let appendHandle = try FileHandle(forWritingTo: expandingURL)
+        try appendHandle.seekToEnd()
+        try appendHandle.write(contentsOf: Data([0xAA]))
+        try appendHandle.close()
         do {
-            _ = try ELF64Loader.OpenedFileSnapshot(url: directory)
-            preconditionFailure("A directory must not be accepted as an ELF executable")
-        } catch ELF64Loader.LoadError.unreadable {
-            print("Non-regular ELF source rejection passed")
-        }
-
-        let executableURL = directory.appendingPathComponent("guest.elf")
-        let replacementURL = directory.appendingPathComponent("replacement.elf")
-        let displacedURL = directory.appendingPathComponent("displaced.elf")
-        let original = Data([0x7F, 0x45, 0x4C, 0x46, 0x01, 0x02, 0x03])
-        let replacement = Data([0xDE, 0xAD, 0xBE, 0xEF])
-        try original.write(to: executableURL)
-
-        // Open and size the guest, then replace its path before consuming bytes.
-        let snapshot = try ELF64Loader.OpenedFileSnapshot(url: executableURL)
-        try replacement.write(to: replacementURL)
-        try FileManager.default.moveItem(at: executableURL, to: displacedURL)
-        try FileManager.default.moveItem(at: replacementURL, to: executableURL)
-
-        let loaded = try snapshot.read()
-        precondition(loaded == original, "ELF bytes must come from the descriptor that was size-checked")
-
-        let growthURL = directory.appendingPathComponent("growing.elf")
-        try original.write(to: growthURL)
-        let growthSnapshot = try ELF64Loader.OpenedFileSnapshot(url: growthURL)
-        let growthWriter = try FileHandle(forWritingTo: growthURL)
-        try growthWriter.seekToEnd()
-        try growthWriter.write(contentsOf: Data([0xAA]))
-        try growthWriter.close()
-        do {
-            _ = try growthSnapshot.read()
-            preconditionFailure("ELF snapshot must reject file growth after its size check")
+            _ = try expandingSource.read()
+            preconditionFailure("A file whose length changes after validation must be rejected")
         } catch ELF64Loader.LoadError.unreadable {}
 
-        let truncationURL = directory.appendingPathComponent("truncated.elf")
-        try original.write(to: truncationURL)
-        let truncationSnapshot = try ELF64Loader.OpenedFileSnapshot(url: truncationURL)
-        let truncationWriter = try FileHandle(forWritingTo: truncationURL)
-        try truncationWriter.truncate(atOffset: 2)
-        try truncationWriter.close()
+        let shrinkingURL = workspace.appendingPathComponent("shrinking.bin")
+        try expectedBytes.write(to: shrinkingURL)
+        let shrinkingSource = try ELF64Loader.OpenedFileSnapshot(url: shrinkingURL)
+        let truncateHandle = try FileHandle(forWritingTo: shrinkingURL)
+        try truncateHandle.truncate(atOffset: 2)
+        try truncateHandle.close()
         do {
-            _ = try truncationSnapshot.read()
-            preconditionFailure("ELF snapshot must reject file truncation after its size check")
+            _ = try shrinkingSource.read()
+            preconditionFailure("A truncated executable source must be rejected")
         } catch ELF64Loader.LoadError.unreadable {}
-        print("Descriptor-bound ELF snapshot path-replacement, growth and truncation regressions passed")
-    }
-
-    static func testRejectsNonRegularELFSnapshot() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
 
         do {
-            _ = try ELF64Loader.OpenedFileSnapshot(url: directory)
-            preconditionFailure("A directory must not be accepted as an ELF executable")
-        } catch ELF64Loader.LoadError.unreadable {
-            print("Non-regular ELF source rejection passed")
-        }
+            _ = try ELF64Loader.OpenedFileSnapshot(url: workspace)
+            preconditionFailure("A directory must not be accepted as an executable file")
+        } catch ELF64Loader.LoadError.unreadable {}
+        print("Opened ELF source identity, size stability and regular-file checks passed")
     }
 
     static func testStaticPIERELR() throws {
@@ -1659,10 +1640,10 @@ struct StaticELFExecutionTests {
         try testByteSwapInstructions()
         try testSSE2InterpreterFallback()
         try testRFlagsInstructions()
-        try testDescriptorBoundELFSnapshot()
-        try testRejectsNonRegularELFSnapshot()
+
         try testFailedPIERelocationClearsGuestMemory()
         try testRejectsUnsupportedStaticPIEDynamicMetadata()
+        try testOpenedELFSourceIdentityAndMutationChecks()
         try testStaticPIERELR()
         if let smokePath = CommandLine.arguments.dropFirst().first {
             try testGeneratedSmokeELF(at: URL(fileURLWithPath: smokePath))

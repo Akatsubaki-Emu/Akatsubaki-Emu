@@ -57,68 +57,67 @@ final class ELF64Loader {
         }
     }
 
-    /// A descriptor-bound, size-limited snapshot of a regular executable file.
-    /// Reads use positional I/O so path replacement and shared file offsets cannot
-    /// redirect the bytes after the initial metadata check.
+    /// A bounded snapshot read from one open regular file.
     final class OpenedFileSnapshot {
-        private let descriptor: Int32
+        private let fileHandle: FileHandle
         let byteCount: Int
 
         init(url: URL) throws {
-            let openedDescriptor = url.withUnsafeFileSystemRepresentation { path -> Int32 in
-                guard let path else { return -1 }
-                return open(path, O_RDONLY | O_CLOEXEC)
-            }
-            guard openedDescriptor >= 0 else { throw LoadError.unreadable }
-
-            var metadata = stat()
-            guard fstat(openedDescriptor, &metadata) == 0,
-                  (metadata.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
-                  metadata.st_size >= 0 else {
-                _ = close(openedDescriptor)
+            let openedHandle: FileHandle
+            do {
+                openedHandle = try FileHandle(forReadingFrom: url)
+            } catch {
                 throw LoadError.unreadable
             }
 
-            let length = UInt64(metadata.st_size)
-            guard length <= 512 * 1024 * 1024, length <= UInt64(Int.max) else {
-                _ = close(openedDescriptor)
+            var initialStatus = stat()
+            guard fstat(openedHandle.fileDescriptor, &initialStatus) == 0,
+                  (initialStatus.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
+                  initialStatus.st_size >= 0 else {
+                try? openedHandle.close()
+                throw LoadError.unreadable
+            }
+
+            let initialLength = UInt64(initialStatus.st_size)
+            guard initialLength <= 512 * 1024 * 1024,
+                  initialLength <= UInt64(Int.max) else {
+                try? openedHandle.close()
                 throw LoadError.fileTooLarge
             }
 
-            descriptor = openedDescriptor
-            byteCount = Int(length)
+            fileHandle = openedHandle
+            byteCount = Int(initialLength)
         }
 
         func read() throws -> Data {
-            var snapshot = Data(count: byteCount)
-            let complete = snapshot.withUnsafeMutableBytes { destination -> Bool in
-                guard let base = destination.baseAddress else { return byteCount == 0 }
-                var position = 0
-                while position < byteCount {
-                    let amount = min(1_048_576, byteCount - position)
-                    let result = pread(descriptor, base.advanced(by: position),
-                                       amount, off_t(position))
-                    if result < 0 {
-                        if errno == EINTR { continue }
-                        return false
-                    }
-                    guard result > 0 else { return false }
-                    position += result
-                }
-                return true
-            }
-            guard complete else { throw LoadError.unreadable }
+            var contents = Data()
+            contents.reserveCapacity(byteCount)
 
-            var finalMetadata = stat()
-            guard fstat(descriptor, &finalMetadata) == 0,
-                  finalMetadata.st_size >= 0,
-                  UInt64(finalMetadata.st_size) == UInt64(byteCount) else {
+            while contents.count < byteCount {
+                let remaining = byteCount - contents.count
+                let requestSize = min(1_048_576, remaining)
+                let nextChunk: Data
+                do {
+                    nextChunk = try fileHandle.read(upToCount: requestSize) ?? Data()
+                } catch {
+                    throw LoadError.unreadable
+                }
+                guard !nextChunk.isEmpty, nextChunk.count <= remaining else {
+                    throw LoadError.unreadable
+                }
+                contents.append(nextChunk)
+            }
+
+            var finalStatus = stat()
+            guard fstat(fileHandle.fileDescriptor, &finalStatus) == 0,
+                  finalStatus.st_size >= 0,
+                  UInt64(finalStatus.st_size) == UInt64(byteCount) else {
                 throw LoadError.unreadable
             }
-            return snapshot
+            return contents
         }
 
-        deinit { _ = close(descriptor) }
+        deinit { try? fileHandle.close() }
     }
 
     func load(_ url: URL, into memory: GuestMemory,
@@ -134,9 +133,8 @@ final class ELF64Loader {
         }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        // Capture the size and bytes through one already-open descriptor. A path
-        // replacement between metadata lookup and Data(contentsOf:) must not swap
-        // the executable after validation has begun.
+        // Consume bytes through the same open file object used for metadata checks.
+        // The source path is not resolved a second time after validation starts.
         let data = try OpenedFileSnapshot(url: url).read()
         func traceInvalidSegment(_ detail: String) {
             FileHandle.standardError.write(Data(("ELF64Loader invalidSegment: " + detail + "\n").utf8))
