@@ -1598,8 +1598,22 @@ struct StaticELFExecutionTests {
         try interpreter.reset(entryPoint: image.entryPoint)
         let exit = try interpreter.run(maxInstructions: 32)
         precondition(exit == .exited(0), "Built-in Linux smoke guest did not exit successfully")
-        precondition(memory.readByte(offset: 0x401000) == 0x4C, "uname sysname was not written to the RW data segment")
-        precondition(memory.readByte(offset: 0x401104) == 0x78, "uname machine was not written to the RW data segment")
+        let expectedUtsFields = [
+            "Linux", "akatsubaki", "6.0.0-akatsubaki",
+            "Kenran Buto", "x86_64", "localdomain"
+        ]
+        for (fieldIndex, field) in expectedUtsFields.enumerated() {
+            let fieldBase = UInt64(0x401000 + fieldIndex * 65)
+            for (byteIndex, expectedByte) in field.utf8.enumerated() {
+                let address = fieldBase + UInt64(byteIndex)
+                precondition(memory.readByte(offset: address) == expectedByte,
+                             "uname field \\(fieldIndex) has incorrect content at byte \\(byteIndex)")
+            }
+            precondition(memory.readByte(offset: fieldBase + UInt64(field.utf8.count)) == 0,
+                         "uname field \\(fieldIndex) is not NUL-terminated")
+            precondition(memory.readByte(offset: fieldBase + 64) == 0,
+                         "uname field \\(fieldIndex) does not preserve its 65-byte ABI width")
+        }
         precondition(memory.readByte(offset: 0x400300) == 0x4B, "Runtime marker is missing from the RX segment")
         print("Built-in Linux smoke ELF validated, executed uname/write/exit, and respected guest W^X")
     }
