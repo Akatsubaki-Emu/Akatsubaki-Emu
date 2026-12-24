@@ -1204,6 +1204,7 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertNotIn("register-only C7 /0", aot_section)
         self.assertNotIn("register-only MOVZX/MOVSX", aot_section)
         self.assertNotIn("register-only MOVSXD", aot_section)
+        self.assertIn("B0–BF and C6/C7 immediate MOV", aot_section)
         self.assertIn("interpreter side exits", aot_section)
         self.assertIn("CBW/CWDE/CDQE and CWD/CDQ/CQO", aot_section)
         self.assertIn("accumulator/register XCHG", aot_section)

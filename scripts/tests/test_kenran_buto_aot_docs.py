@@ -21,7 +21,8 @@ class KenranButoAOTDocumentationTests(unittest.TestCase):
         abi = (root / "docs" / "KENRAN_BUTO_AOT_ABI.md").read_text(encoding="utf-8")
         architecture = (root / "docs" / "HYBRID_RUNTIME_ARCHITECTURE.md").read_text(encoding="utf-8")
         for document in (abi, architecture):
-            self.assertIn("MOV r8", document)
+            self.assertIn("B0–BF", document)
+            self.assertIn("interpreter", document)
             self.assertIn("BSWAP", document)
             self.assertIn("0F C8", document)
             self.assertIn("CMOVcc", document)

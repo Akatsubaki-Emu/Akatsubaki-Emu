@@ -1948,10 +1948,14 @@ for token in ("case 0x98:", "case 0x99:", "arithmeticShiftRight", "case 0x0F whe
     if token not in aot_translator:
         print(f"AOT LEA translator contract missing {token!r}", file=sys.stderr)
         failed = True
+for token in ("case 0xB0...0xB7:", "case 0xB8...0xBF:", "case 0xC6:"):
+    if token in aot_translator:
+        print(f"Unconfirmed immediate-MOV AOT emitter remains: {token!r}", file=sys.stderr)
+        failed = True
 aot_translator_tests = Path("scripts/tests/test_kenran_buto_aot_translator.swift").read_text(encoding="utf-8")
 for token in ("0x8B010802", "0x91004042", "0x0B010402",
               "leaRipRelative", "guestRIP", "leaLargeDisplacement",
-              "unsupportedC7Forms", "unsupportedExtensionForms", "movThenInterpreterFallback",
+              "unsupportedImmediateMOVForms", "unsupportedExtensionForms", "leaThenInterpreterFallback",
               "0x13003C00", "0x131F7C02",
               "0x93407C00", "0x937FFC02", "signExtensionSequence", translator_version_test):
     if token not in aot_translator_tests:
@@ -1981,8 +1985,8 @@ for token in ("#if KENRAN_BUTO_AOT_TESTS", "iSteamAOTGuestMemoryRead",
               "leaRipRelativeProgram", "blocksBeforeLEARIP", "0x400211", "0x400300",
               "blocksBeforeSecondRIP", "0x500211", "0x500300",
               "executor.blocksExecuted == blocksBeforeSecondRIP + 1",
-              "movImmediateFirstProgram", "blocksBeforeMovImmediate",
-              "executor.blocksExecuted == blocksBeforeMovImmediate + 1",
+              "immediateMOVInterpreterOnlyProgram", "blocksBeforeImmediateMOV",
+              "executor.blocksExecuted == blocksBeforeImmediateMOV",
               "0xFFFF_FFFF_8000_0000",
               "cachedBlockCount", "cachedExecutableBytes",
               "unavailableAOT.executeCalls == 0",
@@ -1996,7 +2000,7 @@ for token in ("#if KENRAN_BUTO_AOT_TESTS", "iSteamAOTGuestMemoryRead",
         failed = True
 aot_abi_doc = Path("docs/KENRAN_BUTO_AOT_ABI.md").read_text(encoding="utf-8")
 for token in (f"translator version (currently {translator_version})",
-              "C7 /0 immediate MOV, MOVZX/MOVSX and MOVSXD are not emitted"):
+              "B0–BF and C6/C7 immediate MOV, MOVZX/MOVSX and MOVSXD are not emitted"):
     if token not in aot_abi_doc:
         print(f"AOT ABI documentation missing {token!r}", file=sys.stderr)
         failed = True
@@ -2007,6 +2011,10 @@ for token in ("case 0x8D:", "case 0x98:", "case 0x99:", "canTranslateLEAAtCurren
               "case 0xF6, 0xF7:", "canTranslateRegisterNOTAtCurrentWindow"):
     if token not in aot_eligibility:
         print(f"AOT eligibility regression missing {token!r}", file=sys.stderr)
+        failed = True
+for token in ("case 0xB0...0xB7:", "case 0xB8...0xBF:", "case 0xC6:"):
+    if token in aot_eligibility:
+        print(f"Interpreter AOT preflight still admits immediate MOV: {token!r}", file=sys.stderr)
         failed = True
 not_register_translator = Path("src/Runtime/X86_64AOTTranslator.swift").read_text(encoding="utf-8")
 for token in ("case 0xF6, 0xF7:", "complementRegister", "0xAA2003E0", "0x2A2003E0"):
