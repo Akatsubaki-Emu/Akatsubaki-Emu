@@ -24,8 +24,8 @@ class OpenedELFSourceContractTests(unittest.TestCase):
         self.assertIn("while loaded.count < initialSize", self.snapshot)
         self.assertIn("sourceHandle.read(upToCount: amount)", self.snapshot)
         self.assertIn("guard !fragment.isEmpty", self.snapshot)
-        self.assertIn("fstat(sourceHandle.fileDescriptor, &finalStatus)", self.snapshot)
-        self.assertIn("UInt64(finalStatus.st_size) == UInt64(initialSize)", self.snapshot)
+        self.assertIn("fstat(sourceHandle.fileDescriptor, &finalMetadata)", self.snapshot)
+        self.assertIn("UInt64(finalMetadata.st_size) == UInt64(initialSize)", self.snapshot)
 
     def test_runtime_regression_covers_replacement_growth_truncation_and_directories(self):
         self.assertIn("testOpenedELFSourceIdentityAndMutationChecks()", self.test_source)

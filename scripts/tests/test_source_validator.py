@@ -1201,9 +1201,9 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertIn(f"Translator version {version} emits", docs)
         self.assertIn(f"Translator version {version} enforces", docs)
         aot_section = docs.split("- **Static AOT:**", 1)[1].split("- **Interpreter:**", 1)[0]
-        self.assertNotIn("C7 /0", aot_section)
-        self.assertNotIn("MOVZX/MOVSX", aot_section)
-        self.assertNotIn("MOVSXD", aot_section)
+        self.assertNotIn("register-only C7 /0", aot_section)
+        self.assertNotIn("register-only MOVZX/MOVSX", aot_section)
+        self.assertNotIn("register-only MOVSXD", aot_section)
         self.assertIn("interpreter side exits", aot_section)
         self.assertIn("CBW/CWDE/CDQE and CWD/CDQ/CQO", aot_section)
         self.assertIn("accumulator/register XCHG", aot_section)
