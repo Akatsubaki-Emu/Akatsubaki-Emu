@@ -67,24 +67,24 @@ final class ELF64Loader {
             do {
                 openedHandle = try FileHandle(forReadingFrom: sourceURL)
             } catch {
-                throw LoadError.unreadable
+                throw ELF64Loader.LoadError.unreadable
             }
 
             var initialMetadata = stat()
             guard fstat(openedHandle.fileDescriptor, &initialMetadata) == 0 else {
                 try? openedHandle.close()
-                throw LoadError.unreadable
+                throw ELF64Loader.LoadError.unreadable
             }
             guard (initialMetadata.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
                   initialMetadata.st_size >= 0 else {
                 try? openedHandle.close()
-                throw LoadError.unreadable
+                throw ELF64Loader.LoadError.unreadable
             }
 
             let length = UInt64(initialMetadata.st_size)
             guard length <= 512 * 1024 * 1024, length <= UInt64(Int.max) else {
                 try? openedHandle.close()
-                throw LoadError.fileTooLarge
+                throw ELF64Loader.LoadError.fileTooLarge
             }
 
             sourceHandle = openedHandle
@@ -102,10 +102,10 @@ final class ELF64Loader {
                 do {
                     fragment = try sourceHandle.read(upToCount: amount) ?? Data()
                 } catch {
-                    throw LoadError.unreadable
+                    throw ELF64Loader.LoadError.unreadable
                 }
                 guard !fragment.isEmpty, fragment.count <= left else {
-                    throw LoadError.unreadable
+                    throw ELF64Loader.LoadError.unreadable
                 }
                 loaded.append(fragment)
             }
@@ -114,7 +114,7 @@ final class ELF64Loader {
             guard fstat(sourceHandle.fileDescriptor, &finalMetadata) == 0,
                   finalMetadata.st_size >= 0,
                   UInt64(finalMetadata.st_size) == UInt64(initialSize) else {
-                throw LoadError.unreadable
+                throw ELF64Loader.LoadError.unreadable
             }
             return loaded
         }

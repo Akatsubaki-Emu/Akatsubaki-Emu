@@ -21,7 +21,7 @@ class OpenedELFSourceContractTests(unittest.TestCase):
         self.assertIn("length <= 512 * 1024 * 1024", self.snapshot)
 
     def test_snapshot_reads_bounded_chunks_and_rechecks_file_length(self):
-        self.assertIn("while contents.count < initialSize", self.snapshot)
+        self.assertIn("while loaded.count < initialSize", self.snapshot)
         self.assertIn("sourceHandle.read(upToCount: amount)", self.snapshot)
         self.assertIn("guard !fragment.isEmpty", self.snapshot)
         self.assertIn("fstat(sourceHandle.fileDescriptor, &finalStatus)", self.snapshot)
