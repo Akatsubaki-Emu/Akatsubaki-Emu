@@ -1643,7 +1643,7 @@ for token in (
     if token not in release_workflow:
         print(f"release workflow: required build-freshness contract is missing: {token}", file=sys.stderr)
         failed = True
-if re.search(r"(?m)^\\s*concurrency\\s*:", release_workflow):
+if any(line.lstrip().startswith("concurrency:") for line in release_workflow.splitlines()):
     print("release workflow: publisher must not be serialized by a concurrency group", file=sys.stderr)
     failed = True
 # Release builds run for relevant app/runtime/build/licence inputs and after
