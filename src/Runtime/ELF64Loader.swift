@@ -57,67 +57,71 @@ final class ELF64Loader {
         }
     }
 
-    /// A bounded snapshot read from one open regular file.
-    final class OpenedFileSnapshot {
-        private let fileHandle: FileHandle
-        let byteCount: Int
+    /// Owns a validated input file and materializes only its initial bounded length.
+    final class ELFInputSnapshot {
+        private let sourceHandle: FileHandle
+        let initialSize: Int
 
-        init(url: URL) throws {
+        init(sourceURL: URL) throws {
             let openedHandle: FileHandle
             do {
-                openedHandle = try FileHandle(forReadingFrom: url)
+                openedHandle = try FileHandle(forReadingFrom: sourceURL)
             } catch {
                 throw LoadError.unreadable
             }
 
-            var initialStatus = stat()
-            guard fstat(openedHandle.fileDescriptor, &initialStatus) == 0,
-                  (initialStatus.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
-                  initialStatus.st_size >= 0 else {
+            var initialMetadata = stat()
+            guard fstat(openedHandle.fileDescriptor, &initialMetadata) == 0 else {
+                try? openedHandle.close()
+                throw LoadError.unreadable
+            }
+            guard (initialMetadata.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
+                  initialMetadata.st_size >= 0 else {
                 try? openedHandle.close()
                 throw LoadError.unreadable
             }
 
-            let initialLength = UInt64(initialStatus.st_size)
-            guard initialLength <= 512 * 1024 * 1024,
-                  initialLength <= UInt64(Int.max) else {
+            let length = UInt64(initialMetadata.st_size)
+            guard length <= 512 * 1024 * 1024, length <= UInt64(Int.max) else {
                 try? openedHandle.close()
                 throw LoadError.fileTooLarge
             }
 
-            fileHandle = openedHandle
-            byteCount = Int(initialLength)
+            sourceHandle = openedHandle
+            initialSize = Int(length)
         }
 
-        func read() throws -> Data {
-            var contents = Data()
-            contents.reserveCapacity(byteCount)
+        func materializeBytes() throws -> Data {
+            var loaded = Data()
+            loaded.reserveCapacity(initialSize)
 
-            while contents.count < byteCount {
-                let remaining = byteCount - contents.count
-                let requestSize = min(1_048_576, remaining)
-                let nextChunk: Data
+            while loaded.count < initialSize {
+                let left = initialSize - loaded.count
+                let amount = min(1_048_576, left)
+                let fragment: Data
                 do {
-                    nextChunk = try fileHandle.read(upToCount: requestSize) ?? Data()
+                    fragment = try sourceHandle.read(upToCount: amount) ?? Data()
                 } catch {
                     throw LoadError.unreadable
                 }
-                guard !nextChunk.isEmpty, nextChunk.count <= remaining else {
+                guard !fragment.isEmpty, fragment.count <= left else {
                     throw LoadError.unreadable
                 }
-                contents.append(nextChunk)
+                loaded.append(fragment)
             }
 
-            var finalStatus = stat()
-            guard fstat(fileHandle.fileDescriptor, &finalStatus) == 0,
-                  finalStatus.st_size >= 0,
-                  UInt64(finalStatus.st_size) == UInt64(byteCount) else {
+            var finalMetadata = stat()
+            guard fstat(sourceHandle.fileDescriptor, &finalMetadata) == 0,
+                  finalMetadata.st_size >= 0,
+                  UInt64(finalMetadata.st_size) == UInt64(initialSize) else {
                 throw LoadError.unreadable
             }
-            return contents
+            return loaded
         }
 
-        deinit { try? fileHandle.close() }
+        deinit {
+            try? sourceHandle.close()
+        }
     }
 
     func load(_ url: URL, into memory: GuestMemory,
@@ -135,7 +139,7 @@ final class ELF64Loader {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         // Consume bytes through the same open file object used for metadata checks.
         // The source path is not resolved a second time after validation starts.
-        let data = try OpenedFileSnapshot(url: url).read()
+        let data = try ELFInputSnapshot(sourceURL: url).materializeBytes()
         func traceInvalidSegment(_ detail: String) {
             FileHandle.standardError.write(Data(("ELF64Loader invalidSegment: " + detail + "\n").utf8))
         }

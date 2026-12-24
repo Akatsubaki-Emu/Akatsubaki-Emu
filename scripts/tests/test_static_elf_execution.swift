@@ -985,39 +985,39 @@ struct StaticELFExecutionTests {
         let expectedBytes = Data((0..<96).map { UInt8($0) })
         try expectedBytes.write(to: sourceURL)
 
-        let pinnedSource = try ELF64Loader.OpenedFileSnapshot(url: sourceURL)
+        let pinnedSource = try ELF64Loader.ELFInputSnapshot(sourceURL: sourceURL)
         try Data([0xFA, 0xCE, 0x01]).write(to: replacementURL)
         try FileManager.default.moveItem(at: sourceURL, to: displacedURL)
         try FileManager.default.moveItem(at: replacementURL, to: sourceURL)
-        let pinnedBytes = try pinnedSource.read()
+        let pinnedBytes = try pinnedSource.materializeBytes()
         precondition(pinnedBytes == expectedBytes,
                      "An opened executable source must remain tied to its original file object")
 
         let expandingURL = workspace.appendingPathComponent("expanding.bin")
         try expectedBytes.write(to: expandingURL)
-        let expandingSource = try ELF64Loader.OpenedFileSnapshot(url: expandingURL)
+        let expandingSource = try ELF64Loader.ELFInputSnapshot(sourceURL: expandingURL)
         let appendHandle = try FileHandle(forWritingTo: expandingURL)
         try appendHandle.seekToEnd()
         try appendHandle.write(contentsOf: Data([0xAA]))
         try appendHandle.close()
         do {
-            _ = try expandingSource.read()
+            _ = try expandingSource.materializeBytes()
             preconditionFailure("A file whose length changes after validation must be rejected")
         } catch ELF64Loader.LoadError.unreadable {}
 
         let shrinkingURL = workspace.appendingPathComponent("shrinking.bin")
         try expectedBytes.write(to: shrinkingURL)
-        let shrinkingSource = try ELF64Loader.OpenedFileSnapshot(url: shrinkingURL)
+        let shrinkingSource = try ELF64Loader.ELFInputSnapshot(sourceURL: shrinkingURL)
         let truncateHandle = try FileHandle(forWritingTo: shrinkingURL)
         try truncateHandle.truncate(atOffset: 2)
         try truncateHandle.close()
         do {
-            _ = try shrinkingSource.read()
+            _ = try shrinkingSource.materializeBytes()
             preconditionFailure("A truncated executable source must be rejected")
         } catch ELF64Loader.LoadError.unreadable {}
 
         do {
-            _ = try ELF64Loader.OpenedFileSnapshot(url: workspace)
+            _ = try ELF64Loader.ELFInputSnapshot(sourceURL: workspace)
             preconditionFailure("A directory must not be accepted as an executable file")
         } catch ELF64Loader.LoadError.unreadable {}
         print("Opened ELF source identity, size stability and regular-file checks passed")
