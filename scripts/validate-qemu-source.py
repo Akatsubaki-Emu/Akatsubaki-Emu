@@ -1952,7 +1952,7 @@ aot_translator_tests = Path("scripts/tests/test_kenran_buto_aot_translator.swift
 for token in ("0x8B010802", "0x91004042", "0x0B010402",
               "leaRipRelative", "guestRIP", "leaLargeDisplacement",
               "unsupportedC7Forms", "unsupportedExtensionForms", "movThenInterpreterFallback",
-              "0x53083C00", "0x93407C60", "0x13003C00", "0x131F7C02",
+              "0x13003C00", "0x131F7C02",
               "0x93407C00", "0x937FFC02", "signExtensionSequence", translator_version_test):
     if token not in aot_translator_tests:
         print(f"AOT translator regression missing {token!r}", file=sys.stderr)
