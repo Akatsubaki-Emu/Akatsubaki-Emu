@@ -1177,15 +1177,18 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertNotIn('if "- scripts/validate-qemu-source.py" not in release_workflow:', validator)
         self.assertNotIn('"scripts/tests/**"', validator)
 
-    def test_aot_c7_entry_guard_respects_guest_page_boundary(self):
+    def test_unverified_aot_instruction_families_side_exit_to_interpreter(self):
         root = Path(__file__).resolve().parents[2]
-        source = (root / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
-        helper = source.split("private func canTranslateRegisterImmediateMOVAtCurrentWindow", 1)[1].split(
-            "private func canTranslateLEAAtCurrentWindow", 1
-        )[0]
-        self.assertIn("let instructionEnd = opcodeOffset + 2 + immediateBytes", helper)
-        self.assertIn("instructionEnd <= pageRemaining", helper)
-        self.assertIn("operandSizeOverride", helper)
+        translator = (root / "src" / "Runtime" / "X86_64AOTTranslator.swift").read_text(encoding="utf-8")
+        interpreter = (root / "src" / "Runtime" / "X86_64Interpreter.swift").read_text(encoding="utf-8")
+        self.assertNotIn("case 0xC7:", translator)
+        self.assertNotIn("case 0x63:", translator)
+        for opcode in ("case 0xB6:", "case 0xB7:", "case 0xBE:", "case 0xBF:"):
+            self.assertNotIn(opcode, translator)
+        self.assertIn("case 0x0F where cursor < bytes.count:", translator)
+        self.assertNotIn("canTranslateRegisterImmediateMOVAtCurrentWindow", interpreter)
+        self.assertNotIn("canTranslateRegisterExtensionAtCurrentWindow", interpreter)
+        self.assertIn("case 0x0F where cursor + 1 < 15", interpreter)
 
     def test_aot_architecture_docs_match_translator_version(self):
         root = Path(__file__).resolve().parents[2]
@@ -1197,10 +1200,13 @@ class SourceValidatorTests(unittest.TestCase):
         self.assertTrue(version.isdigit())
         self.assertIn(f"Translator version {version} emits", docs)
         self.assertIn(f"Translator version {version} enforces", docs)
-        self.assertIn("CBW/CWDE/CDQE and CWD/CDQ/CQO", docs)
-        self.assertIn("register-only MOVZX/MOVSX", docs)
-        self.assertIn("MOVSXD", docs)
-        self.assertIn("accumulator/register XCHG", docs)
+        aot_section = docs.split("- **Static AOT:**", 1)[1].split("- **Interpreter:**", 1)[0]
+        self.assertNotIn("C7 /0", aot_section)
+        self.assertNotIn("MOVZX/MOVSX", aot_section)
+        self.assertNotIn("MOVSXD", aot_section)
+        self.assertIn("interpreter side exits", aot_section)
+        self.assertIn("CBW/CWDE/CDQE and CWD/CDQ/CQO", aot_section)
+        self.assertIn("accumulator/register XCHG", aot_section)
 
     def test_kenran_buto_aot_is_opt_in_and_fails_closed(self):
         root = Path(__file__).resolve().parents[2]
@@ -1222,14 +1228,17 @@ class SourceValidatorTests(unittest.TestCase):
         eligibility = interpreter.split("private func canStartAOTBlock() -> Bool {", 1)[1].split(
             "private func canTranslateRegisterXCHGAtCurrentWindow", 1
         )[0]
-        self.assertIn("case 0x98, 0x99:\n            return true", eligibility)
-        self.assertIn("case 0x0F:", translator)
+        self.assertIn("case 0x98:\n            return true", eligibility)
+        self.assertIn("case 0x99:\n            return true", eligibility)
+        self.assertIn("case 0x0F where cursor < bytes.count:", translator)
         self.assertIn("case 0xF3:", translator)
         self.assertIn("if instructionWindow[1] == 0x90", eligibility)
         self.assertIn("instructionWindowLength >= 2", eligibility)
         self.assertIn("pageRemaining >= 2", eligibility)
-        self.assertIn("case 0x63:", translator)
-        self.assertIn("extendRegister", translator)
+        self.assertNotIn("case 0x63:", translator)
+        self.assertNotIn("case 0xC7:", translator)
+        self.assertIn("emitBitfieldExtract", translator)
+        self.assertNotIn("extendRegister", translator)
         self.assertIn("iSteamAOTExecutableMemoryIsAvailable()", provider)
         invoke = provider.split("bool iSteamAOTExecutableMemoryInvoke", 1)[1].split("void iSteamAOTExecutableMemoryDestroy", 1)[0]
         self.assertIn("iSteamAOTExecutableMemoryIsAvailable()", invoke)

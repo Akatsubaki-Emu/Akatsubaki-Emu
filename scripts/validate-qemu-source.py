@@ -1944,19 +1944,18 @@ for token in ("maximumInstructions", "maximumOutputBytes", "maximumGuestBytes",
     if token not in aot_translator:
         print(f"AOT translator missing bounded/fixed-buffer contract {token!r}", file=sys.stderr)
         failed = True
-for token in ("case 0x63:", "case 0x98:", "case 0x99:", "arithmeticShiftRight", "case 0x0F:", "extendRegister", "case 0x8D:", "addShiftedRegister", "addImmediate", "ripRelative", "guestRIP", translator_version_declaration):
+for token in ("case 0x98:", "case 0x99:", "arithmeticShiftRight", "case 0x0F where cursor < bytes.count:", "emitBitfieldExtract", "case 0x8D:", "addShiftedRegister", "addImmediate", "ripRelative", "guestRIP", translator_version_declaration):
     if token not in aot_translator:
         print(f"AOT LEA translator contract missing {token!r}", file=sys.stderr)
         failed = True
 aot_translator_tests = Path("scripts/tests/test_kenran_buto_aot_translator.swift").read_text(encoding="utf-8")
 for token in ("0x8B010802", "0x91004042", "0x0B010402",
-              "leaRipRelative", "guestRIP", "leaLargeDisplacement", "movzxHighByte",
-              "movsxHighByte", "movsxd64", "0x53083C00", "0x93407C60",
-              "0x13003C00", "0x131F7C02", "0x93407C00", "0x937FFC02",
-              "movzxWordHighByte", "movsxWordHighByte", "movzxWordMemory",
-              "signExtensionBlock", translator_version_test):
+              "leaRipRelative", "guestRIP", "leaLargeDisplacement",
+              "unsupportedC7Forms", "unsupportedExtensionForms", "movThenInterpreterFallback",
+              "0x53083C00", "0x93407C60", "0x13003C00", "0x131F7C02",
+              "0x93407C00", "0x937FFC02", "signExtensionSequence", translator_version_test):
     if token not in aot_translator_tests:
-        print(f"AOT LEA regression missing {token!r}", file=sys.stderr)
+        print(f"AOT translator regression missing {token!r}", file=sys.stderr)
         failed = True
 aot_allocation_test = Path("scripts/tests/test_aot_translator_allocation_hot_path.py").read_text(encoding="utf-8")
 for token in ("test_guest_input_is_borrowed_without_copying_to_a_byte_array",
@@ -1991,17 +1990,15 @@ for token in ("#if KENRAN_BUTO_AOT_TESTS", "iSteamAOTGuestMemoryRead",
               "unavailableAOT.invalidationCalls == invalidationsBeforeRun + 1",
               "readyAOT.executeCalls == 0",
               "readyAOT.refreshCalls == 1",
-              "wordExtendFirstHybrid", "wordExtendHybrid"):
+              "extensionAtEntryHybrid", "extensionAfterPrefixHybrid"):
     if token not in aot_tests:
         print(f"AOT runtime regression missing {token!r}", file=sys.stderr)
         failed = True
 aot_eligibility = x86_interpreter[x86_interpreter.index("private func canStartAOTBlock"):x86_interpreter.index("private func prepareInstructionWindow")]
-for token in ("case 0x8D:", "case 0x98, 0x99:", "canTranslateLEAAtCurrentWindow",
-              "case 0xC7:", "canTranslateRegisterImmediateMOVAtCurrentWindow",
-              "operandSizeOverride", "instructionEnd <= pageRemaining",
-              "instructionEnd = opcodeOffset + 2 + immediateBytes",
-              "case 0x88, 0x8A:", "case 0xF6, 0xF7:",
-              "canTranslateRegisterNOTAtCurrentWindow"):
+for token in ("case 0x8D:", "case 0x98:", "case 0x99:", "canTranslateLEAAtCurrentWindow",
+              "case 0x0F where cursor + 1 < 15", "case 0x1F:", "case 0x40...0x4F:",
+              "case 0xC8...0xCF:", "operandSizeOverride", "case 0x88, 0x8A:",
+              "case 0xF6, 0xF7:", "canTranslateRegisterNOTAtCurrentWindow"):
     if token not in aot_eligibility:
         print(f"AOT eligibility regression missing {token!r}", file=sys.stderr)
         failed = True
@@ -2064,7 +2061,7 @@ for token in (
     "0x55667788",
     "0x300C",
     "xchgSame32BaselineMemory.write(xchgSameRegister32Program, offset: 0x3000)",
-    "xchgByteHybrid", "wordExtendFirstHybrid", "wordExtendHybrid",
+    "xchgByteHybrid", "extensionAtEntryHybrid", "extensionAfterPrefixHybrid",
 ):
     if token not in xchg_register_interpreter_tests:
         print(f"XCHG register interpreter test missing {token!r}", file=sys.stderr)
@@ -2292,7 +2289,7 @@ for token in ("testSignExtensionInstructions", "0x66, 0x48, 0x01, 0xC8", "REX.W 
     if token not in sign_extension_tests:
         print(f"Sign-extension interpreter regression missing {token!r}", file=sys.stderr)
         failed = True
-for token in ("operandSizeOverride && (rex & 0x08) == 0", "let immediateBytes: UInt8 = opcode == 0x81 ? (width16 ? 2 : 4) : 1", "case 0x98:", "case 0x99:",
+for token in ("let rexUses64BitWidth = (rex & 0x08) != 0", "if operandSizeOverride && !rexUses64BitWidth", "let immediateBytes: UInt8 = opcode == 0x81 ? (width16 ? 2 : 4) : 1", "case 0x98:", "case 0x99:",
               "case 0x05, 0x0D, 0x15, 0x1D, 0x25, 0x2D, 0x35, 0x3D:",
               "UInt64(bitPattern: Int64(Int32(bitPattern: immediate)))"):
     if token not in xchg_interpreter_source:
