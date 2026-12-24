@@ -57,64 +57,68 @@ final class ELF64Loader {
         }
     }
 
-    /// A bounded read of a regular file opened at initialization time.
-    /// fstat and every subsequent read use the same descriptor, preventing path
-    /// swaps after the size check; short reads and concurrent growth fail closed.
+    /// A descriptor-bound, size-limited snapshot of a regular executable file.
+    /// Reads use positional I/O so path replacement and shared file offsets cannot
+    /// redirect the bytes after the initial metadata check.
     final class OpenedFileSnapshot {
-        private let handle: FileHandle
+        private let descriptor: Int32
         let byteCount: Int
 
         init(url: URL) throws {
-            let openedHandle: FileHandle
-            do { openedHandle = try FileHandle(forReadingFrom: url) }
-            catch { throw LoadError.unreadable }
-            handle = openedHandle
+            let openedDescriptor = url.withUnsafeFileSystemRepresentation { path -> Int32 in
+                guard let path else { return -1 }
+                return open(path, O_RDONLY | O_CLOEXEC)
+            }
+            guard openedDescriptor >= 0 else { throw LoadError.unreadable }
 
-            var fileStatus = stat()
-            guard fstat(openedHandle.fileDescriptor, &fileStatus) == 0,
-                  (fileStatus.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
-                  fileStatus.st_size >= 0 else {
-                try? openedHandle.close()
+            var metadata = stat()
+            guard fstat(openedDescriptor, &metadata) == 0,
+                  (metadata.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG),
+                  metadata.st_size >= 0 else {
+                _ = close(openedDescriptor)
                 throw LoadError.unreadable
             }
-            let length = UInt64(fileStatus.st_size)
-            do {
-                let end = try openedHandle.seekToEnd()
-                guard end == length else { throw LoadError.unreadable }
-                try openedHandle.seek(toOffset: 0)
-            } catch {
-                try? openedHandle.close()
-                throw LoadError.unreadable
-            }
+
+            let length = UInt64(metadata.st_size)
             guard length <= 512 * 1024 * 1024, length <= UInt64(Int.max) else {
-                try? openedHandle.close()
+                _ = close(openedDescriptor)
                 throw LoadError.fileTooLarge
             }
+
+            descriptor = openedDescriptor
             byteCount = Int(length)
         }
 
         func read() throws -> Data {
-            var snapshot = Data()
-            snapshot.reserveCapacity(byteCount)
-            while snapshot.count < byteCount {
-                let requested = min(1_048_576, byteCount - snapshot.count)
-                let chunk: Data
-                do { chunk = try handle.read(upToCount: requested) ?? Data() }
-                catch { throw LoadError.unreadable }
-                guard !chunk.isEmpty, chunk.count <= requested else {
-                    throw LoadError.unreadable
+            var snapshot = Data(count: byteCount)
+            let complete = snapshot.withUnsafeMutableBytes { destination -> Bool in
+                guard let base = destination.baseAddress else { return byteCount == 0 }
+                var position = 0
+                while position < byteCount {
+                    let amount = min(1_048_576, byteCount - position)
+                    let result = pread(descriptor, base.advanced(by: position),
+                                       amount, off_t(position))
+                    if result < 0 {
+                        if errno == EINTR { continue }
+                        return false
+                    }
+                    guard result > 0 else { return false }
+                    position += result
                 }
-                snapshot.append(chunk)
+                return true
             }
+            guard complete else { throw LoadError.unreadable }
 
-            let trailing: Data
-            do { trailing = try handle.read(upToCount: 1) ?? Data() }
-            catch { throw LoadError.unreadable }
-            guard trailing.isEmpty else { throw LoadError.unreadable }
+            var finalMetadata = stat()
+            guard fstat(descriptor, &finalMetadata) == 0,
+                  finalMetadata.st_size >= 0,
+                  UInt64(finalMetadata.st_size) == UInt64(byteCount) else {
+                throw LoadError.unreadable
+            }
             return snapshot
         }
 
-        deinit { try? handle.close() }
+        deinit { _ = close(descriptor) }
     }
 
     func load(_ url: URL, into memory: GuestMemory,
