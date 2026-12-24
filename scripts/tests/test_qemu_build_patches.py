@@ -735,8 +735,9 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
         self.assertNotIn("\nconcurrency:\n", qemu_source)
         release_prefix, release_job = release_source.split("\n  release:\n", 1)
         self.assertNotIn("\nconcurrency:\n", release_prefix)
-        self.assertIn("group: akatsubaki-release-publish-", release_job)
-        self.assertIn("cancel-in-progress: false", release_job)
+        self.assertNotIn("concurrency:", release_job)
+        self.assertNotIn("group: akatsubaki-release-publish-", release_job)
+        self.assertNotIn("cancel-in-progress: false", release_job)
 
         metrics_source = (root / ".github/workflows/Update stats.yml").read_text(encoding="utf-8")
         self.assertIn("group: update-repository-metrics-${{ github.ref }}", metrics_source)
@@ -955,13 +956,14 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
         self.assertNotIn('cp "$firmware_file" "$OUT/QEMU/$(basename "$firmware_file")"', script)
 
 
-    def test_release_publication_is_serialized_and_skips_stale_main_builds(self):
+    def test_release_publication_uses_freshness_checks_without_serialization(self):
         workflow = Path(__file__).resolve().parents[2] / ".github/workflows/release.yml"
         source = workflow.read_text(encoding="utf-8")
         self.assertEqual(source.count("\n  release:\n"), 1, "release.yml must define exactly one release job")
         release_job = source.split("\n  release:\n", 1)[1]
-        self.assertIn("group: akatsubaki-release-publish-${{ matrix.channel }}", release_job)
-        self.assertIn("cancel-in-progress: false", release_job)
+        self.assertNotIn("concurrency:", release_job)
+        self.assertNotIn("group: akatsubaki-release-publish-", release_job)
+        self.assertNotIn("cancel-in-progress: false", release_job)
         self.assertIn("id: freshness", release_job)
         self.assertIn('publish_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA")"', release_job)
         self.assertIn('echo "publish=$publish_current" >> "$GITHUB_OUTPUT"', release_job)

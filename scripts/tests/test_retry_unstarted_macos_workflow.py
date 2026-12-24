@@ -425,7 +425,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
     def test_validator_builds_retry_group_expression_without_actions_interpolation(self):
         validator = (ROOT / ".github/workflows/validate-repository.yml").read_text()
         self.assertIn(
-            'retry_concurrency_group = "group: stale-macos-run-cleanup-v4-" + chr(36)',
+            'retry_concurrency_group = "group: stale-macos-run-cleanup-v6-" + chr(36)',
             validator,
         )
 
@@ -527,13 +527,13 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('gh api --method POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"', step["run"])
         self.assertIn("after three attempts", step["run"])
 
-    def test_supersede_step_only_cancels_older_retry_runs(self):
+    def test_supersede_step_filters_to_older_runs_of_the_same_event(self):
         step = next(
             item
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
             if item.get("name") == "Supersede obsolete retry-maintenance runs"
         )
-        prefix = 'jq -r --argjson current_run_number "${CURRENT_RUN_NUMBER}" \''
+        prefix = 'jq -r --arg current_event "${CURRENT_EVENT}" --argjson current_run_number "${CURRENT_RUN_NUMBER}" \''
         suffix = '\' <<< "${retry_runs}"'
         start = step["run"].index(prefix) + len(prefix)
         end = step["run"].index(suffix, start)
@@ -547,7 +547,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             ]
         }
         result = subprocess.run(
-            ["jq", "-r", "--argjson", "current_run_number", "5636", jq_filter],
+            ["jq", "-r", "--arg", "current_event", "push", "--argjson", "current_run_number", "5636", jq_filter],
             input=json.dumps(sample),
             capture_output=True,
             text=True,
