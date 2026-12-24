@@ -210,8 +210,8 @@ required = {
         "case 9:",
         "case 20:",
         "case 63:",
-        "writeUname(at: arg0)",
-        "private func writeUname(at address: UInt64)",
+        "writeLinuxUtsName(at: arg0)",
+        "private func writeLinuxUtsName(at address: UInt64) -> UInt64",
         "closedStandardDescriptorMask",
         "isStandardDescriptorClosed(_ descriptor: UInt64) -> Bool",
         "closedStandardDescriptorMask |= bit",
@@ -1636,14 +1636,16 @@ if "--extra-ldflags=-Wl,-force_load" in qemu_workflow:
 
 # A release IPA must never be published without its native QEMU runtime.
 release_workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
-for token in [
+for token in (
     'bash scripts/check-build-freshness.sh "$GITHUB_SHA"',
-    "group: akatsubaki-release-publish-${{ matrix.channel }}",
     "if: steps.freshness.outputs.publish == 'true'",
-]:
+):
     if token not in release_workflow:
-        print(f"release workflow: build freshness or release serialization contract is missing: {token}", file=sys.stderr)
+        print(f"release workflow: required build-freshness contract is missing: {token}", file=sys.stderr)
         failed = True
+if re.search(r"(?m)^\\s*concurrency\\s*:", release_workflow):
+    print("release workflow: publisher must not be serialized by a concurrency group", file=sys.stderr)
+    failed = True
 # Release builds run for relevant app/runtime/build/licence inputs and after
 # mirror reconciliation. Exclude docs/tests and standalone FEXCore/smoke-guest
 # changes so those workflows do not enqueue an unrelated full QEMU release.
