@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "30"
+    static let translatorVersion = "31"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -132,10 +132,9 @@ struct X86_64AOTTranslator {
             cursor += 1
             var words = EncodedWords()
             if operandSizeOverride && !(0x90...0x97).contains(opcode)
-                && !(0xB0...0xB7).contains(opcode) && !(0xB8...0xBF).contains(opcode)
                 && opcode != 0x86 && opcode != 0x87 && opcode != 0x88 && opcode != 0x8A
-                && opcode != 0xC6 && opcode != 0xC7 && opcode != 0x89 && opcode != 0x8B
-                && opcode != 0x63 && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7
+                && opcode != 0x89 && opcode != 0x8B
+                && opcode != 0x0F && opcode != 0xF6 && opcode != 0xF7
                 && opcode != 0x98 && opcode != 0x99 {
                 return fallback(output, consumed: start, instructions: instructions,
                                 reason: .unsupportedInstruction, opcode: bytes[start])
@@ -153,104 +152,6 @@ struct X86_64AOTTranslator {
                         ? Self.exchangeWordRegisters(0, register)
                         : Self.exchangeRegisters(0, register, is64Bit: is64Bit)
                 }
-
-            case 0xB0...0xB7:
-                let registerField = Int(opcode - 0xB0)
-                let usesHighByte = rex == 0 && registerField >= 4
-                let register = usesHighByte
-                    ? registerField - 4
-                    : registerField | ((rex & 0x01) != 0 ? 8 : 0)
-                let bitOffset = usesHighByte ? 8 : 0
-                guard cursor - start <= Self.maximumX86InstructionLength - 1 else {
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .unsupportedInstruction, opcode: bytes[start])
-                }
-                guard cursor < bytes.count else {
-                    if bytes.count < guestCodeCount {
-                        return result(output, consumed: start, instructions: instructions,
-                                      reason: .inputLimit, fallbackOffset: start)
-                    }
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .truncatedInstruction, opcode: bytes[start])
-                }
-                let immediate = bytes[cursor]
-                cursor += 1
-                words.append(Self.moveWide(UInt16(immediate), register: 16, half: 0,
-                                            is64Bit: true, keep: false))
-                words.append(Self.insertByte(from: 16, into: register, bitOffset: bitOffset))
-            case 0xB8...0xBF:
-                let register = Int(opcode - 0xB8) | ((rex & 0x01) != 0 ? 8 : 0)
-                let is64Bit = (rex & 0x08) != 0
-                let is16Bit = operandSizeOverride && !is64Bit
-                let immediateBytes = is64Bit ? 8 : (is16Bit ? 2 : 4)
-                guard bytes.count - cursor >= immediateBytes else {
-                    if bytes.count < guestCodeCount {
-                        return result(output, consumed: start, instructions: instructions,
-                                      reason: .inputLimit, fallbackOffset: start)
-                    }
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .truncatedInstruction, opcode: bytes[start])
-                }
-                // Enforce the architectural 15-byte limit across prefixes,
-                // opcode and immediate, not just the prefix run.
-                guard cursor - start <= Self.maximumX86InstructionLength - immediateBytes else {
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .unsupportedInstruction, opcode: bytes[start])
-                }
-                var immediate: UInt64 = 0
-                for index in 0..<immediateBytes {
-                    immediate |= UInt64(bytes[cursor + index]) << (index * 8)
-                }
-                cursor += immediateBytes
-                if is16Bit {
-                    words.append(Self.moveWide(UInt16(truncatingIfNeeded: immediate),
-                                                register: 16, half: 0, is64Bit: true, keep: false))
-                    words.append(Self.insertWord(from: 16, into: register))
-                } else {
-                    words = Self.moveImmediate(immediate, to: register, is64Bit: is64Bit)
-                }
-
-            case 0xC6:
-                // MOV r/m8, imm8. Only /0 register destinations are emitted.
-                // Memory operands and REX.R group extensions remain interpreter side exits.
-                guard cursor < bytes.count else {
-                    if bytes.count < guestCodeCount {
-                        return result(output, consumed: start, instructions: instructions,
-                                      reason: .inputLimit, fallbackOffset: start)
-                    }
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .truncatedInstruction, opcode: bytes[start])
-                }
-                let modRM = bytes[cursor]
-                cursor += 1
-                guard modRM >> 6 == 0b11, ((modRM >> 3) & 0x07) == 0,
-                      rex & 0x04 == 0 else {
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .unsupportedInstruction, opcode: bytes[start])
-                }
-                let registerField = Int(modRM & 0x07)
-                let usesHighByte = rex == 0 && registerField >= 4
-                let register = usesHighByte
-                    ? registerField - 4
-                    : registerField | ((rex & 0x01) != 0 ? 8 : 0)
-                let bitOffset = usesHighByte ? 8 : 0
-                guard cursor - start <= Self.maximumX86InstructionLength - 1 else {
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .unsupportedInstruction, opcode: bytes[start])
-                }
-                guard cursor < bytes.count else {
-                    if bytes.count < guestCodeCount {
-                        return result(output, consumed: start, instructions: instructions,
-                                      reason: .inputLimit, fallbackOffset: start)
-                    }
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .truncatedInstruction, opcode: bytes[start])
-                }
-                let immediate = bytes[cursor]
-                cursor += 1
-                words.append(Self.moveWide(UInt16(immediate), register: 16, half: 0,
-                                            is64Bit: true, keep: false))
-                words.append(Self.insertByte(from: 16, into: register, bitOffset: bitOffset))
 
             case 0x86:
                 // Register-only byte XCHG; memory operands remain atomic interpreter side exits.

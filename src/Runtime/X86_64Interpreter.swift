@@ -3117,18 +3117,6 @@ final class X86_64Interpreter: GuestCPUBackend {
             guard cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
             return canTranslateRegisterXCHGAtCurrentWindow(opcodeOffset: cursor)
-        case 0xB0...0xB7:
-            // MOV r8, imm8 is exactly opcode plus one immediate byte.
-            let instructionEnd = cursor + 2
-            return instructionEnd <= 15
-                && instructionEnd <= instructionWindowLength
-                && instructionEnd <= pageRemaining
-        case 0xB8...0xBF:
-            let immediateBytes = rex & 0x08 != 0 ? 8 : (operandSizeOverride ? 2 : 4)
-            let instructionEnd = cursor + 1 + immediateBytes
-            return instructionEnd <= 15
-                && instructionEnd <= instructionWindowLength
-                && instructionEnd <= pageRemaining
         case 0x88, 0x8A:
             guard cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
@@ -3137,8 +3125,6 @@ final class X86_64Interpreter: GuestCPUBackend {
             guard cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
             return instructionWindow[cursor + 1] >> 6 == 0b11
-        case 0xC6:
-            return canTranslateRegisterImmediateByteMOVAtCurrentWindow(opcodeOffset: cursor, rex: rex)
         case 0x8D:
             return !operandSizeOverride && canTranslateLEAAtCurrentWindow(opcodeOffset: cursor, rex: rex)
         case 0xF6, 0xF7:
@@ -3198,22 +3184,6 @@ final class X86_64Interpreter: GuestCPUBackend {
         let modRMOffset = opcodeOffset + 1
         guard modRMOffset < instructionWindowLength else { return false }
         return instructionWindow[modRMOffset] >> 6 == 0b11
-    }
-
-    /// C6 /0 is AOT-eligible only for a complete register-immediate byte form.
-    /// Memory destinations, other group extensions and REX.R forms side-exit.
-    private func canTranslateRegisterImmediateByteMOVAtCurrentWindow(opcodeOffset: Int, rex: UInt8) -> Bool {
-        let modRMOffset = opcodeOffset + 1
-        let instructionEnd = opcodeOffset + 3
-        let pageRemaining = 4096 - Int(rip & 0xFFF)
-        guard instructionEnd <= 15,
-              instructionEnd <= instructionWindowLength,
-              instructionEnd <= pageRemaining,
-              modRMOffset < instructionWindowLength else { return false }
-        let modRM = instructionWindow[modRMOffset]
-        return modRM >> 6 == 0b11
-            && ((modRM >> 3) & 0x07) == 0
-            && rex & 0x04 == 0
     }
 
     /// Keep unsupported LEA forms on the interpreter path so one rejected

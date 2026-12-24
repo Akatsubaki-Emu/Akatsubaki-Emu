@@ -3911,25 +3911,25 @@ struct InterpreterTests {
             precondition(secondRIPHybrid.registerValue(6) == 0x500300)
             precondition(executor.blocksExecuted == blocksBeforeSecondRIP + 1)
 
-            let movImmediateFirstProgram = Data([
+            let immediateMOVInterpreterOnlyProgram = Data([
                 0x48, 0xC7, 0xC0, 0x00, 0x00, 0x00, 0x80, 0x0F, 0x0B
             ])
-            let movImmediateFirstMemory = GuestMemory(size: 8192)
-            precondition(movImmediateFirstMemory.write(movImmediateFirstProgram, offset: 0x1000))
-            let blocksBeforeMovImmediate = executor.blocksExecuted
-            let movImmediateFirstBaseline = X86_64Interpreter(memory: movImmediateFirstMemory)
+            let immediateMOVInterpreterOnlyMemory = GuestMemory(size: 8192)
+            precondition(immediateMOVInterpreterOnlyMemory.write(immediateMOVInterpreterOnlyProgram, offset: 0x1000))
+            let blocksBeforeImmediateMOV = executor.blocksExecuted
+            let movImmediateFirstBaseline = X86_64Interpreter(memory: immediateMOVInterpreterOnlyMemory)
             try movImmediateFirstBaseline.reset(entryPoint: 0x1000)
             let movImmediateFirstBaselineExit = try movImmediateFirstBaseline.run(maxInstructions: 8)
-            let movImmediateFirstHybrid = X86_64Interpreter(memory: movImmediateFirstMemory, aotExecutor: executor)
+            let movImmediateFirstHybrid = X86_64Interpreter(memory: immediateMOVInterpreterOnlyMemory, aotExecutor: executor)
             try movImmediateFirstHybrid.reset(entryPoint: 0x1000)
             let movImmediateFirstHybridExit = try movImmediateFirstHybrid.run(maxInstructions: 8)
             precondition(movImmediateFirstHybridExit == movImmediateFirstBaselineExit)
             precondition(movImmediateFirstHybridExit == .unsupportedInstruction(address: 0x1007))
             precondition(movImmediateFirstHybrid.instructionCount == movImmediateFirstBaseline.instructionCount)
             precondition(movImmediateFirstHybrid.registerValue(0) == 0xFFFF_FFFF_8000_0000)
-            precondition(executor.blocksExecuted == blocksBeforeMovImmediate + 1)
+            precondition(executor.blocksExecuted == blocksBeforeImmediateMOV)
 
-            // Operand-size override must be recognized by the interpreter's AOT start probe.
+            // Operand-size-prefixed immediate MOV remains on the interpreter path.
             let wordFirstProgram = Data([0x66, 0xB8, 0x34, 0x12, 0x0F, 0x0B])
             let wordFirstMemory = GuestMemory(size: 8192)
             precondition(wordFirstMemory.write(wordFirstProgram, offset: 0x1000))
@@ -3944,7 +3944,7 @@ struct InterpreterTests {
             precondition(wordFirstHybridExit == .unsupportedInstruction(address: 0x1004))
             precondition(wordFirstHybrid.instructionCount == wordFirstBaseline.instructionCount)
             precondition(wordFirstHybrid.registerValue(0) == 0x1234)
-            precondition(executor.blocksExecuted == blocksBeforeWordFirst + 1)
+            precondition(executor.blocksExecuted == blocksBeforeWordFirst)
 
             // Operand-size-prefixed sign-extension instructions can begin AOT blocks.
             for (name, program) in [
@@ -3983,7 +3983,7 @@ struct InterpreterTests {
             precondition(wordC7HybridExit == wordC7BaselineExit)
             precondition(wordC7HybridExit == .unsupportedInstruction(address: 0x1005))
             precondition(wordC7FirstHybrid.registerValue(0) == 0x5678)
-            precondition(executor.blocksExecuted == blocksBeforeWordC7 + 1)
+            precondition(executor.blocksExecuted == blocksBeforeWordC7)
 
             let wordXchgFirstProgram = Data([0x66, 0x87, 0xC8, 0x0F, 0x0B])
             let wordXchgFirstMemory = GuestMemory(size: 8192)
@@ -4065,10 +4065,9 @@ struct InterpreterTests {
                              == extensionAtEntryBaseline.registerValue(register))
             }
 
-            // A translated MOV prefix may complete before MOVZX/MOVSX side-exit to the interpreter.
+            // A translated RIP-relative LEA sets AH before MOVZX/MOVSX side-exit to the interpreter.
             let extensionAfterPrefixProgram = Data([
-                0x48, 0xB8, 0x77, 0x88, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11,
-                0x48, 0xBB, 0x34, 0x12, 0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA,
+                0x48, 0x8D, 0x05, 0xF9, 0x77, 0x00, 0x00,
                 0x66, 0x0F, 0xB6, 0xDC,
                 0x66, 0x0F, 0xBE, 0xDC,
                 0x0F, 0x0B
@@ -4083,10 +4082,10 @@ struct InterpreterTests {
             let baselinePrefixExit = try extensionAfterPrefixBaseline.run(maxInstructions: 8)
             let hybridPrefixExit = try extensionAfterPrefixHybrid.run(maxInstructions: 8)
             precondition(hybridPrefixExit == baselinePrefixExit)
-            precondition(hybridPrefixExit == .unsupportedInstruction(address: 0x101C))
+            precondition(hybridPrefixExit == .unsupportedInstruction(address: 0x100F))
             precondition(executor.blocksExecuted == blocksBeforeExtensionAfterPrefix + 1)
-            precondition(extensionAfterPrefixHybrid.registerValue(0) == 0x1122334455668877)
-            precondition(extensionAfterPrefixHybrid.registerValue(3) == 0xAABBCCDDEEFF_FF88)
+            precondition(extensionAfterPrefixHybrid.registerValue(0) == 0x8800)
+            precondition(extensionAfterPrefixHybrid.registerValue(3) == 0xFF88)
             for register in 0..<16 {
                 precondition(extensionAfterPrefixHybrid.registerValue(register)
                              == extensionAfterPrefixBaseline.registerValue(register))
