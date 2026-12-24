@@ -233,41 +233,19 @@ struct KenranButoAOTTranslatorTests {
         precondition(notTruncated.stopReason == .truncatedInstruction)
         precondition(notTruncated.guestBytesConsumed == 0)
 
-        // C7 /0 register-only immediates preserve x86 MOV width semantics.
-        let movImmediate32 = translator.translate(Data([0xC7, 0xC0, 0x78, 0x56, 0x34, 0x12]))
-        precondition(movImmediate32.isComplete && movImmediate32.guestBytesConsumed == 6)
-        precondition(movImmediate32.instructionCount == 1)
-        precondition(word(movImmediate32.machineCode, 0) == 0x528ACF00) // MOVZ W0, #0x5678
-        precondition(word(movImmediate32.machineCode, 1) == 0x72A24680) // MOVK W0, #0x1234, LSL #16
-
-        let movImmediate64 = translator.translate(Data([0x48, 0xC7, 0xC0, 0x00, 0x00, 0x00, 0x80]))
-        precondition(movImmediate64.isComplete && movImmediate64.instructionCount == 1)
-        precondition(word(movImmediate64.machineCode, 0) == 0xD2B00000) // MOVZ X0, #0x8000, LSL #16
-        precondition(word(movImmediate64.machineCode, 1) == 0xF2DFFFE0) // MOVK X0, #0xFFFF, LSL #32
-        precondition(word(movImmediate64.machineCode, 2) == 0xF2FFFFE0) // MOVK X0, #0xFFFF, LSL #48
-
-        let movImmediateExtended = translator.translate(Data([0x41, 0xC7, 0xC0, 0x78, 0x56, 0x34, 0x12]))
-        precondition(movImmediateExtended.isComplete && movImmediateExtended.instructionCount == 1)
-        precondition(word(movImmediateExtended.machineCode, 0) == 0x528ACF08) // MOVZ W8, #0x5678
-        precondition(word(movImmediateExtended.machineCode, 1) == 0x72A24688) // MOVK W8, #0x1234, LSL #16
-
-        let movImmediateTruncated = translator.translate(Data([0xC7, 0xC0, 0x01, 0x02]))
-        precondition(movImmediateTruncated.stopReason == .truncatedInstruction)
-        precondition(movImmediateTruncated.guestBytesConsumed == 0)
-
-        let movImmediateInputLimited = translator.translate(
-            Data([0xC7, 0xC0, 0x01, 0x02, 0x03, 0x04]), maximumGuestBytes: 3
-        )
-        precondition(movImmediateInputLimited.stopReason == .inputLimit)
-        precondition(movImmediateInputLimited.guestBytesConsumed == 0)
-
-        let movImmediateMemory = translator.translate(Data([0xC7, 0x00, 0x01, 0x02, 0x03, 0x04]))
-        precondition(movImmediateMemory.stopReason == .unsupportedInstruction)
-        precondition(movImmediateMemory.guestBytesConsumed == 0)
-
-        let movImmediateOtherExtension = translator.translate(Data([0xC7, 0xC8, 0x01, 0x02, 0x03, 0x04]))
-        precondition(movImmediateOtherExtension.stopReason == .unsupportedInstruction)
-        precondition(movImmediateOtherExtension.guestBytesConsumed == 0)
+        // C7 immediate forms remain interpreter side exits.
+        let unsupportedC7Forms: [[UInt8]] = [
+            [0xC7, 0xC0, 0x78, 0x56, 0x34, 0x12],
+            [0x48, 0xC7, 0xC0, 0x00, 0x00, 0x00, 0x80],
+            [0x66, 0xC7, 0xC0, 0x78, 0x56],
+            [0xC7, 0x00, 0x01, 0x02, 0x03, 0x04],
+            [0xC7, 0xC8, 0x01, 0x02, 0x03, 0x04]
+        ]
+        for instructionBytes in unsupportedC7Forms {
+            let outcome = translator.translate(Data(instructionBytes))
+            precondition(outcome.stopReason == .unsupportedInstruction)
+            precondition(outcome.guestBytesConsumed == 0)
+        }
 
         // Operand-size override MOV preserves the destination's upper 48 bits.
         let movAXFromBX = translator.translate(Data([0x66, 0x89, 0xD8]))
@@ -286,11 +264,6 @@ struct KenranButoAOTTranslatorTests {
         precondition(movAXImmediate.isComplete && movAXImmediate.guestBytesConsumed == 4)
         precondition(word(movAXImmediate.machineCode, 0) == 0xD2824690) // MOVZ X16, #0x1234
         precondition(word(movAXImmediate.machineCode, 1) == 0xB3403E00) // BFI X0, X16, #0, #16
-
-        let movAXC7Immediate = translator.translate(Data([0x66, 0xC7, 0xC0, 0x78, 0x56]))
-        precondition(movAXC7Immediate.isComplete && movAXC7Immediate.guestBytesConsumed == 5)
-        precondition(word(movAXC7Immediate.machineCode, 0) == 0xD28ACF10) // MOVZ X16, #0x5678
-        precondition(word(movAXC7Immediate.machineCode, 1) == 0xB3403E00)
 
         // REX.W takes precedence over 66; memory forms side-exit, while register-only word XCHG is supported.
         let movRAXFromRBXWith66 = translator.translate(Data([0x66, 0x48, 0x89, 0xD8]))
@@ -494,8 +467,8 @@ struct KenranButoAOTTranslatorTests {
         let cqo = translator.translate(Data([0x48, 0x99]))
         precondition(cqo.isComplete && cqo.instructionCount == 1)
         precondition(word(cqo.machineCode, 0) == 0x937FFC02) // ASR X2, X0, #63
-        let signExtensionBlock = translator.translate(Data([0xB8, 0x00, 0x80, 0x00, 0x00, 0x98, 0x99]))
-        precondition(signExtensionBlock.isComplete && signExtensionBlock.instructionCount == 3)
+        let signExtensionSequence = translator.translate(Data([0xB8, 0x00, 0x80, 0x00, 0x00, 0x98, 0x99]))
+        precondition(signExtensionSequence.isComplete && signExtensionSequence.instructionCount == 3)
         // CBW/CWD preserve the upper 48 bits while updating only AX/DX.
         let cbw = translator.translate(Data([0x66, 0x98]))
         precondition(cbw.isComplete && cbw.guestBytesConsumed == 2 && cbw.instructionCount == 1)
@@ -582,77 +555,20 @@ struct KenranButoAOTTranslatorTests {
         precondition(xchgSameRegister.isComplete && xchgSameRegister.instructionCount == 1)
         precondition(word(xchgSameRegister.machineCode, 0) == 0x2A0003E0)
 
-        // Register-only MOVZX/MOVSX byte and word sources to 32/64-bit destinations.
-        let movzxByte = translator.translate(Data([0x0F, 0xB6, 0xC3]))
-        precondition(movzxByte.isComplete && movzxByte.instructionCount == 1)
-        precondition(word(movzxByte.machineCode, 0) == 0x53001C60)
-        let movzxWord = translator.translate(Data([0x0F, 0xB7, 0xC3]))
-        precondition(movzxWord.isComplete && word(movzxWord.machineCode, 0) == 0x53003C60)
-        let movzxByte64 = translator.translate(Data([0x48, 0x0F, 0xB6, 0xC3]))
-        precondition(movzxByte64.isComplete && word(movzxByte64.machineCode, 0) == 0xD3401C60)
-        let movzxWord64 = translator.translate(Data([0x48, 0x0F, 0xB7, 0xC3]))
-        precondition(movzxWord64.isComplete && word(movzxWord64.machineCode, 0) == 0xD3403C60)
-        let movsxByte = translator.translate(Data([0x0F, 0xBE, 0xC3]))
-        precondition(movsxByte.isComplete && word(movsxByte.machineCode, 0) == 0x13001C60)
-        let movsxWord = translator.translate(Data([0x0F, 0xBF, 0xC3]))
-        precondition(movsxWord.isComplete && word(movsxWord.machineCode, 0) == 0x13003C60)
-        let movsxByte64 = translator.translate(Data([0x48, 0x0F, 0xBE, 0xC3]))
-        precondition(movsxByte64.isComplete && word(movsxByte64.machineCode, 0) == 0x93401C60)
-        let movsxWord64 = translator.translate(Data([0x48, 0x0F, 0xBF, 0xC3]))
-        precondition(movsxWord64.isComplete && word(movsxWord64.machineCode, 0) == 0x93403C60)
-
-        // Without REX, rm=4 is AH. Any REX prefix selects SPL instead.
-        let movzxHighByte = translator.translate(Data([0x0F, 0xB6, 0xC4]))
-        precondition(movzxHighByte.isComplete && word(movzxHighByte.machineCode, 0) == 0x53083C00)
-        let movzxWordHighByte = translator.translate(Data([0x66, 0x0F, 0xB6, 0xC4]))
-        precondition(movzxWordHighByte.isComplete && movzxWordHighByte.guestBytesConsumed == 4)
-        precondition(word(movzxWordHighByte.machineCode, 0) == 0xD3483C10) // UBFM X16, X0, #8, #15
-        precondition(word(movzxWordHighByte.machineCode, 1) == 0xB3403E00) // BFI X0, X16, #0, #16
-        let movsxWordHighByte = translator.translate(Data([0x66, 0x0F, 0xBE, 0xC4]))
-        precondition(movsxWordHighByte.isComplete && movsxWordHighByte.guestBytesConsumed == 4)
-        precondition(word(movsxWordHighByte.machineCode, 0) == 0x93483C10) // SBFM X16, X0, #8, #15
-        precondition(word(movsxWordHighByte.machineCode, 1) == 0xB3403E00)
-        let movzxWordREXW = translator.translate(Data([0x66, 0x48, 0x0F, 0xB6, 0xC4]))
-        precondition(movzxWordREXW.isComplete && word(movzxWordREXW.machineCode, 0) == 0xD3401C80)
-        let movzxWordMemory = translator.translate(Data([0x66, 0x0F, 0xB6, 0x00]))
-        precondition(movzxWordMemory.stopReason == .unsupportedInstruction)
-        let movzxWordFromWord = translator.translate(Data([0x66, 0x0F, 0xB7, 0xC0]))
-        precondition(movzxWordFromWord.stopReason == .unsupportedInstruction)
-        let movsxHighByte = translator.translate(Data([0x0F, 0xBE, 0xC4]))
-        precondition(movsxHighByte.isComplete && word(movsxHighByte.machineCode, 0) == 0x13083C00)
-        let movzxREXByte = translator.translate(Data([0x40, 0x0F, 0xB6, 0xC4]))
-        precondition(movzxREXByte.isComplete && word(movzxREXByte.machineCode, 0) == 0x53001C80)
-        let movzxREXExtended = translator.translate(Data([0x4D, 0x0F, 0xB6, 0xC8]))
-        precondition(movzxREXExtended.isComplete && word(movzxREXExtended.machineCode, 0) == 0xD3401D09)
-
-        // MOVSXD r32,r/m32 is a 32-bit register move and clears the upper half.
-        let movsxd32 = translator.translate(Data([0x63, 0xC3]))
-        precondition(movsxd32.isComplete && movsxd32.guestBytesConsumed == 2)
-        precondition(word(movsxd32.machineCode, 0) == 0x2A0303E0) // ORR W0, WZR, W3
-        let movsxd32Extended = translator.translate(Data([0x45, 0x63, 0xC8]))
-        precondition(movsxd32Extended.isComplete && word(movsxd32Extended.machineCode, 0) == 0x2A0803E9)
-
-        // 66 63 is a 16-bit move; the destination's upper 48 bits are preserved.
-        let movsxd16 = translator.translate(Data([0x66, 0x63, 0xC3]))
-        precondition(movsxd16.isComplete && movsxd16.guestBytesConsumed == 3)
-        precondition(word(movsxd16.machineCode, 0) == 0xB3403C60) // BFI X0, X3, #0, #16
-        let movsxd16Extended = translator.translate(Data([0x66, 0x45, 0x63, 0xC8]))
-        precondition(movsxd16Extended.isComplete && word(movsxd16Extended.machineCode, 0) == 0xB3403D09)
-
-        // REX.W selects the 64-bit sign-extending form, even with a 66 prefix.
-        let movsxd64 = translator.translate(Data([0x48, 0x63, 0xC3]))
-        precondition(movsxd64.isComplete && word(movsxd64.machineCode, 0) == 0x93407C60)
-        let movsxdExtended = translator.translate(Data([0x4D, 0x63, 0xC8]))
-        precondition(movsxdExtended.isComplete && word(movsxdExtended.machineCode, 0) == 0x93407D09)
-        let movsxd64WithIgnored66 = translator.translate(Data([0x66, 0x48, 0x63, 0xC3]))
-        precondition(movsxd64WithIgnored66.isComplete && word(movsxd64WithIgnored66.machineCode, 0) == 0x93407C60)
-
-        for bytes in [[UInt8]([0x63, 0x00]), [UInt8]([0x66, 0x63, 0x00]), [UInt8]([0x48, 0x63, 0x00])] {
-            let movsxdMemory = translator.translate(Data(bytes))
-            precondition(movsxdMemory.stopReason == .unsupportedInstruction && movsxdMemory.guestBytesConsumed == 0)
+        // MOVZX/MOVSX and MOVSXD remain correct interpreter operations, not AOT emissions.
+        let unsupportedExtensionForms: [[UInt8]] = [
+            [0x0F, 0xB6, 0xC3], [0x0F, 0xB7, 0xC3],
+            [0x0F, 0xBE, 0xC3], [0x0F, 0xBF, 0xC3],
+            [0x48, 0x0F, 0xB6, 0xC3], [0x66, 0x0F, 0xBE, 0xC4],
+            [0x40, 0x0F, 0xB6, 0xC4], [0x4D, 0x0F, 0xB6, 0xC8],
+            [0x63, 0xC3], [0x66, 0x63, 0xC3], [0x48, 0x63, 0xC3],
+            [0x0F, 0xB6, 0x00], [0x0F, 0xB6], [0x0F, 0x0B]
+        ]
+        for instructionBytes in unsupportedExtensionForms {
+            let outcome = translator.translate(Data(instructionBytes))
+            precondition(outcome.stopReason == .unsupportedInstruction)
+            precondition(outcome.guestBytesConsumed == 0)
         }
-        let movsxdTruncated = translator.translate(Data([0x63]))
-        precondition(movsxdTruncated.stopReason == .truncatedInstruction && movsxdTruncated.guestBytesConsumed == 0)
 
         // BSWAP is flag-neutral and maps to REV W/X, including REX.B registers.
         let bswap32 = translator.translate(Data([0x0F, 0xC8]))
@@ -697,18 +613,15 @@ struct KenranButoAOTTranslatorTests {
         precondition(truncatedMultiByteNop.stopReason == .truncatedInstruction)
         precondition(truncatedMultiByteNop.guestBytesConsumed == 0)
 
-        // MOVZX/SX can follow an eligible block-start MOV in one translated block.
-        let movThenExtend = translator.translate(Data([0xB8, 1, 0, 0, 0, 0x0F, 0xB6, 0xC0, 0x0F, 0x0B]))
-        precondition(movThenExtend.stopReason == .unsupportedInstruction)
-        precondition(movThenExtend.guestBytesConsumed == 8 && movThenExtend.instructionCount == 2)
-        precondition(word(movThenExtend.machineCode, 1) == 0x53001C00)
-
-        let movzxMemory = translator.translate(Data([0x0F, 0xB6, 0x00]))
-        precondition(movzxMemory.stopReason == .unsupportedInstruction && movzxMemory.guestBytesConsumed == 0)
-        let movzxTruncated = translator.translate(Data([0x0F, 0xB6]))
-        precondition(movzxTruncated.stopReason == .truncatedInstruction && movzxTruncated.guestBytesConsumed == 0)
-        let movzxUnknown = translator.translate(Data([0x0F, 0x0B]))
-        precondition(movzxUnknown.stopReason == .unsupportedInstruction && movzxUnknown.guestBytesConsumed == 0)
+        // A translated prefix stops exactly before the first interpreter-only extension opcode.
+        let movThenInterpreterFallback = translator.translate(
+            Data([0xB8, 1, 0, 0, 0, 0x0F, 0xB6, 0xC0, 0x0F, 0x0B])
+        )
+        precondition(movThenInterpreterFallback.stopReason == .unsupportedInstruction)
+        precondition(movThenInterpreterFallback.guestBytesConsumed == 5)
+        precondition(movThenInterpreterFallback.instructionCount == 1)
+        precondition(movThenInterpreterFallback.fallbackOffset == 5)
+        precondition(movThenInterpreterFallback.fallbackOpcode == 0x0F)
 
         // SSE2 vector moves remain interpreter side exits until the AOT backend
         // has a verified XMM-state emitter; never emit an incomplete native block.
@@ -813,7 +726,7 @@ struct KenranButoAOTTranslatorTests {
         precondition(multiInstructionBlock.guestBytesConsumed == 20)
         precondition(multiInstructionBlock.instructionCount == 4)
         precondition(multiInstructionBlock.fallbackOpcode == 0x0F)
-        precondition(X86_64AOTTranslator.translatorVersion == "29")
+        precondition(X86_64AOTTranslator.translatorVersion == "30")
         let oversizedBudgets = translator.translate(
             guest, maximumInstructions: Int.max,
             maximumOutputBytes: Int.max & ~3,

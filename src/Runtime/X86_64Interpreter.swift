@@ -568,7 +568,8 @@ final class X86_64Interpreter: GuestCPUBackend {
             // REX.W overrides 0x66.
             // 0x66 is ignored by byte operations. Admit supported byte forms and
             // explicitly implemented 16-bit forms; unknown word-size forms stay fail-closed.
-            if operandSizeOverride && (rex & 0x08) == 0 {
+            let rexUses64BitWidth = (rex & 0x08) != 0
+            if operandSizeOverride && !rexUses64BitWidth {
                 let byteOperation = (0xB0...0xB7).contains(opcode)
                     || [0x00, 0x02, 0x04, 0x08, 0x0A, 0x0C, 0x10, 0x12, 0x14, 0x18, 0x1A, 0x1C,
                         0x20, 0x22, 0x24, 0x28, 0x2A, 0x2C, 0x30, 0x32, 0x34, 0x38, 0x3A, 0x3C,
@@ -3104,7 +3105,9 @@ final class X86_64Interpreter: GuestCPUBackend {
         switch instructionWindow[cursor] {
         case 0x90...0x97:
             return true
-        case 0x98, 0x99:
+        case 0x98:
+            return true
+        case 0x99:
             return true
         case 0x86:
             guard cursor + 2 <= instructionWindowLength,
@@ -3134,54 +3137,39 @@ final class X86_64Interpreter: GuestCPUBackend {
             guard cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
             return instructionWindow[cursor + 1] >> 6 == 0b11
-        case 0xC7:
-            return canTranslateRegisterImmediateMOVAtCurrentWindow(opcodeOffset: cursor, rex: rex,
-                                                                    operandSizeOverride: operandSizeOverride)
         case 0xC6:
             return canTranslateRegisterImmediateByteMOVAtCurrentWindow(opcodeOffset: cursor, rex: rex)
         case 0x8D:
             return !operandSizeOverride && canTranslateLEAAtCurrentWindow(opcodeOffset: cursor, rex: rex)
-        case 0x63:
-            // All register-only MOVSXD widths are flag-neutral; REX.W takes
-            // precedence over 0x66 just as it does in the translator.
-            guard cursor + 2 <= 15,
-                  cursor + 2 <= instructionWindowLength,
-                  cursor + 2 <= pageRemaining else { return false }
-            return canTranslateRegisterExtensionAtCurrentWindow(modRMOffset: cursor + 1)
         case 0xF6, 0xF7:
             guard cursor + 2 <= 15,
                   cursor + 2 <= instructionWindowLength,
                   cursor + 2 <= pageRemaining else { return false }
             return canTranslateRegisterNOTAtCurrentWindow(opcodeOffset: cursor, rex: rex)
-        case 0x0F:
-            guard cursor + 2 <= 15,
-                  cursor + 2 <= instructionWindowLength,
-                  cursor + 2 <= pageRemaining else { return false }
+        case 0x0F where cursor + 1 < 15
+                && cursor + 1 < instructionWindowLength
+                && cursor + 1 < pageRemaining:
             let secondOpcode = instructionWindow[cursor + 1]
-            if operandSizeOverride && rex & 0x08 == 0
-                && secondOpcode != 0x1F && secondOpcode != 0xB6 && secondOpcode != 0xBE
-                && !(0x40...0x4F).contains(secondOpcode) { return false }
+            let permitsWordWidth = secondOpcode == 0x1F
+                || (0x40...0x4F).contains(secondOpcode)
+                || (0xC8...0xCF).contains(secondOpcode)
+            if operandSizeOverride && rex & 0x08 == 0 && !permitsWordWidth {
+                return false
+            }
             switch secondOpcode {
             case 0x1F:
-                // Multi-byte NOP is flag-neutral and never evaluates its effective
-                // address; validate the /0 extension before offering it to AOT.
-                guard cursor + 3 <= 15,
-                      cursor + 3 <= instructionWindowLength,
-                      cursor + 3 <= pageRemaining else { return false }
+                guard cursor + 2 < 15,
+                      cursor + 2 < instructionWindowLength,
+                      cursor + 2 < pageRemaining else { return false }
                 let modRM = instructionWindow[cursor + 2]
                 return ((modRM >> 3) & 0x07) == 0 && (rex & 0x04) == 0
             case 0x40...0x4F:
-                guard cursor + 3 <= 15,
-                      cursor + 3 <= instructionWindowLength,
-                      cursor + 3 <= pageRemaining else { return false }
+                guard cursor + 2 < 15,
+                      cursor + 2 < instructionWindowLength,
+                      cursor + 2 < pageRemaining else { return false }
                 return instructionWindow[cursor + 2] >> 6 == 0b11
             case 0xC8...0xCF:
                 return true
-            case 0xB6, 0xB7, 0xBE, 0xBF:
-                guard cursor + 3 <= 15,
-                      cursor + 3 <= instructionWindowLength,
-                      cursor + 3 <= pageRemaining else { return false }
-                return canTranslateRegisterExtensionAtCurrentWindow(modRMOffset: cursor + 2)
             default:
                 return false
             }
@@ -3206,11 +3194,6 @@ final class X86_64Interpreter: GuestCPUBackend {
             && rex & 0x04 == 0
     }
 
-    private func canTranslateRegisterExtensionAtCurrentWindow(modRMOffset: Int) -> Bool {
-        guard modRMOffset < instructionWindowLength else { return false }
-        return instructionWindow[modRMOffset] >> 6 == 0b11
-    }
-
     private func canTranslateRegisterXCHGAtCurrentWindow(opcodeOffset: Int) -> Bool {
         let modRMOffset = opcodeOffset + 1
         guard modRMOffset < instructionWindowLength else { return false }
@@ -3223,25 +3206,6 @@ final class X86_64Interpreter: GuestCPUBackend {
         let modRMOffset = opcodeOffset + 1
         let instructionEnd = opcodeOffset + 3
         let pageRemaining = 4096 - Int(rip & 0xFFF)
-        guard instructionEnd <= 15,
-              instructionEnd <= instructionWindowLength,
-              instructionEnd <= pageRemaining,
-              modRMOffset < instructionWindowLength else { return false }
-        let modRM = instructionWindow[modRMOffset]
-        return modRM >> 6 == 0b11
-            && ((modRM >> 3) & 0x07) == 0
-            && rex & 0x04 == 0
-    }
-
-    /// C7 /0 is AOT-eligible only for a complete 16/32/64-bit register-immediate form.
-    /// Memory destinations, other group extensions and REX.R forms side-exit.
-    private func canTranslateRegisterImmediateMOVAtCurrentWindow(
-        opcodeOffset: Int, rex: UInt8, operandSizeOverride: Bool
-    ) -> Bool {
-        let modRMOffset = opcodeOffset + 1
-        let pageRemaining = 4096 - Int(rip & 0xFFF)
-        let immediateBytes = rex & 0x08 != 0 ? 4 : (operandSizeOverride ? 2 : 4)
-        let instructionEnd = opcodeOffset + 2 + immediateBytes
         guard instructionEnd <= 15,
               instructionEnd <= instructionWindowLength,
               instructionEnd <= pageRemaining,

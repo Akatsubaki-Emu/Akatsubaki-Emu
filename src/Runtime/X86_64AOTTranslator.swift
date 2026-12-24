@@ -50,7 +50,7 @@ struct X86_64AOTTranslation: Codable, Equatable {
 struct X86_64AOTTranslator {
     static let translatorIdentifier = "kenran-buto-aot-arm64"
     // Bump whenever emitted code or decoding semantics change.
-    static let translatorVersion = "29"
+    static let translatorVersion = "30"
     static let hostArchitecture = "arm64"
     static let cpuFeatures = ["armv8-a-baseline"]
     static let maximumX86InstructionLength = 15
@@ -252,57 +252,6 @@ struct X86_64AOTTranslator {
                                             is64Bit: true, keep: false))
                 words.append(Self.insertByte(from: 16, into: register, bitOffset: bitOffset))
 
-            case 0xC7:
-                // MOV r/m32, imm32 and MOV r/m64, sign-extended imm32.
-                // Only register destinations are emitted; memory operands and
-                // non-/0 group extensions remain interpreter side exits.
-                guard cursor < bytes.count else {
-                    if bytes.count < guestCodeCount {
-                        return result(output, consumed: start, instructions: instructions,
-                                      reason: .inputLimit, fallbackOffset: start)
-                    }
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .truncatedInstruction, opcode: bytes[start])
-                }
-                let modRM = bytes[cursor]
-                cursor += 1
-                guard modRM >> 6 == 0b11, ((modRM >> 3) & 0x07) == 0,
-                      rex & 0x04 == 0 else {
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .unsupportedInstruction, opcode: bytes[start])
-                }
-                let register = Int(modRM & 0x07) | ((rex & 0x01) != 0 ? 8 : 0)
-                let is64Bit = (rex & 0x08) != 0
-                let is16Bit = operandSizeOverride && !is64Bit
-                let immediateBytes = is16Bit ? 2 : 4
-                guard cursor - start <= Self.maximumX86InstructionLength - immediateBytes else {
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .unsupportedInstruction, opcode: bytes[start])
-                }
-                guard bytes.count - cursor >= immediateBytes else {
-                    if bytes.count < guestCodeCount {
-                        return result(output, consumed: start, instructions: instructions,
-                                      reason: .inputLimit, fallbackOffset: start)
-                    }
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .truncatedInstruction, opcode: bytes[start])
-                }
-                var immediate: UInt64 = 0
-                for index in 0..<immediateBytes {
-                    immediate |= UInt64(bytes[cursor + index]) << (index * 8)
-                }
-                cursor += immediateBytes
-                if is16Bit {
-                    words.append(Self.moveWide(UInt16(truncatingIfNeeded: immediate),
-                                                register: 16, half: 0, is64Bit: true, keep: false))
-                    words.append(Self.insertWord(from: 16, into: register))
-                } else {
-                    let value = is64Bit
-                        ? UInt64(bitPattern: Int64(Int32(truncatingIfNeeded: immediate)))
-                        : immediate
-                    words = Self.moveImmediate(value, to: register, is64Bit: is64Bit)
-                }
-
             case 0x86:
                 // Register-only byte XCHG; memory operands remain atomic interpreter side exits.
                 guard cursor < bytes.count else {
@@ -398,9 +347,7 @@ struct X86_64AOTTranslator {
                     : (register: rmField - 4, bitOffset: 8)
                 let destination = opcode == 0x88 ? rmByte : regByte
                 let source = opcode == 0x88 ? regByte : rmByte
-                words.append(Self.extendRegister(source.register, to: 16,
-                                                  sourceBits: 8, sourceLSB: source.bitOffset,
-                                                  is64Bit: true, signExtend: false))
+                words.append(Self.emitBitfieldExtract(source: source.register, destination: 16, bitRange: source.bitOffset..<(source.bitOffset + 8), destinationWidth: 64, extensionKind: .unsigned))
                 words.append(Self.insertByte(from: 16, into: destination.register,
                                              bitOffset: destination.bitOffset))
 
@@ -579,15 +526,12 @@ struct X86_64AOTTranslator {
                 // CBW, CWDE and CDQE are flag-neutral accumulator sign extensions.
                 let is64Bit = (rex & 0x08) != 0
                 if is64Bit {
-                    words.append(Self.extendRegister(0, to: 0, sourceBits: 32,
-                        sourceLSB: 0, is64Bit: true, signExtend: true))
+                    words.append(Self.emitBitfieldExtract(source: 0, destination: 0, bitRange: 0..<(0 + 32), destinationWidth: 64, extensionKind: .signed))
                 } else if operandSizeOverride {
-                    words.append(Self.extendRegister(0, to: 16, sourceBits: 8,
-                        sourceLSB: 0, is64Bit: true, signExtend: true))
+                    words.append(Self.emitBitfieldExtract(source: 0, destination: 16, bitRange: 0..<(0 + 8), destinationWidth: 64, extensionKind: .signed))
                     words.append(Self.insertWord(from: 16, into: 0))
                 } else {
-                    words.append(Self.extendRegister(0, to: 0, sourceBits: 16,
-                        sourceLSB: 0, is64Bit: false, signExtend: true))
+                    words.append(Self.emitBitfieldExtract(source: 0, destination: 0, bitRange: 0..<(0 + 16), destinationWidth: 32, extensionKind: .signed))
                 }
 
             case 0x99:
@@ -597,65 +541,34 @@ struct X86_64AOTTranslator {
                     words.append(Self.arithmeticShiftRight(0, to: 2, shift: 63, is64Bit: true))
                 } else if operandSizeOverride {
                     // CWD copies AX bit 15 into every bit of DX; higher RAX bits are irrelevant.
-                    words.append(Self.extendRegister(0, to: 16, sourceBits: 1,
-                        sourceLSB: 15, is64Bit: true, signExtend: true))
+                    words.append(Self.emitBitfieldExtract(source: 0, destination: 16, bitRange: 15..<(15 + 1), destinationWidth: 64, extensionKind: .signed))
                     words.append(Self.insertWord(from: 16, into: 2))
                 } else {
                     words.append(Self.arithmeticShiftRight(0, to: 2, shift: 31, is64Bit: false))
                 }
 
-            case 0x63:
-                // MOVSXD register forms are flag-neutral at all operand widths:
-                // 16-bit preserves upper bits, 32-bit zero-extends, and REX.W
-                // sign-extends the low 32 bits to 64.
-                guard cursor < bytes.count else {
-                    if bytes.count < guestCodeCount {
-                        return result(output, consumed: start, instructions: instructions,
-                                      reason: .inputLimit, fallbackOffset: start)
-                    }
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .truncatedInstruction, opcode: bytes[start])
+            case 0x0F where cursor >= bytes.count:
+                if bytes.count < guestCodeCount {
+                    return result(output, consumed: start, instructions: instructions,
+                                  reason: .inputLimit, fallbackOffset: start)
                 }
-                let modRM = bytes[cursor]
-                cursor += 1
-                guard modRM >> 6 == 0b11 else {
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .unsupportedInstruction, opcode: bytes[start])
-                }
-                let destination = Int((modRM >> 3) & 0x07) | ((rex & 0x04) != 0 ? 8 : 0)
-                let source = Int(modRM & 0x07) | ((rex & 0x01) != 0 ? 8 : 0)
-                let is64Bit = (rex & 0x08) != 0
-                if is64Bit {
-                    words.append(Self.extendRegister(source, to: destination, sourceBits: 32,
-                                                     sourceLSB: 0, is64Bit: true, signExtend: true))
-                } else if operandSizeOverride {
-                    words.append(Self.insertWord(from: source, into: destination))
-                } else {
-                    words.append(Self.moveRegister(source, to: destination, is64Bit: false))
-                }
+                return fallback(output, consumed: start, instructions: instructions,
+                                reason: .truncatedInstruction, opcode: bytes[start])
 
-            case 0x0F:
-                // BSWAP, register-only MOVZX/MOVSX and CMOVcc forms preserve x86 flags.
-                // Memory operands and unrelated 0F opcodes remain interpreter side exits.
-                guard cursor < bytes.count else {
-                    if bytes.count < guestCodeCount {
-                        return result(output, consumed: start, instructions: instructions,
-                                      reason: .inputLimit, fallbackOffset: start)
-                    }
-                    return fallback(output, consumed: start, instructions: instructions,
-                                    reason: .truncatedInstruction, opcode: bytes[start])
-                }
+            case 0x0F where cursor < bytes.count:
+                // Keep only the independently validated NOP, CMOVcc and BSWAP forms.
                 let secondOpcode = bytes[cursor]
                 cursor += 1
                 let is64Bit = (rex & 0x08) != 0
-                if operandSizeOverride && !is64Bit
-                    && secondOpcode != 0x1F && secondOpcode != 0xB6 && secondOpcode != 0xBE
-                    && !(0x40...0x4F).contains(secondOpcode)
-                    && !(0xC8...0xCF).contains(secondOpcode) {
+                let acceptsOperandOverride = secondOpcode == 0x1F
+                    || (0x40...0x4F).contains(secondOpcode)
+                    || (0xC8...0xCF).contains(secondOpcode)
+                if operandSizeOverride && !is64Bit && !acceptsOperandOverride {
                     return fallback(output, consumed: start, instructions: instructions,
                                     reason: .unsupportedInstruction, opcode: bytes[start])
                 }
                 if secondOpcode == 0x1F {
+
                     // Multi-byte NOP (0F 1F /0) consumes its complete addressing
                     // encoding but never evaluates or accesses the effective address.
                     guard cursor < bytes.count else {
@@ -740,49 +653,8 @@ struct X86_64AOTTranslator {
                     let register = Int(secondOpcode - 0xC8) | ((rex & 0x01) != 0 ? 8 : 0)
                     words.append(Self.reverseBytes(register, is64Bit: (rex & 0x08) != 0))
                 } else {
-                    let sourceBits: Int
-                    let signExtend: Bool
-                    switch secondOpcode {
-                    case 0xB6: sourceBits = 8; signExtend = false
-                    case 0xB7: sourceBits = 16; signExtend = false
-                    case 0xBE: sourceBits = 8; signExtend = true
-                    case 0xBF: sourceBits = 16; signExtend = true
-                    default:
-                        return fallback(output, consumed: start, instructions: instructions,
-                                        reason: .unsupportedInstruction, opcode: bytes[start])
-                    }
-                    guard cursor < bytes.count else {
-                        if bytes.count < guestCodeCount {
-                            return result(output, consumed: start, instructions: instructions,
-                                          reason: .inputLimit, fallbackOffset: start)
-                        }
-                        return fallback(output, consumed: start, instructions: instructions,
-                                        reason: .truncatedInstruction, opcode: bytes[start])
-                    }
-                    let modRM = bytes[cursor]
-                    cursor += 1
-                    guard modRM >> 6 == 0b11 else {
-                        return fallback(output, consumed: start, instructions: instructions,
-                                        reason: .unsupportedInstruction, opcode: bytes[start])
-                    }
-                    let destination = Int((modRM >> 3) & 0x07) | ((rex & 0x04) != 0 ? 8 : 0)
-                    let sourceField = Int(modRM & 0x07)
-                    let highByteRegister = rex == 0 && (4...7).contains(sourceField)
-                    let source = highByteRegister
-                        ? sourceField - 4
-                        : sourceField | ((rex & 0x01) != 0 ? 8 : 0)
-                    let sourceLSB = highByteRegister ? 8 : 0
-                    if operandSizeOverride && !is64Bit {
-                        // MOVZX/MOVSX r16,r/m8 writes only the low destination word.
-                        words.append(Self.extendRegister(source, to: 16, sourceBits: sourceBits,
-                                                         sourceLSB: sourceLSB, is64Bit: true,
-                                                         signExtend: signExtend))
-                        words.append(Self.insertWord(from: 16, into: destination))
-                    } else {
-                        words.append(Self.extendRegister(source, to: destination,
-                                                         sourceBits: sourceBits, sourceLSB: sourceLSB,
-                                                         is64Bit: is64Bit, signExtend: signExtend))
-                    }
+                    return fallback(output, consumed: start, instructions: instructions,
+                                    reason: .unsupportedInstruction, opcode: bytes[start])
                 }
 
             case 0xF6, 0xF7:
@@ -809,18 +681,14 @@ struct X86_64AOTTranslator {
                     let usesHighByte = rex == 0 && registerField >= 4
                     let destination = usesHighByte ? registerField - 4 : register
                     let bitOffset = usesHighByte ? 8 : 0
-                    words.append(Self.extendRegister(destination, to: 16, sourceBits: 8,
-                                                      sourceLSB: bitOffset, is64Bit: true,
-                                                      signExtend: false))
+                    words.append(Self.emitBitfieldExtract(source: destination, destination: 16, bitRange: bitOffset..<(bitOffset + 8), destinationWidth: 64, extensionKind: .unsigned))
                     words.append(Self.complementRegister(16, is64Bit: false))
                     words.append(Self.insertByte(from: 16, into: destination, bitOffset: bitOffset))
                 } else {
                     let is64Bit = (rex & 0x08) != 0
                     let is16Bit = operandSizeOverride && !is64Bit
                     if is16Bit {
-                        words.append(Self.extendRegister(register, to: 16, sourceBits: 16,
-                                                          sourceLSB: 0, is64Bit: true,
-                                                          signExtend: false))
+                        words.append(Self.emitBitfieldExtract(source: register, destination: 16, bitRange: 0..<(0 + 16), destinationWidth: 64, extensionKind: .unsigned))
                         words.append(Self.complementRegister(16, is64Bit: false))
                         words.append(Self.insertWord(from: 16, into: register))
                     } else {
@@ -1064,26 +932,33 @@ struct X86_64AOTTranslator {
 
     /// UBFM/SBFM implement register-only MOVZX/MOVSX/MOVSXD. A nonzero
     /// sourceLSB selects AH/CH/DH/BH when the instruction has no REX prefix.
-    private static func extendRegister(_ source: Int, to destination: Int,
-                                       sourceBits: Int, sourceLSB: Int,
-                                       is64Bit: Bool, signExtend: Bool) -> UInt32 {
+    private enum BitfieldExtension {
+        case signed
+        case unsigned
+    }
+
+    private static func emitBitfieldExtract(
+        source: Int,
+        destination: Int,
+        bitRange: Range<Int>,
+        destinationWidth: Int,
+        extensionKind: BitfieldExtension
+    ) -> UInt32 {
+        precondition(!bitRange.isEmpty && bitRange.lowerBound >= 0)
+        precondition(bitRange.upperBound <= destinationWidth)
         let opcode: UInt32
-        if signExtend {
-            opcode = is64Bit ? 0x93400000 : 0x13000000
-        } else {
-            opcode = is64Bit ? 0xD3400000 : 0x53000000
+        switch extensionKind {
+        case .signed:
+            opcode = destinationWidth == 64 ? 0x93400000 : 0x13000000
+        case .unsigned:
+            opcode = destinationWidth == 64 ? 0xD3400000 : 0x53000000
         }
-        let immr = UInt32(sourceLSB)
-        let imms = UInt32(sourceLSB + sourceBits - 1)
-        return opcode | (immr << 16) | (imms << 10)
+        let firstBit = UInt32(bitRange.lowerBound)
+        let lastBit = UInt32(bitRange.upperBound - 1)
+        return opcode | (firstBit << 16) | (lastBit << 10)
             | (UInt32(source) << 5) | UInt32(destination)
     }
 
-    /// BSWAP is flag-neutral and maps directly to AArch64 REV.
-
-    /// Register-only CMOVcc reads guest RFLAGS at ABI offset 24.
-    /// TBZ/TBNZ test CF/PF/ZF/SF/OF without changing guest or host flags.
-    /// All branch targets are local to this instruction's emitted sequence.
     private static func conditionalMove(
         source: Int, destination: Int, condition: Int,
         is64Bit: Bool, is16Bit: Bool
@@ -1180,11 +1055,9 @@ struct X86_64AOTTranslator {
             words.append(0xD503201F)
             return words
         }
-        words.append(extendRegister(left, to: 16, sourceBits: 8, sourceLSB: leftBitOffset,
-                                    is64Bit: true, signExtend: false))
+        words.append(emitBitfieldExtract(source: left, destination: 16, bitRange: leftBitOffset..<(leftBitOffset + 8), destinationWidth: 64, extensionKind: .unsigned))
         words.append(xorShiftedRightRegister(right, into: 16, shift: rightBitOffset))
-        words.append(extendRegister(16, to: 16, sourceBits: 8, sourceLSB: 0,
-                                    is64Bit: true, signExtend: false))
+        words.append(emitBitfieldExtract(source: 16, destination: 16, bitRange: 0..<(0 + 8), destinationWidth: 64, extensionKind: .unsigned))
         words.append(xorShiftedLeftRegister(16, into: left, shift: leftBitOffset))
         words.append(xorShiftedLeftRegister(16, into: right, shift: rightBitOffset))
         return words
@@ -1198,8 +1071,7 @@ struct X86_64AOTTranslator {
             words.append(insertWord(from: left, into: left))
             return words
         }
-        words.append(extendRegister(left, to: 16, sourceBits: 16, sourceLSB: 0,
-                                    is64Bit: true, signExtend: false))
+        words.append(emitBitfieldExtract(source: left, destination: 16, bitRange: 0..<(0 + 16), destinationWidth: 64, extensionKind: .unsigned))
         words.append(insertWord(from: right, into: left))
         words.append(insertWord(from: 16, into: right))
         return words
