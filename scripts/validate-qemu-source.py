@@ -1990,9 +1990,15 @@ for token in ("#if KENRAN_BUTO_AOT_TESTS", "iSteamAOTGuestMemoryRead",
               "unavailableAOT.invalidationCalls == invalidationsBeforeRun + 1",
               "readyAOT.executeCalls == 0",
               "readyAOT.refreshCalls == 1",
-              "extensionAtEntryHybrid", "extensionAfterPrefixHybrid"):
+              "extensionAtEntryHybrid", "extensionAfterPrefixHybrid", "instructionEntryCases", "expectsAOT"):
     if token not in aot_tests:
         print(f"AOT runtime regression missing {token!r}", file=sys.stderr)
+        failed = True
+aot_abi_doc = Path("docs/KENRAN_BUTO_AOT_ABI.md").read_text(encoding="utf-8")
+for token in (f"translator version (currently {translator_version})",
+              "C7 /0 immediate MOV, MOVZX/MOVSX and MOVSXD are not emitted"):
+    if token not in aot_abi_doc:
+        print(f"AOT ABI documentation missing {token!r}", file=sys.stderr)
         failed = True
 aot_eligibility = x86_interpreter[x86_interpreter.index("private func canStartAOTBlock"):x86_interpreter.index("private func prepareInstructionWindow")]
 for token in ("case 0x8D:", "case 0x98:", "case 0x99:", "canTranslateLEAAtCurrentWindow",

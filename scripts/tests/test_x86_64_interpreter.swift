@@ -695,24 +695,23 @@ struct InterpreterTests {
         precondition(xchgStartAOT.lastGuestCodeWindowLength == 30)
         precondition(xchgStartAOT.lastGuestCodeWindowLength <= xchgStartAOT.lastInstructionBudget * 15)
 
-        // These instructions are already implemented by the translator. They must
-        // also be eligible when they are the first instruction in an AOT block.
-        let extensionStartPrograms: [([UInt8], UInt64)] = [
-            ([0x63, 0xC0, 0x0F, 0x0B], 2), // MOVSXD EAX, EAX
-            ([0x66, 0x63, 0xC0, 0x0F, 0x0B], 3), // MOVSXD AX, AX
-            ([0x48, 0x63, 0xC0, 0x0F, 0x0B], 3), // MOVSXD RAX, EAX
-            ([0x48, 0x0F, 0xB6, 0xC0, 0x0F, 0x0B], 4), // MOVZX RAX, AL
-            ([0x48, 0x0F, 0xB7, 0xC0, 0x0F, 0x0B], 4), // MOVZX RAX, AX
-            ([0x48, 0x0F, 0xBE, 0xC0, 0x0F, 0x0B], 4), // MOVSX RAX, AL
-            ([0x48, 0x0F, 0xBF, 0xC0, 0x0F, 0x0B], 4), // MOVSX RAX, AX
-            ([0x0F, 0xC8, 0x0F, 0x0B], 2), // BSWAP EAX
-            ([0x49, 0x0F, 0xC9, 0x0F, 0x0B], 3), // BSWAP R9
-            ([0xF6, 0xD0, 0x0F, 0x0B], 2), // NOT AL
-            ([0x66, 0xF7, 0xD0, 0x0F, 0x0B], 3), // NOT AX
-            ([0x49, 0xF7, 0xD1, 0x0F, 0x0B], 3), // NOT R9
-            ([0x0F, 0x45, 0xC1, 0x0F, 0x0B], 3) // CMOVNE EAX, ECX
+        // Verify AOT admission separately from interpreter-only extension instructions.
+        let instructionEntryCases: [([UInt8], UInt64, Bool)] = [
+            ([0x63, 0xC0, 0x0F, 0x0B], 2, false), // MOVSXD EAX, EAX
+            ([0x66, 0x63, 0xC0, 0x0F, 0x0B], 3, false), // MOVSXD AX, AX
+            ([0x48, 0x63, 0xC0, 0x0F, 0x0B], 3, false), // MOVSXD RAX, EAX
+            ([0x48, 0x0F, 0xB6, 0xC0, 0x0F, 0x0B], 4, false), // MOVZX RAX, AL
+            ([0x48, 0x0F, 0xB7, 0xC0, 0x0F, 0x0B], 4, false), // MOVZX RAX, AX
+            ([0x48, 0x0F, 0xBE, 0xC0, 0x0F, 0x0B], 4, false), // MOVSX RAX, AL
+            ([0x48, 0x0F, 0xBF, 0xC0, 0x0F, 0x0B], 4, false), // MOVSX RAX, AX
+            ([0x0F, 0xC8, 0x0F, 0x0B], 2, true), // BSWAP EAX
+            ([0x49, 0x0F, 0xC9, 0x0F, 0x0B], 3, true), // BSWAP R9
+            ([0xF6, 0xD0, 0x0F, 0x0B], 2, true), // NOT AL
+            ([0x66, 0xF7, 0xD0, 0x0F, 0x0B], 3, true), // NOT AX
+            ([0x49, 0xF7, 0xD1, 0x0F, 0x0B], 3, true), // NOT R9
+            ([0x0F, 0x45, 0xC1, 0x0F, 0x0B], 3, true) // CMOVNE EAX, ECX
         ]
-        for (program, sideExitAddress) in extensionStartPrograms {
+        for (program, sideExitAddress, expectsAOT) in instructionEntryCases {
             let extensionMemory = GuestMemory(size: 64)
             precondition(extensionMemory.write(Data(program), offset: 0))
             let extensionAOT = TestAOTExecutor(isAvailable: true)
@@ -720,12 +719,14 @@ struct InterpreterTests {
             try extensionInterpreter.reset(entryPoint: 0)
             let extensionExit = try extensionInterpreter.run(maxInstructions: 2)
             precondition(extensionExit == .unsupportedInstruction(address: sideExitAddress))
-            precondition(extensionAOT.executeCalls == 1)
+            precondition(extensionAOT.executeCalls == (expectsAOT ? 1 : 0))
             precondition(extensionAOT.refreshCalls == 1)
-            // AOT receives a bounded two-instruction window, not the exact
-            // number of initialized bytes in GuestMemory.
-            precondition(extensionAOT.lastGuestCodeWindowLength == 30)
-            precondition(extensionAOT.lastGuestCodeWindowLength <= extensionAOT.lastInstructionBudget * 15)
+            if expectsAOT {
+                precondition(extensionAOT.lastGuestCodeWindowLength == 30)
+                precondition(extensionAOT.lastGuestCodeWindowLength <= extensionAOT.lastInstructionBudget * 15)
+            } else {
+                precondition(extensionAOT.lastGuestCodeWindowLength == 0)
+            }
             precondition(extensionInterpreter.instructionCount == 1)
         }
 
