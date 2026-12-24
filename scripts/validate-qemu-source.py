@@ -289,7 +289,7 @@ required = {
         "#define mach_vm_remap vm_remap",
         "#define mach_vm_protect vm_protect",
         "#define mach_vm_deallocate vm_deallocate",
-        "test_release_publication_is_serialized_and_skips_stale_main_builds",
+        "test_release_publication_uses_freshness_checks_without_serialization",
         "test_qemu_xcode_minimum_accepts_later_major_versions",
         "test_qemu_runtime_packaging_scripts_have_valid_shell_syntax",
     ],
