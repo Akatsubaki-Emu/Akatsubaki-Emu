@@ -480,27 +480,6 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             script.index("No active build-current release run remains; dispatching a fresh Nightly build"),
         )
 
-from pathlib import Path
-import json
-import subprocess
-import unittest
-
-import yaml
-
-
-ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW_PATH = ROOT / ".github" / "workflows" / "retry-unstarted-macos.yml"
-RELEASE_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "release.yml"
-
-EXPECTED_WORKFLOWS = {
-    "Build Core-Only iOS IPA",
-    "FEXCore iOS ARM64 build",
-    "Build UTM iOS QEMU runtime (manual)",
-    "Akatsubaki Emu Build & Release",
-    "Akatsubaki Emu platform compile validation",
-    "Kenran Butō AOT validation",
-    "Akatsubaki Emu GitHub Actions validation",
-}
 
     def test_dynamic_release_run_names_use_full_build_freshness_scope(self):
         script = self.retry_script()
