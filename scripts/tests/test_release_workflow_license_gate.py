@@ -70,7 +70,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("id: contributor-provenance", gate)
         self.assertIn("continue-on-error: true", gate)
         self.assertIn("gpl2-contributor-provenance-${{ github.sha }}", gate)
-        self.assertIn("actions/upload-artifact@v8", gate)
+        self.assertIn("actions/upload-artifact@v7", gate)
         self.assertIn("if: always()", gate)
         self.assertIn("steps.contributor-provenance.outcome", gate)
         self.assertIn("python3 scripts/vendor_upstream_sources.py --check --require-verified", gate)
