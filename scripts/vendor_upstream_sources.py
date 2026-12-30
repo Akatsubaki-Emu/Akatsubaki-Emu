@@ -91,8 +91,9 @@ def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
     if not isinstance(evidence,list) or len(evidence)!=1 or not isinstance(evidence[0],str):
         raise VendorError(f"verified source requires exactly one consolidated audit inventory: {name}")
     relative=PurePosixPath(evidence[0])
-    if relative.is_absolute() or ".." in relative.parts or relative.parts[:2] != ("docs","upstream-audits") or relative.suffix != ".json":
-        raise VendorError(f"audit evidence must be a repository JSON inventory under docs/upstream-audits: {name}")
+    allowed_roots=(("docs","upstream-audits"),("third_party","upstream","audits"))
+    if relative.is_absolute() or ".." in relative.parts or not any(relative.parts[:len(prefix)]==prefix for prefix in allowed_roots) or relative.suffix != ".json":
+        raise VendorError(f"audit evidence must be a repository JSON inventory under docs/upstream-audits or third_party/upstream/audits: {name}")
     inventory_path=root.joinpath(*relative.parts)
     if not inventory_path.is_file():
         raise VendorError(f"audited inventory file is missing: {evidence[0]}")
