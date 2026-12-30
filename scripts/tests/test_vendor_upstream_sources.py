@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors
 # SPDX-License-Identifier: GPL-2.0-only
-import io,json,sys,tarfile,tempfile,unittest
+import io,json,os,subprocess,sys,tarfile,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
-from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,read_vendor_metadata,vendor_one,main
+from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,validate_excluded_path_bindings,read_vendor_metadata,vendor_one,main
 from unittest.mock import patch
 
 class VendorManifestTests(unittest.TestCase):
@@ -78,6 +78,47 @@ class VendorManifestTests(unittest.TestCase):
         path=source["excluded_paths"][0]
         source["excluded_path_blobs"][path]="not-a-git-object-id"
         with self.assertRaises(VendorError): validate_manifest(changed)
+
+    def test_excluded_path_bindings_match_upstream_git_blob_mode_and_size(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            repo=Path(temporary)
+            def git(*arguments):
+                return subprocess.run(
+                    ["git",*arguments],cwd=repo,check=True,text=True,
+                    stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                ).stdout.strip()
+            git("init")
+            git("config","user.name","Akatsubaki Test")
+            git("config","user.email","test@example.invalid")
+            payload=b"excluded fixture"
+            excluded=repo/"excluded.bin"
+            excluded.write_bytes(payload)
+            excluded.chmod(0o755)
+            git("add","excluded.bin")
+            git("commit","-m","fixture")
+            commit=git("rev-parse","HEAD")
+            blob=git("rev-parse","HEAD:excluded.bin")
+            mode=git("ls-tree","HEAD","excluded.bin").split()[0]
+            source={
+                "name":"fixture",
+                "commit":commit,
+                "excluded_paths":["excluded.bin"],
+                "exclusion_reasons":{"excluded.bin":"Test fixture; not distributed."},
+                "excluded_path_blobs":{"excluded.bin":blob},
+                "excluded_path_modes":{"excluded.bin":mode},
+                "excluded_path_sizes":{"excluded.bin":len(payload)},
+                "excluded_path_licenses":{"excluded.bin":"NOASSERTION"},
+            }
+            validate_excluded_path_bindings(repo,source,"HEAD")
+            for field,bad_value in (
+                ("excluded_path_blobs","0"*40),
+                ("excluded_path_modes","100644"),
+                ("excluded_path_sizes",len(payload)+1),
+            ):
+                changed=json.loads(json.dumps(source))
+                changed[field]["excluded.bin"]=bad_value
+                with self.assertRaises(VendorError):
+                    validate_excluded_path_bindings(repo,changed,"HEAD")
 
     def test_manifest_records_exact_upstream_snapshot_exclusions(self):
         sources=validate_manifest(self.manifest)
