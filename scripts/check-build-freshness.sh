@@ -48,7 +48,7 @@ build_relevant_change=false
 while IFS= read -r -d '' path; do
   if [ "$scope" = "validation" ]; then
     case "$path" in
-      .github/workflows/*|.gitmodules|.gitlab-ci.yml|project.yml|src/*|iSteam/*|scripts/*|.reuse/*|LICENSE|LICENSES/*|THIRD_PARTY_NOTICES.md)
+      .github/workflows/*|.gitmodules|.gitlab-ci.yml|project.yml|src/*|iSteam/*|scripts/*|.reuse/*|docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md|third_party/upstream/*|LICENSE|LICENSES/*|THIRD_PARTY_NOTICES.md)
         build_relevant_change=true
         break
         ;;
@@ -93,6 +93,12 @@ while IFS= read -r -d '' path; do
     esac
   else
     case "$path" in
+      docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md|third_party/upstream/*)
+        # The final GPL-2.0-only publication gate reads these audit inputs even
+        # when vendored sources are not linked into runtime binaries.
+        build_relevant_change=true
+        break
+        ;;
       scripts/check-build-freshness.sh)
         # The freshness policy itself affects release eligibility. CI orchestration,
         # documentation and test harness changes are validated separately and do not
