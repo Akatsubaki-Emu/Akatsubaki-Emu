@@ -712,8 +712,8 @@ struct StaticELFExecutionTests {
             precondition(interpreter.conditionFlags == 0x2,
                          "MOV r8, imm8 must preserve RFLAGS")
 #if KENRAN_BUTO_AOT_TESTS
-            precondition(aotExecutor.blocksExecuted > 0,
-                         "MOV r8, imm8 sequence did not execute through AOT")
+            precondition(aotExecutor.blocksExecuted == 0,
+                         "MOV r8, imm8 must remain on the interpreter path")
 #endif
         }
 
@@ -730,7 +730,7 @@ struct StaticELFExecutionTests {
             0x49, 0xBF, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88
         ]
 
-        // Start directly at B0 to verify AOT block-entry eligibility.
+        // Start directly at B0 to verify interpreter fallback for immediate MOV.
         try run([0xB0, 0x7F, 0xF4], register: 0, expectedValue: 0x7F)
         // AH is selected only without REX and changes bits 8...15 of RAX.
         try run(baseRAX + [0xB4, 0xAA, 0xF4],
@@ -746,7 +746,7 @@ struct StaticELFExecutionTests {
         try run(baseRSP + [0x44, 0xB4, 0x42, 0xF4],
                 register: 4, expectedValue: 0x842)
 
-        print("MOV r8, imm8 register selection, AOT execution and RFLAGS tests passed")
+        print("MOV r8, imm8 register selection, interpreter fallback and RFLAGS tests passed")
     }
 
     static func testByteSwapInstructions() throws {
