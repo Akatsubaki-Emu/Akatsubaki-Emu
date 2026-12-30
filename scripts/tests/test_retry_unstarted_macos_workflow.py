@@ -58,15 +58,14 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             if step.get("name") == "Retry cancelled hosted macOS jobs"
         )
 
-    def test_supersede_step_preserves_workflow_run_retry_events(self):
+    def test_supersede_step_cancels_older_push_and_schedule_runs_only(self):
         step = next(
             item
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
             if item.get("name") == "Supersede obsolete retry-maintenance runs"
         )
-        self.assertIn("select(.event == $current_event)", step["run"])
-        self.assertIn("CURRENT_EVENT: ${{ github.event_name }}", self.source)
-        self.assertNotIn('select(.event == "push" or .event == "schedule")', step["run"])
+        self.assertIn('select(.event == "push" or .event == "schedule")', step["run"])
+        self.assertNotIn("CURRENT_EVENT", self.source)
         self.assertNotIn('select(.event == "workflow_run")', step["run"])
         self.assertIn("Force-cancelling older retry-maintenance run", step["run"])
         self.assertIn("GITHUB_RUN_NUMBER", step["run"])
@@ -527,6 +526,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("Main advanced during fallback selection", script)
         self.assertIn("final_current_sha_release_count", script)
         self.assertIn("A release run for current main", script)
+        self.assertIn("newer_retry_run_count", script)
+        self.assertIn("A newer push/schedule retry-maintenance run exists", script)
         self.assertLess(
             script.index("final_main_sha=\"\""),
             script.index("gh workflow run release.yml --ref main -f channel=Nightly"),

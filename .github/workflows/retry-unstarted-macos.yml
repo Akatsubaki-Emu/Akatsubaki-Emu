@@ -40,7 +40,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          CURRENT_EVENT: ${{ github.event_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -81,10 +80,10 @@ jobs:
             echo "Force-cancelling older retry-maintenance run ${run_id}; current run is ${GITHUB_RUN_ID} (${CURRENT_RUN_NUMBER})."
             cancel_retry_run "${run_id}"
           done < <(
-            jq -r --arg current_event "${CURRENT_EVENT}" --argjson current_run_number "${CURRENT_RUN_NUMBER}" '
+            jq -r --argjson current_run_number "${CURRENT_RUN_NUMBER}" '
               .workflow_runs[]
               | select(.status != "completed")
-              | select(.event == $current_event)
+              | select(.event == "push" or .event == "schedule")
               | select(.run_number < $current_run_number)
               | .id
             ' <<< "${retry_runs}"
@@ -780,6 +779,25 @@ jobs:
           fi
           if [[ "${final_main_sha}" != "${current_main_sha}" ]]; then
             echo "Main advanced during fallback selection from ${current_main_sha} to ${final_main_sha}; skipping dispatch so the new push can publish its own release."
+            exit 0
+          fi
+
+          final_retry_runs_json=""
+          if ! final_retry_runs_json="$(gh api "repos/${GH_REPO}/actions/workflows/retry-unstarted-macos.yml/runs?branch=main&per_page=100")"; then
+            echo "::warning::Unable to refresh retry-maintenance runs immediately before fallback dispatch; skipping to avoid duplicate work."
+            exit 0
+          fi
+          newer_retry_run_count="$(jq -r --argjson current_run_number "${GITHUB_RUN_NUMBER:?GITHUB_RUN_NUMBER is required}" '
+            [
+              .workflow_runs[]
+              | select(.status != "completed")
+              | select(.event == "push" or .event == "schedule")
+              | select(.run_number > $current_run_number)
+            ]
+            | length
+          ' <<< "${final_retry_runs_json}")"
+          if (( newer_retry_run_count > 0 )); then
+            echo "A newer push/schedule retry-maintenance run exists; skipping fallback dispatch."
             exit 0
           fi
 
