@@ -75,7 +75,7 @@ class QEMULibraryLinkMapScopeTests(unittest.TestCase):
         self.assertEqual(patched.count("qemu-' + target_name + '-link.map"), 1)
         self.assertNotIn("-Wl,-map,qemu-link.map", patched)
 
-    def test_legacy_shared_emulator_map_patch_is_rejected(self):
+    def test_legacy_shared_emulator_map_patch_is_migrated_to_shared_library(self):
         source = qemu_meson_fixture().replace(
             "emulator_link_args += ['-Wl,-force_load,libqemuutil.a']",
             "emulator_link_args += ['-Wl,-force_load,libqemuutil.a']\n"
@@ -86,8 +86,11 @@ class QEMULibraryLinkMapScopeTests(unittest.TestCase):
             + self.runtime
             + "', '-Wl,-map,qemu-link.map']",
         )
-        with self.assertRaisesRegex(SystemExit, "shared emulator link map is unsafe"):
-            patch_qemu_meson_ios.patch_source(source, self.runtime)
+        patched = patch_qemu_meson_ios.patch_source(source, self.runtime)
+        self.assert_map_belongs_to_shared_library(patched)
+        self.assertNotIn("-Wl,-map,qemu-link.map", patched)
+        self.assertEqual(patched.count("qemu-' + target_name + '-link.map"), 1)
+
 
 
 if __name__ == "__main__":
