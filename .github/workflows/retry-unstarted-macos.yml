@@ -656,7 +656,7 @@ jobs:
             fi
 
             macos_active=false
-            if [[ "${qemu_job_status}" == "in_progress" ]] || { [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" == "success" ]] && (( platform_jobs_in_progress > 0 )); }; then
+            if [[ "${qemu_job_status}" == "queued" || "${qemu_job_status}" == "in_progress" ]] || { [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" == "success" ]] && (( platform_jobs_in_progress > 0 )); }; then
               macos_active=true
             fi
 

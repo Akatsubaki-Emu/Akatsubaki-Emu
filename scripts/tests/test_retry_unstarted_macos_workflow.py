@@ -353,7 +353,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         filtered = json.loads(result.stdout)
         self.assertEqual([run["id"] for run in filtered["workflow_runs"]], [12, 13])
 
-    def test_active_release_selection_prefers_actual_qemu_activity_then_current_sha(self):
+    def test_active_release_selection_prefers_queued_qemu_and_current_sha(self):
         script = next(
             item["run"]
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
@@ -371,7 +371,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "queued",
                 "created_at": "2026-12-11T19:00:00Z",
                 "qemu_status": "queued",
-                "macos_active": False,
+                "macos_active": True,
             },
             {
                 "id": 1542,
@@ -379,7 +379,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "in_progress",
                 "created_at": "2026-12-11T19:05:00Z",
                 "qemu_status": "queued",
-                "macos_active": False,
+                "macos_active": True,
             },
             {
                 "id": 1541,
@@ -387,7 +387,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "queued",
                 "created_at": "2026-12-11T19:02:00Z",
                 "qemu_status": "queued",
-                "macos_active": False,
+                "macos_active": True,
             },
             {
                 "id": 1543,
@@ -409,10 +409,10 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
+                "1541 current-main queued queued true",
                 "1543 older in_progress in_progress true",
-                "1541 current-main queued queued false",
-                "1542 older in_progress queued false",
-                "1540 older queued queued false",
+                "1542 older in_progress queued true",
+                "1540 older queued queued true",
             ],
         )
 
