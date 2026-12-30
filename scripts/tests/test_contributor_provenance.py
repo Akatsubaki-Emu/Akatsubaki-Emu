@@ -127,7 +127,7 @@ class ContributorProvenanceTests(unittest.TestCase):
                     "email": "external@example.org",
                     "status": "permission-granted",
                     "evidence_path": "docs/licensing/permissions/external.md",
-                    "scope": ["x.txt"],
+                    "scope": [git(self.root, "rev-parse", "HEAD").stdout.decode().strip()],
                 },
             ],
         }), encoding="utf-8")
