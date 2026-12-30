@@ -27,7 +27,7 @@ The run-17 ARM64 archives contain corresponding object members: `Core.cpp.o`, `C
 
 Akatsubaki's current root LICENSE is GPL-2.0-only. GPL-3.0-or-later code cannot be combined into that app under the current licence. The Madeira Converter Exception is a GPLv3 section 7 permission for specified Apple frameworks; it does not grant GPL-2.0 compatibility.
 
-**Decision:** keep the FEXCore artifact as a private engineering/research reference. Do not link it into Akatsubaki or distribute it as part of the app until one of these is completed: (1) obtain explicit GPL-2.0-compatible permissions for every relevant post-cutoff contribution; (2) obtain an explicit owner decision to relicense the app to GPL-3.0-or-later, with a separate review of the QEMU GPL-2.0-only route; or (3) build from a clean MIT-only upstream baseline and independently implement the required iOS adaptations under compatible terms. Do not change the app licence or assume the earlier project-wide GPL-3.0 approval overrides the current GPL-2.0-only LICENSE.
+**Decision:** keep the Madeira-modified FEXCore artifact as a private engineering/research reference. Do not link it into Akatsubaki Emu or distribute it as part of the app. The only Emu-compatible routes are (1) obtain explicit GPL-2.0-compatible permissions for every relevant post-cutoff contribution while preserving original third-party terms, or (2) build from a clean MIT-only upstream baseline and independently implement the required iOS adaptations under compatible terms. The app licence remains GPL-2.0-only; no GPL-3.0 migration is planned or authorised.
 
 ### Darwin/iOS work required
 
