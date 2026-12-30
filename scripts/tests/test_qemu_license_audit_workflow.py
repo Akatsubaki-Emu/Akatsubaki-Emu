@@ -111,6 +111,16 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         guard = "Build-only QEMU linker-map evidence must not be embedded in the IPA."
         self.assertIn(guard, release)
+        guard_line = next(
+            line for line in release.splitlines()
+            if 'find "$RUNTIME_DIR/QEMU" -type f' in line
+        )
+        self.assertEqual(guard_line.count("\\"), 2)
+        evidence_guard_line = next(
+            line for line in evidence_step.splitlines()
+            if "find build/qemu-runtime/QEMU -type f" in line
+        )
+        self.assertEqual(evidence_guard_line.count("\\"), 2)
         self.assertLess(
             release.index(guard),
             release.index('cp -R "$RUNTIME_DIR/QEMU/." "$APP/QEMU/"'),

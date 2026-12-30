@@ -296,7 +296,7 @@ jobs:
             fi
           done
 
-          if find "$RUNTIME_DIR/QEMU" -type f \\( -name qemu-link.map -o -name qemu-link-map.sha256 -o -name qemu-link-map-path.txt \\) -print -quit | grep -q .; then
+          if find "$RUNTIME_DIR/QEMU" -type f \( -name qemu-link.map -o -name qemu-link-map.sha256 -o -name qemu-link-map-path.txt \) -print -quit | grep -q .; then
             echo "Build-only QEMU linker-map evidence must not be embedded in the IPA." >&2
             exit 1
           fi
