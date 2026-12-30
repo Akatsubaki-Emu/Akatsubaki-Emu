@@ -196,10 +196,14 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-MIT-confirmed; per-file-audit-pending",
-      "exceptions": [],
-      "file_license_audit_status": "pending",
-      "audit_evidence": [],
+      "license_review_status": "file-level MIT audit verified; optional documentation exception recorded",
+      "exceptions": [
+        "doc/LICENSE-exception: optional MIT exception for object-form distribution of code fragments from documentation; retained as a separate notice."
+      ],
+      "file_license_audit_status": "verified",
+      "audit_evidence": [
+        "third_party/upstream/audits/fmt.json"
+      ],
       "excluded_paths": [],
       "exclusion_reasons": {}
     },
@@ -236,10 +240,12 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-MIT-confirmed; per-file-audit-pending",
+      "license_review_status": "file-level MIT audit verified; static-analysis configuration exclusion documented",
       "exceptions": [],
-      "file_license_audit_status": "pending",
-      "audit_evidence": [],
+      "file_license_audit_status": "verified",
+      "audit_evidence": [
+        "third_party/upstream/audits/unordered_dense.json"
+      ],
       "excluded_paths": [
         "subprojects/.clang-tidy"
       ],
