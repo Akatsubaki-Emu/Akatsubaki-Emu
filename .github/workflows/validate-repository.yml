@@ -46,10 +46,6 @@ permissions:
   contents: read
 
 
-concurrency:
-  group: validate-repository-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   validate-configuration:
     name: Validate workflows, project configuration, and packaging scripts
