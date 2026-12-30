@@ -209,7 +209,7 @@ jobs:
               "github.ref != 'refs/heads/main'",
 
           ]
-          qemu_job = release.split("\n  qemu-runtime:\n", 1)[1].split("\n  build:\n", 1)[0]
+          qemu_job = release.split("\n  qemu-runtime:\n", 1)[1].split("\n  check-platform-build-freshness:\n", 1)[0]
           if "validate-release-channel" not in qemu_job:
               raise SystemExit("QEMU runtime must depend on release-channel validation.")
           missing = [item for item in required_release if item not in release]
@@ -240,13 +240,13 @@ jobs:
           always_prefix = "if: " + chr(36) + "{{ always()"
           for job_name, next_job_name in required_always_jobs:
               job_section = release.split("\n  " + job_name + ":\n", 1)[1].split(
-                  "\\n  " + next_job_name + ":\\n", 1
+                  "\n  " + next_job_name + ":\n", 1
               )[0]
               if always_prefix not in job_section:
                   raise SystemExit(f"{job_name} must retain always() so required failure/fallback paths are evaluated.")
           for job_name in ("qemu-runtime", "build"):
               job_section = release.split("\n  " + job_name + ":\n", 1)[1].split(
-                  "\\n  " + ("check-platform-build-freshness" if job_name == "qemu-runtime" else "release") + ":\\n", 1
+                  "\n  " + ("check-platform-build-freshness" if job_name == "qemu-runtime" else "release") + ":\n", 1
               )[0]
               for prerequisite in (
                   "needs.validate-release-channel.result == 'success'",
