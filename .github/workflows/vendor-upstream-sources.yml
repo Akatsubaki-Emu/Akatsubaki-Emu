@@ -5,15 +5,19 @@ on:
   push:
     branches: [main]
     paths:
+      - third_party/upstream/**
       - third_party/upstream/manifest.json
       - third_party/upstream/LOCK.json
       - third_party/upstream/audits/**
       - .reuse/dep5
       - LICENSES/**
       - docs/VENDORED_UPSTREAM_SOURCES.md
+      - docs/licensing/**
       - scripts/vendor_upstream_sources.py
       - scripts/generate_vendor_license_audit_candidates.py
       - scripts/tests/test_vendor_upstream_sources.py
+      - scripts/tests/test_contributor_provenance.py
+      - scripts/tests/test_license_notice_packaging.py
       - scripts/tests/test_release_workflow_license_gate.py
       - scripts/tests/test_generate_vendor_license_audit_candidates.py
       - .github/workflows/vendor-upstream-sources.yml
@@ -50,6 +54,9 @@ jobs:
         run: |
           python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
           python3 -m unittest scripts/tests/test_generate_vendor_license_audit_candidates.py
+          python3 -m unittest scripts/tests/test_release_workflow_license_gate.py
+          python3 -m unittest scripts/tests/test_license_notice_packaging.py
+          python3 -m unittest scripts/tests/test_contributor_provenance.py
           python3 scripts/vendor_upstream_sources.py
 
       - name: Commit verified snapshots to existing main with bounded re-audit retries
@@ -68,6 +75,9 @@ jobs:
             echo "::notice::Revalidating exact main commit $actual (attempt $attempt)"
             python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
             python3 -m unittest scripts/tests/test_generate_vendor_license_audit_candidates.py
+          python3 -m unittest scripts/tests/test_release_workflow_license_gate.py
+          python3 -m unittest scripts/tests/test_license_notice_packaging.py
+          python3 -m unittest scripts/tests/test_contributor_provenance.py
             python3 scripts/vendor_upstream_sources.py
             git add --all -- third_party/upstream/
             if git diff --cached --quiet; then
