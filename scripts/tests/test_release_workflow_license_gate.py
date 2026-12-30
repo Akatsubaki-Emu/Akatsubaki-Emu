@@ -274,6 +274,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         review_gate = (
             "if: needs.validate-build-inputs.outputs.build == 'true' "
             "&& steps.qemu-meson-inventory.outputs.complete == 'true' "
+            "&& steps.upstream-source-audit.outputs.complete == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
             "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
