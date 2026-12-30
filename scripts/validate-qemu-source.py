@@ -293,6 +293,11 @@ required = {
         "test_qemu_xcode_minimum_accepts_later_major_versions",
         "test_qemu_runtime_packaging_scripts_have_valid_shell_syntax",
     ],
+    "scripts/tests/test_qemu_library_link_map_scope.py": [
+        "test_link_map_is_emitted_on_shared_library_edge_with_target_specific_name",
+        "test_existing_dynamic_shared_library_map_is_preserved_without_duplicates",
+        "test_legacy_shared_emulator_map_patch_is_rejected",
+    ],
     "scripts/tests/test_jit_coordinator.py": [
         "test_stikdebug_availability_is_limited_to_physical_ios_devices",
         "targetEnvironment(simulator)",
