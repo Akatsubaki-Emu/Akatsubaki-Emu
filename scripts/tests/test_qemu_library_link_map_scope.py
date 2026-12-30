@@ -49,11 +49,11 @@ class QEMULibraryLinkMapScopeTests(unittest.TestCase):
         map_line = "'link_args': link_args + [" + map_expression + "],"
         self.assertEqual(source.count(map_expression), 1)
         self.assertIn(map_line, source)
-        shared_library_block = source.split("if get_option('shared_lib')", 1)[1].split("\\nelse\\n", 1)[0]
+        shared_library_block = source.split("if get_option('shared_lib')", 1)[1].split("\nelse\n", 1)[0]
         self.assertIn("'target_type': 'shared_library'", shared_library_block)
         self.assertIn(map_line, shared_library_block)
         self.assertNotIn("-Wl,-map,qemu-link.map", source)
-        emulator_args = source.split("emulator_link_args +=", 1)[1].split("\\n", 1)[0]
+        emulator_args = source.split("emulator_link_args +=", 1)[1].split("\n", 1)[0]
         self.assertNotIn(map_expression, emulator_args)
         executable_edge = source.split("emulator = executable", 1)[1]
         self.assertNotIn(map_expression, executable_edge)
