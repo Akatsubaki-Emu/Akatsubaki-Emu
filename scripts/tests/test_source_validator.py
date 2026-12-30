@@ -1163,7 +1163,7 @@ class SourceValidatorTests(unittest.TestCase):
             self.assertIn(path, push_trigger)
         self.assertNotIn("docs/**", push_trigger)
         self.assertNotIn("paths-ignore:", push_trigger)
-        workflow_run = workflow.split("  workflow_run:\\n", 1)[1].split("  workflow_dispatch:\\n", 1)[0]
+        workflow_run = workflow.split("  workflow_run:\n", 1)[1].split("  workflow_dispatch:\n", 1)[0]
         self.assertIn('      - "Reconcile GitLab mirror history"', workflow_run)
         self.assertIn('      - "Vendor upstream sources"', workflow_run)
         self.assertIn("types: [completed]", workflow_run)
