@@ -1091,8 +1091,8 @@ class SourceValidatorTests(unittest.TestCase):
         workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn("\n  enforce-no-skipped-jobs:\n", workflow)
         guard = workflow.split("\n  enforce-no-skipped-jobs:\n", 1)[1]
-        self.assertIn("    if: always()\n", guard)
-        self.assertNotIn("if: always() &&", guard)
+        self.assertIn("    if: ${{ always() && !cancelled() }}\n", guard)
+        self.assertNotIn("    if: always()\n", guard)
         needs = guard.split("    needs:\n", 1)[1].split("    runs-on:", 1)[0]
         all_jobs = {
             line.strip()[:-1]
