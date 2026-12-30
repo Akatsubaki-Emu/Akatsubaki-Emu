@@ -231,17 +231,32 @@ jobs:
           ):
               if regression_test not in release:
                   raise SystemExit("Release must rerun when release/QEMU regression tests change: " + regression_test)
-          always_if = "if: " + chr(36) + "{{ always() }}"
-          always_if_not_cancelled = "if: " + chr(36) + "{{ always() && !cancelled() }}"
-          always_if_with_dispatch_guard = "if: " + chr(36) + "{{ always() && !cancelled() && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}"
-          always_if_with_reconciliation_guard = "if: " + chr(36) + "{{ always() && !cancelled() && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)) }}"
-          if (
-              release.count(always_if)
-              + release.count(always_if_not_cancelled)
-              + release.count(always_if_with_dispatch_guard)
-              + release.count(always_if_with_reconciliation_guard)
-          ) < 4:
-              raise SystemExit("QEMU, platform freshness, platform builds and publication must always execute.")
+          required_always_jobs = (
+              ("qemu-runtime", "check-platform-build-freshness"),
+              ("check-platform-build-freshness", "build"),
+              ("build", "release"),
+              ("release", "enforce-no-skipped-jobs"),
+          )
+          always_prefix = "if: " + chr(36) + "{{ always()"
+          for job_name, next_job_name in required_always_jobs:
+              job_section = release.split("\\n  " + job_name + ":\\n", 1)[1].split(
+                  "\\n  " + next_job_name + ":\\n", 1
+              )[0]
+              if always_prefix not in job_section:
+                  raise SystemExit(f"{job_name} must retain always() so required failure/fallback paths are evaluated.")
+          for job_name in ("qemu-runtime", "build"):
+              job_section = release.split("\\n  " + job_name + ":\\n", 1)[1].split(
+                  "\\n  " + ("check-platform-build-freshness" if job_name == "qemu-runtime" else "release") + ":\\n", 1
+              )[0]
+              for prerequisite in (
+                  "needs.validate-release-channel.result == 'success'",
+                  "needs.check-push-freshness.result == 'success'",
+              ):
+                  if prerequisite not in job_section:
+                      raise SystemExit(f"{job_name} must gate expensive runners on successful preflight: {prerequisite}")
+          build_job = release.split("\\n  build:\\n", 1)[1].split("\\n  release:\\n", 1)[0]
+          if "needs.qemu-runtime.result" not in build_job:
+              raise SystemExit("Platform build must preserve the QEMU-free diagnostic fallback when QEMU fails.")
           invalid_dispatch_step = "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'"
           if "Reject non-main manual QEMU dispatch" not in qemu or invalid_dispatch_step not in qemu:
               raise SystemExit("QEMU runtime must reject invalid manual refs before checkout and dependency compilation.")
