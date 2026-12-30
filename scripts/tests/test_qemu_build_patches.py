@@ -1128,7 +1128,16 @@ build unrelated.dylib: c_LINKER other
                 "  objc.get_supported_arguments(warn_flags)\n"
                 "endif\n"
                 "config_host_data.set('CONFIG_POSIX_MEMALIGN', cc.has_function('posix_memalign', prefix: '#include <stdlib.h>'))\n"
-                "emulator_link_args = []\n",
+                "emulator_link_args = []\n"
+                "link_args = emulator_link_args\n"
+                "if get_option('shared_lib')\n"
+                "  build_lib_args = {\n"
+                "    'target_type': 'shared_library',\n"
+                "    'link_args': link_args,\n"
+                "  }\n"
+                "else\n"
+                "  build_lib_args = {}\n"
+                "endif\n",
                 encoding="utf-8",
             )
             wrap = root / "subprojects" / "dtc.wrap"
