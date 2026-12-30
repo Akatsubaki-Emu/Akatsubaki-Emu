@@ -48,6 +48,14 @@ on:
           - Nightly
           - Main
 
+
+# Serialize full release builds per channel without canceling active builds.
+# Nightly pushes/schedules/manual Nightly runs queue together; Main is independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && inputs.channel == 'Main' && 'main' || 'nightly' }}
+  cancel-in-progress: false
+  queue: max
+
 permissions:
   # Checkouts and reusable workflows need repository read access.
   # Only the release publisher receives contents: write below.
