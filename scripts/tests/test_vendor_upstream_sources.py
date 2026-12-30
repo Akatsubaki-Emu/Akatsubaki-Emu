@@ -4,7 +4,7 @@ import io,json,sys,tarfile,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
-from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,vendor_one
+from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,vendor_one,main
 from unittest.mock import patch
 
 class VendorManifestTests(unittest.TestCase):
@@ -229,6 +229,49 @@ class SnapshotIntegrityTests(unittest.TestCase):
         sibling={"name":"box64","path":"third_party/upstream/box64"}
         from vendor_upstream_sources import nested_vendor_paths
         self.assertEqual(nested_vendor_paths(parent,[parent,child,sibling]),("External/fmt",))
+
+
+    def test_existing_snapshot_marker_is_written_as_valid_json(self):
+        source={"name":"fixture","repository":"https://github.com/example/fixture.git","commit":"a"*40,
+                "license":"MIT","license_file":"LICENSE","path":"third_party/upstream/fixture",
+                "exceptions":[],"file_license_audit_status":"pending","audit_evidence":[],
+                "excluded_paths":[],"exclusion_reasons":{}}
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); target=root/source["path"]; target.mkdir(parents=True)
+            staging=root/"staging"; staging.mkdir()
+            for directory in (target,staging):
+                (directory/"LICENSE").write_text("MIT",encoding="utf-8")
+                (directory/"src").mkdir()
+                (directory/"src/file.c").write_text("same",encoding="utf-8")
+            marker=target/".akatsubaki-vendor.json"
+            marker.write_text(json.dumps({"repository":source["repository"],"commit":source["commit"]}),encoding="utf-8")
+            with patch("vendor_upstream_sources.ROOT",root), patch(
+                "vendor_upstream_sources.prepare_source_snapshot",return_value=(staging,"a"*64,2,7,0)
+            ):
+                vendor_one(source)
+            marker_text=marker.read_text(encoding="utf-8")
+            self.assertTrue(marker_text.endswith("\n"))
+            self.assertEqual(json.loads(marker_text)["snapshot_integrity_status"],"verified")
+
+    def test_main_writes_valid_json_lock_with_trailing_newline(self):
+        manifest=json.loads((ROOT/"third_party/upstream/manifest.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp:
+            manifest_path=Path(temp)/"manifest.json"
+            lock_path=Path(temp)/"LOCK.json"
+            manifest_path.write_text(json.dumps(manifest),encoding="utf-8")
+
+            def fake_vendor_one(source,check_only=False,nested_paths=()):
+                return {"name":source["name"],"commit":source["commit"],"file_count":1,
+                        "total_bytes":4,"excluded_path_count":len(source.get("excluded_paths",[]))}
+
+            with patch("vendor_upstream_sources.DEFAULT_MANIFEST",manifest_path), patch(
+                "vendor_upstream_sources.LOCK_PATH",lock_path
+            ), patch("vendor_upstream_sources.vendor_one",side_effect=fake_vendor_one):
+                with patch.object(sys,"argv",["vendor_upstream_sources.py"]):
+                    self.assertEqual(main(),0)
+            lock_text=lock_path.read_text(encoding="utf-8")
+            self.assertTrue(lock_text.endswith("\n"))
+            self.assertEqual(len(json.loads(lock_text)["sources"]),len(manifest["sources"]))
 
 class SafeArchiveTests(unittest.TestCase):
     def make_archive(self,path,name,kind=tarfile.REGTYPE,link=""):

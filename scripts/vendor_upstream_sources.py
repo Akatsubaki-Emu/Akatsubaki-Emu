@@ -387,7 +387,7 @@ def vendor_one(source: dict,check_only: bool=False,nested_paths: list[str] | tup
                          "file_license_audit_status":source["file_license_audit_status"],
                          "audit_evidence":source.get("audit_evidence",[])})
         if not check_only:
-            marker.write_text(json.dumps(metadata,indent=2)+"\\n",encoding="utf-8")
+            marker.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
         return metadata
     if check_only:
         raise VendorError(f"pinned vendor snapshot is missing in check-only mode: {target}")
@@ -407,7 +407,7 @@ def vendor_one(source: dict,check_only: bool=False,nested_paths: list[str] | tup
                   "audit_evidence":source.get("audit_evidence",[]),"excluded_paths":excluded_paths,
                   "exclusion_reasons":source.get("exclusion_reasons",{}),"excluded_path_count":len(excluded_paths),
                   "snapshot_integrity_status":"verified","snapshot_integrity_commit":source["commit"]}
-        (staging/marker_name).write_text(json.dumps(metadata,indent=2)+"\\n",encoding="utf-8")
+        (staging/marker_name).write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
         staging.rename(target)
         return metadata
 
@@ -432,7 +432,7 @@ def main()->int:
     lock={"schema_version":1,"edition":"Akatsubaki Emu","project_license":"GPL-2.0-only","sources":records}
     if not args.check:
         LOCK_PATH.parent.mkdir(parents=True,exist_ok=True)
-        LOCK_PATH.write_text(json.dumps(lock,indent=2,sort_keys=True)+"\\n",encoding="utf-8")
+        LOCK_PATH.write_text(json.dumps(lock,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     verb="Verified" if args.check else "Vendored"
     print(f"{verb} {len(sources)} pinned Akatsubaki Emu source snapshots.")
     for item in lock["sources"]:
