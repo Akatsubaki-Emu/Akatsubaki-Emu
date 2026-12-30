@@ -40,6 +40,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("'scripts/tests/test_utm_framework_pruner.py'", push_paths)
         self.assertIn("'scripts/tests/test_release_workflow_license_gate.py'", push_paths)
         self.assertIn("'scripts/tests/test_contributor_provenance.py'", push_paths)
+        self.assertIn("'scripts/tests/test_generate_vendor_license_audit_candidates.py'", push_paths)
         self.assertIn("'docs/licensing/**'", push_paths)
         freshness = (ROOT / "scripts/check-build-freshness.sh").read_text()
         full_scope = freshness.split('  else\n    case "$path" in', 1)[1].split("\n    esac", 1)[0]
