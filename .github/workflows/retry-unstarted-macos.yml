@@ -650,9 +650,13 @@ jobs:
               continue
             fi
             if [[ "${qemu_job_status}" == "missing" ]]; then
-              active_run_unknown=true
-              echo "::warning::QEMU job is missing from release run ${run_id}; leaving it untouched."
-              continue
+              if [[ "${run_status}" == "queued" || "${run_status}" == "pending" ]]; then
+                echo "Treating ${run_status} release run ${run_id} without job records as a workflow-level queue candidate."
+              else
+                active_run_unknown=true
+                echo "::warning::QEMU job is missing from active release run ${run_id}; leaving it untouched."
+                continue
+              fi
             fi
 
             macos_active=false
