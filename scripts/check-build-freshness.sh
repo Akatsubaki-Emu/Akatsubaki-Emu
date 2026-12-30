@@ -92,8 +92,10 @@ while IFS= read -r -d '' path; do
     esac
   else
     case "$path" in
-      .github/workflows/validate-repository.yml|.github/workflows/retry-unstarted-macos.yml|docs/QEMU_BUILD_WORKFLOW.md|scripts/check-build-freshness.sh|scripts/tests/test_retry_unstarted_macos_workflow.py|scripts/tests/test_qemu_build_patches.py|scripts/tests/test_qemu_license_audit_workflow.py|scripts/tests/test_qemu_library_link_map_scope.py|scripts/tests/test_qemu_objc_compile_flags.py|scripts/tests/test_qemu_runtime_license_audit.py|scripts/tests/test_gpl2_runtime_license_policy.py|scripts/tests/test_qemu_corresponding_source.py|scripts/tests/test_reuse_license_files.py|scripts/tests/test_release_workflow_license_gate.py)
-        # Keep freshness aligned with the explicit release.yml push path exceptions.
+      scripts/check-build-freshness.sh)
+        # The freshness policy itself affects release eligibility. CI orchestration,
+        # documentation and test harness changes are validated separately and do not
+        # change the shipped QEMU/runtime inputs.
         build_relevant_change=true
         break
         ;;

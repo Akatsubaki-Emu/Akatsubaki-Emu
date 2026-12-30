@@ -221,17 +221,27 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "true")
 
-    def test_full_scope_tracks_release_trigger_test_changes(self):
-        self.commit_file("scripts/tests/test_qemu_build_patches.py")
-        result = self.run_guard("full")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "false")
+    def test_full_scope_ignores_ci_orchestration_and_release_test_changes(self):
+        for relative in (
+            ".github/workflows/validate-repository.yml",
+            ".github/workflows/retry-unstarted-macos.yml",
+            "docs/QEMU_BUILD_WORKFLOW.md",
+            "scripts/tests/test_retry_unstarted_macos_workflow.py",
+            "scripts/tests/test_qemu_build_patches.py",
+            "scripts/tests/test_qemu_license_audit_workflow.py",
+            "scripts/tests/test_qemu_library_link_map_scope.py",
+            "scripts/tests/test_qemu_objc_compile_flags.py",
+            "scripts/tests/test_qemu_runtime_license_audit.py",
+            "scripts/tests/test_gpl2_runtime_license_policy.py",
+            "scripts/tests/test_qemu_corresponding_source.py",
+            "scripts/tests/test_reuse_license_files.py",
+            "scripts/tests/test_release_workflow_license_gate.py",
+        ):
+            self.commit_file(relative)
+            result = self.run_guard("full")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "true")
 
-    def test_full_scope_tracks_release_workflow_policy_changes(self):
-        self.commit_file(".github/workflows/validate-repository.yml")
-        result = self.run_guard("full")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "false")
 
     def test_full_scope_tracks_freshness_script_changes(self):
         self.commit_file("scripts/check-build-freshness.sh")
