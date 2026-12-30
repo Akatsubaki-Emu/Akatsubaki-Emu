@@ -561,22 +561,6 @@ jobs:
             exit 1
           fi
 
-      - name: Upload QEMU runtime license review report and link-map evidence (metadata only)
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: AkatsubakiEmu-qemu-license-review-${{ github.sha }}
-          path: build/qemu-license-review/
-          if-no-files-found: warn
-          retention-days: 30
-      - name: Package exact patched QEMU corresponding source
-        shell: bash
-        run: |
-          set -euo pipefail
-          SOURCE_DIR="build/qemu-runtime/QEMU/Legal/Source"
-          mkdir -p "$SOURCE_DIR"
-          bash scripts/package-qemu-corresponding-source.sh UTM "$SOURCE_DIR"
-
       - name: Enforce GPL-2.0-only runtime dependency policy
         shell: bash
         run: |
@@ -699,12 +683,48 @@ jobs:
               raise SystemExit("Refusing QEMU runtime artifact: both JIT and TCI require verified QEMU Meson source/object coverage and complete linked-object source/license mapping.")
           PY
 
+      - name: Enforce complete pinned upstream source audits before QEMU distribution
+        id: upstream-source-audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          LOG="build/qemu-license-review/upstream-source-audit-gate.log"
+          mkdir -p "$(dirname "$LOG")"
+          set +e
+          python3 scripts/vendor_upstream_sources.py --check --require-verified 2>&1 | tee "$LOG"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+
+
+      - name: Upload QEMU runtime license review report and link-map evidence (metadata only)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: AkatsubakiEmu-qemu-license-review-${{ github.sha }}
+          path: build/qemu-license-review/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Package exact patched QEMU corresponding source
+        if: steps.upstream-source-audit.outputs.complete == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_DIR="build/qemu-runtime/QEMU/Legal/Source"
+          mkdir -p "$SOURCE_DIR"
+          bash scripts/package-qemu-corresponding-source.sh UTM "$SOURCE_DIR"
+
       - name: Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review
-        if: vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
+        if: ${{ always() && (vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) }}
         run: echo "::notice::QEMU binary and corresponding-source artifacts are withheld until the exact commit has qualified distribution approval."
 
       - name: Upload exact patched QEMU corresponding source
-        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
+        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-corresponding-source-${{ github.sha }}
@@ -713,7 +733,7 @@ jobs:
           retention-days: 90
 
       - name: Upload verified QEMU runtime artifact
-        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
+        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
