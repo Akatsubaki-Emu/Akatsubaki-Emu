@@ -8,6 +8,8 @@ on:
       - third_party/upstream/manifest.json
       - third_party/upstream/LOCK.json
       - third_party/upstream/audits/**
+      - .reuse/dep5
+      - LICENSES/**
       - docs/VENDORED_UPSTREAM_SOURCES.md
       - scripts/vendor_upstream_sources.py
       - scripts/generate_vendor_license_audit_candidates.py
