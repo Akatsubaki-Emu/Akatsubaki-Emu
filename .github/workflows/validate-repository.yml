@@ -367,8 +367,15 @@ jobs:
               raise SystemExit("Both QEMU runtime and corresponding-source uploads must each have exactly one exact-commit review gate.")
           if qemu.count("- name: Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review") != 1:
               raise SystemExit("QEMU artifact withholding notice must appear exactly once.")
-          if qemu.count("- name: Reject unsuccessful or no-op reconciliation trigger") != 1:
-              raise SystemExit("QEMU workflow must reject failed/no-op reconciliation exactly once before UTM checkout.")
+          qemu_preflight = qemu.split("  validate-build-inputs:", 1)[1].split("  build-utm-runtime:", 1)[0]
+          qemu_build = qemu.split("  build-utm-runtime:", 1)[1]
+          qemu_noop_guard = "- name: Reject unsuccessful or no-op reconciliation trigger"
+          if (
+              qemu.count(qemu_noop_guard) != 1
+              or qemu_noop_guard not in qemu_preflight
+              or qemu_noop_guard in qemu_build
+          ):
+              raise SystemExit("QEMU workflow must reject failed/no-op reconciliation in Ubuntu preflight before Xcode runner allocation.")
           for required in (
               "needs.validate-release-channel.result",
               "needs.check-push-freshness.result",

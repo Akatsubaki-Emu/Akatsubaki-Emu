@@ -185,6 +185,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "  validate-build-inputs:", 1
         )[1].split("  build-utm-runtime:", 1)[0]
         build_job = self.workflow.split("  build-utm-runtime:", 1)[1]
+        self.assertIn("Reject unsuccessful or no-op reconciliation trigger", preflight)
         self.assertIn("Validate and normalize TCI guest targets", preflight)
         self.assertIn("x86_64-softmmu", preflight)
         self.assertIn("Duplicate QEMU TCI target", preflight)
@@ -252,17 +253,20 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
 
     def test_failed_or_noop_reconciliation_is_rejected_before_qemu_checkout(self):
         marker = "- name: Reject unsuccessful or no-op reconciliation trigger"
+        preflight = self.workflow.split(
+            "  validate-build-inputs:", 1
+        )[1].split("  build-utm-runtime:", 1)[0]
+        build_job = self.workflow.split("  build-utm-runtime:", 1)[1]
         self.assertEqual(self.workflow.count(marker), 1)
-        guard = self.workflow.split(marker, 1)[1].split("      - name:", 1)[0]
+        self.assertIn(marker, preflight)
+        self.assertNotIn(marker, build_job)
+        guard = preflight.split(marker, 1)[1].split("      - name:", 1)[0]
         self.assertIn(
             "if: github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)",
             guard,
         )
         self.assertIn("exit 1", guard)
-        self.assertLess(
-            self.workflow.index(marker),
-            self.workflow.index("- name: Checkout UTM source with submodules"),
-        )
+        self.assertLess(self.workflow.index(marker), self.workflow.index("  build-utm-runtime:"))
 
     def test_qemu_binary_and_corresponding_source_artifacts_require_exact_review_approval(self):
         review_gate = (

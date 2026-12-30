@@ -52,6 +52,13 @@ jobs:
           echo "::error::QEMU runtime builds can only be dispatched from refs/heads/main." >&2
           exit 1
 
+      - name: Reject unsuccessful or no-op reconciliation trigger
+        if: github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)
+        shell: bash
+        run: |
+          echo "::error::The reconciliation workflow failed or did not advance main; refusing to build QEMU from a no-op trigger." >&2
+          exit 1
+
       - name: Validate and normalize TCI guest targets
         id: targets
         shell: bash
@@ -104,13 +111,6 @@ jobs:
     steps:
       - name: Checkout Akatsubaki Emu
         uses: actions/checkout@v7
-
-      - name: Reject unsuccessful or no-op reconciliation trigger
-        if: github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)
-        shell: bash
-        run: |
-          echo "::error::The reconciliation workflow failed or did not advance main; refusing to build QEMU from a no-op trigger." >&2
-          exit 1
 
       - name: Checkout UTM source with submodules
         id: utm-source

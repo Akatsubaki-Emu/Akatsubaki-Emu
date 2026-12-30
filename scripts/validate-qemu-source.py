@@ -1583,6 +1583,14 @@ if qemu_workflow.count("- name: Checkout Akatsubaki Emu") != 2:
     failed = True
 qemu_preflight = qemu_workflow.split("\n  validate-build-inputs:\n", 1)[1].split("\n  build-utm-runtime:\n", 1)[0]
 qemu_build_job = qemu_workflow.split("\n  build-utm-runtime:\n", 1)[1]
+qemu_noop_guard = "- name: Reject unsuccessful or no-op reconciliation trigger"
+if (
+    qemu_workflow.count(qemu_noop_guard) != 1
+    or qemu_noop_guard not in qemu_preflight
+    or qemu_noop_guard in qemu_build_job
+):
+    print("QEMU workflow: failed/no-op reconciliation must be rejected in Ubuntu preflight before Xcode runner allocation", file=sys.stderr)
+    failed = True
 if (
     "runs-on: ubuntu-latest" not in qemu_preflight
     or "scripts/check-build-freshness.sh" not in qemu_preflight
