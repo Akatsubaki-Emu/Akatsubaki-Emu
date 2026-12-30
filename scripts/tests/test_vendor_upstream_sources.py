@@ -61,13 +61,29 @@ class VendorManifestTests(unittest.TestCase):
         source=changed["sources"][0]
         source["excluded_paths"]=["tests32/test15_dv1.so"]
         source["exclusion_reasons"]={"tests32/test15_dv1.so":"Prebuilt test fixture; not distributed."}
+        source["excluded_path_blobs"]={"tests32/test15_dv1.so":"a"*40}
+        source["excluded_path_modes"]={"tests32/test15_dv1.so":"100644"}
+        source["excluded_path_sizes"]={"tests32/test15_dv1.so":1}
+        source["excluded_path_licenses"]={"tests32/test15_dv1.so":"NOASSERTION"}
         validate_manifest(changed)
+
+    def test_rejects_missing_exclusion_blob_bindings(self):
+        changed=json.loads(json.dumps(self.manifest))
+        changed["sources"][0].pop("excluded_path_blobs",None)
+        with self.assertRaises(VendorError): validate_manifest(changed)
+
+    def test_rejects_malformed_exclusion_blob_bindings(self):
+        changed=json.loads(json.dumps(self.manifest))
+        source=changed["sources"][0]
+        path=source["excluded_paths"][0]
+        source["excluded_path_blobs"][path]="not-a-git-object-id"
+        with self.assertRaises(VendorError): validate_manifest(changed)
 
     def test_manifest_records_exact_upstream_snapshot_exclusions(self):
         sources=validate_manifest(self.manifest)
         expected={"box64":34,"sdl3":21,"fexcore-clean-upstream":0,"fexcore-fmt":0,"fexcore-xxhash":1,"fexcore-unordered-dense":1}
         self.assertEqual({item["name"]:len(item["excluded_paths"]) for item in sources},expected)
-        self.assertTrue(all(set(item["excluded_paths"])==set(item["exclusion_reasons"]) for item in sources))
+        self.assertTrue(all(set(item["excluded_paths"])==set(item["exclusion_reasons"])==set(item["excluded_path_blobs"])==set(item["excluded_path_modes"])==set(item["excluded_path_sizes"])==set(item["excluded_path_licenses"]) for item in sources))
 
     def test_supports_freedesktop_gitlab_upstream_urls(self):
         changed=json.loads(json.dumps(self.manifest))
