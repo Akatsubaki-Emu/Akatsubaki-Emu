@@ -99,7 +99,7 @@ while IFS= read -r -d '' path; do
         build_relevant_change=true
         break
         ;;
-      .github/workflows/Update\ stats.yml|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/validate-kenran-buto-aot.yml|.github/workflows/build-fexcore-ios.yml|.github/workflows/retry-unstarted-macos.yml|scripts/check-build-freshness.sh|scripts/tests/*|scripts/build_fexcore_ios.sh|scripts/build_hybrid_*_smoke_elf.py|README.md|CONTRIBUTING.md|INSTALL.md|docs/*)
+      .github/workflows/Update\ stats.yml|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/validate-kenran-buto-aot.yml|.github/workflows/build-fexcore-ios.yml|.github/workflows/retry-unstarted-macos.yml|.github/workflows/vendor-upstream-sources.yml|scripts/vendor_upstream_sources.py|third_party/upstream/*|scripts/check-build-freshness.sh|scripts/tests/*|scripts/build_fexcore_ios.sh|scripts/build_hybrid_*_smoke_elf.py|README.md|CONTRIBUTING.md|INSTALL.md|docs/*)
         # Remaining paths are excluded from release.yml push paths or do not affect artifacts.
         ;;
       *)
