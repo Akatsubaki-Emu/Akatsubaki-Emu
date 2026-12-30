@@ -642,7 +642,7 @@ jobs:
 
             qemu_job_status="$(jq -r '[.jobs[] | select(.name == "qemu-runtime / build-utm-runtime")][0].status // "missing"' <<< "${jobs_json}")"
             qemu_job_conclusion="$(jq -r '[.jobs[] | select(.name == "qemu-runtime / build-utm-runtime")][0].conclusion // ""' <<< "${jobs_json}")"
-            platform_jobs_in_progress="$(jq '[.jobs[] | select((.name // "") | startswith("Build ")) | select(.status == "in_progress")] | length' <<< "${jobs_json}")"
+            other_jobs_active="$(jq '[.jobs[] | select(.name != "qemu-runtime / build-utm-runtime") | select(.status == "queued" or .status == "in_progress")] | length' <<< "${jobs_json}")"
 
             if [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" != "success" ]]; then
               echo "Cancelling release run ${run_id}: QEMU job concluded ${qemu_job_conclusion:-unknown}."
@@ -656,7 +656,7 @@ jobs:
             fi
 
             macos_active=false
-            if [[ "${qemu_job_status}" == "queued" || "${qemu_job_status}" == "in_progress" ]] || { [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" == "success" ]] && (( platform_jobs_in_progress > 0 )); }; then
+            if [[ "${qemu_job_status}" == "in_progress" ]] || { [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" == "success" ]] && (( other_jobs_active > 0 )); }; then
               macos_active=true
             fi
 
@@ -667,9 +667,9 @@ jobs:
               --arg created "${run_created}" \
               --arg qemu_status "${qemu_job_status}" \
               --arg qemu_conclusion "${qemu_job_conclusion}" \
-              --argjson platform_jobs_in_progress "${platform_jobs_in_progress}" \
+              --argjson other_jobs_active "${other_jobs_active}" \
               --argjson macos_active "${macos_active}" \
-              '{id: ($id | tonumber), head_sha: $sha, status: $status, created_at: $created, qemu_status: $qemu_status, qemu_conclusion: $qemu_conclusion, platform_jobs_in_progress: $platform_jobs_in_progress, macos_active: $macos_active}')"
+              '{id: ($id | tonumber), head_sha: $sha, status: $status, created_at: $created, qemu_status: $qemu_status, qemu_conclusion: $qemu_conclusion, other_jobs_active: $other_jobs_active, macos_active: $macos_active}')"
             active_release_candidates_json="$(jq --argjson candidate "${candidate_json}" '. + [$candidate]' <<< "${active_release_candidates_json}")"
           done < <(
             jq -r '
@@ -695,6 +695,7 @@ jobs:
             jq -r --arg current_main_sha "${current_main_sha}" '
               sort_by([
                 (if .macos_active then 0 else 1 end),
+                (if .qemu_status == "queued" then 0 else 1 end),
                 (if .head_sha == $current_main_sha then 0 else 1 end),
                 (if .status == "in_progress" then 0 else 1 end),
                 .created_at

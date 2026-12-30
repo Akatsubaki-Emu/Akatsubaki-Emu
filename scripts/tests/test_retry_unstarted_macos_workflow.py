@@ -353,7 +353,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         filtered = json.loads(result.stdout)
         self.assertEqual([run["id"] for run in filtered["workflow_runs"]], [12, 13])
 
-    def test_active_release_selection_prefers_queued_qemu_and_current_sha(self):
+    def test_active_release_selection_preserves_in_progress_qemu_before_queued_current_sha(self):
         script = next(
             item["run"]
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
@@ -371,7 +371,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "queued",
                 "created_at": "2026-12-11T19:00:00Z",
                 "qemu_status": "queued",
-                "macos_active": True,
+                "macos_active": False,
             },
             {
                 "id": 1542,
@@ -379,7 +379,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "in_progress",
                 "created_at": "2026-12-11T19:05:00Z",
                 "qemu_status": "queued",
-                "macos_active": True,
+                "macos_active": False,
             },
             {
                 "id": 1541,
@@ -387,7 +387,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "queued",
                 "created_at": "2026-12-11T19:02:00Z",
                 "qemu_status": "queued",
-                "macos_active": True,
+                "macos_active": False,
             },
             {
                 "id": 1543,
@@ -398,6 +398,9 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "macos_active": True,
             },
         ]
+        self.assertIn('other_jobs_active="$(jq', script)
+        self.assertIn('if [[ "${qemu_job_status}" == "in_progress" ]] || { [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" == "success" ]] && (( other_jobs_active > 0 )); }; then', script)
+        self.assertIn('(if .qemu_status == "queued" then 0 else 1 end)', jq_filter)
         result = subprocess.run(
             ["jq", "-r", "--arg", "current_main_sha", "current-main", jq_filter],
             input=json.dumps(sample),
@@ -409,10 +412,10 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                "1541 current-main queued queued true",
                 "1543 older in_progress in_progress true",
-                "1542 older in_progress queued true",
-                "1540 older queued queued true",
+                "1541 current-main queued queued false",
+                "1542 older in_progress queued false",
+                "1540 older queued queued false",
             ],
         )
 
