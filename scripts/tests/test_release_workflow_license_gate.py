@@ -34,26 +34,15 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("'scripts/tests/test_reuse_license_files.py'", push_paths)
         self.assertIn("'scripts/tests/test_release_workflow_license_gate.py'", push_paths)
         freshness = (ROOT / "scripts/check-build-freshness.sh").read_text()
-        full_scope_start = freshness.rfind('  else\\n    case "$path" in')
-        self.assertGreaterEqual(full_scope_start, 0)
-        full_scope = freshness[full_scope_start:].split("    esac", 1)[0]
+        full_scope = freshness.split('  else\n    case "$path" in', 1)[1].split("\n    esac", 1)[0]
         self.assertIn("scripts/check-build-freshness.sh", full_scope)
         for path in (
             ".github/workflows/validate-repository.yml",
             ".github/workflows/retry-unstarted-macos.yml",
-            "docs/QEMU_BUILD_WORKFLOW.md",
-            "scripts/tests/test_retry_unstarted_macos_workflow.py",
-            "scripts/tests/test_qemu_build_patches.py",
-            "scripts/tests/test_qemu_license_audit_workflow.py",
-            "scripts/tests/test_qemu_library_link_map_scope.py",
-            "scripts/tests/test_qemu_objc_compile_flags.py",
-            "scripts/tests/test_qemu_runtime_license_audit.py",
-            "scripts/tests/test_gpl2_runtime_license_policy.py",
-            "scripts/tests/test_qemu_corresponding_source.py",
-            "scripts/tests/test_reuse_license_files.py",
-            "scripts/tests/test_release_workflow_license_gate.py",
         ):
-            self.assertNotIn(path, full_scope)
+            self.assertIn(path, full_scope)
+        self.assertIn("scripts/tests/*", full_scope)
+        self.assertIn("docs/*", full_scope)
         self.assertIn("'!scripts/build_fexcore_ios.sh'", push_paths)
         self.assertIn("'!scripts/build_hybrid_*_smoke_elf.py'", push_paths)
         self.assertNotIn("docs/**", push_paths)
