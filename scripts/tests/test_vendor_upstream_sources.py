@@ -4,7 +4,7 @@ import io,json,sys,tarfile,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
-from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,vendor_one,main
+from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,read_vendor_metadata,vendor_one,main
 from unittest.mock import patch
 
 class VendorManifestTests(unittest.TestCase):
@@ -254,6 +254,13 @@ class SnapshotIntegrityTests(unittest.TestCase):
         from vendor_upstream_sources import nested_vendor_paths
         self.assertEqual(nested_vendor_paths(parent,[parent,child,sibling]),("External/fmt",))
 
+
+    def test_read_vendor_metadata_repairs_single_literal_newline_suffix(self):
+        with tempfile.TemporaryDirectory() as temp:
+            marker=Path(temp)/".akatsubaki-vendor.json"
+            expected={"name":"legacy-marker"}
+            marker.write_text(json.dumps(expected)+"\\n",encoding="utf-8")
+            self.assertEqual(read_vendor_metadata(marker),expected)
 
     def test_existing_snapshot_marker_is_written_as_valid_json(self):
         source={"name":"fixture","repository":"https://github.com/example/fixture.git","commit":"a"*40,
