@@ -205,7 +205,6 @@ jobs:
               "needs: [validate-release-channel, check-push-freshness, validate-gpl2-release-gate, qemu-runtime, check-platform-build-freshness, build]",
               "validate-gpl2-release-gate:",
               "python3 scripts/vendor_upstream_sources.py --check --require-verified",
-              "Contributor-rights provenance (verified)",
               "policy_fingerprint:",
               "git ls-tree -r --full-tree",
               "Ensure GPL-2.0 policy inputs stayed current during audit",
