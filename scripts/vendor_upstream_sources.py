@@ -359,7 +359,7 @@ def safe_extract_archive(archive_path: Path,destination: Path,excluded_paths: li
 def read_vendor_metadata(path: Path) -> dict:
     """Read marker JSON and recover the single malformed literal \\n suffix written by older runs."""
     raw=path.read_text(encoding="utf-8")
-    if raw.endswith("\\\\n"):
+    if raw.endswith("\\n"):
         raw=raw[:-2]
     try:
         metadata=json.loads(raw)
