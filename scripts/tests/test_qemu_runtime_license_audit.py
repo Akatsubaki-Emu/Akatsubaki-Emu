@@ -749,7 +749,38 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 [
                     "launcher executable object present: qemu-system-x86_64-unsigned.p/system_main.c.o",
                     "QEMU shared library appears as an input: /build/libqemu-x86_64-softmmu.dylib",
+                    "shared-library target object missing: libqemu-x86_64-softmmu.dylib.p/",
                 ],
+            )
+
+    def test_qemu_link_map_inventory_requires_shared_library_target_object(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as temp:
+            package = Path(temp) / "package"
+            mode_dir = package / "QEMU" / "JIT"
+            mode_dir.mkdir(parents=True)
+            link_map = (
+                "# Object files:\n"
+                "[  0] linker synthesized\n"
+                "[  1] /build/libqemu-tcg.a(qemu.o)\n"
+                "# Sections:\n"
+            ).encode()
+            (mode_dir / "qemu-link.map").write_bytes(link_map)
+            (mode_dir / "qemu-link-map.sha256").write_text(
+                hashlib.sha256(link_map).hexdigest() + chr(10), encoding="utf-8"
+            )
+            (mode_dir / "qemu-link-map-path.txt").write_text(
+                "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map\n",
+                encoding="utf-8",
+            )
+
+            inventory = qemu_link_map_inventory(package)
+            self.assertFalse(inventory["JIT"]["shared_library_object_present"])
+            self.assertFalse(inventory["JIT"]["target_shape_matches"])
+            self.assertEqual(
+                inventory["JIT"]["target_shape_findings"],
+                ["shared-library target object missing: libqemu-x86_64-softmmu.dylib.p/"],
             )
 
     def test_qemu_link_maps_are_hash_verified_and_copied_to_review_bundle(self):
@@ -790,6 +821,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 self.assertTrue(record["sha256_matches"])
                 self.assertTrue(record["source_path_matches"])
                 self.assertTrue(record["object_table_found"])
+                self.assertTrue(record["shared_library_object_present"])
                 self.assertTrue(record["target_shape_matches"])
                 self.assertEqual(record["object_count"], 2)
                 self.assertEqual(

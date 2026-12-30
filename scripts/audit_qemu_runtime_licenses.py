@@ -667,17 +667,24 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
             if present and map_path is not None else (False, [])
         )
         target_shape_findings: list[str] = []
+        shared_library_object_present = False
         for linked_path in object_paths:
             normalized_linked_path = linked_path.replace("\\", "/")
             path_parts = [part.casefold() for part in normalized_linked_path.split("/")]
+            if "libqemu-x86_64-softmmu.dylib.p" in path_parts:
+                shared_library_object_present = True
             if "qemu-system-x86_64-unsigned.p" in path_parts:
                 target_shape_findings.append(
-                    f"launcher executable object present: {linked_path}"
+                    "launcher executable object present: " + linked_path
                 )
             if Path(normalized_linked_path).name.casefold() == "libqemu-x86_64-softmmu.dylib":
                 target_shape_findings.append(
-                    f"QEMU shared library appears as an input: {linked_path}"
+                    "QEMU shared library appears as an input: " + linked_path
                 )
+        if not shared_library_object_present:
+            target_shape_findings.append(
+                "shared-library target object missing: libqemu-x86_64-softmmu.dylib.p/"
+            )
         results[mode] = {
             "path": map_relative,
             "present": present,
@@ -692,6 +699,7 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
             "source_path": source_path,
             "source_path_matches": source_path == expected_source,
             "object_table_found": object_table_found,
+            "shared_library_object_present": shared_library_object_present,
             "target_shape_matches": not target_shape_findings,
             "target_shape_findings": target_shape_findings,
             "object_count": len(object_paths),
