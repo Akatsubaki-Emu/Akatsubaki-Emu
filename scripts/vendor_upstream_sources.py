@@ -134,7 +134,7 @@ def validate_manifest(document: dict) -> list[dict]:
             if (excluded_path.is_absolute() or not excluded_path.parts
                     or excluded_path.as_posix()!=excluded
                     or any(part in {"",".",".."} for part in excluded_path.parts)
-                    or "\\\\" in excluded):
+                    or "\\" in excluded):
                 raise VendorError(f"unsafe excluded source path: {name}: {excluded}")
             if excluded in excluded_seen:
                 raise VendorError(f"duplicate excluded source path: {name}: {excluded}")
