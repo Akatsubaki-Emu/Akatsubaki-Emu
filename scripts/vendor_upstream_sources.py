@@ -356,6 +356,20 @@ def safe_extract_archive(archive_path: Path,destination: Path,excluded_paths: li
         raise VendorError(f"declared excluded archive paths were not found: {missing[:8]}")
     return file_count,total_bytes,symlink_count
 
+def read_vendor_metadata(path: Path) -> dict:
+    """Read marker JSON and recover the single malformed literal \\n suffix written by older runs."""
+    raw=path.read_text(encoding="utf-8")
+    if raw.endswith("\\\\n"):
+        raw=raw[:-2]
+    try:
+        metadata=json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise VendorError(f"invalid vendor metadata JSON: {path}: {error}") from error
+    if not isinstance(metadata,dict):
+        raise VendorError(f"vendor metadata must be a JSON object: {path}")
+    return metadata
+
+
 def vendor_one(source: dict,check_only: bool=False,nested_paths: list[str] | tuple[str,...] = ())->dict:
     target=ROOT/source["path"]; marker_name=".akatsubaki-vendor.json"
     inventory=validate_new_source_admission(source) if source.get("file_license_audit_status")=="verified" else None
@@ -366,7 +380,7 @@ def vendor_one(source: dict,check_only: bool=False,nested_paths: list[str] | tup
         marker=target/marker_name
         if not marker.is_file():
             raise VendorError(f"refusing to overwrite unrecognised path: {target}")
-        metadata=json.loads(marker.read_text(encoding="utf-8"))
+        metadata=read_vendor_metadata(marker)
         if metadata.get("commit")!=source["commit"] or metadata.get("repository")!=source["repository"]:
             raise VendorError(f"existing vendor path has different upstream identity: {target}")
         if not (target/source["license_file"]).is_file():
