@@ -44,7 +44,7 @@ emulator = executable('qemu-system-' + target_name,
 class QEMULibraryLinkMapScopeTests(unittest.TestCase):
     runtime = "/toolchain/libclang_rt.ios.a"
 
-    def assert_map_belongs_only_to_runtime_library(self, source: str) -> None:
+    def assert_map_belongs_to_shared_library(self, source: str) -> None:
         map_line = "'link_args': link_args + ['-Wl,-map,qemu-' + target_name + '-link.map'],"
         self.assertEqual(source.count("-Wl,-map,"), 1)
         self.assertIn(map_line, source)
@@ -57,7 +57,7 @@ class QEMULibraryLinkMapScopeTests(unittest.TestCase):
         executable_edge = source.split("emulator = executable", 1)[1]
         self.assertNotIn("-Wl,-map,", executable_edge)
 
-    def test_link_map_is_emitted_only_for_the_packaged_x86_64_shared_library(self):
+    def test_link_map_is_emitted_on_shared_library_edge_with_target_specific_name(self):
         patched = patch_qemu_meson_ios.patch_source(qemu_meson_fixture(), self.runtime)
         self.assert_map_belongs_only_to_runtime_library(patched)
         self.assertEqual(
