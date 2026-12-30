@@ -214,12 +214,30 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "true")
 
-    def test_full_scope_ignores_freshness_policy_only_changes(self):
-        self.commit_file(".github/workflows/retry-unstarted-macos.yml")
-        self.commit_file("scripts/check-build-freshness.sh")
+    def test_full_scope_ignores_non_release_test_and_docs_changes(self):
+        self.commit_file("scripts/tests/test_build_freshness.py")
+        self.commit_file("docs/ALTSTORE_INSTALL.md")
         result = self.run_guard("full")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "true")
+
+    def test_full_scope_tracks_release_trigger_test_changes(self):
+        self.commit_file("scripts/tests/test_qemu_build_patches.py")
+        result = self.run_guard("full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "false")
+
+    def test_full_scope_tracks_release_workflow_policy_changes(self):
+        self.commit_file(".github/workflows/validate-repository.yml")
+        result = self.run_guard("full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "false")
+
+    def test_full_scope_tracks_freshness_script_changes(self):
+        self.commit_file("scripts/check-build-freshness.sh")
+        result = self.run_guard("full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "false")
 
     def test_invalid_scope_fails_closed(self):
         result = self.run_guard("not-a-scope")

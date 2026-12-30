@@ -92,8 +92,13 @@ while IFS= read -r -d '' path; do
     esac
   else
     case "$path" in
+      .github/workflows/validate-repository.yml|.github/workflows/retry-unstarted-macos.yml|docs/QEMU_BUILD_WORKFLOW.md|scripts/check-build-freshness.sh|scripts/tests/test_retry_unstarted_macos_workflow.py|scripts/tests/test_qemu_build_patches.py|scripts/tests/test_qemu_license_audit_workflow.py|scripts/tests/test_qemu_library_link_map_scope.py|scripts/tests/test_release_workflow_license_gate.py)
+        # Keep freshness aligned with the explicit release.yml push path exceptions.
+        build_relevant_change=true
+        break
+        ;;
       .github/workflows/Update\ stats.yml|.github/workflows/blank.yml|.github/workflows/reconcile-gitlab-main.yml|.github/workflows/validate-ios-build.yml|.github/workflows/validate-repository.yml|.github/workflows/build-core-only-ios.yml|.github/workflows/validate-kenran-buto-aot.yml|.github/workflows/build-fexcore-ios.yml|.github/workflows/retry-unstarted-macos.yml|scripts/check-build-freshness.sh|scripts/tests/*|scripts/build_fexcore_ios.sh|scripts/build_hybrid_*_smoke_elf.py|README.md|CONTRIBUTING.md|INSTALL.md|docs/*)
-        # These paths change CI cleanup policy or do not affect release artifact contents.
+        # Remaining paths are excluded from release.yml push paths or do not affect artifacts.
         ;;
       *)
         build_relevant_change=true
