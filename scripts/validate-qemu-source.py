@@ -1643,9 +1643,19 @@ for token in (
     if token not in release_workflow:
         print(f"release workflow: required build-freshness contract is missing: {token}", file=sys.stderr)
         failed = True
-if any(line.lstrip().startswith("concurrency:") for line in release_workflow.splitlines()):
-    print("release workflow: publisher must not be serialized by a concurrency group", file=sys.stderr)
-    failed = True
+release_concurrency = ""
+if "\\nconcurrency:\\n" in release_workflow:
+    release_concurrency = release_workflow.split("\\nconcurrency:\\n", 1)[1].split("\\njobs:\\n", 1)[0]
+required_release_concurrency = (
+    "group: ${{ github.workflow }}-",
+    "inputs.channel == 'Main' && 'main' || 'nightly'",
+    "cancel-in-progress: false",
+    "queue: max",
+)
+for token in required_release_concurrency:
+    if token not in release_concurrency:
+        print(f"release workflow: channel-serialized non-cancelling queue is missing {token!r}", file=sys.stderr)
+        failed = True
 # Release builds run for relevant app/runtime/build/licence inputs and after
 # mirror reconciliation. Exclude docs/tests and standalone FEXCore/smoke-guest
 # changes so those workflows do not enqueue an unrelated full QEMU release.
