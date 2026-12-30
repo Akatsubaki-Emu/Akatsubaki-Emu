@@ -107,3 +107,16 @@ License: GPL-2.0-only
 Files: scripts/vendor_upstream_sources.py scripts/tests/test_vendor_upstream_sources.py scripts/build_clean_fexcore_ios.sh scripts/patch_clean_fexcore_for_ios.py scripts/tests/test_clean_fexcore_ios_patch.py cmake/fexcore-ios/CMakeLists.txt cmake/fexcore-ios/include/*.h cmake/fexcore-ios/include/sys/*.h
 Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
+
+# Clean FEXCore upstream source: per-file licence overrides.
+Files: third_party/upstream/fexcore-src/FEXCore/** third_party/upstream/fexcore-src/CodeEmitter/** third_party/upstream/fexcore-src/FEXHeaderUtils/** third_party/upstream/fexcore-src/Data/CMake/** third_party/upstream/fexcore-src/External/SoftFloat-3e/CMakeLists.txt
+SPDX-License-Identifier: MIT
+Copyright: FEX-Emu contributors
+
+Files: third_party/upstream/fexcore-src/External/SoftFloat-3e/src/** third_party/upstream/fexcore-src/External/SoftFloat-3e/include/**
+SPDX-License-Identifier: BSD-3-Clause
+Copyright: The Regents of the University of California
+
+Files: third_party/upstream/fexcore-src/External/cephes/**
+SPDX-License-Identifier: LicenseRef-Cephes-BSD
+Copyright: Stephen L. Moshier
