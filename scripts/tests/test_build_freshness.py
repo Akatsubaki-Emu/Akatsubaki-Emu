@@ -50,9 +50,9 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         git(self.repo, "commit", "-m", f"change {relative}")
         git(self.repo, "push", "origin", "main")
 
-    def run_guard(self, scope: str = "full", ref: str = "refs/heads/main"):
+    def run_guard(self, scope: str = "full", ref: str = "refs/heads/main", base_sha: str = ""):
         env = os.environ.copy()
-        env.update({"GITHUB_SHA": self.base, "GITHUB_REF": ref})
+        env.update({"GITHUB_SHA": base_sha or self.base, "GITHUB_REF": ref})
         return subprocess.run(
             ["bash", str(SCRIPT), self.base, scope], cwd=self.repo, env=env,
             text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -251,6 +251,16 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         result = self.run_guard("full")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "false")
+
+    def test_freshness_uses_fetched_main_tip_when_remote_tracking_ref_is_stale(self):
+        self.commit_file("README.md")
+        current_main = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "update-ref", "refs/remotes/origin/main", self.base)
+        git(self.repo, "config", "--unset-all", "remote.origin.fetch")
+        result = self.run_guard("full", base_sha=current_main)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "true")
+        self.assertNotIn("git rev-parse refs/remotes/origin/main", SCRIPT.read_text(encoding="utf-8"))
 
     def test_invalid_scope_fails_closed(self):
         result = self.run_guard("not-a-scope")
