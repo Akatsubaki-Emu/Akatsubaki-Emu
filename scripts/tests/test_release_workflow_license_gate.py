@@ -32,6 +32,10 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("'scripts/tests/test_gpl2_runtime_license_policy.py'", push_paths)
         self.assertIn("'scripts/tests/test_qemu_corresponding_source.py'", push_paths)
         self.assertIn("'scripts/tests/test_reuse_license_files.py'", push_paths)
+        self.assertIn("'scripts/tests/test_merge_qemu_runtime_variants.py'", push_paths)
+        self.assertIn("'scripts/tests/test_qemu_tci_exports.py'", push_paths)
+        self.assertIn("'scripts/tests/test_qemu_tci_target_list.py'", push_paths)
+        self.assertIn("'scripts/tests/test_utm_framework_pruner.py'", push_paths)
         self.assertIn("'scripts/tests/test_release_workflow_license_gate.py'", push_paths)
         freshness = (ROOT / "scripts/check-build-freshness.sh").read_text()
         full_scope = freshness.split('  else\n    case "$path" in', 1)[1].split("\n    esac", 1)[0]

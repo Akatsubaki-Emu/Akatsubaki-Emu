@@ -1372,6 +1372,19 @@ required = {
         "def test_duplicate_jit_callback_is_rejected",
         "def test_export_file_and_tci_source_are_patched_idempotently",
     ],
+    "scripts/tests/test_qemu_tci_target_list.py": [
+        "test_default_target_is_x86_64_softmmu",
+        "test_explicit_supported_multiarch_target_list_is_preserved",
+        "test_shell_metacharacters_are_rejected",
+        "test_target_list_patch_is_idempotent_and_preserves_other_flags",
+        "test_incomplete_existing_target_override_fails_closed",
+        "test_existing_tcti_override_fails_closed",
+    ],
+    "scripts/tests/test_utm_framework_pruner.py": [
+        "test_removes_missing_framework_objects_and_is_idempotent",
+        "test_fails_closed_when_required_x86_64_framework_is_missing",
+        "test_qemu_workflow_prunes_each_sysroot_from_a_fresh_project_before_archive",
+    ],
     "scripts/patch_utm_qemu_ios.py": [
         "ISTEAM_QEMU_TCI_EXPORT_PATCHER is required for TCI mode",
         'python3 "$ISTEAM_QEMU_TCI_EXPORT_PATCHER" "$QEMU_DIR/system/qemu.symbols"',

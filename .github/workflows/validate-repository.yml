@@ -233,6 +233,10 @@ jobs:
               "'scripts/tests/test_gpl2_runtime_license_policy.py'",
               "'scripts/tests/test_qemu_corresponding_source.py'",
               "'scripts/tests/test_reuse_license_files.py'",
+              "'scripts/tests/test_merge_qemu_runtime_variants.py'",
+              "'scripts/tests/test_qemu_tci_exports.py'",
+              "'scripts/tests/test_qemu_tci_target_list.py'",
+              "'scripts/tests/test_utm_framework_pruner.py'",
               "'scripts/tests/test_release_workflow_license_gate.py'",
           ):
               if regression_test not in release:
