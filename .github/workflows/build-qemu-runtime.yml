@@ -710,14 +710,17 @@ jobs:
           path: build/qemu-license-review/
           if-no-files-found: warn
           retention-days: 30
-      - name: Package exact patched QEMU corresponding source
-        if: steps.upstream-source-audit.outputs.complete == 'true'
+      - name: Package exact patched QEMU and UTM corresponding source
+        if: steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true'
         shell: bash
         run: |
           set -euo pipefail
           SOURCE_DIR="build/qemu-runtime/QEMU/Legal/Source"
           mkdir -p "$SOURCE_DIR"
-          bash scripts/package-qemu-corresponding-source.sh UTM "$SOURCE_DIR"
+          bash scripts/package-qemu-corresponding-source.sh UTM "$SOURCE_DIR" \
+            build/qemu-license-review/license-manifest.json \
+            build/qemu-license-review/qemu-link-map-source-inventory.json \
+            build/qemu-license-review/third-party-licenses
 
       - name: Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review
         if: ${{ always() && (vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) }}
