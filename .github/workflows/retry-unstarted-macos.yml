@@ -24,7 +24,8 @@ permissions:
 
 concurrency:
   group: stale-macos-run-cleanup-${{ (github.event_name == 'push' || github.event_name == 'schedule') && 'main-fallback' || github.event.workflow_run.name }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   retry-unstarted-macos:
