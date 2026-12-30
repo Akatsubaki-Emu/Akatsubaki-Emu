@@ -48,6 +48,11 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(trigger["types"], ["completed"])
         self.assertEqual(trigger["branches"], ["main"])
         self.assertEqual(self.workflow["on"]["push"]["branches"], ["main"])
+        ignored_push_paths = self.workflow["on"]["push"]["paths-ignore"]
+        self.assertIn("scripts/tests/**", ignored_push_paths)
+        self.assertIn(".github/workflows/retry-unstarted-macos.yml", ignored_push_paths)
+        self.assertIn(".github/workflows/validate-repository.yml", ignored_push_paths)
+        self.assertIn(".github/workflows/dispatch-release-from-upstream.yml", ignored_push_paths)
         self.assertEqual(self.workflow["on"]["schedule"][0]["cron"], "*/5 * * * *")
         self.assertEqual(set(trigger["workflows"]), EXPECTED_WORKFLOWS)
 
@@ -93,13 +98,17 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         job = self.workflow["jobs"]["retry-unstarted-macos"]
         self.assertEqual(job["runs-on"], "ubuntu-latest")
         self.assertEqual(str(job["timeout-minutes"]), "70")
+        self.assertNotIn("concurrency", self.workflow)
         self.assertEqual(
-            self.workflow["concurrency"]["group"],
+            job["concurrency"]["group"],
             "stale-macos-run-cleanup-${{ github.event_name == 'workflow_run' && github.event.workflow_run.name || 'main-fallback' }}",
         )
-        self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
-        self.assertEqual(self.workflow["concurrency"]["queue"], "max")
-        self.assertNotIn("if", job)
+        self.assertEqual(str(job["concurrency"]["cancel-in-progress"]).lower(), "true")
+        self.assertNotIn("queue", job["concurrency"])
+        self.assertEqual(
+            job["if"],
+            "github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'timed_out')",
+        )
         self.assertEqual(job["steps"][0]["uses"], "actions/checkout@v7")
         self.assertEqual(str(job["steps"][0]["with"]["fetch-depth"]), "1")
         script = self.retry_script()
