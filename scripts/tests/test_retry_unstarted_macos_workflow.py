@@ -83,8 +83,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
             self.workflow["concurrency"]["group"],
             "stale-macos-run-cleanup-${{ (github.event_name == 'push' || github.event_name == 'schedule') && 'main-fallback' || github.event.workflow_run.name }}",
         )
-        self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "true")
-        self.assertNotIn("queue", self.workflow["concurrency"])
+        self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
+        self.assertEqual(self.workflow["concurrency"]["queue"], "max")
         self.assertNotIn("if", job)
         self.assertEqual(job["steps"][0]["uses"], "actions/checkout@v7")
         self.assertEqual(str(job["steps"][0]["with"]["fetch-depth"]), "1")
