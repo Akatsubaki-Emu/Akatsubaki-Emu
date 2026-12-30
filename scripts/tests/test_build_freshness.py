@@ -52,9 +52,10 @@ class BuildFreshnessScopeTests(unittest.TestCase):
 
     def run_guard(self, scope: str = "full", ref: str = "refs/heads/main", base_sha: str = ""):
         env = os.environ.copy()
-        env.update({"GITHUB_SHA": base_sha or self.base, "GITHUB_REF": ref})
+        effective_base = base_sha or self.base
+        env.update({"GITHUB_SHA": effective_base, "GITHUB_REF": ref})
         return subprocess.run(
-            ["bash", str(SCRIPT), self.base, scope], cwd=self.repo, env=env,
+            ["bash", str(SCRIPT), effective_base, scope], cwd=self.repo, env=env,
             text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
 
