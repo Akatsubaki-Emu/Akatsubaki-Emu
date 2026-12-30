@@ -18,7 +18,79 @@
       "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending",
       "exceptions": [],
       "file_license_audit_status": "pending",
-      "audit_evidence": []
+      "audit_evidence": [],
+      "excluded_paths": [
+        "tests32/test15_dv1.so",
+        "tests32/test15_v1.so",
+        "tests32/test15_v2.so",
+        "tests32/test16_dv1.so",
+        "tests32/test16_v1.so",
+        "tests32/test16_v2.so",
+        "tests32/test21_v1.so",
+        "tests32/test21_v2.so",
+        "x64android/libc++_shared.so",
+        "x64lib/libcrypto.so.1.0.0",
+        "x64lib/libcrypto.so.1.1",
+        "x64lib/libgcc_s.so.1",
+        "x64lib/libmbedcrypto.so.3",
+        "x64lib/libmbedcrypto.so.7",
+        "x64lib/libmbedtls.so.12",
+        "x64lib/libmbedtls.so.14",
+        "x64lib/libmbedx509.so.0",
+        "x64lib/libmbedx509.so.1",
+        "x64lib/libpng12.so.0",
+        "x64lib/libssl.so.1.0.0",
+        "x64lib/libssl.so.1.1",
+        "x64lib/libstdc++.so.5",
+        "x64lib/libstdc++.so.6",
+        "x64lib/libunwind.so.8",
+        "x64lib/libwemeet_unlock_shim.so.1",
+        "x86android/libc++_shared.so",
+        "x86lib/libcrypto.so.1.0.0",
+        "x86lib/libgcc_s.so.1",
+        "x86lib/libpng12.so.0",
+        "x86lib/libssl.so.1.0.0",
+        "x86lib/libstdc++.so.5",
+        "x86lib/libstdc++.so.6",
+        "x86lib/libunwind.so.8",
+        "x86lib/libz.so.1"
+      ],
+      "exclusion_reasons": {
+        "tests32/test15_dv1.so": "Prebuilt 32-bit Box64 regression-test shared library; Box64 is not an enabled Emu backend and this test binary is not redistributed.",
+        "tests32/test15_v1.so": "Prebuilt 32-bit Box64 regression-test shared library; Box64 is not an enabled Emu backend and this test binary is not redistributed.",
+        "tests32/test15_v2.so": "Prebuilt 32-bit Box64 regression-test shared library; Box64 is not an enabled Emu backend and this test binary is not redistributed.",
+        "tests32/test16_dv1.so": "Prebuilt 32-bit Box64 regression-test shared library; Box64 is not an enabled Emu backend and this test binary is not redistributed.",
+        "tests32/test16_v1.so": "Prebuilt 32-bit Box64 regression-test shared library; Box64 is not an enabled Emu backend and this test binary is not redistributed.",
+        "tests32/test16_v2.so": "Prebuilt 32-bit Box64 regression-test shared library; Box64 is not an enabled Emu backend and this test binary is not redistributed.",
+        "tests32/test21_v1.so": "Prebuilt 32-bit Box64 regression-test shared library; Box64 is not an enabled Emu backend and this test binary is not redistributed.",
+        "tests32/test21_v2.so": "Prebuilt 32-bit Box64 regression-test shared library; Box64 is not an enabled Emu backend and this test binary is not redistributed.",
+        "x64android/libc++_shared.so": "Android NDK C++ runtime binary for an unsupported Emu target; not linked or redistributed.",
+        "x64lib/libcrypto.so.1.0.0": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libcrypto.so.1.1": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libgcc_s.so.1": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libmbedcrypto.so.3": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libmbedcrypto.so.7": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libmbedtls.so.12": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libmbedtls.so.14": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libmbedx509.so.0": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libmbedx509.so.1": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libpng12.so.0": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libssl.so.1.0.0": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libssl.so.1.1": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libstdc++.so.5": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libstdc++.so.6": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libunwind.so.8": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x64lib/libwemeet_unlock_shim.so.1": "Third-party vendor shim with no verified redistribution grant; excluded from the Emu source snapshot and not redistributed.",
+        "x86android/libc++_shared.so": "Android NDK C++ runtime binary for an unsupported Emu target; not linked or redistributed.",
+        "x86lib/libcrypto.so.1.0.0": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x86lib/libgcc_s.so.1": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x86lib/libpng12.so.0": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x86lib/libssl.so.1.0.0": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x86lib/libstdc++.so.5": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x86lib/libstdc++.so.6": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x86lib/libunwind.so.8": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed.",
+        "x86lib/libz.so.1": "Prebuilt x86 host/Android runtime shared library; not part of the iOS Emu build or linked distribution and therefore not redistributed."
+      }
     },
     {
       "name": "sdl3",
@@ -36,7 +108,53 @@
         "HIDAPI contains an optional GPL-3.0 licence choice; select only the BSD/original compatible option and keep the backend disabled until file-level review."
       ],
       "file_license_audit_status": "pending",
-      "audit_evidence": []
+      "audit_evidence": [],
+      "excluded_paths": [
+        "Xcode/SDL/SDL.xcodeproj/project.pbxproj",
+        "Xcode/SDL/pkg-support/resources/CMake/SDL3Config.cmake",
+        "Xcode/SDL/pkg-support/resources/CMake/SDL3ConfigVersion.cmake",
+        "Xcode/SDL/pkg-support/share/cmake/SDL3/SDL3Config.cmake",
+        "Xcode/SDL/pkg-support/share/cmake/SDL3/SDL3ConfigVersion.cmake",
+        "Xcode/SDLTest/SDLTest.xcodeproj/project.pbxproj",
+        "build-scripts/pkg-support/android/aar/cmake/SDL3Config.cmake",
+        "build-scripts/pkg-support/mingw/cmake/SDL3Config.cmake",
+        "build-scripts/pkg-support/mingw/cmake/SDL3ConfigVersion.cmake",
+        "openharmony-project/AppScope/app.json5",
+        "openharmony-project/AppScope/resources/base/element/string.json",
+        "openharmony-project/build-profile.json5",
+        "openharmony-project/entry/src/main/cpp/CMakeLists.txt",
+        "src/render/gpu/shaders/color.frag.hlsl",
+        "src/render/gpu/shaders/color_pq.frag.hlsl",
+        "src/render/gpu/shaders/linepoint.vert.hlsl",
+        "src/render/gpu/shaders/texture_advanced.frag.hlsl",
+        "src/render/gpu/shaders/texture_rgb.frag.hlsl",
+        "src/render/gpu/shaders/texture_rgba.frag.hlsl",
+        "src/render/gpu/shaders/tri_color.vert.hlsl",
+        "src/render/gpu/shaders/tri_texture.vert.hlsl"
+      ],
+      "exclusion_reasons": {
+        "Xcode/SDL/SDL.xcodeproj/project.pbxproj": "Optional SDL Xcode project/package metadata; Akatsubaki Emu uses its own Xcode project and does not build SDL through this project metadata.",
+        "Xcode/SDL/pkg-support/resources/CMake/SDL3Config.cmake": "Optional SDL Xcode project/package metadata; Akatsubaki Emu uses its own Xcode project and does not build SDL through this project metadata.",
+        "Xcode/SDL/pkg-support/resources/CMake/SDL3ConfigVersion.cmake": "Optional SDL Xcode project/package metadata; Akatsubaki Emu uses its own Xcode project and does not build SDL through this project metadata.",
+        "Xcode/SDL/pkg-support/share/cmake/SDL3/SDL3Config.cmake": "Optional SDL Xcode project/package metadata; Akatsubaki Emu uses its own Xcode project and does not build SDL through this project metadata.",
+        "Xcode/SDL/pkg-support/share/cmake/SDL3/SDL3ConfigVersion.cmake": "Optional SDL Xcode project/package metadata; Akatsubaki Emu uses its own Xcode project and does not build SDL through this project metadata.",
+        "Xcode/SDLTest/SDLTest.xcodeproj/project.pbxproj": "Optional SDL Xcode project/package metadata; Akatsubaki Emu uses its own Xcode project and does not build SDL through this project metadata.",
+        "build-scripts/pkg-support/android/aar/cmake/SDL3Config.cmake": "Platform package-install CMake metadata; not required to compile or link the source-only SDL snapshot used by Emu.",
+        "build-scripts/pkg-support/mingw/cmake/SDL3Config.cmake": "Platform package-install CMake metadata; not required to compile or link the source-only SDL snapshot used by Emu.",
+        "build-scripts/pkg-support/mingw/cmake/SDL3ConfigVersion.cmake": "Platform package-install CMake metadata; not required to compile or link the source-only SDL snapshot used by Emu.",
+        "openharmony-project/AppScope/app.json5": "OpenHarmony-specific application scaffold; OpenHarmony is not an Akatsubaki Emu target.",
+        "openharmony-project/AppScope/resources/base/element/string.json": "OpenHarmony-specific application scaffold; OpenHarmony is not an Akatsubaki Emu target.",
+        "openharmony-project/build-profile.json5": "OpenHarmony-specific application scaffold; OpenHarmony is not an Akatsubaki Emu target.",
+        "openharmony-project/entry/src/main/cpp/CMakeLists.txt": "OpenHarmony-specific application scaffold; OpenHarmony is not an Akatsubaki Emu target.",
+        "src/render/gpu/shaders/color.frag.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
+        "src/render/gpu/shaders/color_pq.frag.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
+        "src/render/gpu/shaders/linepoint.vert.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
+        "src/render/gpu/shaders/texture_advanced.frag.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
+        "src/render/gpu/shaders/texture_rgb.frag.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
+        "src/render/gpu/shaders/texture_rgba.frag.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
+        "src/render/gpu/shaders/tri_color.vert.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
+        "src/render/gpu/shaders/tri_texture.vert.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders."
+      }
     },
     {
       "name": "fexcore-clean-upstream",
@@ -63,7 +181,9 @@
         "Exclude Madeira GPL-3.0-or-later fork modifications and optional dependency trees; retain SoftFloat BSD-3-Clause and Cephes notices."
       ],
       "file_license_audit_status": "pending",
-      "audit_evidence": []
+      "audit_evidence": [],
+      "excluded_paths": [],
+      "exclusion_reasons": {}
     },
     {
       "name": "fexcore-fmt",
@@ -79,7 +199,9 @@
       "license_review_status": "root-MIT-confirmed; per-file-audit-pending",
       "exceptions": [],
       "file_license_audit_status": "pending",
-      "audit_evidence": []
+      "audit_evidence": [],
+      "excluded_paths": [],
+      "exclusion_reasons": {}
     },
     {
       "name": "fexcore-xxhash",
@@ -95,7 +217,11 @@
       "license_review_status": "root-BSD-2-Clause-confirmed; per-file-audit-pending",
       "exceptions": [],
       "file_license_audit_status": "pending",
-      "audit_evidence": []
+      "audit_evidence": [],
+      "excluded_paths": [],
+      "exclusion_reasons": {
+        "tests/bench/.clang_complete": "IDE completion configuration only; not compiled, linked or redistributed by Akatsubaki Emu."
+      }
     },
     {
       "name": "fexcore-unordered-dense",
@@ -111,7 +237,11 @@
       "license_review_status": "root-MIT-confirmed; per-file-audit-pending",
       "exceptions": [],
       "file_license_audit_status": "pending",
-      "audit_evidence": []
+      "audit_evidence": [],
+      "excluded_paths": [],
+      "exclusion_reasons": {
+        "subprojects/.clang-tidy": "Clang-Tidy configuration only; not compiled, linked or redistributed by Akatsubaki Emu."
+      }
     }
   ]
 }

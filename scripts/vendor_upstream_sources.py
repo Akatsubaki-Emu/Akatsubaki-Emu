@@ -120,6 +120,10 @@ def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
         if any(item.startswith(other + "/") or other.startswith(item + "/") for other in excluded_seen):
             raise VendorError(f"overlapping excluded paths are not supported: {name}: {item}")
         excluded_seen.add(item)
+    if inventory["excluded_paths"]!=source.get("excluded_paths",[]):
+        raise VendorError(f"audit inventory exclusions do not match the pinned source manifest: {name}")
+    if inventory.get("exclusion_reasons")!=source.get("exclusion_reasons",{}):
+        raise VendorError(f"audit inventory exclusion reasons do not match the pinned source manifest: {name}")
     if inventory["exceptions"]!=source.get("exceptions"):
         raise VendorError(f"audit inventory exceptions do not match manifest: {name}")
     return inventory
@@ -217,6 +221,58 @@ def run_git(arguments: list[str], cwd: Path|None=None, stdout=None):
     return subprocess.run(["git",*arguments],cwd=cwd,stdout=stdout if stdout is not None else subprocess.PIPE,
                           stderr=subprocess.PIPE,check=True,text=stdout is None)
 
+def validate_existing_snapshot(staging: Path,target: Path) -> None:
+    """Require an existing source-only snapshot to match the exact filtered upstream archive."""
+    def entries(root: Path,ignore_marker: bool=False) -> dict:
+        result={}
+        for path in root.rglob("*"):
+            relative=path.relative_to(root).as_posix()
+            if ignore_marker and relative==".akatsubaki-vendor.json":
+                continue
+            if path.is_symlink():
+                result[relative]=("symlink",os.readlink(path))
+            elif path.is_file():
+                digest=hashlib.sha256(path.read_bytes()).hexdigest()
+                executable=bool(path.stat().st_mode & 0o111)
+                result[relative]=("file",digest,executable)
+        return result
+    expected=entries(staging)
+    actual=entries(target,ignore_marker=True)
+    missing=sorted(set(expected)-set(actual))
+    extra=sorted(set(actual)-set(expected))
+    modified=sorted(path for path in set(expected)&set(actual) if expected[path]!=actual[path])
+    if missing or extra or modified:
+        raise VendorError(
+            "existing vendor snapshot differs from the pinned upstream archive: "
+            f"missing_count={len(missing)} missing={missing[:20]}, "
+            f"extra_count={len(extra)} extra={extra[:20]}, "
+            f"modified_count={len(modified)} modified={modified[:20]}"
+        )
+
+def prepare_source_snapshot(source: dict,work: Path,excluded_paths: list[str])->tuple[Path,str,int,int,int]:
+    """Fetch the exact upstream commit and safely extract its explicitly scoped snapshot."""
+    checkout=work/"checkout"; checkout.mkdir()
+    run_git(["init",str(checkout)])
+    run_git(["-C",str(checkout),"remote","add","origin",source["repository"]])
+    run_git(["-C",str(checkout),"fetch","--depth=1","origin",source["commit"]])
+    resolved=run_git(["-C",str(checkout),"rev-parse","FETCH_HEAD"]).stdout.strip()
+    if resolved!=source["commit"]:
+        raise VendorError(f"upstream SHA mismatch: {source['name']}: {resolved}")
+    include_paths=source.get("include_paths",[])
+    entries=run_git(["-C",str(checkout),"ls-tree","-r","FETCH_HEAD",*include_paths]).stdout.splitlines()
+    if any(line.startswith("160000 ") for line in entries):
+        raise VendorError(f"upstream contains unpinned submodules: {source['name']}")
+    archive_path=work/"source.tar"
+    with archive_path.open("wb") as output:
+        run_git(["-C",str(checkout),"archive","--format=tar","FETCH_HEAD",*include_paths],stdout=output)
+    digest=hashlib.sha256()
+    with archive_path.open("rb") as source_file:
+        for chunk in iter(lambda:source_file.read(1024*1024),b""):
+            digest.update(chunk)
+    staging=work/"staging"
+    count,size,links=safe_extract_archive(archive_path,staging,excluded_paths)
+    return staging,digest.hexdigest(),count,size,links
+
 def safe_extract_archive(archive_path: Path,destination: Path,excluded_paths: list[str] | tuple[str,...] = ())->tuple[int,int,int]:
     """Safely extract an upstream archive, omitting only explicitly audited exact paths."""
     excluded=set()
@@ -276,76 +332,86 @@ def safe_extract_archive(archive_path: Path,destination: Path,excluded_paths: li
         raise VendorError(f"declared excluded archive paths were not found: {missing[:8]}")
     return file_count,total_bytes,symlink_count
 
-def vendor_one(source: dict)->dict:
+def vendor_one(source: dict,check_only: bool=False)->dict:
     target=ROOT/source["path"]; marker_name=".akatsubaki-vendor.json"
+    inventory=validate_new_source_admission(source) if source.get("file_license_audit_status")=="verified" else None
+    excluded_paths=inventory["excluded_paths"] if inventory is not None else source.get("excluded_paths",[])
     if target.exists():
+        if not target.is_dir():
+            raise VendorError(f"refusing to overwrite non-directory vendor path: {target}")
         marker=target/marker_name
-        if not marker.is_file(): raise VendorError(f"refusing to overwrite unrecognised path: {target}")
+        if not marker.is_file():
+            raise VendorError(f"refusing to overwrite unrecognised path: {target}")
         metadata=json.loads(marker.read_text(encoding="utf-8"))
         if metadata.get("commit")!=source["commit"] or metadata.get("repository")!=source["repository"]:
             raise VendorError(f"existing vendor path has different upstream identity: {target}")
-        if not (target/source["license_file"]).is_file(): raise VendorError(f"vendored licence missing: {target}")
-        inventory=None
-        if source.get("file_license_audit_status")=="verified":
-            inventory=validate_new_source_admission(source)
-            validate_archive_file_inventory(target,inventory)
-            regular_files=[p for p in target.rglob("*") if p.is_file() and not p.is_symlink() and p.relative_to(target).as_posix()!=marker_name]
-            symlinks=[p for p in target.rglob("*") if p.is_symlink()]
-            metadata.update({"file_count":len(regular_files),
-                             "total_bytes":sum(p.stat().st_size for p in regular_files),
-                             "symlink_count":len(symlinks),
-                             "excluded_paths":inventory["excluded_paths"],
-                             "excluded_path_count":len(inventory["excluded_paths"]), "exclusion_reasons":source.get("exclusion_reasons",{})})
+        if not (target/source["license_file"]).is_file():
+            raise VendorError(f"vendored licence missing: {target}")
+        with tempfile.TemporaryDirectory(prefix="akatsubaki-vendor-check-") as temporary:
+            staging,digest,count,size,links=prepare_source_snapshot(source,Path(temporary),excluded_paths)
+            license_path=staging/source["license_file"]
+            if not license_path.is_file() or license_path.stat().st_size==0:
+                raise VendorError(f"upstream licence file missing: {source['name']}")
+            if inventory is not None:
+                validate_archive_file_inventory(staging,inventory)
+            validate_existing_snapshot(staging,target)
+        metadata.update({"archive_sha256":digest,"file_count":count,"total_bytes":size,"symlink_count":links,
+                         "excluded_paths":excluded_paths,"exclusion_reasons":source.get("exclusion_reasons",{}),
+                         "excluded_path_count":len(excluded_paths),"snapshot_integrity_status":"verified",
+                         "snapshot_integrity_commit":source["commit"]})
         metadata.update({"exceptions":source["exceptions"],
                          "file_license_audit_status":source["file_license_audit_status"],
                          "audit_evidence":source.get("audit_evidence",[])})
-        marker.write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
+        if not check_only:
+            marker.write_text(json.dumps(metadata,indent=2)+"\\n",encoding="utf-8")
         return metadata
-    inventory=validate_new_source_admission(source)
+    if check_only:
+        raise VendorError(f"pinned vendor snapshot is missing in check-only mode: {target}")
+    if inventory is None:
+        raise VendorError(f"refusing new import before file-level and dependency audit: {source['name']}")
     target.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="akatsubaki-vendor-") as temporary:
-        work=Path(temporary); checkout=work/"checkout"; checkout.mkdir()
-        run_git(["init",str(checkout)])
-        run_git(["-C",str(checkout),"remote","add","origin",source["repository"]])
-        run_git(["-C",str(checkout),"fetch","--depth=1","origin",source["commit"]])
-        resolved=run_git(["-C",str(checkout),"rev-parse","FETCH_HEAD"]).stdout.strip()
-        if resolved!=source["commit"]: raise VendorError(f"upstream SHA mismatch: {source['name']}: {resolved}")
-        include_paths=source.get("include_paths",[])
-        tree_args=["-C",str(checkout),"ls-tree","-r","FETCH_HEAD",*include_paths]
-        entries=run_git(tree_args).stdout.splitlines()
-        if any(line.startswith("160000 ") for line in entries): raise VendorError(f"upstream contains unpinned submodules: {source['name']}")
-        archive_path=work/"source.tar"
-        archive_args=["-C",str(checkout),"archive","--format=tar","FETCH_HEAD",*include_paths]
-        with archive_path.open("wb") as output: run_git(archive_args,stdout=output)
-        digest=hashlib.sha256()
-        with archive_path.open("rb") as source_file:
-            for chunk in iter(lambda:source_file.read(1024*1024),b""): digest.update(chunk)
-        staging=work/"staging"
-        count,size,links=safe_extract_archive(archive_path,staging,inventory["excluded_paths"])
+        staging,digest,count,size,links=prepare_source_snapshot(source,Path(temporary),excluded_paths)
         validate_archive_file_inventory(staging,inventory)
         license_path=staging/source["license_file"]
-        if not license_path.is_file() or license_path.stat().st_size==0: raise VendorError(f"upstream licence file missing: {source['name']}")
+        if not license_path.is_file() or license_path.stat().st_size==0:
+            raise VendorError(f"upstream licence file missing: {source['name']}")
         metadata={"name":source["name"],"repository":source["repository"],"commit":source["commit"],
-                  "license":source["license"],"license_file":source["license_file"],"archive_sha256":digest.hexdigest(),
+                  "license":source["license"],"license_file":source["license_file"],"archive_sha256":digest,
                   "file_count":count,"total_bytes":size,"symlink_count":links,"integration_status":"vendored-source-only",
                   "exceptions":source["exceptions"],"file_license_audit_status":source["file_license_audit_status"],
-                  "audit_evidence":source.get("audit_evidence",[]),
-                  "excluded_paths":inventory["excluded_paths"],"excluded_path_count":len(inventory["excluded_paths"]),
-                  "exclusion_reasons":source.get("exclusion_reasons",{})}
-        (staging/marker_name).write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
+                  "audit_evidence":source.get("audit_evidence",[]),"excluded_paths":excluded_paths,
+                  "exclusion_reasons":source.get("exclusion_reasons",{}),"excluded_path_count":len(excluded_paths),
+                  "snapshot_integrity_status":"verified","snapshot_integrity_commit":source["commit"]}
+        (staging/marker_name).write_text(json.dumps(metadata,indent=2)+"\\n",encoding="utf-8")
         staging.rename(target)
         return metadata
 
 def main()->int:
-    parser=argparse.ArgumentParser(description=__doc__); parser.add_argument("--manifest",type=Path,default=DEFAULT_MANIFEST)
-    args=parser.parse_args(); document=json.loads(args.manifest.read_text(encoding="utf-8"))
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest",type=Path,default=DEFAULT_MANIFEST)
+    parser.add_argument("--check",action="store_true",help="verify existing snapshots without writing markers or LOCK.json")
+    parser.add_argument("--require-verified",action="store_true",help="fail unless every source has a reviewed file-level licence inventory")
+    args=parser.parse_args()
+    if args.require_verified and not args.check:
+        parser.error("--require-verified requires --check")
+    document=json.loads(args.manifest.read_text(encoding="utf-8"))
     sources=validate_manifest(document)
-    lock={"schema_version":1,"edition":"Akatsubaki Emu","project_license":"GPL-2.0-only","sources":[vendor_one(item) for item in sources]}
-    LOCK_PATH.parent.mkdir(parents=True,exist_ok=True)
-    LOCK_PATH.write_text(json.dumps(lock,indent=2,sort_keys=True)+"\n",encoding="utf-8")
-    print(f"Vendored {len(sources)} pinned Akatsubaki Emu source snapshots.")
-    for item in lock["sources"]: print(f"{item['name']}: {item['commit']} ({item['file_count']} files, {item['total_bytes']} bytes)")
+    records=[vendor_one(item,check_only=args.check) for item in sources]
+    if args.require_verified:
+        pending=[item["name"] for item in records if item["file_license_audit_status"]!="verified"]
+        if pending:
+            raise VendorError("file-level licence audits remain pending: "+", ".join(pending))
+    lock={"schema_version":1,"edition":"Akatsubaki Emu","project_license":"GPL-2.0-only","sources":records}
+    if not args.check:
+        LOCK_PATH.parent.mkdir(parents=True,exist_ok=True)
+        LOCK_PATH.write_text(json.dumps(lock,indent=2,sort_keys=True)+"\\n",encoding="utf-8")
+    verb="Verified" if args.check else "Vendored"
+    print(f"{verb} {len(sources)} pinned Akatsubaki Emu source snapshots.")
+    for item in lock["sources"]:
+        print(f"{item['name']}: {item['commit']} ({item['file_count']} files, {item['total_bytes']} bytes, {item['excluded_path_count']} explicitly excluded)")
     return 0
+
 
 if __name__=="__main__":
     try: raise SystemExit(main())

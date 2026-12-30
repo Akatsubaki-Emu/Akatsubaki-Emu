@@ -4,7 +4,8 @@ import io,json,sys,tarfile,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
-from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory
+from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,vendor_one
+from unittest.mock import patch
 
 class VendorManifestTests(unittest.TestCase):
     def setUp(self):
@@ -54,6 +55,12 @@ class VendorManifestTests(unittest.TestCase):
         source["exclusion_reasons"]={"tests32/test15_dv1.so":"Prebuilt test fixture; not distributed."}
         validate_manifest(changed)
 
+    def test_manifest_records_exact_upstream_snapshot_exclusions(self):
+        sources=validate_manifest(self.manifest)
+        expected={"box64":34,"sdl3":21,"fexcore-clean-upstream":0,"fexcore-fmt":0,"fexcore-xxhash":1,"fexcore-unordered-dense":1}
+        self.assertEqual({item["name"]:len(item["excluded_paths"]) for item in sources},expected)
+        self.assertTrue(all(set(item["excluded_paths"])==set(item["exclusion_reasons"]) for item in sources))
+
     def test_supports_freedesktop_gitlab_upstream_urls(self):
         changed=json.loads(json.dumps(self.manifest))
         changed["sources"][0]["repository"]="https://gitlab.freedesktop.org/virgl/virglrenderer.git"
@@ -71,7 +78,7 @@ class VendorManifestTests(unittest.TestCase):
             inventory_path.parent.mkdir(parents=True)
             inventory={"schema_version":1,"source":source["name"],"commit":source["commit"],
                        "selected_license":source["license"],"files":[{"path":"LICENSE","license":"MIT"}],
-                       "dependencies":[],"excluded_paths":[],"exceptions":source["exceptions"],"notices":[]}
+                       "dependencies":[],"excluded_paths":source.get("excluded_paths",[]),"exclusion_reasons":source.get("exclusion_reasons",{}),"exceptions":source["exceptions"],"notices":[]}
             inventory_path.write_text(json.dumps(inventory),encoding="utf-8")
             source["audit_evidence"]=["docs/upstream-audits/box64.json"]
             self.assertEqual(validate_new_source_admission(source,root)["files"][0]["path"],"LICENSE")
@@ -83,7 +90,7 @@ class VendorManifestTests(unittest.TestCase):
             root=Path(temp); audit=root/"docs/upstream-audits/box64.json"; audit.parent.mkdir(parents=True)
             inventory={"schema_version":1,"source":source["name"],"commit":source["commit"],
                        "selected_license":source["license"],"files":[{"path":"LICENSE","license":"Apache-2.0"}],
-                       "dependencies":[],"excluded_paths":[],"exceptions":source["exceptions"],"notices":[]}
+                       "dependencies":[],"excluded_paths":source.get("excluded_paths",[]),"exclusion_reasons":source.get("exclusion_reasons",{}),"exceptions":source["exceptions"],"notices":[]}
             audit.write_text(json.dumps(inventory),encoding="utf-8")
             source["audit_evidence"]=["docs/upstream-audits/box64.json"]
             with self.assertRaises(VendorError): validate_new_source_admission(source,root)
@@ -126,6 +133,63 @@ class VendorManifestTests(unittest.TestCase):
         with self.assertRaises(VendorError): validate_manifest(changed)
         changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["build_enabled"]=True
         with self.assertRaises(VendorError): validate_manifest(changed)
+
+class SnapshotIntegrityTests(unittest.TestCase):
+    def test_existing_snapshot_matches_files_symlinks_and_ignores_marker(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); staging=root/"upstream"; target=root/"snapshot"
+            staging.mkdir(); target.mkdir()
+            for directory in (staging,target):
+                (directory/"src").mkdir(); (directory/"lib").mkdir()
+                (directory/"LICENSE").write_text("MIT",encoding="utf-8")
+                (directory/"src/file.c").write_text("same",encoding="utf-8")
+                (directory/"lib/real.so").write_text("library",encoding="utf-8")
+                (directory/"lib/link.so").symlink_to("real.so")
+            (target/".akatsubaki-vendor.json").write_text("{}",encoding="utf-8")
+            validate_existing_snapshot(staging,target)
+
+    def test_existing_snapshot_rejects_missing_extra_and_modified_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); staging=root/"upstream"; target=root/"snapshot"
+            staging.mkdir(); target.mkdir()
+            (staging/"LICENSE").write_text("MIT",encoding="utf-8")
+            (target/"LICENSE").write_text("MIT",encoding="utf-8")
+            (staging/"src.c").write_text("source",encoding="utf-8")
+            with self.assertRaisesRegex(VendorError,"missing_count=1"):
+                validate_existing_snapshot(staging,target)
+            (target/"src.c").write_text("different",encoding="utf-8")
+            with self.assertRaisesRegex(VendorError,"modified_count=1"):
+                validate_existing_snapshot(staging,target)
+            (target/"src.c").write_text("source",encoding="utf-8")
+            (target/"extra.txt").write_text("extra",encoding="utf-8")
+            with self.assertRaisesRegex(VendorError,"extra_count=1"):
+                validate_existing_snapshot(staging,target)
+
+    def test_pending_existing_snapshot_is_verified_before_success(self):
+        source=json.loads((ROOT/"third_party/upstream/manifest.json").read_text(encoding="utf-8"))["sources"][0]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); target=root/source["path"]; target.mkdir(parents=True)
+            (target/"LICENSE").write_text("MIT",encoding="utf-8")
+            (target/"src").mkdir(); (target/"src/file.c").write_text("same",encoding="utf-8")
+            marker=target/".akatsubaki-vendor.json"
+            marker_before=json.dumps({"repository":source["repository"],"commit":source["commit"]})
+            marker.write_text(marker_before,encoding="utf-8")
+            staging=root/"staging"; staging.mkdir()
+            (staging/"LICENSE").write_text("MIT",encoding="utf-8")
+            (staging/"src").mkdir(); (staging/"src/file.c").write_text("same",encoding="utf-8")
+            with patch("vendor_upstream_sources.ROOT",root), patch(
+                "vendor_upstream_sources.prepare_source_snapshot",return_value=(staging,"a"*64,2,7,0)
+            ) as prepare:
+                result=vendor_one(source,check_only=True)
+            prepare.assert_called_once()
+            self.assertEqual(result["snapshot_integrity_status"],"verified")
+            self.assertEqual(marker.read_text(encoding="utf-8"),marker_before)
+            (staging/"src/file.c").unlink()
+            with patch("vendor_upstream_sources.ROOT",root), patch(
+                "vendor_upstream_sources.prepare_source_snapshot",return_value=(staging,"a"*64,1,3,0)
+            ):
+                with self.assertRaisesRegex(VendorError,"missing_count=1"):
+                    vendor_one(source,check_only=True)
 
 class SafeArchiveTests(unittest.TestCase):
     def make_archive(self,path,name,kind=tarfile.REGTYPE,link=""):
