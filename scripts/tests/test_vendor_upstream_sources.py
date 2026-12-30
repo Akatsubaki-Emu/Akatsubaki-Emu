@@ -1,10 +1,18 @@
 # SPDX-FileCopyrightText: 2026 Akatsubaki Emu contributors
 # SPDX-License-Identifier: GPL-2.0-only
-import io,json,os,subprocess,sys,tarfile,tempfile,unittest
+import hashlib,io,json,os,subprocess,sys,tarfile,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
 from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,validate_excluded_path_bindings,read_vendor_metadata,vendor_one,main
+
+
+def audit_file(path,payload,license="MIT",mode="100644"):
+    if isinstance(payload,str):
+        payload=payload.encode("utf-8")
+    blob=hashlib.sha1(b"blob "+str(len(payload)).encode("ascii")+b"\0"+payload).hexdigest()
+    return {"path":path,"license":license,"license_basis":"fixture root licence",
+            "copyright_basis":"fixture source notice","upstream_git_blob_sha":blob,"git_mode":mode}
 from unittest.mock import patch
 
 class VendorManifestTests(unittest.TestCase):
@@ -144,7 +152,7 @@ class VendorManifestTests(unittest.TestCase):
             inventory_path=root/"docs/upstream-audits/box64.json"
             inventory_path.parent.mkdir(parents=True)
             inventory={"schema_version":1,"source":source["name"],"commit":source["commit"],
-                       "selected_license":source["license"],"files":[{"path":"LICENSE","license":"MIT"}],
+                       "selected_license":source["license"],"files":[audit_file("LICENSE","MIT")],
                        "dependencies":[],"excluded_paths":source.get("excluded_paths",[]),"exclusion_reasons":source.get("exclusion_reasons",{}),"exceptions":source["exceptions"],"notices":[]}
             inventory_path.write_text(json.dumps(inventory),encoding="utf-8")
             source["audit_evidence"]=["docs/upstream-audits/box64.json"]
@@ -162,7 +170,7 @@ class VendorManifestTests(unittest.TestCase):
                 "source":source["name"],
                 "commit":source["commit"],
                 "selected_license":source["license"],
-                "files":[{"path":"LICENSE","license":"MIT"}],
+                "files":[audit_file("LICENSE","MIT")],
                 "dependencies":[],
                 "excluded_paths":source.get("excluded_paths",[]),
                 "exclusion_reasons":source.get("exclusion_reasons",{}),
@@ -180,7 +188,7 @@ class VendorManifestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp); audit=root/"docs/upstream-audits/box64.json"; audit.parent.mkdir(parents=True)
             inventory={"schema_version":1,"source":source["name"],"commit":source["commit"],
-                       "selected_license":source["license"],"files":[{"path":"LICENSE","license":"Apache-2.0"}],
+                       "selected_license":source["license"],"files":[audit_file("LICENSE","MIT",license="Apache-2.0")],
                        "dependencies":[],"excluded_paths":source.get("excluded_paths",[]),"exclusion_reasons":source.get("exclusion_reasons",{}),"exceptions":source["exceptions"],"notices":[]}
             audit.write_text(json.dumps(inventory),encoding="utf-8")
             source["audit_evidence"]=["docs/upstream-audits/box64.json"]
@@ -193,17 +201,34 @@ class VendorManifestTests(unittest.TestCase):
     def test_audit_inventory_must_cover_archive_files_exactly(self):
         with tempfile.TemporaryDirectory() as temp:
             staging=Path(temp); (staging/"LICENSE").write_text("MIT",encoding="utf-8")
-            inventory={"files":[{"path":"LICENSE","license":"MIT"}]}
+            inventory={"files":[audit_file("LICENSE","MIT")]}
             validate_archive_file_inventory(staging,inventory)
             inventory["files"].append({"path":"missing.cpp","license":"MIT"})
             with self.assertRaises(VendorError): validate_archive_file_inventory(staging,inventory)
+
+    def test_archive_inventory_verifies_git_blob_and_mode(self):
+        with tempfile.TemporaryDirectory() as temp:
+            staging=Path(temp)
+            path=staging/"LICENSE"
+            path.write_bytes(b"MIT")
+            record=audit_file("LICENSE",b"MIT")
+            inventory={"files":[record]}
+            validate_archive_file_inventory(staging,inventory)
+            inventory["files"][0]["upstream_git_blob_sha"]="0"*40
+            with self.assertRaisesRegex(VendorError,"blob SHA"):
+                validate_archive_file_inventory(staging,inventory)
+            inventory["files"][0]["upstream_git_blob_sha"]=record["upstream_git_blob_sha"]
+            inventory["files"][0]["git_mode"]="100755"
+            with self.assertRaisesRegex(VendorError,"Git mode"):
+                validate_archive_file_inventory(staging,inventory)
+
 
     def test_archive_inventory_ignores_local_vendor_marker(self):
         with tempfile.TemporaryDirectory() as temp:
             staging=Path(temp)
             (staging/"LICENSE").write_text("MIT",encoding="utf-8")
             (staging/".akatsubaki-vendor.json").write_text("{}",encoding="utf-8")
-            validate_archive_file_inventory(staging,{"files":[{"path":"LICENSE","license":"MIT"}]})
+            validate_archive_file_inventory(staging,{"files":[audit_file("LICENSE","MIT")]})
 
     def test_rejects_branch_names_instead_of_commit_sha(self):
         changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["commit"]="main"
@@ -413,7 +438,7 @@ class SafeArchiveTests(unittest.TestCase):
             self.assertEqual((dest/"src/keep.txt").read_bytes(),b"safe")
             self.assertFalse((dest/"src/omit.bin").exists())
             self.assertFalse((dest/"lib/omit.so").is_symlink())
-            validate_archive_file_inventory(dest,{"files":[{"path":"src/keep.txt","license":"MIT"}]})
+            validate_archive_file_inventory(dest,{"files":[audit_file("src/keep.txt",b"safe")]})
 
     def test_rejects_missing_or_unsafe_declared_exclusions(self):
         with tempfile.TemporaryDirectory() as temp:

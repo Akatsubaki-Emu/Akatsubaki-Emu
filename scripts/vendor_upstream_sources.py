@@ -113,8 +113,17 @@ def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
         if not isinstance(item,dict) or not isinstance(item.get("path"),str) or not item["path"] or not isinstance(item.get("license"),str) or not item["license"].strip():
             raise VendorError(f"invalid per-file licence record in audit inventory: {name}")
         path=PurePosixPath(item["path"])
-        if path.is_absolute() or ".." in path.parts or item["path"] in seen:
+        if path.is_absolute() or path.as_posix() != item["path"] or ".." in path.parts or "\\" in item["path"] or item["path"] in seen:
             raise VendorError(f"unsafe or duplicate audited file path: {name}: {item['path']}")
+        blob=item.get("upstream_git_blob_sha")
+        mode=item.get("git_mode")
+        if not isinstance(blob,str) or not re.fullmatch(r"[0-9a-f]{40}",blob):
+            raise VendorError(f"audited file requires its exact upstream Git blob SHA: {name}: {item['path']}")
+        if not isinstance(mode,str) or mode not in {"100644","100755","120000"}:
+            raise VendorError(f"audited file requires a supported upstream Git mode: {name}: {item['path']}")
+        for field in ("license_basis","copyright_basis"):
+            if not isinstance(item.get(field),str) or not item[field].strip():
+                raise VendorError(f"audited file requires {field}: {name}: {item['path']}")
         if item["license"] not in ALLOWED_FILE_LICENSES:
             raise VendorError(f"incompatible or unrecognised per-file licence in audit inventory: {name}: {item['path']}: {item['license']}")
         seen.add(item["path"])
@@ -153,13 +162,30 @@ def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
     return inventory
 
 def validate_archive_file_inventory(staging: Path, inventory: dict) -> None:
-    """Require the audit inventory to cover every extracted file and symlink exactly."""
+    """Require exact file coverage plus upstream Git blob and mode identity."""
     actual={path.relative_to(staging).as_posix() for path in staging.rglob("*") if (path.is_file() or path.is_symlink()) and path.relative_to(staging).as_posix() != ".akatsubaki-vendor.json"}
     expected={item["path"] for item in inventory["files"]}
     if actual!=expected:
         missing=sorted(actual-expected)[:8]
         extra=sorted(expected-actual)[:8]
         raise VendorError(f"per-file audit inventory does not match archive; unaudited={missing}, absent={extra}")
+    for item in inventory["files"]:
+        relative=PurePosixPath(item["path"])
+        if relative.is_absolute() or relative.as_posix() != item["path"] or ".." in relative.parts:
+            raise VendorError(f"unsafe audited file path in archive inventory: {item['path']}")
+        path=staging.joinpath(*relative.parts)
+        if path.is_symlink():
+            payload=os.fsencode(os.readlink(path))
+            actual_mode="120000"
+        else:
+            payload=path.read_bytes()
+            actual_mode="100755" if path.stat().st_mode & 0o111 else "100644"
+        # Git blob IDs include the object header and payload length.
+        actual_blob=hashlib.sha1(b"blob "+str(len(payload)).encode("ascii")+b"\0"+payload).hexdigest()
+        if actual_blob!=item.get("upstream_git_blob_sha"):
+            raise VendorError(f"per-file audit blob SHA does not match pinned archive: {item['path']}")
+        if actual_mode!=item.get("git_mode"):
+            raise VendorError(f"per-file audit Git mode does not match pinned archive: {item['path']}")
 
 def validate_manifest(document: dict) -> list[dict]:
     if document.get("schema_version")!=1 or document.get("edition")!="Akatsubaki Emu":
