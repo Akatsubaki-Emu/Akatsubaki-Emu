@@ -1,0 +1,1182 @@
+{
+  "schema_version": 1,
+  "source": "fexcore-fmt",
+  "repository": "https://github.com/fmtlib/fmt.git",
+  "commit": "c07e2aa4b130b4fd359a1c6455a5201b17af01fa",
+  "selected_license": "MIT",
+  "audit_date": "2026-12-30",
+  "files": [
+    {
+      "path": ".clang-format",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "08fa7ba884134e4bc341cf89cb834a48ec8365b8",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".clang-tidy",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "53ff441bf3583568fa2b9ec90dd9333790081741",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".cmake-format",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "a2443f5f5199953b7f5735c97fb9dbcde446bcce",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/CODEOWNERS",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "2145fe5f6a5b2afd80dcfccb95cb3f8c4909b971",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/FUNDING.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "bdae383e82ea46ce6e6971c2643e4f19d9df7811",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/SECURITY.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "1b6fba6b57119ad31d6d31ff67a5f7409a93498c",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "f74783d9733ec2f4f8c5784deee25a498147a127",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/issue_template.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8e39c5ba749fbd194cb420cc3f783764660cb8d2",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/pull_request_template.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "e877413390f2d0e0ac0029801c7d59b7ea6c3ffa",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/codeql.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8d7becf5907aeda6fe49e1592e46ee86dbf48c12",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/doc.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "1e2f69b323db33f2412aeecf7fbbd7e85e3c06f9",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/fuzz.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "660e8c49701b4ea52a86f524949d99925a5bf3f5",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/lint.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "55879a25f5e911796e9ac5684bf23fbf2ecbf302",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/linux.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "a6c148367a83e9b2085a22e7da86ee3eaf2d5394",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/macos.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "87fb8414b9fd739a1fde9f11374a1e3490a34bdc",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/release.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "30ae7b2274e71caa51138be0ae2e201d4e06626f",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/supply-chain.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "0c30e0f879465c8af9aa0f690219fb6cd1d8862e",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".github/workflows/windows.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "065963ca89375e465a81d700e69c0c50159e1bda",
+      "git_mode": "100644"
+    },
+    {
+      "path": ".gitignore",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "235a2f56c57075ea76b6d64a1cd1e5151a83e289",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "585d11b704ecdad23f6f9f9291f2199a7a8d6077",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "b82f145069a8c61601ce12604b00fd06a8050488",
+      "git_mode": "100644"
+    },
+    {
+      "path": "ChangeLog.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "dc54ecfcbb882977430b9e5a0c005846b25c47e3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "LICENSE",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "795fdaec8f2ce6fcc97bbb15d1a6ac073af7bd17",
+      "git_mode": "100644"
+    },
+    {
+      "path": "README.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "dea49fbbbdc341c565fa410a4755c644bc0bec76",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/ChangeLog-old.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "e8f993c42afddbd4f6a1cefe171df6f497498fb3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/LICENSE-exception",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "1cd1ef92696b65b2ecb0e560e622f0a0e869dcf3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/api.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "130faa0730ccc0a8cae640351c7aae053b4e6521",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/fmt.css",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "75463865582eeaa7821cee0c2fe54bc833d57bd8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/fmt.js",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "da7e95b774c7eea48f9c2a1c44b5c8f256770067",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/get-started.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "d2590d9175dc835cc4919da7c90927c6706e2ec7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/index.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "217ade6b8bc425e9809db41c84d8f4a751228b4e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/perf.svg",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "7867a1544cc450d1156d0e229e81c4129b56888e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "doc/syntax.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "56a08c4f5fabd68ae3957b3a3fb43a4d6f766cf4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/args.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "3283e6fa49048e845c5c580523651a4c1b1cbec2",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/base.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "1c006daed8b600f1013d4dd647129b96321cf8e8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/chrono.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "46590074b8231db27f365a6813839cce7d36333b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/color.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "bf0c32d604cbc78310de96362b6c95f280f857bf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/compile.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "2a0be049bd6f0b316bdeb60fef9841c7b086c0a9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/core.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "eff2ae89a58e3bcb25d6662770bf334dc115b357",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/enum.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "ad3a27cdcbf7b2681ec9979ce315b17240ea1f1e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/fmt-c.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "3f8714d4167798ff4d7ed39090ee32e08e720a89",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/format-inl.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "740ec21b0a2445c4fe395907723793670e58053b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/format.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "045260e2f796ada8827aeecf3d7bfd35706c0c68",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/os.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "cef6bae0d17ebaffbd32f8deb8940cf3d5f63f4a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/ostream.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "666440afad3ad5380d1fc742ed32a68d1566dc6a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/printf.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8d792fbde8ee55709d79b340f3cceb2191396417",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/ranges.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "e516bc95d08e1383d61dbc98e31c2efff0e23cef",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/std.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "ed169de50c8e3feb2bf1114662544a608acef64b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "include/fmt/xchar.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "b6d57d6015e27c110acdaaf641be75209e5a5c46",
+      "git_mode": "100644"
+    },
+    {
+      "path": "src/fmt-c.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "d5945ea9b466a9043e8f63ff0e43c5e13938dcd0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "src/fmt.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "7f51c356c95d563501d6b0de29d5f762586a0633",
+      "git_mode": "100644"
+    },
+    {
+      "path": "src/format.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "298c5b4b9c5dac77afbb599389e477a1581c1adb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "src/os.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "4840a658f18c81f2c7d0042de5be7ccb9a6cc78e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/Android.mk",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "84a3e32f07181cfc2f4d66875cd919c2f844ee71",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/AndroidManifest.xml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "5b39e76567c0510f955cf63b499e0edd71777cad",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/C++.sublime-syntax",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "9dfb5cbe4324c81808fd02d0c7e371265a5141cf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/README",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "468f5485d9e476c547b65ea92b31fcbc1fef9b31",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/Vagrantfile",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "9d0ff6a53102480ce2af26aefafb135b519a2ade",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/build.gradle",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "7c9aa14bce62342c715742b15143c07a2161a482",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/check-commits",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "11472d41f49901b749740617e34c7fd24b9727e6",
+      "git_mode": "100755"
+    },
+    {
+      "path": "support/cmake-format-requirements.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "ee242a8c109dd6171d3475d7b758f682541ec614",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/cmake/FindSetEnv.cmake",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8d3e2d4926152ed7696d17b3c4450217049cc20f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/cmake/JoinPaths.cmake",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "ea36f68aaa0ff03bcf2a2b70d38d3106ab338964",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/cmake/fmt-c.pc.in",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "ae31bed0bf7cbfdc77283ae6bea7220cd0a11e92",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/cmake/fmt-config.cmake.in",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "bc1684f245c4f1a18879441578bec039343615fd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/cmake/fmt.pc.in",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "29976a8af0b241881fd6ba30c27582f619821c95",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/doc-requirements.in",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "71d98c53e128b4b7950318d6e3137b30def44076",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/doc-requirements.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "1d636386256e578250f8d676af2946e47f58fe17",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/docopt.py",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "2e43f7cef8193b2273e687e27204c98115078d57",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/gradle.properties",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "5ab6a3ceeb650c848f2d3cdeeb287c6f476420de",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/gradle/wrapper/gradle-wrapper.properties",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "c534b9af5de913d0d9607f47486465fabd5dc8b0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/llvm-snapshot.gpg.key",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "27f27e13bb91ca57b69cd6cd694f348bba20e409",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/mkdocs",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "e595a2be7dc87e4b52c1630fb3a1f87300104606",
+      "git_mode": "100755"
+    },
+    {
+      "path": "support/mkdocs.yml",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "17034cd1ffcecda1859cd2135e2ba09feb228f7a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/printable.py",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8fa86b30017a7b055adc9b44ddf7c372493967e9",
+      "git_mode": "100755"
+    },
+    {
+      "path": "support/python/mkdocstrings_handlers/cxx/__init__.py",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "a55e85b2622c5825803203aca8fe4a24942c1bdc",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/python/mkdocstrings_handlers/cxx/templates/README",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "7da18db54130fc2fa9a6798a713f5bacb89968e6",
+      "git_mode": "100644"
+    },
+    {
+      "path": "support/release.py",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "b3585b845bff0edaac007f634cd379403f086a1b",
+      "git_mode": "100755"
+    },
+    {
+      "path": "test/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "446261d84dca5bf02fee21c1a6b6dd110cdc0f3d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/add-subdirectory-test/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "76c912ed9d496fc42b1270eb7c6eae3658f9af91",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/add-subdirectory-test/main.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "1d31cb90537dd6c797b138c105739b14e5fa7baf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/args-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8e9f53e5c53dd67e944f6bb1653a6255cbbdcb3f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/assert-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "e0588184f7b033fcbfa076d1f25aed9017f769f9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/base-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "837c4e5e0741f5c8e7e02a313e9e509cafad79d5",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/c-test.c",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "db7c836039cb2c745ccdb1a1362cfe8212127ffb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/chrono-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "b7a4e59a8d72418789390c81969fb04f07987ef6",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/color-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "1ff5235a7c3a550f7ca4511fca4a1eb03b31068c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/compile-error-test/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "5b57a2cfc4e535dc2a7fdd063e6fda8b0a9af6b1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/compile-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "c33312733b36d45a91577a53ec2aeacfd7fe5f15",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/cuda-test/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "51994f4006fa486ca5e677db427e455acf3db7a8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/cuda-test/cpp14.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "59db442eddf4d816cbc044ee1f1b394c8d82a5ac",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/cuda-test/cuda-cpp14.cu",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "9fc36c931a24bd154d59ef76f5bc1df90ebf5d80",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/detect-stdfs.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "ae3cdab5f9220305e3144b82950a5ad9fcbd0935",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/enforce-checks-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "f513d8285d1bc74872e984efba32054a0edaad5f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/enum-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "b424ef782f1b68a8d49d3c2fe0b62d62c1160898",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/find-package-test/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "eb2ea25f02530f5f004dc77b5f7e4f5715a4bd41",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/find-package-test/main.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "911e0e8d1a74712f171b0fea1b5ef5057c71516a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/format-impl-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "eef041e4a9e5e497349d4be247c4a7cdd50555f6",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/format-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "772ecb0920d7393602e667c38f135f13974bec18",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/.gitignore",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "ea4104026128ae8a2930bfbc01a91d33d3b6f920",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "a0de9dcbc8c3e3c3a6f9a13ccef006a605f36910",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/README.md",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "bb3d0e04f19bed04852e7154f56857d466064646",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/build.sh",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "4497b62c11bf295e218a32874fef047b6d83811d",
+      "git_mode": "100755"
+    },
+    {
+      "path": "test/fuzzing/chrono-duration.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "dd93825ce4757940b25a6dfab948e6628f859b24",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/chrono-timepoint.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8a1b24d29458105db7189f3508ffebbd90eeb668",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/float.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "d4c9e4f579e50a325ca1f3334978789cb10a97d3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/fuzzer-common.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "89178205e69e06be0e845c4daec87f74276f2f34",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/main.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8f8c719b7263ec5328f9277cf53efd0156f51ef7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/named-arg.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "3bee1ae3b2e9d2fa99a69f70147763a37b8626f9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/one-arg.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "af9787f81e9e447c39db997746b1f09023e732b7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/fuzzing/two-args.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "931c6465651d2c29bc41eded973e732390e43b0a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest-extra-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "0f47dc9850e3d32e4cfef618a4dbf3d414458411",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest-extra.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "d819ec3ccf1671d384e60ab2057d7b05f8d84eb0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest-extra.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "7f5a9fe637668e7afb6275b996082ac10846ced9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest/.clang-format",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "ec09b9b6bb1af079f4918169ee0255d8558ad400",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "6e40ecaee4dbcc738a7101775f481857c40029ce",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest/gmock-gtest-all.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "6642abef83d6372ffe7e714ed3407916e94e2eaf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest/gmock/gmock.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "c6eef5318925f113877571aee7944120155ca2eb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest/gtest/gtest-spi.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "eacef44669e8104a3d28daa054edadcdeb23c548",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/gtest/gtest/gtest.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "cb994607ac26d57962e5c9649a82136e662462c1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/header-only-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "8c99f857bbf7a172376a3c56cdc73774842ae441",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/mock-allocator.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "254849ee9abd31d6a989c6bec8ed586e559289db",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/module-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "e266a8797e981e5abc84006734bb003b0131765d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/no-builtin-types-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "13f84151e8443bdd90420634362460810c0a641c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/noexception-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "2bf9605be9351674627088fcd077ca046dbcbe88",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/os-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "5bc9f7eb393e38aae5d85ce77dd3802c303b34e0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/ostream-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "01fb437155350625c4062696cb9e42e702caf3bb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/perf-sanity.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "aa0c0caefe2862db6b54924e43e9cb5a23d08e0c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/posix-mock-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "15b173a0a16245f71c376c0a59fed014017cb8c8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/posix-mock.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "0bcb9f52738df28868d18dc47d527aa8bb18d7b4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/printf-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "baf2b168e861cd0b1293e45444653955b591442f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/ranges-odr-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "9be56243be4ea5c1b9ff55b2b9da6009f3ee5748",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/ranges-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "e268b5c69ceb7f455135cf69ebe87adc00a17148",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/scan-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "2c6f29e03589430c52cbfb99307c7ac00e39d55f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/scan.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "951410f1aa7dc97a145650ab1f8d253bebb7402e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/static-export-test/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "492194f9fe5ebce9347e7c2291d90eeb2ff69fa3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/static-export-test/library.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "fe4801ba58a4f2fdd0c0386c814ac607f007d5fb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/static-export-test/main.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "38f7999ed3dd1876ac2ff6292089cd2fbadac7c3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/std-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "9cb02dcd7d5b43781c6b445199597f6d4c2577fa",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/test-assert.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "787780b1e6e3a9fac5157777ad92555cb90b367b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/test-main.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "496fcd8b3c39b25426931535fd121a41e2fecda0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/unicode-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "58c5d03e893108c070e112dd51e3d93bd4408beb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/util.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "1e2fa77dde49e5f8e742be8ddd36a0484e00cdfb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/util.h",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "b02ceab1323a9c1695601430077d86f1a0ccb57c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "test/xchar-test.cc",
+      "license": "MIT",
+      "license_basis": "LICENSE (MIT); optional doc/LICENSE-exception recorded separately",
+      "copyright_basis": "Upstream copyright headers and root LICENSE preserved",
+      "upstream_git_blob_sha": "23be4bedd2315277d88e6ee789253437c8992d25",
+      "git_mode": "100644"
+    }
+  ],
+  "dependencies": [],
+  "excluded_paths": [],
+  "exclusion_reasons": {},
+  "exceptions": [
+    "doc/LICENSE-exception: optional MIT exception for object-form distribution of code fragments from documentation; retained as a separate notice."
+  ],
+  "notices": [
+    "LICENSE — MIT; upstream copyright and permission notice preserved.",
+    "doc/LICENSE-exception — optional MIT documentation-code exception; preserved and not treated as an alternative licence.",
+    "No bundled third-party runtime dependencies identified; the library uses the C++ standard library."
+  ],
+  "review_notes": "All 145 upstream blobs are accounted for. The upstream tree contains the root LICENSE and doc/LICENSE-exception as its licence documents; no other nested licence files or submodules were found. All files are assigned MIT; the optional documentation exception is separately recorded."
+}
