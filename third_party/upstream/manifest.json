@@ -15,7 +15,7 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "partial: 2,637 MIT files; nine SunSoft permission files; elfhacks Zlib; json.h Unlicense; khash/hbreak and project docs MIT; twelve musl-derived files lack pinned upstream revision/file-level grant; 34 excluded binaries remain not redistributed",
+      "license_review_status": "partial file-level audit: 2,649 MIT files; nine SunSoft permission files; elfhacks Zlib; json.h Unlicense; 34 excluded binaries not redistributed. Eleven musl-derived files are MIT but their exact upstream revision is not recorded by Box64; provenance review remains pending.",
       "exceptions": [],
       "file_license_audit_status": "pending",
       "audit_evidence": [
