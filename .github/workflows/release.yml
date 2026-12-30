@@ -325,7 +325,7 @@ jobs:
           bash scripts/validate-apple-package.sh build/iSteam-ios.ipa iSteam.app "$EXPECTED_BUNDLE"
           shasum -a 256 build/iSteam-ios.ipa > build/iSteam-ios.ipa.sha256
       - name: Build and package QEMU-free diagnostic iOS IPA
-        if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))
+        if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))
         shell: bash
         run: |
           set -euo pipefail
