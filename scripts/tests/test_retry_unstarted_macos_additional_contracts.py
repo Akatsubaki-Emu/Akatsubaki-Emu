@@ -147,15 +147,14 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
         )
         self.assertIn("after three attempts", step["run"])
 
-    def test_supersede_step_filters_to_older_runs_of_the_same_event(self):
+    def test_supersede_step_filters_to_older_push_and_schedule_runs(self):
         step = next(
             item
             for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
             if item.get("name") == "Supersede obsolete retry-maintenance runs"
         )
         prefix = (
-            'jq -r --arg current_event "${CURRENT_EVENT}" '
-            '--argjson current_run_number "${CURRENT_RUN_NUMBER}" '
+            'jq -r --argjson current_run_number "${CURRENT_RUN_NUMBER}" '
             + chr(39)
         )
         suffix = chr(39) + ' <<< "${retry_runs}"'
@@ -168,17 +167,18 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
                 {"id": 5637, "run_number": 5637, "event": "push", "status": "queued"},
                 {"id": 5634, "run_number": 5634, "event": "workflow_run", "status": "in_progress"},
                 {"id": 5633, "run_number": 5633, "event": "schedule", "status": "completed"},
+                {"id": 5632, "run_number": 5632, "event": "schedule", "status": "queued"},
             ]
         }
         result = subprocess.run(
-            ["jq", "-r", "--arg", "current_event", "push", "--argjson", "current_run_number", "5636", jq_filter],
+            ["jq", "-r", "--argjson", "current_run_number", "5636", jq_filter],
             input=json.dumps(sample),
             capture_output=True,
             text=True,
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), ["5635"])
+        self.assertEqual(result.stdout.splitlines(), ["5635", "5632"])
 
     def test_supersede_script_passes_bash_syntax_check(self):
         step = next(
