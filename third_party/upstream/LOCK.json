@@ -184,14 +184,18 @@
     },
     {
       "archive_sha256": "51603b49eedb909c1cc8b2e1bfddfdd8400d839d32df4c7120bcd671714f8179",
-      "audit_evidence": [],
+      "audit_evidence": [
+        "third_party/upstream/audits/fmt.json"
+      ],
       "commit": "c07e2aa4b130b4fd359a1c6455a5201b17af01fa",
-      "exceptions": [],
+      "exceptions": [
+        "doc/LICENSE-exception: optional MIT exception for object-form distribution of code fragments from documentation; retained as a separate notice."
+      ],
       "excluded_path_count": 0,
       "excluded_paths": [],
       "exclusion_reasons": {},
       "file_count": 145,
-      "file_license_audit_status": "pending",
+      "file_license_audit_status": "verified",
       "integration_status": "vendored-source-only",
       "license": "MIT",
       "license_file": "LICENSE",
@@ -228,7 +232,9 @@
     },
     {
       "archive_sha256": "0eb7e4ed58a34e4deea34c121f5954f07d595a7de72d79d5f337e09a925e0ce5",
-      "audit_evidence": [],
+      "audit_evidence": [
+        "third_party/upstream/audits/unordered_dense.json"
+      ],
       "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
       "exceptions": [],
       "excluded_path_count": 1,
@@ -239,7 +245,7 @@
         "subprojects/.clang-tidy": "Clang-Tidy configuration only; not compiled, linked or redistributed by Akatsubaki Emu."
       },
       "file_count": 2392,
-      "file_license_audit_status": "pending",
+      "file_license_audit_status": "verified",
       "integration_status": "vendored-source-only",
       "license": "MIT",
       "license_file": "LICENSE",

@@ -10,8 +10,10 @@
   "symlink_count": 0,
   "integration_status": "vendored-source-only",
   "exceptions": [],
-  "file_license_audit_status": "pending",
-  "audit_evidence": [],
+  "file_license_audit_status": "verified",
+  "audit_evidence": [
+    "third_party/upstream/audits/unordered_dense.json"
+  ],
   "excluded_paths": [
     "subprojects/.clang-tidy"
   ],
@@ -21,4 +23,4 @@
   "excluded_path_count": 1,
   "snapshot_integrity_status": "verified",
   "snapshot_integrity_commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1"
-}\n
+}
