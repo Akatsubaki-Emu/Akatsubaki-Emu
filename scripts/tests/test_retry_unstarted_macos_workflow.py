@@ -176,7 +176,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
 
     def test_stale_in_progress_runs_get_a_checkpoint_grace_period(self):
         script = self.retry_script()
-        self.assertIn('if [[ "$status" == "queued" ]]; then', script)
+        self.assertIn('if [[ "$status" == "queued" || "$status" == "pending" ]]; then', script)
         self.assertIn('cancel_run_with_retry "$stale_run_id" "cancel"', script)
         self.assertIn('cancel_run_with_retry "$stale_run_id" "force-cancel"', script)
         self.assertIn("CANCEL_GRACE_ATTEMPTS=180", script)
