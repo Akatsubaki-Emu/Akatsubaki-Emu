@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
 import hashlib
+import io
+import json
 import shutil
+import tarfile
 import subprocess
 import tempfile
 import unittest
@@ -31,6 +34,7 @@ class LicenseNoticePackagingTests(unittest.TestCase):
         root = parent / "fixture-repository"
         files = (
             "scripts/package-license-notices.sh",
+            "scripts/verify_qemu_source_archive.py",
             "iSteam/QEMUNativeBridge.c",
             ".reuse/dep5",
             "LICENSE",
@@ -105,11 +109,59 @@ class LicenseNoticePackagingTests(unittest.TestCase):
             (third_party / "LICENSE").write_text("Example upstream licence text\n", encoding="utf-8")
             archive_name = "qemu-10.0.12-utm-patched-source.tar.gz"
             archive = source / archive_name
-            archive.write_bytes(b"test archive")
+            source_bytes = b"/* SPDX-License-Identifier: LGPL-2.1-or-later */\\nint fixture_source(void) { return 0; }\\n"
+            license_manifest_bytes = b'{"fixture":"license manifest"}\\n'
+            link_map_bytes = b'{"fixture":"link map"}\\n'
+            lgpl_manifest = {
+                "schema_version": 1,
+                "utm_revision": "a" * 40,
+                "utm_submodules": [],
+                "license_manifest_sha256": hashlib.sha256(license_manifest_bytes).hexdigest(),
+                "link_map_inventory_sha256": hashlib.sha256(link_map_bytes).hexdigest(),
+                "license_file_count": 1,
+                "copied_license_file_count": 1,
+                "linked_lgpl_object_count": 1,
+                "linked_lgpl_objects": [{
+                    "variant": "JIT",
+                    "linked_object": "libglib-2.0.a(gprintf.o)",
+                    "linked_archive": "utm_build/libglib-2.0.a",
+                    "archive_member": "gprintf.o",
+                    "effective_license": "LGPL-2.1-or-later",
+                    "license_basis": "Fixture per-file SPDX identifier",
+                    "source_path": "utm_build/glib.c",
+                    "archive_source_path": "utm/utm_build/glib.c",
+                    "source_sha256": hashlib.sha256(source_bytes).hexdigest(),
+                }],
+                "runtime_libraries": [],
+                "source_roots": ["qemu/JIT", "qemu/TCI", "utm/utm_build", "utm/scripts"],
+                "dynamic_library_replaceability_review_required": True,
+                "review_status": "SOURCE_HASHES_VERIFIED; QUALIFIED DISTRIBUTION REVIEW REQUIRED",
+            }
+            lgpl_manifest_bytes = (json.dumps(lgpl_manifest, sort_keys=True, indent=2) + "\\n").encode("utf-8")
+            (source / "LGPL-SOURCE-MANIFEST.json").write_bytes(lgpl_manifest_bytes)
+            with tarfile.open(archive, "w:gz") as bundle:
+                def add(name, data):
+                    info = tarfile.TarInfo(name)
+                    info.size = len(data)
+                    bundle.addfile(info, io.BytesIO(data))
+                add("LGPL-SOURCE-MANIFEST.json", lgpl_manifest_bytes)
+                add("utm/utm_build/glib.c", source_bytes)
+                add("utm/scripts/build.sh", b"#!/bin/sh\\necho build\\n")
+                add("utm/LICENSE", b"Apache License 2.0\\n")
+                add("utm/SUBMODULES.txt", b"")
+                add("utm/audit/license-manifest.json", license_manifest_bytes)
+                add("utm/audit/qemu-link-map-source-inventory.json", link_map_bytes)
+                add("utm/audit/third-party-licenses/glib/LICENSE", b"LGPL license text\\n")
+                add("qemu/JIT/LICENSE", b"QEMU license\\n")
+                add("qemu/JIT/COPYING", b"GPL version 2\\n")
+                add("qemu/TCI/LICENSE", b"QEMU license\\n")
+                add("qemu/TCI/COPYING", b"GPL version 2\\n")
+                add("patches/akatsubaki/patch.py", b"patch source\\n")
+                add("patches/utm/patch.patch", b"UTM patch\\n")
             archive_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
-            (source / "README.md").write_text("Exact corresponding source archive fixture\n", encoding="utf-8")
+            (source / "README.md").write_text("Exact corresponding source archive fixture\\n", encoding="utf-8")
             (source / "SOURCE-MANIFEST.txt").write_text(
-                f"Archive: {archive_name}\n{archive_hash}  {archive_name}\n",
+                f"Archive: {archive_name}\\n{archive_hash}  {archive_name}\\n",
                 encoding="utf-8",
             )
 
