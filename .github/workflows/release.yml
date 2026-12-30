@@ -45,10 +45,12 @@ on:
       - '!scripts/build_hybrid_*_smoke_elf.py'
   schedule:
     - cron: "0 2 * * *"
-  # Reconciliation may push a merge commit with GITHUB_TOKEN, which does not
-  # generate a second push-triggered workflow. Re-run against the new main tip.
+  # Reconciliation and vendor metadata commits use GITHUB_TOKEN, which does not
+  # generate a second push-triggered workflow. Re-run the gate against the new main tip.
   workflow_run:
-    workflows: ["Reconcile GitLab mirror history"]
+    workflows:
+      - "Reconcile GitLab mirror history"
+      - "Vendor upstream sources"
     types: [completed]
     branches: [main]
   workflow_dispatch:
