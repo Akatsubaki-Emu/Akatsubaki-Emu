@@ -74,12 +74,20 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("exit 1", guard)
         self.assertLess(guard.index("exit 1"), len(guard))
 
-    def test_cancelled_runs_do_not_launch_qemu_platform_or_release_jobs(self):
+    def test_cancelled_runs_do_not_launch_or_hold_release_jobs(self):
         workflow = WORKFLOW.read_text()
-        qemu = workflow.split("\n  qemu-runtime:\n", 1)[1].split("\n  build:\n", 1)[0]
+        qemu = workflow.split("\n  qemu-runtime:\n", 1)[1].split(
+            "\n  check-platform-build-freshness:\n", 1
+        )[0]
+        platform_freshness = workflow.split("\n  check-platform-build-freshness:\n", 1)[1].split(
+            "\n  build:\n", 1
+        )[0]
         build = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
-        release = workflow.split("\n  release:\n", 1)[1].split("\n  enforce-no-skipped-jobs:\n", 1)[0]
-        for job in (qemu, build, release):
+        release = workflow.split("\n  release:\n", 1)[1].split(
+            "\n  enforce-no-skipped-jobs:\n", 1
+        )[0]
+        enforce = workflow.split("\n  enforce-no-skipped-jobs:\n", 1)[1]
+        for job in (qemu, platform_freshness, build, release, enforce):
             self.assertIn("always()", job)
             self.assertIn("!cancelled()", job)
 
