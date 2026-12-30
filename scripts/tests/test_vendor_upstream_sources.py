@@ -523,6 +523,18 @@ class SafeArchiveTests(unittest.TestCase):
             self.assertFalse((dest/"lib/omit.so").is_symlink())
             validate_archive_file_inventory(dest,{"files":[audit_file("src/keep.txt",b"safe")]})
 
+    def test_excludes_a_pinned_directory_subtree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive=Path(temp)/"a.tar"; dest=Path(temp)/"vendor"
+            with tarfile.open(archive,"w") as output:
+                test_dir=tarfile.TarInfo("test/"); test_dir.type=tarfile.DIRTYPE; output.addfile(test_dir)
+                nested_dir=tarfile.TarInfo("test/nested/"); nested_dir.type=tarfile.DIRTYPE; output.addfile(nested_dir)
+                hidden=tarfile.TarInfo("test/nested/test.c"); hidden_data=b"hidden"; hidden.size=len(hidden_data); output.addfile(hidden,io.BytesIO(hidden_data))
+                kept=tarfile.TarInfo("src/main.c"); kept_data=b"safe"; kept.size=len(kept_data); output.addfile(kept,io.BytesIO(kept_data))
+            self.assertEqual(safe_extract_archive(archive,dest,["test"],{"test":"040000"}),(1,4,0))
+            self.assertFalse((dest/"test").exists())
+            self.assertEqual((dest/"src/main.c").read_bytes(),b"safe")
+
     def test_rejects_missing_or_unsafe_declared_exclusions(self):
         with tempfile.TemporaryDirectory() as temp:
             archive=Path(temp)/"a.tar"; self.make_archive(archive,"src/keep.txt")
