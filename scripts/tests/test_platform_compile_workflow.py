@@ -67,11 +67,11 @@ class PlatformCompileWorkflowTests(unittest.TestCase):
         header = workflow.split("jobs:", 1)[0]
         self.assertIn("group: validate-repository-${{ github.ref }}", header)
         self.assertIn("cancel-in-progress: true", header)
-        swift_job = workflow.split("  swift-runtime-tests:\\n", 1)[1].split(
-            "\\n  swift-native-memory-integration:", 1
+        swift_job = workflow.split("  swift-runtime-tests:\n", 1)[1].split(
+            "\n  swift-native-memory-integration:", 1
         )[0]
-        memory_job = workflow.split("  swift-native-memory-integration:\\n", 1)[1].split(
-            "\\n  enforce-no-skipped-jobs:", 1
+        memory_job = workflow.split("  swift-native-memory-integration:\n", 1)[1].split(
+            "\n  enforce-no-skipped-jobs:", 1
         )[0]
         self.assertNotIn("needs:", swift_job)
         self.assertNotIn("needs:", memory_job)
