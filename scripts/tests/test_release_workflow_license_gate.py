@@ -16,6 +16,8 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             "'.github/workflows/validate-repository.yml'",
             "'.github/workflows/retry-unstarted-macos.yml'",
             "'docs/QEMU_BUILD_WORKFLOW.md'",
+            "'docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md'",
+            "'third_party/upstream/**'",
             "'src/**'",
             "'iSteam/**'",
             "'scripts/**'",
@@ -52,6 +54,21 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("docs/**", push_paths)
         self.assertIn("workflow_run:", workflow)
 
+    def test_release_requires_verified_vendor_and_contributor_provenance(self):
+        workflow = WORKFLOW.read_text()
+        gate = workflow.split("\n  validate-gpl2-release-gate:\n", 1)[1].split("\n  qemu-runtime:\n", 1)[0]
+        release_job = workflow.split("\n  release:\n", 1)[1].split("\n  enforce-no-skipped-jobs:\n", 1)[0]
+        qemu_job = workflow.split("\n  qemu-runtime:\n", 1)[1].split("\n  check-platform-build-freshness:\n", 1)[0]
+        build_job = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
+        enforce_job = workflow.split("\n  enforce-no-skipped-jobs:\n", 1)[1]
+        self.assertIn("python3 scripts/vendor_upstream_sources.py --check --require-verified", gate)
+        self.assertIn("Contributor-rights provenance (verified)", gate)
+        self.assertIn("validate-gpl2-release-gate", release_job)
+        self.assertIn("GPL2_GATE_RESULT", release_job)
+        self.assertIn("needs.validate-gpl2-release-gate.result", release_job)
+        self.assertIn("validate-gpl2-release-gate", enforce_job)
+        self.assertNotIn("validate-gpl2-release-gate", qemu_job)
+        self.assertNotIn("validate-gpl2-release-gate", build_job)
     def test_release_runs_queue_per_channel_without_cancelling_active_builds(self):
         workflow = WORKFLOW.read_text()
         concurrency = workflow.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]
