@@ -130,7 +130,12 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
 
     def test_stale_queued_and_in_progress_build_runs_are_cancelled(self):
         script = self.retry_script()
-        self.assertIn("for status in queued in_progress; do", script)
+        self.assertIn("for status in queued pending in_progress; do", script)
+        self.assertIn('if [[ "$status" == "queued" || "$status" == "pending" ]]; then', script)
+        self.assertEqual(
+            script.count('.status == "queued" or .status == "pending" or .status == "in_progress"'),
+            2,
+        )
         self.assertIn("actions/runs?branch=main&status=${status}&per_page=100", script)
         self.assertIn("head_sha != $current_sha", script)
         self.assertIn("| [.id, .head_sha, .name] | @tsv", script)

@@ -240,7 +240,7 @@ jobs:
           CANCEL_GRACE_ATTEMPTS=180
           CANCEL_GRACE_INTERVAL_SECONDS=10
 
-          for status in queued in_progress; do
+          for status in queued pending in_progress; do
             runs_json=""
             for attempt in 1 2 3; do
               if runs_json="$(gh api "repos/${GH_REPO}/actions/runs?branch=main&status=${status}&per_page=100")"; then
@@ -285,7 +285,7 @@ jobs:
                 fi
               fi
 
-              if [[ "$status" == "queued" ]]; then
+              if [[ "$status" == "queued" || "$status" == "pending" ]]; then
                 if cancel_run_with_retry "$stale_run_id" "force-cancel"; then
                   echo "Force-cancelled stale queued workflow run ${stale_run_id}."
                 else
@@ -551,7 +551,7 @@ jobs:
             completed_success_freshness=""
             if completed_success_freshness="$(bash scripts/check-build-freshness.sh "${completed_success_sha}" full 2>/dev/null)"; then
               if [[ "${completed_success_freshness}" == "true" ]]; then
-                active_ids="$(jq -r '.workflow_runs[] | select(.status == "queued" or .status == "in_progress") | .id' <<< "${nightly_release_runs_json}")"
+                active_ids="$(jq -r '.workflow_runs[] | select(.status == "queued" or .status == "pending" or .status == "in_progress") | .id' <<< "${nightly_release_runs_json}")"
               while read -r duplicate_id; do
                 [ -n "${duplicate_id}" ] || continue
                 echo "Cancelling active release run ${duplicate_id}; successful release ${completed_success_sha} already matches current build inputs."
@@ -630,7 +630,7 @@ jobs:
             active_release_candidates_json="$(jq --argjson candidate "${candidate_json}" '. + [$candidate]' <<< "${active_release_candidates_json}")"
           done < <(
             jq -r '
-              [.workflow_runs[] | select(.status == "queued" or .status == "in_progress")]
+              [.workflow_runs[] | select(.status == "queued" or .status == "pending" or .status == "in_progress")]
               | sort_by(.created_at)
               | reverse
               | .[:20][]
