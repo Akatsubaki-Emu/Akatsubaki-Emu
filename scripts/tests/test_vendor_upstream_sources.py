@@ -42,6 +42,26 @@ class VendorManifestTests(unittest.TestCase):
                 self.assertEqual(inventory["commit"],item["commit"])
         self.assertNotIn("DroidDeck",json.dumps(self.manifest))
         self.assertNotIn("Akatsubaki Plus",json.dumps(self.manifest))
+
+    def test_unordered_dense_dependencies_are_exact_non_runtime_inputs(self):
+        inventory=json.loads((ROOT/"third_party/upstream/audits/unordered_dense.json").read_text(encoding="utf-8"))
+        dependencies={item["name"]:item for item in inventory["dependencies"]}
+        self.assertEqual(set(dependencies),{"abseil-cpp","doctest","fmt"})
+        expected_licenses={"abseil-cpp":"Apache-2.0","doctest":"MIT","fmt":"MIT"}
+        for name,licence in expected_licenses.items():
+            dependency=dependencies[name]
+            self.assertEqual(dependency["license"],licence)
+            self.assertEqual(dependency["scope"],"test-only")
+            self.assertFalse(dependency["bundled"])
+            self.assertFalse(dependency["linked"])
+            self.assertFalse(dependency["packaged"])
+            self.assertEqual(len(dependency["commit"]),40)
+            self.assertEqual(len(dependency["archive_sha256"]),64)
+            self.assertTrue(dependency["source_url"].startswith("https://"))
+            self.assertTrue(dependency["repository"].startswith("https://"))
+            self.assertTrue(dependency["paths"])
+            self.assertTrue(all(path in {item["path"] for item in inventory["files"]} for path in dependency["paths"]))
+
     def test_rejects_plus_only_or_incompatible_licences(self):
         for licence in ("GPL-3.0-only","GPL-3.0-or-later","Apache-2.0","AGPL-3.0-only","MPL-2.0"):
             with self.subTest(licence=licence):
@@ -203,6 +223,45 @@ class VendorManifestTests(unittest.TestCase):
             inventory["dependencies"]=[{"name":"bad-dep","license":"GPL-3.0-or-later"}]
             audit.write_text(json.dumps(inventory),encoding="utf-8")
             with self.assertRaises(VendorError): validate_new_source_admission(source,root)
+
+    def test_apache_dependency_is_allowed_only_as_non_distributed_test_tooling(self):
+        source=json.loads(json.dumps(self.manifest["sources"][0]))
+        source["file_license_audit_status"]="verified"
+        dependency={
+            "name":"abseil-cpp","version":"20250814.1","license":"Apache-2.0",
+            "repository":"https://github.com/abseil/abseil-cpp.git",
+            "commit":"d38452e1ee03523a208362186fd42248ff2609f6",
+            "source_url":"https://github.com/abseil/abseil-cpp/releases/download/20250814.1/abseil-cpp-20250814.1.tar.gz",
+            "source_filename":"abseil-cpp-20250814.1.tar.gz","archive_sha256":"1"*64,
+            "scope":"test-only","bundled":False,"linked":False,"packaged":False,
+            "paths":["subprojects/abseil-cpp.wrap"],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            audit=root/"docs/upstream-audits/box64.json"
+            audit.parent.mkdir(parents=True)
+            inventory={
+                "schema_version":1,"source":source["name"],"commit":source["commit"],
+                "selected_license":source["license"],
+                "files":[audit_file("LICENSE","MIT"),audit_file("subprojects/abseil-cpp.wrap","wrap")],
+                "dependencies":[dependency],
+                "excluded_paths":source.get("excluded_paths",[]),
+                "exclusion_reasons":source.get("exclusion_reasons",{}),
+                "exceptions":source["exceptions"],"notices":[],
+            }
+            audit.write_text(json.dumps(inventory),encoding="utf-8")
+            source["audit_evidence"]=["docs/upstream-audits/box64.json"]
+            accepted=validate_new_source_admission(source,root)
+            self.assertEqual(accepted["dependencies"][0]["license"],"Apache-2.0")
+            inventory["dependencies"][0]["packaged"]=True
+            audit.write_text(json.dumps(inventory),encoding="utf-8")
+            with self.assertRaises(VendorError):
+                validate_new_source_admission(source,root)
+            inventory["dependencies"][0]["packaged"]=False
+            inventory["dependencies"][0]["scope"]="runtime"
+            audit.write_text(json.dumps(inventory),encoding="utf-8")
+            with self.assertRaises(VendorError):
+                validate_new_source_admission(source,root)
 
     def test_audit_inventory_must_cover_archive_files_exactly(self):
         with tempfile.TemporaryDirectory() as temp:
