@@ -34,7 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     concurrency:
       group: stale-macos-run-cleanup-${{ github.event_name == 'workflow_run' && github.event.workflow_run.name || 'main-fallback' }}
-      cancel-in-progress: true
+      cancel-in-progress: false
+      queue: max
     timeout-minutes: 70
     steps:
       - name: Checkout build-freshness policy
