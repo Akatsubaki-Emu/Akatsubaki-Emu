@@ -154,6 +154,11 @@ def patch_source(source: str, runtime_path: str) -> str:
     anchor = "emulator_link_args = []"
 
     lines = source.splitlines()
+    if any(
+        line.strip().startswith("emulator_link_args +=") and "-Wl,-map," in line
+        for line in lines
+    ):
+        raise SystemExit("QEMU meson.build patch verification failed: shared emulator link map is unsafe")
     owned_comments = [i for i, line in enumerate(lines) if line.strip() == MARKER_COMMENT]
     owned_runtime_lines = [
         i for i, line in enumerate(lines)
