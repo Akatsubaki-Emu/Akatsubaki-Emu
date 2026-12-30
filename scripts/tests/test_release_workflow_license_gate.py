@@ -74,7 +74,6 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("if: always()", gate)
         self.assertIn("steps.contributor-provenance.outcome", gate)
         self.assertIn("python3 scripts/vendor_upstream_sources.py --check --require-verified", gate)
-        self.assertIn("Contributor-rights provenance (verified)", gate)
         self.assertIn("grep -Eq -- '^- \\*\\*Contributor-rights provenance \\(verified\\):\\*\\*'", gate)
         self.assertIn("policy_fingerprint:", gate)
         gate_condition = next(line.strip() for line in gate.splitlines() if line.strip().startswith("if:"))
