@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 from collections import Counter
@@ -21,6 +22,10 @@ LICENSE_PREFERENCE = (
     "LGPL-2.1-only", "LGPL-2.1-or-later", "GPL-2.0-only",
     "GPL-2.0-or-later", "ISC",
 )
+GPL2_AUTO_ACCEPTABLE_LICENSES = {
+    "MIT", "BSD-3-Clause", "BSD-2-Clause", "Zlib", "BSL-1.0",
+    "CC0-1.0", "GPL-2.0-only", "GPL-2.0-or-later", "ISC",
+}
 LICENSE_TEXT_ROLES = {
     "src/hidapi/LICENSE-gpl3.txt": ("GPL-3.0-only", "license-text"),
     "src/hidapi/LICENSE-bsd.txt": ("BSD-3-Clause", "license-text"),
@@ -88,19 +93,26 @@ def spdx_expression(data: bytes) -> str | None:
 def choose_spdx(expression: str) -> tuple[str, str, bool]:
     expression = re.sub(r"\s+", " ", expression.strip())
     if expression in LICENSE_PREFERENCE:
-        return expression, f"SPDX-License-Identifier: {expression}", False
+        review = expression not in GPL2_AUTO_ACCEPTABLE_LICENSES
+        return expression, f"SPDX-License-Identifier: {expression}", review
     if " AND " in expression:
         return "NOASSERTION", f"Complex SPDX AND expression requires manual review: {expression}", True
     if " OR " in expression:
         options = [item.strip(" ()") for item in re.split(r"\s+OR\s+", expression)]
-        selected = next((item for item in LICENSE_PREFERENCE if item in options), None)
+        selected = next(
+            (item for item in LICENSE_PREFERENCE if item in options and item in GPL2_AUTO_ACCEPTABLE_LICENSES),
+            None,
+        )
         if selected:
-            return selected, f"SPDX-License-Identifier: {expression}; selected the compatible {selected} option", False
+            return selected, f"SPDX-License-Identifier: {expression}; selected the GPL-2-compatible {selected} option", False
+        recognised = next((item for item in LICENSE_PREFERENCE if item in options), None)
+        if recognised:
+            return recognised, f"SPDX-License-Identifier: {expression}; {recognised} requires compatibility review", True
         return "NOASSERTION", f"No recognised compatible choice in SPDX expression: {expression}", True
     if " WITH " in expression:
         base, exception = expression.split(" WITH ", 1)
         if base in LICENSE_PREFERENCE:
-            return base, f"SPDX-License-Identifier: {expression}; exception retained in this evidence", False
+            return base, f"SPDX-License-Identifier: {expression}; exception {exception} requires manual review", True
     return "NOASSERTION", f"Unrecognised or non-allowlisted SPDX expression: {expression}", True
 
 
@@ -114,16 +126,16 @@ def source_specific_license(source_name: str, relative: str, data: bytes, root_l
         if relative == "test/sample.wav":
             return "LicenseRef-Will-Provost-Sample", "test/LICENSE.txt records Will Provost's permission to distribute this sample with SDL", "test-asset", True
         if relative == "test/sword.wav":
-            return "CC-BY-4.0", "test/LICENSE.txt identifies sword04.wav and links its Creative Commons Attribution 4.0 licence", "test-asset", False
+            return "CC-BY-4.0", "test/LICENSE.txt identifies sword04.wav and links its Creative Commons Attribution 4.0 licence", "test-asset", True
         if relative.startswith("test/") and relative.lower().endswith(".bmp"):
             return "LicenseRef-Public-Domain", "test/LICENSE.txt states these bitmap files may be distributed as public-domain files", "test-asset", True
         if relative == "test/unifont-15.1.05.hex":
-            return "OFL-1.1", "test/unifont-15.1.05-license.txt; Unifont 15.1.05 font data", "test-asset", False
+            return "OFL-1.1", "test/unifont-15.1.05-license.txt; Unifont 15.1.05 font data", "test-asset", True
         if expression:
             license_id, basis, review = choose_spdx(expression)
             return license_id, basis, None, review
         if relative.startswith("src/hidapi/"):
-            return "BSD-3-Clause", "HIDAPI BSD option selected; GPL-3.0-only alternative is not selected for source code", "third-party-source", False
+            return "BSD-3-Clause", "HIDAPI BSD option candidate; GPL-3.0-only alternative is not selected, but the upstream choice requires human review", "third-party-source", True
         if relative.startswith("src/video/yuv2rgb/"):
             return "BSD-3-Clause", "Nested src/video/yuv2rgb/LICENSE notice", "third-party-source", False
         if relative.startswith("test/"):
@@ -162,7 +174,16 @@ def collect_nested_roots(sources: list[dict[str, Any]], source: dict[str, Any]) 
 def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
-    lock_by_name = {item["name"]: item for item in lock.get("sources", [])}
+    lock_sources = lock.get("sources")
+    if not isinstance(lock_sources, list):
+        raise CandidateError("LOCK.json must contain a sources array")
+    lock_by_name = {}
+    for item in lock_sources:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+            raise CandidateError("LOCK.json contains an invalid source entry")
+        if item["name"] in lock_by_name:
+            raise CandidateError(f"LOCK.json contains duplicate source entry: {item['name']}")
+        lock_by_name[item["name"]] = item
     sources = manifest.get("sources", [])
     candidates: list[dict[str, Any]] = []
     summary: dict[str, Any] = {
@@ -187,7 +208,48 @@ def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path)
         license_counts: Counter[str] = Counter()
         notice_files = []
 
-        for entry in tree_entries(root, source_path):
+        lock_entry = lock_by_name.get(name)
+        if not isinstance(lock_entry, dict):
+            raise CandidateError(f"LOCK.json has no entry for pending source {name}")
+        if lock_entry.get("commit") != source.get("commit"):
+            raise CandidateError(f"LOCK.json commit does not match manifest for {name}")
+        if lock_entry.get("repository") != source.get("repository"):
+            raise CandidateError(f"LOCK.json repository does not match manifest for {name}")
+        expected_count = lock_entry.get("file_count")
+        archive_sha = lock_entry.get("archive_sha256")
+        if not isinstance(expected_count, int) or expected_count < 0:
+            raise CandidateError(f"LOCK.json has no valid file_count for {name}")
+        if not isinstance(archive_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", archive_sha):
+            raise CandidateError(f"LOCK.json has no valid archive_sha256 for {name}")
+
+        marker_path = root / source_path / ".akatsubaki-vendor.json"
+        if not marker_path.is_file():
+            raise CandidateError(f"vendored source marker is missing for {name}")
+        try:
+            marker = json.loads(marker_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise CandidateError(f"cannot parse vendored source marker for {name}: {error}") from error
+        if (
+            marker.get("name") != name
+            or marker.get("repository") != source.get("repository")
+            or marker.get("commit") != source.get("commit")
+            or marker.get("archive_sha256") != archive_sha
+            or marker.get("file_count") != expected_count
+        ):
+            raise CandidateError(f"vendored source marker does not match manifest/LOCK.json for {name}")
+
+        entries = [
+            entry for entry in tree_entries(root, source_path)
+            if entry["repo_path"] != f"{source_path}/.akatsubaki-vendor.json"
+        ]
+        if len(entries) != expected_count:
+            review_files.append({
+                "path": source_path,
+                "license": "NOASSERTION",
+                "reason": f"Git tree contains {len(entries)} upstream files but LOCK.json records {expected_count}",
+            })
+
+        for entry in entries:
             repo_path = entry["repo_path"]
             if not repo_path.startswith(source_path + "/"):
                 continue
@@ -202,14 +264,30 @@ def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path)
                 continue
 
             file_path = root / repo_path
-            data = file_path.read_bytes()
-            license_id, basis, role, review_required = source_specific_license(name, relative, data, root_license)
-            expression = spdx_expression(data)
+            if entry["mode"] == "120000":
+                if not file_path.is_symlink():
+                    raise CandidateError(f"Git marks {repo_path} as a symlink but the working tree does not")
+                target = os.readlink(file_path)
+                data = os.fsencode(target)
+                license_id = "NOASSERTION"
+                basis = f"Git symlink to {target}; target content is not followed and requires independent audit"
+                role = "symlink"
+                review_required = True
+                expression = None
+            else:
+                data = file_path.read_bytes()
+                license_id, basis, role, review_required = source_specific_license(name, relative, data, root_license)
+                expression = spdx_expression(data)
             if relative.lower().split("/")[-1].startswith(("license", "copying", "notice")):
                 notice_files.append(f"{relative}: {license_id}; {basis}")
-            copyright_match = re.search(rb"Copyright.{0,240}", data[:16384], re.IGNORECASE)
+            copyright_match = (
+                None if entry["mode"] == "120000"
+                else re.search(rb"Copyright.{0,240}", data[:16384], re.IGNORECASE)
+            )
             copyright_basis = (
-                "Copyright notice retained in the upstream file."
+                f"Git symlink object; target {os.readlink(file_path)} is audited separately."
+                if entry["mode"] == "120000"
+                else "Copyright notice retained in the upstream file."
                 if copyright_match
                 else f"Upstream repository {source['repository']} at pinned commit {source['commit']}; no separate file-level copyright line detected."
             )
@@ -232,15 +310,6 @@ def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path)
             license_counts[license_id] += 1
 
         records.sort(key=lambda item: item["path"])
-        lock_entry = lock_by_name.get(name, {})
-        expected_count = lock_entry.get("file_count")
-        if expected_count is not None and len(records) != expected_count:
-            review_files.append({
-                "path": source_path,
-                "license": "NOASSERTION",
-                "reason": f"Candidate file count {len(records)} does not match LOCK.json file_count {expected_count}",
-            })
-
         dependencies: list[dict[str, Any]] = []
         if name == "fexcore-clean-upstream":
             dependencies = [

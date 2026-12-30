@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from generate_vendor_license_audit_candidates import (  # noqa: E402
+    CandidateError,
     choose_spdx,
     generate,
     source_specific_license,
@@ -21,6 +22,13 @@ class VendorAuditCandidateTests(unittest.TestCase):
         self.assertEqual(license_id, "MIT")
         self.assertIn("Apache-2.0 OR MIT", basis)
         self.assertFalse(review)
+
+    def test_non_gpl2_compatible_or_special_spdx_licences_require_review(self):
+        for expression in ("Apache-2.0", "CC-BY-4.0", "OFL-1.1", "LGPL-2.1-only"):
+            with self.subTest(expression=expression):
+                license_id, _, review = choose_spdx(expression)
+                self.assertEqual(license_id, expression)
+                self.assertTrue(review)
 
     def test_spdx_and_expression_requires_manual_review(self):
         license_id, basis, review = choose_spdx("MIT AND BSD-3-Clause")
@@ -37,6 +45,7 @@ class VendorAuditCandidateTests(unittest.TestCase):
         code = source_specific_license("sdl3", "src/hidapi/hidapi.c", b"/* no SPDX */", "Zlib")
         license_text = source_specific_license("sdl3", "src/hidapi/LICENSE-gpl3.txt", b"GPL-3.0-only text", "Zlib")
         self.assertEqual(code[0], "BSD-3-Clause")
+        self.assertTrue(code[3])
         self.assertEqual(license_text[0], "GPL-3.0-only")
         self.assertEqual(license_text[2], "license-text")
         self.assertTrue(license_text[3])
@@ -50,6 +59,8 @@ class VendorAuditCandidateTests(unittest.TestCase):
         self.assertEqual(sample[0], "LicenseRef-Will-Provost-Sample")
         self.assertEqual(sword[0], "CC-BY-4.0")
         self.assertEqual(font[0], "OFL-1.1")
+        self.assertTrue(sword[3])
+        self.assertTrue(font[3])
         self.assertEqual(source[0], "LicenseRef-SDL-Test-Source")
         self.assertEqual(image[0], "Zlib")
 
@@ -75,7 +86,19 @@ class VendorAuditCandidateTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.org"], check=True)
             source_dir = root / "third_party/upstream/box64"
             source_dir.mkdir(parents=True)
+            repository = "https://github.com/ptitSeb/box64"
+            commit_sha = "a" * 40
+            archive_sha = "b" * 64
             (source_dir / "source.c").write_text("int source(void) { return 1; }\n", encoding="utf-8")
+            (source_dir / "ignored.bin").write_bytes(b"excluded")
+            (source_dir / "link.c").symlink_to("source.c")
+            (source_dir / ".akatsubaki-vendor.json").write_text(json.dumps({
+                "name": "box64",
+                "repository": repository,
+                "commit": commit_sha,
+                "archive_sha256": archive_sha,
+                "file_count": 3,
+            }), encoding="utf-8")
             subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
             subprocess.run(["git", "-C", str(root), "commit", "-m", "fixture"], check=True)
 
@@ -83,31 +106,48 @@ class VendorAuditCandidateTests(unittest.TestCase):
             manifest.write_text(json.dumps({
                 "sources": [{
                     "name": "box64",
-                    "repository": "https://github.com/ptitSeb/box64",
-                    "commit": "a" * 40,
+                    "repository": repository,
+                    "commit": commit_sha,
                     "license": "MIT",
                     "path": "third_party/upstream/box64",
                     "include_paths": [],
-                    "excluded_paths": [],
+                    "excluded_paths": ["ignored.bin"],
                     "exceptions": [],
-                    "exclusion_reasons": {},
+                    "exclusion_reasons": {"ignored.bin": "Fixture excluded path."},
                     "file_license_audit_status": "pending",
                 }]
             }), encoding="utf-8")
             lock = root / "LOCK.json"
-            lock.write_text(json.dumps({"sources": [{"name": "box64", "file_count": 1}]}), encoding="utf-8")
+            lock.write_text(json.dumps({"sources": [{
+                "name": "box64",
+                "repository": repository,
+                "commit": commit_sha,
+                "archive_sha256": archive_sha,
+                "file_count": 3,
+            }]}), encoding="utf-8")
             output = root / "candidate-output"
 
             summary = generate(root, manifest, lock, output)
             candidate = json.loads((output / "box64.json").read_text(encoding="utf-8"))
             record = candidate["files"][0]
 
-            self.assertEqual(summary["sources"][0]["candidate_file_count"], 1)
-            self.assertEqual(record["path"], "source.c")
-            self.assertEqual(record["license"], "MIT")
-            self.assertEqual(len(record["upstream_git_blob_sha"]), 40)
-            self.assertEqual(record["git_mode"], "100644")
+            self.assertEqual(summary["sources"][0]["candidate_file_count"], 2)
+            self.assertEqual(summary["sources"][0]["lock_file_count"], 3)
+            records = {item["path"]: item for item in candidate["files"]}
+            self.assertEqual(set(records), {"source.c", "link.c"})
+            self.assertEqual(records["source.c"]["license"], "MIT")
+            self.assertEqual(len(records["source.c"]["upstream_git_blob_sha"]), 40)
+            self.assertEqual(records["source.c"]["git_mode"], "100644")
+            self.assertEqual(records["link.c"]["license"], "NOASSERTION")
+            self.assertTrue(records["link.c"]["review_required"])
+            self.assertEqual(records["link.c"]["git_mode"], "120000")
             self.assertEqual(candidate["candidate_status"], "UNREVIEWED")
+
+            lock_data = json.loads(lock.read_text(encoding="utf-8"))
+            lock_data["sources"][0]["commit"] = "f" * 40
+            lock.write_text(json.dumps(lock_data), encoding="utf-8")
+            with self.assertRaisesRegex(CandidateError, "LOCK.json commit does not match"):
+                generate(root, manifest, lock, output)
 
 
 if __name__ == "__main__":
