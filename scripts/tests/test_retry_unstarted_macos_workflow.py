@@ -313,6 +313,12 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("Keeping preferred release run", script)
         self.assertIn("Cancelling duplicate release run", script)
         self.assertIn("active_run_unknown", script)
+        missing_job_guard = script.split('if [[ "${qemu_job_status}" == "missing" ]]; then', 1)[1].split("\n            macos_active=false", 1)[0]
+        queued_candidate, unknown_guard = missing_job_guard.split("else", 1)
+        self.assertIn('if [[ "${run_status}" == "queued" || "${run_status}" == "pending" ]]; then', queued_candidate)
+        self.assertIn("Treating ${run_status} release run ${run_id} without job records as a workflow-level queue candidate.", queued_candidate)
+        self.assertNotIn("active_run_unknown=true", queued_candidate)
+        self.assertIn("active_run_unknown=true", unknown_guard)
         self.assertIn("cancel_release_run", script)
         self.assertNotIn("current_run_ids=", script)
         self.assertNotIn("latest_release_sha=", script)
