@@ -30,6 +30,29 @@ def validate_exclusion_metadata(source: dict) -> tuple[list[str], dict[str, str]
     if not isinstance(exclusion_reasons, dict) or set(exclusion_reasons) != set(excluded_paths):
         raise VendorError(f"exclusion_reasons must map every excluded path exactly once: {name}")
 
+    bindings = {
+        "excluded_path_blobs": source.get("excluded_path_blobs"),
+        "excluded_path_modes": source.get("excluded_path_modes"),
+        "excluded_path_sizes": source.get("excluded_path_sizes"),
+        "excluded_path_licenses": source.get("excluded_path_licenses"),
+    }
+    for field, values in bindings.items():
+        if not isinstance(values, dict) or set(values) != set(excluded_paths):
+            raise VendorError(f"{field} must map every excluded path exactly once: {name}")
+    for item in excluded_paths:
+        blob = bindings["excluded_path_blobs"][item]
+        mode = bindings["excluded_path_modes"][item]
+        size = bindings["excluded_path_sizes"][item]
+        license_expression = bindings["excluded_path_licenses"][item]
+        if not isinstance(blob, str) or not re.fullmatch(r"[0-9a-f]{40}", blob):
+            raise VendorError(f"excluded path requires a full upstream Git blob SHA: {name}: {item}")
+        if mode not in {"100644", "100755", "120000"}:
+            raise VendorError(f"excluded path has an unsupported upstream Git mode: {name}: {item}")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise VendorError(f"excluded path requires a non-negative upstream byte size: {name}: {item}")
+        if not isinstance(license_expression, str) or not license_expression.strip():
+            raise VendorError(f"excluded path requires an explicit licence assessment: {name}: {item}")
+
     seen: set[str] = set()
     for item in excluded_paths:
         path = PurePosixPath(item)
@@ -221,6 +244,47 @@ def run_git(arguments: list[str], cwd: Path|None=None, stdout=None):
     return subprocess.run(["git",*arguments],cwd=cwd,stdout=stdout if stdout is not None else subprocess.PIPE,
                           stderr=subprocess.PIPE,check=True,text=stdout is None)
 
+def validate_excluded_path_bindings(checkout: Path, source: dict, ref: str = "FETCH_HEAD") -> None:
+    """Bind each declared exclusion to its exact upstream Git blob, mode and byte size."""
+    excluded_paths, _ = validate_exclusion_metadata(source)
+    if not excluded_paths:
+        return
+    output = run_git(["-C", str(checkout), "ls-tree", "-r", "-z", ref]).stdout
+    actual = {}
+    for record in output.split("\\0"):
+        if not record:
+            continue
+        try:
+            metadata, path = record.split("\\t", 1)
+            mode, object_type, blob = metadata.split(" ", 2)
+        except ValueError as error:
+            raise VendorError(f"malformed upstream Git tree entry for {source['name']}: {record!r}") from error
+        if path not in excluded_paths:
+            continue
+        if object_type != "blob":
+            raise VendorError(f"excluded path is not a file or symlink blob: {source['name']}: {path}")
+        size_text = run_git(["-C", str(checkout), "cat-file", "-s", blob]).stdout.strip()
+        try:
+            size = int(size_text)
+        except ValueError as error:
+            raise VendorError(f"invalid upstream blob size: {source['name']}: {path}") from error
+        actual[path] = {"blob": blob, "mode": mode, "size": size}
+    missing = sorted(set(excluded_paths) - set(actual))
+    if missing:
+        raise VendorError(f"excluded paths are absent from the pinned upstream commit: {source['name']}: {missing}")
+    for path in excluded_paths:
+        expected = {
+            "blob": source["excluded_path_blobs"][path],
+            "mode": source["excluded_path_modes"][path],
+            "size": source["excluded_path_sizes"][path],
+        }
+        if actual[path] != expected:
+            raise VendorError(
+                f"excluded path upstream binding mismatch: {source['name']}: {path}: "
+                f"expected={expected}, actual={actual[path]}"
+            )
+
+
 def nested_vendor_paths(source: dict, sources: list[dict]) -> tuple[str,...]:
     """Return exact manifest-owned vendor roots nested inside this source target."""
     parent=PurePosixPath(source["path"])
@@ -282,6 +346,7 @@ def prepare_source_snapshot(source: dict,work: Path,excluded_paths: list[str])->
     resolved=run_git(["-C",str(checkout),"rev-parse","FETCH_HEAD"]).stdout.strip()
     if resolved!=source["commit"]:
         raise VendorError(f"upstream SHA mismatch: {source['name']}: {resolved}")
+    validate_excluded_path_bindings(checkout, source, "FETCH_HEAD")
     include_paths=source.get("include_paths",[])
     entries=run_git(["-C",str(checkout),"ls-tree","-r","FETCH_HEAD",*include_paths]).stdout.splitlines()
     if any(line.startswith("160000 ") for line in entries):
