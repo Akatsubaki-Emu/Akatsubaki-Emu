@@ -29,7 +29,8 @@ if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
 else
   git fetch --no-tags origin main >/dev/null
 fi
-latest_main="$(git rev-parse refs/remotes/origin/main)"
+# Use FETCH_HEAD: checkout of a workflow_run SHA may not refresh refs/remotes/origin/main.
+latest_main="$(git rev-parse FETCH_HEAD)"
 
 if [ "$base_sha" = "$latest_main" ]; then
   printf 'true\n'
