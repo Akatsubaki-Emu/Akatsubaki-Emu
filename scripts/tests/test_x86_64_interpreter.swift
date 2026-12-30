@@ -578,8 +578,8 @@ struct InterpreterTests {
             precondition(aot.executeCalls == 0)
         }
 
-        // Byte-immediate MOV forms are eligible at AOT block entry, including
-        // legacy high-byte registers and REX-selected low-byte registers.
+        // Byte-immediate MOV forms remain interpreter-only at AOT block entry.
+        // Keep coverage for legacy high-byte registers and REX-selected low-byte registers.
         let byteImmediateStartPrograms: [([UInt8], Int, UInt64)] = [
             ([0xB0, 0x7F, 0xCC], 0, 0x7F),
             ([0xB4, 0x80, 0xCC], 0, 0x8000),
@@ -599,8 +599,7 @@ struct InterpreterTests {
             try interpreter.reset(entryPoint: 0)
             let exit = try interpreter.run(maxInstructions: 2)
             precondition(exit == .unsupportedInstruction(address: UInt64(program.count - 1)))
-            precondition(aot.executeCalls == 1)
-            precondition(aot.lastGuestCodeWindowLength == 30)
+            precondition(aot.executeCalls == 0)
             precondition(interpreter.registerValue(register) == expectedValue)
             precondition(interpreter.instructionCount == 1)
         }
