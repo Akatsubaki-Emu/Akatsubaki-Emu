@@ -86,7 +86,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("validate-gpl2-release-gate", build_job)
     def test_repository_validation_does_not_cancel_superseded_runs(self):
         validation = (ROOT / ".github/workflows/validate-repository.yml").read_text()
-        header = validation.split("\n jobs:\n", 1)[0] if False else validation.split("\njobs:\n", 1)[0]
+        header = validation.split("\njobs:\n", 1)[0]
         self.assertNotIn("\nconcurrency:\n", header)
 
 
