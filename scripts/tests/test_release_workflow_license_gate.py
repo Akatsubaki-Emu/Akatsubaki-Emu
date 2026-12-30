@@ -404,5 +404,21 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', validation)
 
 
+    def test_qemu_source_package_requires_pinned_utm_and_hash_bound_lgpl_evidence(self):
+        qemu_workflow = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
+        package_script = (ROOT / "scripts/package-qemu-corresponding-source.sh").read_text(encoding="utf-8")
+        source_manifest = (ROOT / "scripts/create_lgpl_source_manifest.py").read_text(encoding="utf-8")
+        verifier = (ROOT / "scripts/verify_qemu_source_archive.py").read_text(encoding="utf-8")
+        ipa_verifier = (ROOT / "scripts/verify-ipa-legal-notices.sh").read_text(encoding="utf-8")
+        self.assertIn("build/qemu-license-review/license-manifest.json", qemu_workflow)
+        self.assertIn("build/qemu-license-review/qemu-link-map-source-inventory.json", qemu_workflow)
+        self.assertIn("build/qemu-license-review/third-party-licenses", qemu_workflow)
+        self.assertIn("utm_build", package_script)
+        self.assertIn("create_lgpl_source_manifest.py", package_script)
+        self.assertIn("source_sha256", source_manifest)
+        self.assertIn("LGPL-SOURCE-MANIFEST.json", verifier)
+        self.assertIn("verify_qemu_source_archive.py", ipa_verifier)
+
+
 if __name__ == "__main__":
     unittest.main()
