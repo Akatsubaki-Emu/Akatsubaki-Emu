@@ -383,6 +383,7 @@ class SnapshotIntegrityTests(unittest.TestCase):
         source=json.loads((ROOT/"third_party/upstream/manifest.json").read_text(encoding="utf-8"))["sources"][0]
         source["file_license_audit_status"]="pending"
         source["audit_evidence"]=[]
+        source.pop("audit_inventory",None)
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp); target=root/source["path"]; target.mkdir(parents=True)
             (target/"LICENSE").write_text("MIT",encoding="utf-8")
