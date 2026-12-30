@@ -15,6 +15,13 @@ if [ ! -d "$APP_INPUT" ]; then
 fi
 
 APP="$(cd "$APP_INPUT" && pwd -P)"
+
+# These upstream snapshots are deliberately source-only and are not part of
+# the GPL-2.0-only Apple application combined work.
+if find "$APP" \\( -type d -o -type l \\) -path '*/third_party/upstream' -print -quit | grep -q .; then
+  echo "IPA distribution blocked: source-only upstream snapshots must not be embedded in the app bundle." >&2
+  exit 1
+fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if ! grep -Fq 'SPDX-License-Identifier: GPL-2.0-only' "$ROOT/LICENSE"; then
   echo "IPA distribution blocked: root LICENSE is not marked GPL-2.0-only." >&2
