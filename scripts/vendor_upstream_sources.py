@@ -221,13 +221,26 @@ def run_git(arguments: list[str], cwd: Path|None=None, stdout=None):
     return subprocess.run(["git",*arguments],cwd=cwd,stdout=stdout if stdout is not None else subprocess.PIPE,
                           stderr=subprocess.PIPE,check=True,text=stdout is None)
 
-def validate_existing_snapshot(staging: Path,target: Path) -> None:
+def validate_existing_snapshot(staging: Path,target: Path,ignore_paths: list[str] | tuple[str,...] = ()) -> None:
     """Require an existing source-only snapshot to match the exact filtered upstream archive."""
+    ignored=[]
+    for item in ignore_paths:
+        if not isinstance(item,str) or not item or "\\" in item:
+            raise VendorError(f"invalid nested vendor exclusion path: {item!r}")
+        relative=PurePosixPath(item)
+        if relative.is_absolute() or not relative.parts or relative.as_posix()!=item or any(part in {"",".",".."} for part in relative.parts):
+            raise VendorError(f"unsafe nested vendor exclusion path: {item}")
+        if any(item.startswith(other.as_posix()+"/") or other.as_posix().startswith(item+"/") for other in ignored):
+            raise VendorError(f"overlapping nested vendor exclusion paths: {item}")
+        ignored.append(relative)
     def entries(root: Path,ignore_marker: bool=False) -> dict:
         result={}
         for path in root.rglob("*"):
             relative=path.relative_to(root).as_posix()
+            candidate=PurePosixPath(relative)
             if ignore_marker and relative==".akatsubaki-vendor.json":
+                continue
+            if any(candidate==item or item in candidate.parents for item in ignored):
                 continue
             if path.is_symlink():
                 result[relative]=("symlink",os.readlink(path))
@@ -332,7 +345,7 @@ def safe_extract_archive(archive_path: Path,destination: Path,excluded_paths: li
         raise VendorError(f"declared excluded archive paths were not found: {missing[:8]}")
     return file_count,total_bytes,symlink_count
 
-def vendor_one(source: dict,check_only: bool=False)->dict:
+def vendor_one(source: dict,check_only: bool=False,nested_paths: list[str] | tuple[str,...] = ())->dict:
     target=ROOT/source["path"]; marker_name=".akatsubaki-vendor.json"
     inventory=validate_new_source_admission(source) if source.get("file_license_audit_status")=="verified" else None
     excluded_paths=inventory["excluded_paths"] if inventory is not None else source.get("excluded_paths",[])
@@ -354,7 +367,7 @@ def vendor_one(source: dict,check_only: bool=False)->dict:
                 raise VendorError(f"upstream licence file missing: {source['name']}")
             if inventory is not None:
                 validate_archive_file_inventory(staging,inventory)
-            validate_existing_snapshot(staging,target)
+            validate_existing_snapshot(staging,target,nested_paths)
         metadata.update({"archive_sha256":digest,"file_count":count,"total_bytes":size,"symlink_count":links,
                          "excluded_paths":excluded_paths,"exclusion_reasons":source.get("exclusion_reasons",{}),
                          "excluded_path_count":len(excluded_paths),"snapshot_integrity_status":"verified",
@@ -397,7 +410,17 @@ def main()->int:
         parser.error("--require-verified requires --check")
     document=json.loads(args.manifest.read_text(encoding="utf-8"))
     sources=validate_manifest(document)
-    records=[vendor_one(item,check_only=args.check) for item in sources]
+    records=[]
+    for item in sources:
+        parent=PurePosixPath(item["path"])
+        nested_paths=[]
+        for other in sources:
+            if other is item:
+                continue
+            child=PurePosixPath(other["path"])
+            if parent in child.parents:
+                nested_paths.append(child.relative_to(parent).as_posix())
+        records.append(vendor_one(item,check_only=args.check,nested_paths=nested_paths))
     if args.require_verified:
         pending=[item["name"] for item in records if item["file_license_audit_status"]!="verified"]
         if pending:
