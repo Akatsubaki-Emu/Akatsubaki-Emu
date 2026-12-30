@@ -300,6 +300,19 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("gh workflow run release.yml --ref main -f channel=Nightly", script)
 
 
+    def test_pending_workflow_level_release_runs_without_jobs_are_coalescible(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Dispatch missing release for build-relevant main changes"
+        )
+        script = step["run"]
+        self.assertIn('if [[ "${qemu_job_status}" == "missing" ]]; then', script)
+        self.assertIn('if [[ "${run_status}" == "queued" || "${run_status}" == "pending" ]]; then', script)
+        self.assertIn('qemu_job_status="${run_status}"', script)
+        self.assertIn("Treating workflow-level ${run_status} release run", script)
+        self.assertIn("active_run_unknown=true", script)
+
     def test_release_run_name_exposes_channel_for_retry_coalescing(self):
         self.assertEqual(
             self.release_workflow["run-name"],
