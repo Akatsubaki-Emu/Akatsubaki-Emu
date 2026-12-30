@@ -142,7 +142,7 @@ jobs:
 
       - name: Upload exact-commit contributor provenance report
         if: always()
-        uses: actions/upload-artifact@v8
+        uses: actions/upload-artifact@v7
         with:
           name: gpl2-contributor-provenance-${{ github.sha }}
           path: build/gpl2-contributor-provenance.json
