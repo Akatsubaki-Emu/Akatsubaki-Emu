@@ -171,7 +171,6 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             "if: matrix.platform == 'iOS' && "
             "(needs.qemu-runtime.result != 'success' || "
             "needs.check-platform-build-freshness.outputs.build != 'true' || "
-            "needs.check-platform-build-freshness.outputs.build != 'true' || "
             "vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || "
             "vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || "
             "!startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))"
