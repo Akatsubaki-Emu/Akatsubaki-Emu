@@ -96,37 +96,47 @@ def choose_spdx(expression: str) -> tuple[str, str, bool]:
 
 
 def source_specific_license(source_name: str, relative: str, data: bytes, root_license: str) -> tuple[str, str, str | None, bool]:
+    expression = spdx_expression(data)
+
     if source_name == "sdl3":
         if relative in LICENSE_TEXT_ROLES:
             license_id, role = LICENSE_TEXT_ROLES[relative]
-            return license_id, f"Explicit SDL/HIDAPI licence notice at {relative}; classified as {role}, not program code", role, license_id == "GPL-3.0-only"
+            return license_id, f"Explicit SDL/HIDAPI licence notice at {relative}; classified as {role}, not program code", role, True
         if relative == "test/sample.wav":
-            return "LicenseRef-Will-Provost-Sample", "test/LICENSE.txt records Will Provost's permission to distribute this sample with SDL", "test-asset", False
+            return "LicenseRef-Will-Provost-Sample", "test/LICENSE.txt records Will Provost's permission to distribute this sample with SDL", "test-asset", True
         if relative == "test/sword.wav":
             return "CC-BY-4.0", "test/LICENSE.txt identifies sword04.wav and links its Creative Commons Attribution 4.0 licence", "test-asset", False
         if relative.startswith("test/") and relative.lower().endswith(".bmp"):
-            return "LicenseRef-Public-Domain", "test/LICENSE.txt states these bitmap files may be distributed as public-domain files", "test-asset", False
+            return "LicenseRef-Public-Domain", "test/LICENSE.txt states these bitmap files may be distributed as public-domain files", "test-asset", True
         if relative == "test/unifont-15.1.05.hex":
             return "OFL-1.1", "test/unifont-15.1.05-license.txt; Unifont 15.1.05 font data", "test-asset", False
-        if relative.startswith("test/"):
-            return "LicenseRef-SDL-Test-Source", "test/LICENSE.txt applies its separate permissive source-code grant to this test-tree file unless otherwise noted", "test-source", False
+        if expression:
+            license_id, basis, review = choose_spdx(expression)
+            return license_id, basis, None, review
         if relative.startswith("src/hidapi/"):
             return "BSD-3-Clause", "HIDAPI BSD option selected; GPL-3.0-only alternative is not selected for source code", "third-party-source", False
         if relative.startswith("src/video/yuv2rgb/"):
             return "BSD-3-Clause", "Nested src/video/yuv2rgb/LICENSE notice", "third-party-source", False
+        if relative.startswith("test/"):
+            suffix = Path(relative).suffix.lower()
+            if suffix in {".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".m", ".mm", ".cmake"} or relative.endswith("CMakeLists.txt"):
+                return "LicenseRef-SDL-Test-Source", "test/LICENSE.txt applies its separate permissive source-code grant to this test-tree source file", "test-source", True
+            return root_license, f"SDL root licence {root_license} applies to this test asset; no separate asset notice detected", "test-asset", False
+
+    if expression:
+        license_id, basis, review = choose_spdx(expression)
+        return license_id, basis, None, review
+
     if source_name == "fexcore-clean-upstream":
         if relative.startswith("External/cephes/"):
             return "BSD-3-Clause", "External/cephes/LICENSE records the Cephes BSD relicensing permission", "third-party-source", False
         if relative.startswith("External/SoftFloat-3e/"):
             return "BSD-3-Clause", "SoftFloat-3e Release 3e upstream licence; BSD terms retained in the vendored release", "third-party-source", False
-    if source_name == "box64":
-        if relative.startswith(("src/include/", "external/")):
-            return "NOASSERTION", "Box64 CONTRIBUTING identifies this subtree as third-party; no file-level grant inferred from the Box64 root MIT licence", "third-party-source", True
-    expression = spdx_expression(data)
-    if expression:
-        return (*choose_spdx(expression),)
-    return root_license, f"Root licence file {root_license} applies; no more specific SPDX header or path override detected", None, False
 
+    if source_name == "box64" and relative.lower().startswith(("src/include/", "external/")):
+        return "NOASSERTION", "Box64 CONTRIBUTING identifies this subtree as third-party; no file-level grant inferred from the Box64 root MIT licence", "third-party-source", True
+
+    return root_license, f"Root licence file {root_license} applies; no more specific SPDX header or path override detected", None, False
 
 def collect_nested_roots(sources: list[dict[str, Any]], source: dict[str, Any]) -> list[str]:
     prefix = source["path"].rstrip("/") + "/"
@@ -184,8 +194,6 @@ def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path)
             data = file_path.read_bytes()
             license_id, basis, role, review_required = source_specific_license(name, relative, data, root_license)
             expression = spdx_expression(data)
-            if license_id == root_license and expression:
-                license_id, basis, role, review_required = source_specific_license(name, relative, data, root_license)
             if relative.lower().split("/")[-1].startswith(("license", "copying", "notice")):
                 notice_files.append(f"{relative}: {license_id}; {basis}")
             copyright_match = re.search(rb"Copyright.{0,240}", data[:16384], re.IGNORECASE)
@@ -206,7 +214,7 @@ def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path)
                 record["spdx_expression"] = expression
             if role:
                 record["file_role"] = role
-            if review_required or license_id == "NOASSERTION":
+            if review_required or license_id == "NOASSERTION" or license_id in CUSTOM_SOURCE_LICENSES:
                 record["review_required"] = True
                 review_files.append({"path": relative, "license": license_id, "reason": basis})
             records.append(record)
@@ -228,21 +236,21 @@ def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path)
                 {
                     "name": "Cephes mathematical routines",
                     "license": "BSD-3-Clause",
-                    "paths": ["External/cephes"],
+                    "paths": ["External/cephes/LICENSE"],
                     "version": f"Vendored snapshot pinned by FEX commit {source['commit']}; see External/cephes/LICENSE",
                 },
                 {
                     "name": "Berkeley SoftFloat-3e",
                     "license": "BSD-3-Clause",
-                    "paths": ["External/SoftFloat-3e"],
+                    "paths": ["External/SoftFloat-3e/softfloat.h"],
                     "version": f"Release 3e snapshot pinned by FEX commit {source['commit']}",
                 },
             ]
         elif name == "sdl3":
             dependencies = [
-                {"name": "HIDAPI", "license": "BSD-3-Clause", "paths": ["src/hidapi"], "version": f"BSD option selected in SDL commit {source['commit']}; GPL-3.0-only alternative is not selected"},
-                {"name": "YUV2RGB", "license": "BSD-3-Clause", "paths": ["src/video/yuv2rgb"], "version": f"Nested licence notice in SDL commit {source['commit']}"},
-                {"name": "Unifont", "license": "OFL-1.1", "paths": ["test/unifont-15.1.05.hex"], "version": "15.1.05; test asset only"},
+                {"name": "HIDAPI", "license": "BSD-3-Clause", "paths": ["src/hidapi/hidapi.h", "src/hidapi/LICENSE-bsd.txt"], "version": f"BSD option selected in SDL commit {source['commit']}; GPL-3.0-only alternative is not selected"},
+                {"name": "YUV2RGB", "license": "BSD-3-Clause", "paths": ["src/video/yuv2rgb/LICENSE"], "version": f"Nested licence notice in SDL commit {source['commit']}"},
+                {"name": "Unifont", "license": "OFL-1.1", "paths": ["test/unifont-15.1.05.hex", "test/unifont-15.1.05-license.txt"], "version": "15.1.05; test asset only"},
             ]
 
         inventory = {
