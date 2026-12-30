@@ -11,7 +11,6 @@ on:
       - "FEXCore iOS ARM64 build"
       - "Build UTM iOS QEMU runtime (manual)"
       - "Akatsubaki Emu Build & Release"
-      - "Akatsubaki Emu Nightly Build & Release"
       - "Akatsubaki Emu platform compile validation"
       - "Kenran Butō AOT validation"
       - "Akatsubaki Emu GitHub Actions validation"
@@ -143,7 +142,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id || 0 }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          RUN_NAME: ${{ github.event.workflow_run.name || '' }}
+          RUN_NAME: ${{ github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}
         shell: bash
         run: |
@@ -181,7 +180,7 @@ jobs:
               "Akatsubaki Emu GitHub Actions validation")
                 printf 'validation\n'
                 ;;
-              "Build UTM iOS QEMU runtime (manual)"|"Akatsubaki Emu Build & Release"|"Akatsubaki Emu Nightly Build & Release"|"Akatsubaki Emu nightly Build & Release"|"Akatsubaki Emu stable Build & Release"|"Akatsubaki Emu Stable Build & Release")
+              "Build UTM iOS QEMU runtime (manual)"|"Akatsubaki Emu Build & Release"|"Akatsubaki Emu Nightly Build & Release"|"Akatsubaki Emu Main Build & Release"|"Akatsubaki Emu nightly Build & Release"|"Akatsubaki Emu stable Build & Release"|"Akatsubaki Emu Stable Build & Release")
                 printf 'full\n'
                 ;;
               *)

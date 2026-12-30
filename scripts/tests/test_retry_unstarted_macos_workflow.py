@@ -15,7 +15,6 @@ EXPECTED_WORKFLOWS = {
     "FEXCore iOS ARM64 build",
     "Build UTM iOS QEMU runtime (manual)",
     "Akatsubaki Emu Build & Release",
-    "Akatsubaki Emu Nightly Build & Release",
     "Akatsubaki Emu platform compile validation",
     "Kenran Butō AOT validation",
     "Akatsubaki Emu GitHub Actions validation",
@@ -90,7 +89,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(str(job["steps"][0]["with"]["fetch-depth"]), "1")
         script = self.retry_script()
         self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}", self.source)
-        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.name || '' }}", self.source)
+        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}", self.source)
         self.assertIn("if (( RUN_ATTEMPT >= 5 )); then", script)
 
     def test_cancelled_started_and_unstarted_macos_jobs_are_retried(self):
@@ -122,7 +121,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("build-iOS-TCI-arm64/BUILD_SUCCESS", qemu)
         self.assertIn("utm-ios-arm64-deps-v15-", qemu)
         self.assertIn('RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}', self.source)
-        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.name || '' }}", self.source)
+        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}", self.source)
         self.assertIn('run_is_current "$RUN_SHA" "$RUN_NAME"', script)
         self.assertIn("Skipping stale workflow run", script)
         self.assertLess(script.index('if run_is_current "$RUN_SHA"'), script.index("mapfile -t job_ids"))
@@ -238,7 +237,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("printf 'aot\\n'", script)
         self.assertIn('"Akatsubaki Emu GitHub Actions validation")', script)
         self.assertIn("printf 'validation\\n'", script)
-        self.assertIn('"Akatsubaki Emu Build & Release"|"Akatsubaki Emu Nightly Build & Release"', script)
+        self.assertIn('"Akatsubaki Emu Build & Release"|"Akatsubaki Emu Nightly Build & Release"|"Akatsubaki Emu Main Build & Release"', script)
         self.assertIn("printf 'full\\n'", script)
         self.assertIn('bash scripts/check-build-freshness.sh "$run_sha" "$scope"', script)
         self.assertIn("Keeping stale-head workflow run", script)
@@ -410,6 +409,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         names = (
             "Akatsubaki Emu Build & Release",
             "Akatsubaki Emu Nightly Build & Release",
+            "Akatsubaki Emu Main Build & Release",
             "Akatsubaki Emu nightly Build & Release",
             "Akatsubaki Emu stable Build & Release",
             "Akatsubaki Emu Stable Build & Release",
