@@ -148,6 +148,30 @@ class VendorManifestTests(unittest.TestCase):
             source["audit_evidence"]=["docs/upstream-audits/box64.json"]
             self.assertEqual(validate_new_source_admission(source,root)["files"][0]["path"],"LICENSE")
 
+    def test_audit_inventory_accepts_third_party_upstream_audits_path(self):
+        source=json.loads(json.dumps(self.manifest["sources"][0]))
+        source["file_license_audit_status"]="verified"
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            audit=root/"third_party/upstream/audits/box64.json"
+            audit.parent.mkdir(parents=True)
+            inventory={
+                "schema_version":1,
+                "source":source["name"],
+                "commit":source["commit"],
+                "selected_license":source["license"],
+                "files":[{"path":"LICENSE","license":"MIT"}],
+                "dependencies":[],
+                "excluded_paths":source.get("excluded_paths",[]),
+                "exclusion_reasons":source.get("exclusion_reasons",{}),
+                "exceptions":source["exceptions"],
+                "notices":[],
+            }
+            audit.write_text(json.dumps(inventory),encoding="utf-8")
+            source["audit_evidence"]=["third_party/upstream/audits/box64.json"]
+            result=validate_new_source_admission(source,root)
+            self.assertEqual(result["source"],source["name"])
+
     def test_audit_inventory_rejects_incompatible_file_and_dependency_licences(self):
         source=json.loads(json.dumps(self.manifest["sources"][0]))
         source["file_license_audit_status"]="verified"
