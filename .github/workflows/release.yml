@@ -29,10 +29,11 @@ on:
 
   schedule:
     - cron: "0 2 * * *"
-  # Reconciliation and vendor metadata commits use GITHUB_TOKEN, which does not
-  # generate a second push-triggered workflow. Re-run the gate against the new main tip.
+  # Bot-authored main updates do not trigger push workflows with GITHUB_TOKEN.
+  # Re-run validation and the release gate after the completed sync/audit workflows.
   workflow_run:
     workflows:
+      - "GitHub to GitLab Push Sync"
       - "Reconcile GitLab mirror history"
       - "Vendor upstream sources"
     types: [completed]
@@ -74,11 +75,18 @@ jobs:
           echo "Nightly and Main releases can only be dispatched from refs/heads/main (got $GITHUB_REF)." >&2
           exit 1
 
-      - name: Reject unsuccessful or no-op reconciliation trigger
-        if: github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)
+      - name: Reject unsuccessful workflow-run trigger
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success'
         shell: bash
         run: |
-          echo "::error::GitLab reconciliation must succeed and advance main before a release build can start." >&2
+          echo "::error::The upstream sync or audit workflow must succeed before a release build can start." >&2
+          exit 1
+
+      - name: Reject no-op reconciliation and vendor triggers
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.name != 'GitHub to GitLab Push Sync' && github.event.workflow_run.head_sha == github.sha
+        shell: bash
+        run: |
+          echo "::error::A reconciliation or vendor refresh trigger must advance main before a release build can start." >&2
           exit 1
 
   # Record staleness for diagnostics; never use it to suppress required jobs.
