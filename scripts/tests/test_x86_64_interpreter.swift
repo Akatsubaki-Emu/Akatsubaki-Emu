@@ -474,7 +474,7 @@ struct InterpreterTests {
         // memory callbacks may already have committed side effects.
         let partialExecutionMemory = GuestMemory(size: 256)
         precondition(partialExecutionMemory.write(
-            Data([0xB8, 0x2A, 0x00, 0x00, 0x00, 0xF4]), offset: 0
+            Data([0x90, 0xF4]), offset: 0
         ))
         let partialExecutionAOT = PartiallyExecutingInvalidAOTExecutor()
         let partialExecutionInterpreter = X86_64Interpreter(
