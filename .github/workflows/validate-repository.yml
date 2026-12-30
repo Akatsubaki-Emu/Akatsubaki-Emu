@@ -239,13 +239,13 @@ jobs:
           )
           always_prefix = "if: " + chr(36) + "{{ always()"
           for job_name, next_job_name in required_always_jobs:
-              job_section = release.split("\\n  " + job_name + ":\\n", 1)[1].split(
+              job_section = release.split("\n  " + job_name + ":\n", 1)[1].split(
                   "\\n  " + next_job_name + ":\\n", 1
               )[0]
               if always_prefix not in job_section:
                   raise SystemExit(f"{job_name} must retain always() so required failure/fallback paths are evaluated.")
           for job_name in ("qemu-runtime", "build"):
-              job_section = release.split("\\n  " + job_name + ":\\n", 1)[1].split(
+              job_section = release.split("\n  " + job_name + ":\n", 1)[1].split(
                   "\\n  " + ("check-platform-build-freshness" if job_name == "qemu-runtime" else "release") + ":\\n", 1
               )[0]
               for prerequisite in (
@@ -254,7 +254,7 @@ jobs:
               ):
                   if prerequisite not in job_section:
                       raise SystemExit(f"{job_name} must gate expensive runners on successful preflight: {prerequisite}")
-          build_job = release.split("\\n  build:\\n", 1)[1].split("\\n  release:\\n", 1)[0]
+          build_job = release.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
           if "needs.qemu-runtime.result" not in build_job:
               raise SystemExit("Platform build must preserve the QEMU-free diagnostic fallback when QEMU fails.")
           invalid_dispatch_step = "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'"
