@@ -472,6 +472,13 @@ def safe_extract_archive(
             if normalized == ".akatsubaki-vendor.json":
                 raise VendorError("upstream archive uses the reserved vendor metadata path")
 
+            if member.issym():
+                if PurePosixPath(member.linkname).is_absolute():
+                    raise VendorError(f"absolute symlink: {member.name}")
+                resolved = posixpath.normpath(posixpath.join(str(path.parent), member.linkname))
+                if resolved == ".." or resolved.startswith("../"):
+                    raise VendorError(f"symlink escapes vendor root: {member.name}")
+
             excluded_directory = next(
                 (item for item in directory_exclusions if normalized == item or normalized.startswith(item + "/")),
                 None,
@@ -497,11 +504,6 @@ def safe_extract_archive(
                 continue
 
             if member.issym():
-                if PurePosixPath(member.linkname).is_absolute():
-                    raise VendorError(f"absolute symlink: {member.name}")
-                resolved = posixpath.normpath(posixpath.join(str(path.parent), member.linkname))
-                if resolved == ".." or resolved.startswith("../"):
-                    raise VendorError(f"symlink escapes vendor root: {member.name}")
                 output = destination.joinpath(*path.parts)
                 output.parent.mkdir(parents=True, exist_ok=True)
                 os.symlink(member.linkname, output)
