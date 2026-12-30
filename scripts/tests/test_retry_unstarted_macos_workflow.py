@@ -317,6 +317,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('if [[ "${freshness_value}" != "true" ]]; then', script)
         self.assertIn('gh api "repos/${GH_REPO}/actions/runs/${run_id}/jobs?per_page=100"', script)
         self.assertIn('select(.name == "qemu-runtime / build-utm-runtime")', script)
+        self.assertIn('select(.name == "qemu-runtime / Validate QEMU build inputs and freshness")', script)
+        self.assertIn('qemu_preflight_status="$(jq -r', script)
         self.assertIn(
             'if [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" != "success" ]]; then',
             script,
@@ -391,6 +393,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "queued",
                 "created_at": "2026-12-11T19:00:00Z",
                 "qemu_status": "queued",
+                "qemu_preflight_status": "completed",
                 "macos_active": False,
             },
             {
@@ -415,7 +418,26 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "in_progress",
                 "created_at": "2026-12-11T19:01:00Z",
                 "qemu_status": "in_progress",
+                "qemu_preflight_status": "completed",
                 "macos_active": True,
+            },
+            {
+                "id": 1546,
+                "head_sha": "older",
+                "status": "queued",
+                "created_at": "2026-12-11T19:08:00Z",
+                "qemu_status": "missing",
+                "qemu_preflight_status": "queued",
+                "macos_active": False,
+            },
+            {
+                "id": 1547,
+                "head_sha": "older",
+                "status": "in_progress",
+                "created_at": "2026-12-11T19:09:00Z",
+                "qemu_status": "missing",
+                "qemu_preflight_status": "in_progress",
+                "macos_active": False,
             },
             {
                 "id": 1544,
@@ -423,6 +445,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "pending",
                 "created_at": "2026-12-11T19:06:00Z",
                 "qemu_status": "missing",
+                "qemu_preflight_status": "missing",
                 "macos_active": False,
             },
             {
@@ -451,12 +474,14 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                "1543 older in_progress in_progress true",
-                "1541 current-main queued queued false",
-                "1542 older in_progress queued false",
-                "1540 older queued queued false",
-                "1544 current-main pending missing false",
-                "1545 older pending missing false",
+                "1543 older in_progress in_progress completed true",
+                "1541 current-main queued queued completed false",
+                "1542 older in_progress queued completed false",
+                "1540 older queued queued completed false",
+                "1547 older in_progress missing in_progress false",
+                "1546 older queued missing queued false",
+                "1544 current-main pending missing missing false",
+                "1545 older pending missing missing false",
             ],
         )
 
