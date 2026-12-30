@@ -1,0 +1,79 @@
+name: Dispatch latest-main release after upstream updates
+run-name: Dispatch release after \${{ github.event.workflow_run.name }}
+
+on:
+  workflow_run:
+    workflows:
+      - "Reconcile GitLab mirror history"
+      - "Vendor upstream sources"
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: dispatch-latest-main-release
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch-latest-main-release:
+    name: Dispatch release against latest main
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Decide whether current main needs a release run
+        id: decision
+        env:
+          GH_TOKEN: \${{ github.token }}
+          SOURCE_RUN_ID: \${{ github.event.workflow_run.id }}
+          SOURCE_WORKFLOW_NAME: \${{ github.event.workflow_run.name }}
+          SOURCE_HEAD_SHA: \${{ github.event.workflow_run.head_sha }}
+          SOURCE_HEAD_BRANCH: \${{ github.event.workflow_run.head_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SOURCE_WORKFLOW_NAME" in
+            "Reconcile GitLab mirror history"|"Vendor upstream sources") ;;
+            *) echo "::error::Unexpected source workflow: $SOURCE_WORKFLOW_NAME" >&2; exit 1 ;;
+          esac
+          if [[ "$SOURCE_HEAD_BRANCH" != "main" || -z "$SOURCE_HEAD_SHA" ]]; then
+            echo "::error::The source workflow must have been triggered from main." >&2
+            exit 1
+          fi
+          latest_main="$(gh api "repos/\${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [[ "$latest_main" == "$SOURCE_HEAD_SHA" ]]; then
+            echo "No new main commit was produced by the upstream workflow; no dispatch is needed."
+            echo "dispatch=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          comparison="$(gh api "repos/\${GITHUB_REPOSITORY}/compare/\${SOURCE_HEAD_SHA}...\${latest_main}" --jq .status)"
+          if [[ "$comparison" != "ahead" ]]; then
+            echo "::error::Current main is not a linear descendant of the source workflow commit (status: $comparison)." >&2
+            exit 1
+          fi
+          existing="$(gh run list --workflow release.yml --branch main --json headSha,status,conclusion --limit 100 | jq --arg sha "$latest_main" '[.[] | select(.headSha == $sha and (.status == "queued" or .status == "in_progress" or .conclusion == "success"))] | length')"
+          if [[ "$existing" != "0" ]]; then
+            echo "A release run already exists for $latest_main; skipping duplicate dispatch."
+            echo "dispatch=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "dispatch=true" >> "$GITHUB_OUTPUT"
+          echo "main_sha=$latest_main" >> "$GITHUB_OUTPUT"
+      - name: Dispatch release workflow on current main
+        if: steps.decision.outputs.dispatch == 'true'
+        env:
+          GH_TOKEN: \${{ github.token }}
+          MAIN_SHA: \${{ steps.decision.outputs.main_sha }}
+          SOURCE_RUN_ID: \${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_main="$(gh api "repos/\${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [[ "$current_main" != "$MAIN_SHA" ]]; then
+            echo "::error::main advanced during dispatch; refusing to dispatch a stale release." >&2
+            exit 1
+          fi
+          gh workflow run release.yml --ref main -f channel=Nightly -f source_workflow_run_id="$SOURCE_RUN_ID"
