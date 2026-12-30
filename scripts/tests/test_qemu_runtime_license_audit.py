@@ -11,6 +11,7 @@ from audit_qemu_runtime_licenses import (
     build_report,
     map_qemu_link_objects_to_sources,
     parse_apple_link_map_object_table,
+    qemu_link_map_inventory,
 )
 
 
@@ -513,7 +514,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 "# Path: /tmp/qemu-link.map\n"
                 "# Object files:\n"
                 "[  0] linker synthesized\n"
-                "[  1] /tmp/UTM/build/qemu-system-x86_64.o\n"
+                "[  1] /tmp/UTM/build/libqemu-x86_64-softmmu.dylib.p/system_main.c.o\n"
                 "[  2] /tmp/libqemu-tcg.a(tcg.o)\n"
                 "# Sections:\n"
                 "[  1] __TEXT,__text 0x1000 0x100\n",
@@ -524,7 +525,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertEqual(
                 objects,
                 [
-                    "/tmp/UTM/build/qemu-system-x86_64.o",
+                    "/tmp/UTM/build/libqemu-x86_64-softmmu.dylib.p/system_main.c.o",
                     "/tmp/libqemu-tcg.a(tcg.o)",
                 ],
             )
@@ -717,6 +718,40 @@ class QEMULicenseAuditTests(unittest.TestCase):
             self.assertFalse(mapped["JIT"]["complete"])
 
 
+
+    def test_qemu_link_map_inventory_rejects_launcher_executable_link_map_shape(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as temp:
+            package = Path(temp) / "package"
+            mode_dir = package / "QEMU" / "JIT"
+            mode_dir.mkdir(parents=True)
+            link_map = (
+                "# Object files:\n"
+                "[  0] linker synthesized\n"
+                "[  1] qemu-system-x86_64-unsigned.p/system_main.c.o\n"
+                "[  2] /build/libqemu-x86_64-softmmu.dylib\n"
+                "# Sections:\n"
+            ).encode()
+            (mode_dir / "qemu-link.map").write_bytes(link_map)
+            (mode_dir / "qemu-link-map.sha256").write_text(
+                hashlib.sha256(link_map).hexdigest() + chr(10), encoding="utf-8"
+            )
+            (mode_dir / "qemu-link-map-path.txt").write_text(
+                "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map\n",
+                encoding="utf-8",
+            )
+
+            inventory = qemu_link_map_inventory(package)
+            self.assertFalse(inventory["JIT"]["target_shape_matches"])
+            self.assertEqual(
+                inventory["JIT"]["target_shape_findings"],
+                [
+                    "launcher executable object present: qemu-system-x86_64-unsigned.p/system_main.c.o",
+                    "QEMU shared library appears as an input: /build/libqemu-x86_64-softmmu.dylib",
+                ],
+            )
+
     def test_qemu_link_maps_are_hash_verified_and_copied_to_review_bundle(self):
         import hashlib
 
@@ -737,7 +772,7 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 link_map = (
                     "# Object files:\n"
                     "[  0] linker synthesized\n"
-                    f"[  1] /tmp/UTM/{mode}/qemu-system-x86_64.o\n"
+                    f"[  1] /tmp/UTM/{mode}/libqemu-x86_64-softmmu.dylib.p/system_main.c.o\n"
                     f"[  2] /tmp/libqemu-{mode.lower()}.a(qemu.o)\n"
                     "# Sections:\n"
                     "[  1] __TEXT,__text 0x1000 0x100\n"
@@ -755,11 +790,12 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 self.assertTrue(record["sha256_matches"])
                 self.assertTrue(record["source_path_matches"])
                 self.assertTrue(record["object_table_found"])
+                self.assertTrue(record["target_shape_matches"])
                 self.assertEqual(record["object_count"], 2)
                 self.assertEqual(
                     record["object_paths"],
                     [
-                        f"/tmp/UTM/{mode}/qemu-system-x86_64.o",
+                        f"/tmp/UTM/{mode}/libqemu-x86_64-softmmu.dylib.p/system_main.c.o",
                         f"/tmp/libqemu-{mode.lower()}.a(qemu.o)",
                     ],
                 )
