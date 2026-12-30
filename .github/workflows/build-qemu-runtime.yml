@@ -28,6 +28,10 @@ on:
         type: string
         required: false
         default: x86_64-softmmu
+    outputs:
+      public_artifacts_ready:
+        description: Exact-commit QEMU runtime and corresponding source artifacts were audited, verified and uploaded.
+        value: ${{ jobs.build-utm-runtime.outputs.public_artifacts_ready }}
 
 permissions:
   contents: read
@@ -98,16 +102,18 @@ jobs:
           build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA")"
           echo "build=$build_current" >> "$GITHUB_OUTPUT"
           if [ "$build_current" != "true" ]; then
-            echo "::error::This QEMU run is stale; refusing to allocate an Xcode runner for a runtime that cannot be published." >&2
-            exit 1
+            echo "::notice::No build-relevant QEMU inputs changed; skipping Xcode runner allocation."
+          fi
           fi
 
   build-utm-runtime:
     needs: validate-build-inputs
-    if: ${{ needs.validate-build-inputs.result == 'success' }}
+    if: ${{ needs.validate-build-inputs.result == 'success' && needs.validate-build-inputs.outputs.build == 'true' }}
     # Manual runs reuse cached dependencies by default; publication requires a fresh, fully audited build.
     runs-on: xcode-27
     timeout-minutes: 350
+    outputs:
+      public_artifacts_ready: ${{ steps.public-artifact-readiness.outputs.ready }}
     steps:
       - name: Checkout Akatsubaki Emu
         uses: actions/checkout@v7
@@ -722,12 +728,23 @@ jobs:
             build/qemu-license-review/qemu-link-map-source-inventory.json \
             build/qemu-license-review/third-party-licenses
 
+      - name: Verify generated QEMU and UTM corresponding-source archive
+        id: verify-qemu-source
+        if: steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_DIR="build/qemu-runtime/QEMU/Legal/Source"
+          python3 scripts/verify_qemu_source_archive.py "$SOURCE_DIR/qemu-10.0.12-utm-patched-source.tar.gz" "$SOURCE_DIR/LGPL-SOURCE-MANIFEST.json"
+          echo "complete=true" >> "$GITHUB_OUTPUT"
+
       - name: Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review
         if: ${{ always() && (vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) }}
         run: echo "::notice::QEMU binary and corresponding-source artifacts are withheld until the exact commit has qualified distribution approval."
 
       - name: Upload exact patched QEMU corresponding source
-        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
+        id: upload-qemu-source
+        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true' && steps.verify-qemu-source.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-corresponding-source-${{ github.sha }}
@@ -736,13 +753,36 @@ jobs:
           retention-days: 90
 
       - name: Upload verified QEMU runtime artifact
-        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
+        id: upload-qemu-runtime
+        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true' && steps.verify-qemu-source.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
           path: build/qemu-runtime/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Report exact-commit public QEMU artifact readiness
+        id: public-artifact-readiness
+        if: always()
+        shell: bash
+        env:
+          BUILD_INPUTS_READY: ${{ needs.validate-build-inputs.outputs.build }}
+          MESON_INVENTORY_COMPLETE: ${{ steps.qemu-meson-inventory.outputs.complete }}
+          UPSTREAM_SOURCE_AUDIT_COMPLETE: ${{ steps.upstream-source-audit.outputs.complete }}
+          SOURCE_ARCHIVE_VERIFIED: ${{ steps.verify-qemu-source.outputs.complete }}
+          SOURCE_UPLOAD_OUTCOME: ${{ steps.upload-qemu-source.outcome }}
+          RUNTIME_UPLOAD_OUTCOME: ${{ steps.upload-qemu-runtime.outcome }}
+          REVIEW_APPROVED: ${{ vars.QEMU_DISTRIBUTION_REVIEW_APPROVED }}
+          REVIEWED_SHA: ${{ vars.QEMU_DISTRIBUTION_REVIEWED_SHA }}
+          REVIEW_REPORT_URL: ${{ vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL }}
+        run: |
+          set -euo pipefail
+          ready=false
+          if [[ "$BUILD_INPUTS_READY" == "true" && "$MESON_INVENTORY_COMPLETE" == "true" && "$UPSTREAM_SOURCE_AUDIT_COMPLETE" == "true" && "$SOURCE_ARCHIVE_VERIFIED" == "true" && "$SOURCE_UPLOAD_OUTCOME" == "success" && "$RUNTIME_UPLOAD_OUTCOME" == "success" && "$REVIEW_APPROVED" == "true" && "$REVIEWED_SHA" == "$GITHUB_SHA" && "$REVIEW_REPORT_URL" == https://* ]]; then
+            ready=true
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
 
       # Save after both dependency stages; always() also runs after normal cancellation.
       # Cache service failures must not invalidate an otherwise verified runtime artifact.
