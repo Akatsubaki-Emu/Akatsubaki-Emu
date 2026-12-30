@@ -111,11 +111,14 @@ class ReuseLicenseFilesTests(unittest.TestCase):
                 self.assertIn(path, dep5)
                 self.assertTrue((ROOT / path).is_file())
 
-    def test_gplv3_to_gplv2_relicensing_requires_rights_clearance(self):
+    def test_contributor_rights_require_path_level_provenance(self):
         checklist = (ROOT / "docs" / "QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md").read_text(encoding="utf-8")
-        self.assertIn("Contributor-rights clearance (maintainer authorization recorded; title verification remains open)", checklist)
-        self.assertIn("earlier project records described original project code as GPL-3.0-or-later", checklist)
-        self.assertIn("does not transfer contributor copyright", checklist)
+        self.assertIn("Contributor-rights provenance (open)", checklist)
+        self.assertIn("Git author/committer metadata", checklist)
+        self.assertIn("do not establish ownership", checklist)
+        self.assertIn("Preserve attribution and original third-party licence terms", checklist)
+        self.assertIn("documented rights basis", checklist)
+        self.assertNotIn("relicensing eligible Akatsubaki-authored material", checklist)
 
     def test_all_project_authored_source_docs_and_configuration_are_covered(self):
         dep5 = DEP5.read_text(encoding="utf-8")
