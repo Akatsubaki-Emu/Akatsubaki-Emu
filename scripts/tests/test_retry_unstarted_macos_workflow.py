@@ -397,10 +397,29 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "qemu_status": "in_progress",
                 "macos_active": True,
             },
+            {
+                "id": 1544,
+                "head_sha": "current-main",
+                "status": "pending",
+                "created_at": "2026-12-11T19:06:00Z",
+                "qemu_status": "missing",
+                "macos_active": False,
+            },
+            {
+                "id": 1545,
+                "head_sha": "older",
+                "status": "pending",
+                "created_at": "2026-12-11T19:07:00Z",
+                "qemu_status": "missing",
+                "macos_active": False,
+            },
         ]
         self.assertIn('other_jobs_active="$(jq', script)
         self.assertIn('if [[ "${qemu_job_status}" == "in_progress" ]] || { [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" == "success" ]] && (( other_jobs_active > 0 )); }; then', script)
         self.assertIn('(if .qemu_status == "queued" then 0 else 1 end)', jq_filter)
+        self.assertIn('if [[ "${qemu_job_status}" == "missing" ]]; then', script)
+        self.assertIn('if [[ "${run_status}" == "queued" || "${run_status}" == "pending" ]]; then', script)
+        self.assertIn("without job records as a workflow-level queue candidate", script)
         result = subprocess.run(
             ["jq", "-r", "--arg", "current_main_sha", "current-main", jq_filter],
             input=json.dumps(sample),
@@ -416,6 +435,8 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "1541 current-main queued queued false",
                 "1542 older in_progress queued false",
                 "1540 older queued queued false",
+                "1544 current-main pending missing false",
+                "1545 older pending missing false",
             ],
         )
 
