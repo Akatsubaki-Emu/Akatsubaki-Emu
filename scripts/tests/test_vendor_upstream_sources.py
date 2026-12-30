@@ -191,6 +191,17 @@ class VendorManifestTests(unittest.TestCase):
             source["audit_evidence"]=["docs/upstream-audits/box64.json"]
             self.assertEqual(validate_new_source_admission(source,root)["files"][0]["path"],"LICENSE")
 
+            inventory["candidate_status"]="UNREVIEWED"
+            inventory_path.write_text(json.dumps(inventory),encoding="utf-8")
+            with self.assertRaisesRegex(VendorError,"unreviewed candidate"):
+                validate_new_source_admission(source,root)
+
+            inventory.pop("candidate_status")
+            inventory["files"][0]["review_required"]=True
+            inventory_path.write_text(json.dumps(inventory),encoding="utf-8")
+            with self.assertRaisesRegex(VendorError,"requires review"):
+                validate_new_source_admission(source,root)
+
     def test_audit_inventory_accepts_third_party_upstream_audits_path(self):
         source=json.loads(json.dumps(self.manifest["sources"][0]))
         source["file_license_audit_status"]="verified"
