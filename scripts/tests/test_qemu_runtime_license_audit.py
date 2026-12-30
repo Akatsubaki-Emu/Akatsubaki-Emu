@@ -614,6 +614,42 @@ class QEMULicenseAuditTests(unittest.TestCase):
             )
             self.assertTrue(complete["JIT"]["complete"])
 
+    def test_qemu_link_map_resolves_relative_object_paths_from_link_map_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            utm = root / "UTM"
+            build = utm / "build-iOS-arm64" / "qemu-10.0.12-utm" / "build"
+            object_path = build / "qemu-x86_64-softmmu.dylib.p" / "system_main.c.o"
+            object_path.parent.mkdir(parents=True)
+            object_path.write_bytes(b"verified object")
+            records = [{
+                "object_path": str(object_path),
+                "object_exists": True,
+                "object_sha256": "a" * 64,
+                "source_exists": True,
+                "source_path": "build-iOS-arm64/qemu-10.0.12-utm/system/main.c",
+                "source_sha256": "b" * 64,
+                "source_spdx": "GPL-2.0-or-later",
+                "effective_license": "GPL-2.0-or-later",
+                "license_basis": "QEMU_LICENSE_DEFAULT_FOR_UNANNOTATED_SOURCE",
+                "qemu_build_mode": "JIT",
+                "compile_database": "build-iOS-arm64/qemu-10.0.12-utm/build/compile_commands.json",
+            }]
+            mapped = map_qemu_link_objects_to_sources(
+                utm,
+                {
+                    "JIT": {
+                        "source_path": "build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
+                        "object_paths": ["qemu-x86_64-softmmu.dylib.p/system_main.c.o"],
+                    }
+                },
+                records,
+            )
+            self.assertEqual(mapped["JIT"]["mapped_count"], 1)
+            self.assertEqual(mapped["JIT"]["unmapped_count"], 0)
+            self.assertTrue(mapped["JIT"]["complete"])
+            self.assertEqual(mapped["JIT"]["objects"][0]["match_method"], "link_map_relative_path")
+
     def test_qemu_link_map_classifies_apple_sdk_inputs_and_hashes_compiler_rt(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -687,8 +723,8 @@ class QEMULicenseAuditTests(unittest.TestCase):
             utm.mkdir()
             package.mkdir()
             sources = {
-                "JIT": "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map",
-                "TCI": "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-link.map",
+                "JIT": "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
+                "TCI": "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
             }
             for mode, source in sources.items():
                 mode_dir = package / "QEMU" / mode

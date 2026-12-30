@@ -637,13 +637,13 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
             "QEMU/JIT/qemu-link.map",
             "QEMU/JIT/qemu-link-map.sha256",
             "QEMU/JIT/qemu-link-map-path.txt",
-            "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map",
+            "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
         ),
         "TCI": (
             "QEMU/TCI/qemu-link.map",
             "QEMU/TCI/qemu-link-map.sha256",
             "QEMU/TCI/qemu-link-map-path.txt",
-            "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-link.map",
+            "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
         ),
     }
     package_root = package_root.resolve()
@@ -783,6 +783,20 @@ def map_qemu_link_objects_to_sources(
             exact_candidates = [] if archive_match else by_path.get(normalized_path(linked_path), [])
             candidates = exact_candidates
             match_method = "exact_path" if exact_candidates else None
+            if not candidates and not archive_match and not Path(linked_path).is_absolute():
+                map_source = link_map.get("source_path")
+                if isinstance(map_source, str) and map_source:
+                    map_path = Path(map_source)
+                    if not map_path.is_absolute():
+                        map_path = root / map_path
+                    try:
+                        map_path.resolve(strict=False).relative_to(root)
+                    except ValueError:
+                        map_path = None
+                    if map_path is not None:
+                        relative_candidate = map_path.parent / linked_path
+                        candidates = by_path.get(normalized_path(str(relative_candidate)), [])
+                        match_method = "link_map_relative_path" if candidates else None
             if not candidates and archive_match:
                 basename = Path(member_path).name
                 candidates = by_basename.get(basename, [])

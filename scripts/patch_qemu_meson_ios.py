@@ -7,6 +7,8 @@ import sys
 
 MARKER_COMMENT = "# i-Steam iOS: force-load Apple's compiler runtime into the emulator dylib."
 LEGACY_MARKER_COMMENT = "# i-Steam iOS: put compiler-rt on the actual emulator library link edge."
+LINK_MAP_FLAG = "'-Wl,-map,qemu-' + target_name + '-link.map'"
+SHARED_LIBRARY_MAP_LINE = "'link_args': link_args + [" + LINK_MAP_FLAG + "],"
 
 OBJC_BLOCK_MARKER = "if 'objc' in all_languages"
 # Apple Clang rejects some QEMU warning levels; probe warnings optionally but require the iOS stub flag.
@@ -98,6 +100,44 @@ def patch_objc_compile_flag(source: str) -> str:
     position = block_start + block.find(anchor)
     return source[:position] + patched + source[position + len(anchor):]
 
+
+def patch_shared_library_link_map(source: str) -> str:
+    """Attach a target-specific link map only to QEMU's shared-library link edge.
+
+    QEMU reuses emulator_link_args for both libqemu-*.dylib and the
+    qemu-system-* launcher executable. A map flag in that shared list is
+    overwritten by the later executable link, producing an inventory of the
+    launcher instead of the library closure.
+    """
+    starts = []
+    offset = 0
+    for line in source.splitlines(keepends=True):
+        if line.lstrip().split("#", 1)[0].strip() == "if get_option('shared_lib')":
+            starts.append(offset)
+        offset += len(line)
+
+    candidates = []
+    for start in starts:
+        end = _matching_conditional_end(source, start)
+        if end < 0:
+            raise SystemExit("QEMU meson.build changed: shared-library build block is unterminated")
+        block = source[start:end]
+        if "'target_type': 'shared_library'" in block:
+            candidates.append((start, end, block))
+    if len(candidates) != 1:
+        raise SystemExit("QEMU meson.build changed: expected exactly one shared-library build_lib_args block")
+
+    start, end, block = candidates[0]
+    if block.count(SHARED_LIBRARY_MAP_LINE) == 1:
+        if block.count("'link_args': link_args,") != 0:
+            raise SystemExit("QEMU meson.build changed: duplicate shared-library link argument entries")
+        return source
+    if block.count("'link_args': link_args,") != 1:
+        raise SystemExit("QEMU meson.build changed: shared-library link_args anchor not found exactly once")
+    patched_block = block.replace("'link_args': link_args,", SHARED_LIBRARY_MAP_LINE, 1)
+    return source[:start] + patched_block + source[end:]
+
+
 def patch_source(source: str, runtime_path: str) -> str:
     old_probe = "config_host_data.set('CONFIG_POSIX_MEMALIGN', cc.has_function('posix_memalign', prefix: '#include <stdlib.h>'))"
     new_probe = "config_host_data.set('CONFIG_POSIX_MEMALIGN', true)"
@@ -110,7 +150,7 @@ def patch_source(source: str, runtime_path: str) -> str:
     if not runtime_path or "\n" in runtime_path or "\r" in runtime_path:
         raise SystemExit("A valid IOS_COMPILER_RT path is required")
     meson_path = runtime_path.replace("\\", "\\\\").replace("'", "\\'")
-    marker = "emulator_link_args += ['-Wl,-objc_stubs_fast', '-lobjc', '-Wl,-force_load," + meson_path + "', '-Wl,-map,qemu-link.map']"
+    marker = "emulator_link_args += ['-Wl,-objc_stubs_fast', '-lobjc', '-Wl,-force_load," + meson_path + "']"
     anchor = "emulator_link_args = []"
 
     lines = source.splitlines()
@@ -156,8 +196,13 @@ def patch_source(source: str, runtime_path: str) -> str:
         lines = source.splitlines()
 
     patched = "\n".join(lines) + ("\n" if source.endswith("\n") else "")
+    patched = patch_shared_library_link_map(patched)
     if new_probe not in patched or marker not in patched:
         raise SystemExit("QEMU meson.build patch verification failed")
+    if patched.count(SHARED_LIBRARY_MAP_LINE) != 1 or patched.count("-Wl,-map,") != 1:
+        raise SystemExit("QEMU meson.build patch verification failed: target-specific link map must occur once")
+    if "-Wl,-map,qemu-link.map" in patched:
+        raise SystemExit("QEMU meson.build patch verification failed: shared emulator link map is unsafe")
     if patch_objc_compile_flag(patched) != patched:
         raise SystemExit("QEMU meson.build patch verification failed: Objective-C compiler flag was not applied exactly once")
     if "add_project_link_arguments('-Wl,-force_load,'" in patched:

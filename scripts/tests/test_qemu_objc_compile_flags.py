@@ -21,6 +21,15 @@ class QEMUObjectiveCCompileFlagTests(unittest.TestCase):
             "config_host_data.set('CONFIG_POSIX_MEMALIGN', cc.has_function('posix_memalign', prefix: '#include <stdlib.h>'))\n"
             "emulator_link_args = []\n"
             "emulator_link_args += ['-Wl,-force_load,libqemuutil.a']\n"
+            "if get_option('shared_lib')\n"
+            "  build_lib_args = {\n"
+            "    'target_type': 'shared_library',\n"
+            "    'link_args': link_args,\n"
+            "  }\n"
+            "else\n"
+            "  build_lib_args = {}\n"
+            "endif\n"
+            "executable('qemu-system-x86_64-unsigned', link_args: link_args)\n"
         )
 
     def ninja_source(self, compile_flags):
@@ -28,7 +37,9 @@ class QEMUObjectiveCCompileFlagTests(unittest.TestCase):
             "build libqemu-x86_64-softmmu.dylib.p/ui_spice-display-metal.m.o: objc_COMPILER ../ui/spice-display-metal.m\n"
             f"  FLAGS = -O2 {compile_flags}\n"
             "build libqemu-x86_64-softmmu.dylib: c_LINKER objects\n"
-            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-link.map\n"
+            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-x86_64-link.map\n"
+            "build qemu-system-x86_64-unsigned: c_LINKER system_main.o libqemu-x86_64-softmmu.dylib\n"
+            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a\n"
         )
 
     def test_meson_patcher_adds_required_objc_flag_and_is_idempotent(self):
@@ -169,9 +180,33 @@ class QEMUObjectiveCCompileFlagTests(unittest.TestCase):
     def test_ninja_verifier_rejects_missing_metal_compile_edge(self):
         ninja = (
             "build libqemu-x86_64-softmmu.dylib: c_LINKER objects\n"
-            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-link.map\n"
+            "  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-x86_64-link.map\n"
         )
         with self.assertRaisesRegex(SystemExit, "no Metal Objective-C compile edge"):
+            verify_qemu_meson_link.verify_link(
+                ninja,
+                "/toolchain/libclang_rt.ios.a",
+                require_objc_compile=True,
+            )
+
+
+    def test_ninja_verifier_rejects_map_on_the_executable_link_edge(self):
+        ninja = self.ninja_source("-fno-objc-msgsend-class-selector-stubs").replace(
+            "LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a\n",
+            "LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-x86_64-link.map\n",
+        )
+        with self.assertRaisesRegex(SystemExit, "leaked onto the qemu-system executable edge"):
+            verify_qemu_meson_link.verify_link(
+                ninja,
+                "/toolchain/libclang_rt.ios.a",
+                require_objc_compile=True,
+            )
+
+    def test_ninja_verifier_requires_the_executable_edge_for_map_isolation(self):
+        ninja = self.ninja_source("-fno-objc-msgsend-class-selector-stubs").split(
+            "build qemu-system-x86_64-unsigned:", 1
+        )[0]
+        with self.assertRaisesRegex(SystemExit, "no qemu-system-x86_64-unsigned executable link edge"):
             verify_qemu_meson_link.verify_link(
                 ninja,
                 "/toolchain/libclang_rt.ios.a",

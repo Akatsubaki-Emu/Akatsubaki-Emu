@@ -5,7 +5,8 @@ import sys
 
 OBJC_COMPILE_FLAG = "-fno-objc-msgsend-class-selector-stubs"
 OBJC_TARGET_HINT = "spice-display-metal.m.o"
-LINK_MAP_FLAG = "-Wl,-map,qemu-link.map"
+LINK_MAP_FLAG = "-Wl,-map,qemu-x86_64-link.map"
+EXECUTABLE_TARGET_PREFIX = "build qemu-system-x86_64-unsigned:"
 
 
 def edge_block(lines: list[str], start: int) -> str:
@@ -60,7 +61,19 @@ def verify_link(ninja_text: str, runtime_path: str, require_objc_compile: bool =
             "libqemu-x86_64-softmmu.dylib; refusing to compile with a known-broken link."
         )
     if LINK_MAP_FLAG not in link_edge:
-        raise SystemExit("QEMU link configuration is missing qemu-link.map output on the emulator link edge.")
+        raise SystemExit("QEMU shared-library link configuration is missing its target-specific x86_64 link map.")
+
+    executable_start = next(
+        (i for i, line in enumerate(lines) if line.startswith(EXECUTABLE_TARGET_PREFIX)), None
+    )
+    if executable_start is None:
+        raise SystemExit("QEMU build.ninja has no qemu-system-x86_64-unsigned executable link edge")
+    executable_edge = edge_block(lines, executable_start)
+    if LINK_MAP_FLAG in executable_edge:
+        raise SystemExit(
+            "QEMU target-specific link map leaked onto the qemu-system executable edge; "
+            "the executable would overwrite the shared-library source inventory"
+        )
 
 
 def main() -> None:

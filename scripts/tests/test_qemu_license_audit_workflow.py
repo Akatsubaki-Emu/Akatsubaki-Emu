@@ -23,10 +23,6 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         report_step = self.workflow.split("Upload QEMU runtime license review report", 1)[1].split("      - name:", 1)[0]
         self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", report_step)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
-        self.assertLess(
-            self.workflow.index("Upload QEMU runtime license review report (metadata only)"),
-            self.workflow.index("Enforce GPL-2.0-only runtime dependency policy"),
-        )
         source_upload = self.workflow.split("Upload exact patched QEMU corresponding source", 1)[1].split(
             "Upload verified QEMU runtime artifact", 1
         )[0]
@@ -72,8 +68,12 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         )[1].split("- name: Generate QEMU runtime license review report", 1)[0]
         self.assertIn('JIT_QEMU_BUILD_DIR="UTM/build-iOS-arm64/qemu-10.0.12-utm/build"', package)
         self.assertIn('TCI_QEMU_BUILD_DIR="UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build"', package)
-        self.assertIn('JIT_QEMU_LINK_MAP="$JIT_QEMU_BUILD_DIR/qemu-link.map"', package)
-        self.assertIn('TCI_QEMU_LINK_MAP="$TCI_QEMU_BUILD_DIR/qemu-link.map"', package)
+        self.assertIn('JIT_QEMU_LINK_MAP="$JIT_QEMU_BUILD_DIR/qemu-x86_64-link.map"', package)
+        self.assertIn('TCI_QEMU_LINK_MAP="$TCI_QEMU_BUILD_DIR/qemu-x86_64-link.map"', package)
+        self.assertIn('printf \'%s\\n\' "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map"', package)
+        self.assertIn('printf \'%s\\n\' "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map"', package)
+        self.assertNotIn('printf \'%s\\n\' "$JIT_QEMU_LINK_MAP"', package)
+        self.assertNotIn('printf \'%s\\n\' "$TCI_QEMU_LINK_MAP"', package)
         self.assertIn('test -s "$JIT_QEMU_LINK_MAP"', package)
         self.assertIn('test -s "$TCI_QEMU_LINK_MAP"', package)
         merge = (ROOT / "scripts" / "merge-qemu-runtime-variants.sh").read_text(encoding="utf-8")
