@@ -156,9 +156,16 @@ class VendorManifestTests(unittest.TestCase):
 
     def test_manifest_records_exact_upstream_snapshot_exclusions(self):
         sources=validate_manifest(self.manifest)
-        expected={"box64":34,"sdl3":21,"fexcore-clean-upstream":0,"fexcore-fmt":0,"fexcore-xxhash":1,"fexcore-unordered-dense":1}
+        expected={"box64":34,"sdl3":293,"fexcore-clean-upstream":0,"fexcore-fmt":0,"fexcore-xxhash":1,"fexcore-unordered-dense":1}
         self.assertEqual({item["name"]:len(item["excluded_paths"]) for item in sources},expected)
         self.assertTrue(all(set(item["excluded_paths"])==set(item["exclusion_reasons"])==set(item["excluded_path_blobs"])==set(item["excluded_path_modes"])==set(item["excluded_path_sizes"])==set(item["excluded_path_licenses"]) for item in sources))
+        sdl3=next(item for item in sources if item["name"]=="sdl3")
+        sdl3_test_paths=[path for path in sdl3["excluded_paths"] if path.startswith("test/")]
+        self.assertEqual(len(sdl3_test_paths),270)
+        self.assertNotIn("test",sdl3["excluded_paths"])
+        self.assertTrue(all(sdl3["excluded_path_licenses"][path]=="NOASSERTION" for path in sdl3_test_paths))
+        self.assertEqual(sdl3["excluded_path_licenses"]["src/hidapi/LICENSE-gpl3.txt"],"GPL-3.0-only")
+        self.assertEqual(sdl3["excluded_path_licenses"]["src/hidapi/LICENSE-orig.txt"],"LicenseRef-HIDAPI-Original")
 
     def test_supports_freedesktop_gitlab_upstream_urls(self):
         changed=json.loads(json.dumps(self.manifest))
