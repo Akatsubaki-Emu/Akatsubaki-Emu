@@ -416,7 +416,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("utm_build", package_script)
         self.assertIn("create_lgpl_source_manifest.py", package_script)
         self.assertIn("source_sha256", source_manifest)
-        self.assertIn("LGPL-SOURCE-MANIFEST.json", verifier)
+        self.assertIn("LGPL-SOURCE-MANIFEST.json", package_script)
         self.assertIn("verify_qemu_source_archive.py", ipa_verifier)
 
 
