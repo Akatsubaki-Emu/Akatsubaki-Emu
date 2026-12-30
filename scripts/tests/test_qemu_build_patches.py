@@ -729,7 +729,7 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
             "Build UTM iOS TCI archive",
             "Package and verify in-process QEMU runtime",
             "Generate QEMU runtime license review report",
-            "Upload QEMU runtime license review report (metadata only)",
+            "Upload QEMU runtime license review report and link-map evidence (metadata only)",
             "Upload verified QEMU runtime artifact",
         ):
             self.assertEqual(source.count("      - name: " + name), 1)
