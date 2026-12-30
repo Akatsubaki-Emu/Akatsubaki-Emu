@@ -249,12 +249,14 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "excluded Xcode/CMake/OpenHarmony/HLSL paths individually bound to Zlib; included HIDAPI/test asset licence review pending",
+      "license_review_status": "file-level Zlib/BSD-3-Clause audit verified for all 2,140 included files; HIDAPI BSD-3-Clause option selected; GPL-3.0 and original alternatives plus test suite excluded; backend remains disabled pending runtime integration review",
       "exceptions": [
-        "HIDAPI contains an optional GPL-3.0 licence choice; select only the BSD/original compatible option and keep the backend disabled until file-level review."
+        "HIDAPI offers GPL-3.0, BSD-style and original licensing options; BSD-3-Clause is selected for included HIDAPI files, GPL-3.0 and original alternative texts are excluded, and the backend remains disabled pending runtime integration review."
       ],
-      "file_license_audit_status": "pending",
-      "audit_evidence": [],
+      "file_license_audit_status": "verified",
+      "audit_evidence": [
+        "third_party/upstream/audits/sdl3.json"
+      ],
       "excluded_paths": [
         "Xcode/SDL/SDL.xcodeproj/project.pbxproj",
         "Xcode/SDL/pkg-support/resources/CMake/SDL3Config.cmake",
@@ -269,6 +271,8 @@
         "openharmony-project/AppScope/resources/base/element/string.json",
         "openharmony-project/build-profile.json5",
         "openharmony-project/entry/src/main/cpp/CMakeLists.txt",
+        "src/hidapi/LICENSE-gpl3.txt",
+        "src/hidapi/LICENSE-orig.txt",
         "src/render/gpu/shaders/color.frag.hlsl",
         "src/render/gpu/shaders/color_pq.frag.hlsl",
         "src/render/gpu/shaders/linepoint.vert.hlsl",
@@ -276,7 +280,8 @@
         "src/render/gpu/shaders/texture_rgb.frag.hlsl",
         "src/render/gpu/shaders/texture_rgba.frag.hlsl",
         "src/render/gpu/shaders/tri_color.vert.hlsl",
-        "src/render/gpu/shaders/tri_texture.vert.hlsl"
+        "src/render/gpu/shaders/tri_texture.vert.hlsl",
+        "test"
       ],
       "exclusion_reasons": {
         "Xcode/SDL/SDL.xcodeproj/project.pbxproj": "Optional SDL Xcode project/package metadata; Akatsubaki Emu uses its own Xcode project and does not build SDL through this project metadata.",
@@ -299,7 +304,10 @@
         "src/render/gpu/shaders/texture_rgb.frag.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
         "src/render/gpu/shaders/texture_rgba.frag.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
         "src/render/gpu/shaders/tri_color.vert.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
-        "src/render/gpu/shaders/tri_texture.vert.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders."
+        "src/render/gpu/shaders/tri_texture.vert.hlsl": "HLSL shader source for SDL non-Metal GPU backends; the Emu iOS rendering path is Metal-based and does not compile or redistribute these shaders.",
+        "test": "SDL3 upstream test harness and sample assets are not built or redistributed by Akatsubaki Emu; excluded to avoid importing test-only asset licensing.",
+        "src/hidapi/LICENSE-gpl3.txt": "Unselected GPL-3.0 alternative HIDAPI license text; the BSD-3-Clause option is selected and preserved.",
+        "src/hidapi/LICENSE-orig.txt": "Unselected original HIDAPI license alternative; the BSD-3-Clause option is selected and preserved."
       },
       "excluded_path_blobs": {
         "Xcode/SDL/SDL.xcodeproj/project.pbxproj": "4013896cf805a07835dd3233aab0c2eb9a1f85e4",
