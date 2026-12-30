@@ -61,7 +61,7 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
         self.assertIn("QEMU_REVIEW_REPORT_URL", step["run"])
         self.assertIn("gh api --method DELETE", step["run"])
         prefix = (
-            'gh api --paginate "repos/\${GH_REPO}/actions/artifacts?per_page=100" --jq '
+            'gh api --paginate "repos/${GH_REPO}/actions/artifacts?per_page=100" --jq '
             + chr(39)
         )
         suffix = chr(39) + ')"' + "; then"
@@ -89,9 +89,9 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
         self.assertEqual(
             result.stdout.splitlines(),
             [
-                "11\\tAkatsubakiEmu-qemu-corresponding-source-old\\told",
-                "12\\tAkatsubakiEmu-qemu-runtime-old\\told",
-                "14\\tAkatsubakiEmu-iOS-nightly\\told",
+                "11\tAkatsubakiEmu-qemu-corresponding-source-old\\told",
+                "12\tAkatsubakiEmu-qemu-runtime-old\\told",
+                "14\tAkatsubakiEmu-iOS-nightly\\told",
             ],
         )
 
@@ -105,7 +105,7 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
 
     def test_workflow_run_events_skip_global_stale_cleanup(self):
         script = self.retry_script()
-        guard = script.index('if [[ "\${RUN_ID}" == "0" ]]; then')
+        guard = script.index('if [[ "${RUN_ID}" == "0" ]]; then')
         cleanup = script.index(
             "# Cancel only runs whose build inputs have actually been superseded."
         )
@@ -142,7 +142,7 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
         self.assertIn("sleep $((attempt * 10))", step["run"])
         self.assertIn("cancel_retry_run", step["run"])
         self.assertIn(
-            'gh api --method POST "repos/\${GH_REPO}/actions/runs/\${run_id}/force-cancel"',
+            'gh api --method POST "repos/${GH_REPO}/actions/runs/${run_id}/force-cancel"',
             step["run"],
         )
         self.assertIn("after three attempts", step["run"])
@@ -154,11 +154,11 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
             if item.get("name") == "Supersede obsolete retry-maintenance runs"
         )
         prefix = (
-            'jq -r --arg current_event "\${CURRENT_EVENT}" '
-            '--argjson current_run_number "\${CURRENT_RUN_NUMBER}" '
+            'jq -r --arg current_event "${CURRENT_EVENT}" '
+            '--argjson current_run_number "${CURRENT_RUN_NUMBER}" '
             + chr(39)
         )
-        suffix = chr(39) + ' <<< "\${retry_runs}"'
+        suffix = chr(39) + ' <<< "${retry_runs}"'
         start = step["run"].index(prefix) + len(prefix)
         end = step["run"].index(suffix, start)
         jq_filter = step["run"][start:end]
