@@ -416,16 +416,16 @@
     },
     {
       "path": "external/musl/__math_divzero.c",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "59d2135001ca33e1de10875ca05b361cf455a3ae",
       "git_mode": "100644"
     },
     {
       "path": "external/musl/__math_invalid.c",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "177404900d161e4224c1424ec59f08353269d114",
       "git_mode": "100644"
@@ -496,32 +496,32 @@
     },
     {
       "path": "external/musl/frexp.c",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "5eb5114e44b97728bd29ac207b34cc196b9b4e23",
       "git_mode": "100644"
     },
     {
       "path": "external/musl/internal/features.h",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "a984ae94a35b90610af15554fa1553cf7a4fad86",
       "git_mode": "100644"
     },
     {
       "path": "external/musl/internal/libm.h",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "fa3ec4bd607fed7ba7785e5506bdff2e1b9c089e",
       "git_mode": "100644"
     },
     {
       "path": "external/musl/ldexp.c",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "2b49bd964da0435e9de17ec47ec9e0f36ba2ce9f",
       "git_mode": "100644"
@@ -560,8 +560,8 @@
     },
     {
       "path": "external/musl/scalbn.c",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "20f71167bee4dd8bba7bb9669a11bb0e87e974c4",
       "git_mode": "100644"
@@ -584,32 +584,32 @@
     },
     {
       "path": "external/musl/sqrt.c",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "beee70a42b3eae586ee7ad9fae069f4231f4da4d",
       "git_mode": "100644"
     },
     {
       "path": "external/musl/sqrt_data.c",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "61bc22f4309586e220da450aaff948a561071d54",
       "git_mode": "100644"
     },
     {
       "path": "external/musl/sqrt_data.h",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "260c7f9c292beb48fd7a0985a58a7740d38c0d5e",
       "git_mode": "100644"
     },
     {
       "path": "external/musl/sqrtf.c",
-      "license": "NOASSERTION",
-      "license_basis": "Third-party musl-derived source with no file-level notice; exact upstream musl revision and applicable copyright grant are not pinned in Box64. Review required.",
+      "license": "MIT",
+      "license_basis": "musl COPYRIGHT MIT notice preserved in LICENSES/Musl-COPYRIGHT.txt; source-derived or adapted from musl, but exact upstream revision is not recorded by Box64.",
       "copyright_basis": "Upstream headers and root/debian notices preserved.",
       "upstream_git_blob_sha": "45559f0bb66a0e8a14d7980732148affca342909",
       "git_mode": "100644"
@@ -21363,7 +21363,8 @@
   "exceptions": [],
   "notices": [
     "LICENSE — MIT; upstream copyright and permission notice preserved.",
-    "debian/copyright — DEP-5 confirms Files: * are MIT; preserved."
+    "debian/copyright — DEP-5 confirms Files: * are MIT; preserved.",
+    "musl-derived math subset — MIT; the upstream COPYRIGHT notice from musl commit 4f8acf953ccf1a978a3378db7fb1e8d5a7afbca1 is preserved in LICENSES/Musl-COPYRIGHT.txt. Box64's import commit does not record the exact musl revision; several files are adapted."
   ],
   "review_notes": "Partial file-level review only; do not treat this inventory as verified. The root Box64 MIT licence covers project-owned files. The 21 external/musl files are a mixed third-party subset: nine files carry a Sun Microsystems/SunSoft permissive notice; twelve have no file-level notice and their exact upstream musl revision is not pinned. src/include/elfhacks.h is Zlib; json.h is Unlicense; khash.h is MIT; hbreak.h is Box64-authored MIT. CONTRIBUTING.md is project documentation under root MIT. All 34 excluded binary/test artifacts remain NOASSERTION and are explicitly not redistributed. Complete musl provenance and the twelve file-level grants before marking the audit verified.",
   "unresolved_dependencies": [
