@@ -438,7 +438,9 @@ rm -rf "$PREFIX/"*
         workflow = (root / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         self.assertIn("tci_guest_targets:", workflow)
         self.assertIn("default: x86_64-softmmu", workflow)
-        self.assertIn("ISTEAM_QEMU_TCI_TARGET_LIST: $" + "{{ inputs.tci_guest_targets }}", workflow)
+        self.assertIn("TCI_GUEST_TARGETS: ${{ inputs.tci_guest_targets }}", workflow)
+        self.assertIn("tci_guest_targets: ${{ steps.targets.outputs.normalized }}", workflow)
+        self.assertIn("TCI_GUEST_TARGETS: ${{ needs.validate-build-inputs.outputs.tci_guest_targets }}", workflow)
         self.assertIn("patched build flags select the standard TCG interpreter", workflow)
         self.assertNotIn("selects the threaded interpreter", workflow)
 
