@@ -59,7 +59,7 @@ class QEMULibraryLinkMapScopeTests(unittest.TestCase):
 
     def test_link_map_is_emitted_on_shared_library_edge_with_target_specific_name(self):
         patched = patch_qemu_meson_ios.patch_source(qemu_meson_fixture(), self.runtime)
-        self.assert_map_belongs_only_to_runtime_library(patched)
+        self.assert_map_belongs_to_shared_library(patched)
         self.assertEqual(
             patch_qemu_meson_ios.patch_source(patched, self.runtime),
             patched,
@@ -71,7 +71,7 @@ class QEMULibraryLinkMapScopeTests(unittest.TestCase):
             "'link_args': link_args + ['-Wl,-map,qemu-' + target_name + '-link.map'],",
         )
         patched = patch_qemu_meson_ios.patch_source(source, self.runtime)
-        self.assert_map_belongs_only_to_runtime_library(patched)
+        self.assert_map_belongs_to_shared_library(patched)
         self.assertEqual(patched.count("qemu-' + target_name + '-link.map"), 1)
         self.assertNotIn("-Wl,-map,qemu-link.map", patched)
 
