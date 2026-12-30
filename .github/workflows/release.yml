@@ -29,15 +29,6 @@ on:
 
   schedule:
     - cron: "0 2 * * *"
-  # Bot-authored main updates do not trigger push workflows with GITHUB_TOKEN.
-  # Re-run validation and the release gate after the completed sync/audit workflows.
-  workflow_run:
-    workflows:
-      - "GitHub to GitLab Push Sync"
-      - "Reconcile GitLab mirror history"
-      - "Vendor upstream sources"
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       channel:
@@ -48,6 +39,11 @@ on:
         options:
           - Nightly
           - Main
+      source_workflow_run_id:
+        description: Successful upstream workflow run that requested this latest-main release
+        type: string
+        required: false
+        default: ''
 
 
 # Serialize full release builds per channel without canceling active builds.
@@ -67,6 +63,9 @@ jobs:
   validate-release-channel:
     name: Validate release channel
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     steps:
       - name: Require main ref for every release channel
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
@@ -75,19 +74,41 @@ jobs:
           echo "Nightly and Main releases can only be dispatched from refs/heads/main (got $GITHUB_REF)." >&2
           exit 1
 
-      - name: Reject unsuccessful workflow-run trigger
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success'
+      - name: Validate upstream workflow provenance
+        if: inputs.source_workflow_run_id != ''
+        env:
+          GH_TOKEN: \${{ github.token }}
+          SOURCE_WORKFLOW_RUN_ID: \${{ inputs.source_workflow_run_id }}
         shell: bash
         run: |
-          echo "::error::The upstream sync or audit workflow must succeed before a release build can start." >&2
-          exit 1
-
-      - name: Reject no-op reconciliation and vendor triggers
-        if: github.event_name == 'workflow_run' && github.event.workflow_run.name != 'GitHub to GitLab Push Sync' && github.event.workflow_run.head_sha == github.sha
-        shell: bash
-        run: |
-          echo "::error::A reconciliation or vendor refresh trigger must advance main before a release build can start." >&2
-          exit 1
+          set -euo pipefail
+          if [[ ! "$SOURCE_WORKFLOW_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::source_workflow_run_id must be numeric." >&2
+            exit 1
+          fi
+          source_run="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/\${SOURCE_WORKFLOW_RUN_ID}")"
+          source_name="$(jq -r '.name // ""' <<< "$source_run")"
+          source_branch="$(jq -r '.head_branch // ""' <<< "$source_run")"
+          source_conclusion="$(jq -r '.conclusion // ""' <<< "$source_run")"
+          source_sha="$(jq -r '.head_sha // ""' <<< "$source_run")"
+          if [[ "$source_conclusion" != "success" || "$source_branch" != "main" || -z "$source_sha" ]]; then
+            echo "::error::The source workflow run must be successful and based on main." >&2
+            exit 1
+          fi
+          case "$source_name" in
+            "Reconcile GitLab mirror history"|"Vendor upstream sources") ;;
+            *) echo "::error::The source workflow is not authorized to request a release." >&2; exit 1 ;;
+          esac
+          current_main="$(gh api "repos/\${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [[ "$current_main" != "$GITHUB_SHA" ]]; then
+            echo "::error::The release dispatch is not pinned to current main." >&2
+            exit 1
+          fi
+          comparison="$(gh api "repos/\${GITHUB_REPOSITORY}/compare/\${source_sha}...\${GITHUB_SHA}" --jq .status)"
+          if [[ "$comparison" != "ahead" && "$comparison" != "identical" ]]; then
+            echo "::error::The source workflow commit is not an ancestor of this release commit." >&2
+            exit 1
+          fi
 
   # Record staleness for diagnostics; never use it to suppress required jobs.
   check-push-freshness:
@@ -193,7 +214,7 @@ jobs:
   qemu-runtime:
     needs: [validate-release-channel, check-push-freshness]
     # Do not allocate a macOS runner unless both cheap preflight jobs succeeded. The reusable workflow still checks source freshness.
-    if: ${{ always() && !cancelled() && needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)) }}
+    if: ${{ always() && !cancelled() && needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' }}
     uses: ./.github/workflows/build-qemu-runtime.yml
     with:
       rebuild_dependencies: false
@@ -225,7 +246,7 @@ jobs:
   build:
     needs: [validate-release-channel, check-push-freshness, qemu-runtime, check-platform-build-freshness]
     # Run diagnostics after QEMU failure only for a current source revision; stale revisions fail before checkout.
-    if: ${{ always() && !cancelled() && needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)) }}
+    if: ${{ always() && !cancelled() && needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' }}
     name: Build ${{ matrix.platform }} (${{ matrix.channel }})
     runs-on: xcode-27
     timeout-minutes: 45
