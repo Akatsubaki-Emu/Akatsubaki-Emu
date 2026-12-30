@@ -17,7 +17,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         report_upload = self.workflow.split(
             "Upload QEMU runtime license review report and link-map evidence (metadata only)", 1
         )[1].split(
-            "      - name: Enforce complete JIT and TCI QEMU Meson source/object inventory", 1
+            "      - name: Package exact patched QEMU corresponding source", 1
         )[0]
         self.assertIn("path: build/qemu-license-review/", report_upload)
         self.assertIn("if: ${{ always() }}", report_upload)
@@ -25,9 +25,17 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         report_step = self.workflow.split("Upload QEMU runtime license review report", 1)[1].split("      - name:", 1)[0]
         self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", report_step)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
-        self.assertLess(
+        self.assertGreater(
             self.workflow.index("Upload QEMU runtime license review report and link-map evidence (metadata only)"),
             self.workflow.index("Enforce GPL-2.0-only runtime dependency policy"),
+        )
+        self.assertGreater(
+            self.workflow.index("Upload QEMU runtime license review report and link-map evidence (metadata only)"),
+            self.workflow.index("Enforce complete JIT and TCI QEMU Meson source/object inventory"),
+        )
+        self.assertGreater(
+            self.workflow.index("Upload QEMU runtime license review report and link-map evidence (metadata only)"),
+            self.workflow.index("Enforce complete pinned upstream source audits before QEMU distribution"),
         )
         source_upload = self.workflow.split("Upload exact patched QEMU corresponding source", 1)[1].split(
             "Upload verified QEMU runtime artifact", 1
@@ -36,6 +44,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         review_gate = (
             "if: needs.validate-build-inputs.outputs.build == 'true' "
             "&& steps.qemu-meson-inventory.outputs.complete == 'true' "
+            "&& steps.upstream-source-audit.outputs.complete == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
             "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
@@ -47,6 +56,34 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             self.workflow,
         )
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
+
+    def test_release_gate_requires_verified_upstream_source_audits_before_packaging(self):
+        gate_name = "Enforce complete pinned upstream source audits before QEMU distribution"
+        gate = self.workflow.split(gate_name, 1)[1].split("      - name:", 1)[0]
+        report_upload = self.workflow.split(
+            "Upload QEMU runtime license review report and link-map evidence (metadata only)", 1
+        )[1].split("      - name: Package exact patched QEMU corresponding source", 1)[0]
+        package = self.workflow.split(
+            "Package exact patched QEMU corresponding source", 1
+        )[1].split("      - name: Withhold QEMU runtime", 1)[0]
+        source_upload = self.workflow.split(
+            "Upload exact patched QEMU corresponding source", 1
+        )[1].split("Upload verified QEMU runtime artifact", 1)[0]
+        runtime_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
+        self.assertIn("id: upstream-source-audit", gate)
+        self.assertIn("scripts/vendor_upstream_sources.py --check --require-verified", gate)
+        self.assertIn("PIPESTATUS[0]", gate)
+        self.assertIn("complete=false", gate)
+        self.assertIn("upstream-source-audit-gate.log", gate)
+        self.assertIn("if: ${{ always() }}", report_upload)
+        self.assertIn("steps.upstream-source-audit.outputs.complete == 'true'", package)
+        self.assertIn("steps.upstream-source-audit.outputs.complete == 'true'", source_upload)
+        self.assertIn("steps.upstream-source-audit.outputs.complete == 'true'", runtime_upload)
+        self.assertLess(self.workflow.index(gate_name), self.workflow.index("Package exact patched QEMU corresponding source"))
+        self.assertLess(self.workflow.index(gate_name), self.workflow.index("Upload exact patched QEMU corresponding source"))
+        self.assertIn("always()", self.workflow.split(
+            "Withhold QEMU runtime and corresponding-source artifacts pending qualified distribution review", 1
+        )[1].split("      - name:", 1)[0])
 
     def test_repository_validator_uses_declared_qemu_workflow_text(self):
         validator = Path(__file__).resolve().parents[2] / ".github/workflows/validate-repository.yml"
@@ -176,7 +213,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "Upload verified QEMU runtime artifact", 1
         )[1]
         self.assertIn(
-            "if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')",
+            "if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')",
             binary_upload,
         )
 
@@ -248,7 +285,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("build/qemu-runtime/QEMU/Legal/ThirdParty", self.workflow)
         self.assertIn("copied_license_count == license_count", self.workflow)
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
-        self.assertIn("if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')", binary_upload)
+        self.assertIn("if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && steps.upstream-source-audit.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')", binary_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
     def test_failed_or_noop_reconciliation_is_rejected_before_qemu_checkout(self):
@@ -270,7 +307,8 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
 
     def test_qemu_binary_and_corresponding_source_artifacts_require_exact_review_approval(self):
         review_gate = (
-            "vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
+            "steps.upstream-source-audit.outputs.complete == 'true' "
+            "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
             "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
         )
@@ -287,6 +325,8 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         )
         self.assertIn("steps.qemu-meson-inventory.outputs.complete == 'true'", source_upload)
         self.assertIn("steps.qemu-meson-inventory.outputs.complete == 'true'", runtime_upload)
+        self.assertIn("steps.upstream-source-audit.outputs.complete == 'true'", source_upload)
+        self.assertIn("steps.upstream-source-audit.outputs.complete == 'true'", runtime_upload)
         self.assertLess(
             self.workflow.index("Enforce GPL-2.0-only runtime dependency policy"),
             self.workflow.index("Upload exact patched QEMU corresponding source"),
