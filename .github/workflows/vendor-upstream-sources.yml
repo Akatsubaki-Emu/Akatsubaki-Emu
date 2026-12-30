@@ -10,7 +10,9 @@ on:
       - third_party/upstream/audits/**
       - docs/VENDORED_UPSTREAM_SOURCES.md
       - scripts/vendor_upstream_sources.py
+      - scripts/generate_vendor_license_audit_candidates.py
       - scripts/tests/test_vendor_upstream_sources.py
+      - scripts/tests/test_generate_vendor_license_audit_candidates.py
       - scripts/tests/test_release_workflow_license_gate.py
       - .github/workflows/vendor-upstream-sources.yml
 
@@ -45,6 +47,7 @@ jobs:
       - name: Validate vendor policy and fetch pinned sources
         run: |
           python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
+          python3 -m unittest scripts/tests/test_generate_vendor_license_audit_candidates.py
           python3 scripts/vendor_upstream_sources.py
 
       - name: Commit verified snapshots to existing main with bounded re-audit retries
@@ -62,6 +65,7 @@ jobs:
             fi
             echo "::notice::Revalidating exact main commit $actual (attempt $attempt)"
             python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
+            python3 -m unittest scripts/tests/test_generate_vendor_license_audit_candidates.py
             python3 scripts/vendor_upstream_sources.py
             git add --all -- third_party/upstream/
             if git diff --cached --quiet; then
@@ -77,3 +81,20 @@ jobs:
           done
           echo "::error::main kept advancing; no stale vendor evidence was published."
           exit 1
+      - name: Generate unreviewed per-file licence audit candidates from exact main
+        if: always()
+        run: |
+          git fetch origin main
+          git reset --hard origin/main
+          python3 scripts/generate_vendor_license_audit_candidates.py \
+            --repo-root . \
+            --output-dir build/upstream-license-audit-candidates
+
+      - name: Upload unreviewed per-file licence audit candidates
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: upstream-license-audit-candidates-${{ github.sha }}
+          path: build/upstream-license-audit-candidates/
+          if-no-files-found: warn
+
