@@ -13,9 +13,9 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
 
     def test_metadata_report_and_binary_upload_require_a_complete_audit(self):
         self.assertIn("Generate QEMU runtime license review report", self.workflow)
-        self.assertIn("Upload QEMU runtime license review report (metadata only)", self.workflow)
+        self.assertIn("Upload QEMU runtime license review report and link-map evidence (metadata only)", self.workflow)
         report_upload = self.workflow.split(
-            "Upload QEMU runtime license review report (metadata only)", 1
+            "Upload QEMU runtime license review report and link-map evidence (metadata only)", 1
         )[1].split(
             "      - name: Enforce complete JIT and TCI QEMU Meson source/object inventory", 1
         )[0]
@@ -24,7 +24,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", report_step)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
         self.assertLess(
-            self.workflow.index("Upload QEMU runtime license review report (metadata only)"),
+            self.workflow.index("Upload QEMU runtime license review report and link-map evidence (metadata only)"),
             self.workflow.index("Enforce GPL-2.0-only runtime dependency policy"),
         )
         source_upload = self.workflow.split("Upload exact patched QEMU corresponding source", 1)[1].split(
@@ -89,6 +89,34 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn('manifest.get("qemu_link_map_source_inventory_complete") is True', self.workflow)
         self.assertIn("complete = complete and link_map_sources_complete", self.workflow)
         self.assertIn("linked-object source/license mapping", self.workflow)
+        evidence_step = self.workflow.split(
+            "Preserve QEMU linker-map evidence outside the runtime payload", 1
+        )[1].split(
+            "Upload QEMU runtime license review report and link-map evidence (metadata only)", 1
+        )[0]
+        self.assertIn('evidence_dir="build/qemu-license-review/link-maps/$mode"', evidence_step)
+        self.assertIn('cp "$source_file" "$evidence_dir/$evidence_file"', evidence_step)
+        self.assertIn('rm "$source_file"', evidence_step)
+        self.assertIn("find build/qemu-runtime/QEMU -type f", evidence_step)
+        self.assertLess(
+            self.workflow.index("Generate QEMU runtime license review report"),
+            self.workflow.index("Preserve QEMU linker-map evidence outside the runtime payload"),
+        )
+        self.assertLess(
+            self.workflow.index("Preserve QEMU linker-map evidence outside the runtime payload"),
+            self.workflow.index("Upload QEMU runtime license review report and link-map evidence (metadata only)"),
+        )
+
+    def test_build_only_link_maps_are_not_embedded_in_the_runtime_ipa(self):
+        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        guard = "Build-only QEMU linker-map evidence must not be embedded in the IPA."
+        self.assertIn(guard, release)
+        self.assertLess(
+            release.index(guard),
+            release.index('cp -R "$RUNTIME_DIR/QEMU/." "$APP/QEMU/"'),
+        )
+        for evidence_file in ("qemu-link.map", "qemu-link-map.sha256", "qemu-link-map-path.txt"):
+            self.assertIn(evidence_file, release)
 
     def test_workflow_tracks_audit_script(self):
         self.assertIn("scripts/audit_qemu_runtime_licenses.py", self.workflow)

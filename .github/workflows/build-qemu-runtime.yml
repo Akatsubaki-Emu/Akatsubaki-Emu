@@ -420,7 +420,32 @@ jobs:
             --output-dir build/qemu-license-review
 
 
-      - name: Upload QEMU runtime license review report (metadata only)
+      - name: Preserve QEMU linker-map evidence outside the runtime payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in JIT TCI; do
+            mode_dir="build/qemu-runtime/QEMU/$mode"
+            evidence_dir="build/qemu-license-review/link-maps/$mode"
+            mkdir -p "$evidence_dir"
+            for evidence_file in qemu-link.map qemu-link-map.sha256 qemu-link-map-path.txt; do
+              source_file="$mode_dir/$evidence_file"
+              test -s "$source_file" || { echo "Missing $mode link-map evidence: $source_file" >&2; exit 1; }
+              cp "$source_file" "$evidence_dir/$evidence_file"
+              rm "$source_file"
+            done
+          done
+          for mode in JIT TCI; do
+            test -s "build/qemu-license-review/link-maps/$mode/qemu-link.map"
+            test -s "build/qemu-license-review/link-maps/$mode/qemu-link-map.sha256"
+            test -s "build/qemu-license-review/link-maps/$mode/qemu-link-map-path.txt"
+          done
+          if find build/qemu-runtime/QEMU -type f \( -name qemu-link.map -o -name qemu-link-map.sha256 -o -name qemu-link-map-path.txt \) -print -quit | grep -q .; then
+            echo "QEMU build-only link-map evidence remains in runtime package." >&2
+            exit 1
+          fi
+
+      - name: Upload QEMU runtime license review report and link-map evidence (metadata only)
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-license-review-${{ github.sha }}

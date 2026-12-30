@@ -296,6 +296,11 @@ jobs:
             fi
           done
 
+          if find "$RUNTIME_DIR/QEMU" -type f \\( -name qemu-link.map -o -name qemu-link-map.sha256 -o -name qemu-link-map-path.txt \\) -print -quit | grep -q .; then
+            echo "Build-only QEMU linker-map evidence must not be embedded in the IPA." >&2
+            exit 1
+          fi
+
           # Embed both modes and verify the exact paths used by the app.
           mkdir -p "$APP/Frameworks" "$APP/QEMU"
           cp -R "$RUNTIME_DIR/Frameworks/." "$APP/Frameworks/"
