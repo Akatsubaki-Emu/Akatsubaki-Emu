@@ -66,17 +66,21 @@ def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
     for field in ("excluded_paths","notices"):
         if any(not isinstance(item,str) or not item.strip() for item in inventory[field]):
             raise VendorError(f"audit inventory {field} entries must be non-empty strings: {name}")
+    excluded_seen=set()
     for item in inventory["excluded_paths"]:
         path=PurePosixPath(item)
-        if path.is_absolute() or ".." in path.parts or item in seen:
-            raise VendorError(f"unsafe or included path listed as excluded: {name}: {item}")
+        if path.is_absolute() or not path.parts or path.as_posix()!=item or ".." in path.parts or item in seen or item in excluded_seen:
+            raise VendorError(f"unsafe, duplicate or included path listed as excluded: {name}: {item}")
+        if any(item.startswith(other + "/") or other.startswith(item + "/") for other in excluded_seen):
+            raise VendorError(f"overlapping excluded paths are not supported: {name}: {item}")
+        excluded_seen.add(item)
     if inventory["exceptions"]!=source.get("exceptions"):
         raise VendorError(f"audit inventory exceptions do not match manifest: {name}")
     return inventory
 
 def validate_archive_file_inventory(staging: Path, inventory: dict) -> None:
     """Require the audit inventory to cover every extracted file and symlink exactly."""
-    actual={path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file() or path.is_symlink()}
+    actual={path.relative_to(staging).as_posix() for path in staging.rglob("*") if (path.is_file() or path.is_symlink()) and path.relative_to(staging).as_posix() != ".akatsubaki-vendor.json"}
     expected={item["path"] for item in inventory["files"]}
     if actual!=expected:
         missing=sorted(actual-expected)[:8]
@@ -139,29 +143,63 @@ def run_git(arguments: list[str], cwd: Path|None=None, stdout=None):
     return subprocess.run(["git",*arguments],cwd=cwd,stdout=stdout if stdout is not None else subprocess.PIPE,
                           stderr=subprocess.PIPE,check=True,text=stdout is None)
 
-def safe_extract_archive(archive_path: Path,destination: Path)->tuple[int,int,int]:
+def safe_extract_archive(archive_path: Path,destination: Path,excluded_paths: list[str] | tuple[str,...] = ())->tuple[int,int,int]:
+    """Safely extract an upstream archive, omitting only explicitly audited exact paths."""
+    excluded=set()
+    for item in excluded_paths:
+        if not isinstance(item,str) or not item or PurePosixPath(item).is_absolute() or PurePosixPath(item).as_posix()!=item or ".." in PurePosixPath(item).parts:
+            raise VendorError(f"unsafe excluded archive path: {item}")
+        if item in excluded:
+            raise VendorError(f"duplicate excluded archive path: {item}")
+        if any(item.startswith(other + "/") or other.startswith(item + "/") for other in excluded):
+            raise VendorError(f"overlapping excluded archive paths are not supported: {item}")
+        excluded.add(item)
     destination.mkdir(parents=True,exist_ok=False)
     file_count=0; total_bytes=0; symlink_count=0
+    seen_members=set(); seen_excluded=set()
     with tarfile.open(archive_path,mode="r:") as archive:
         for member in archive:
-            path=PurePosixPath(member.name)
-            if path.is_absolute() or not path.parts or any(part in {"",".",".."} for part in path.parts):
+            raw_name=member.name[:-1] if member.isdir() and member.name.endswith("/") else member.name
+            path=PurePosixPath(raw_name)
+            normalized=path.as_posix()
+            if path.is_absolute() or not path.parts or normalized!=raw_name or any(part in {"",".",".."} for part in path.parts) or "\\" in raw_name:
                 raise VendorError(f"unsafe archive path: {member.name}")
-            output=destination.joinpath(*path.parts)
+            if normalized in seen_members:
+                raise VendorError(f"duplicate archive member: {normalized}")
+            seen_members.add(normalized)
+            if normalized==".akatsubaki-vendor.json":
+                raise VendorError("upstream archive uses the reserved vendor metadata path")
             if member.isdir():
+                if normalized in excluded:
+                    raise VendorError(f"excluded path must identify a file or symlink, not a directory: {normalized}")
+                output=destination.joinpath(*path.parts)
                 output.mkdir(parents=True,exist_ok=True); output.chmod(0o755); continue
-            output.parent.mkdir(parents=True,exist_ok=True)
+            if member.issym():
+                if PurePosixPath(member.linkname).is_absolute():
+                    raise VendorError(f"absolute symlink: {member.name}")
+                resolved=posixpath.normpath(posixpath.join(str(path.parent),member.linkname))
+                if resolved==".." or resolved.startswith("../"):
+                    raise VendorError(f"symlink escapes vendor root: {member.name}")
+                if normalized in excluded:
+                    seen_excluded.add(normalized)
+                    continue
+                output=destination.joinpath(*path.parts)
+                output.parent.mkdir(parents=True,exist_ok=True)
+                os.symlink(member.linkname,output); symlink_count+=1; continue
             if member.isfile():
+                if normalized in excluded:
+                    seen_excluded.add(normalized)
+                    continue
+                output=destination.joinpath(*path.parts)
+                output.parent.mkdir(parents=True,exist_ok=True)
                 source=archive.extractfile(member)
                 if source is None: raise VendorError(f"missing archive payload: {member.name}")
                 with source,output.open("xb") as target: shutil.copyfileobj(source,target)
                 output.chmod(member.mode&0o755); file_count+=1; total_bytes+=member.size; continue
-            if member.issym():
-                if PurePosixPath(member.linkname).is_absolute(): raise VendorError(f"absolute symlink: {member.name}")
-                resolved=posixpath.normpath(posixpath.join(str(path.parent),member.linkname))
-                if resolved==".." or resolved.startswith("../"): raise VendorError(f"symlink escapes vendor root: {member.name}")
-                os.symlink(member.linkname,output); symlink_count+=1; continue
             raise VendorError(f"unsupported archive member type: {member.name}")
+    missing=sorted(excluded-seen_excluded)
+    if missing:
+        raise VendorError(f"declared excluded archive paths were not found: {missing[:8]}")
     return file_count,total_bytes,symlink_count
 
 def vendor_one(source: dict)->dict:
@@ -173,6 +211,17 @@ def vendor_one(source: dict)->dict:
         if metadata.get("commit")!=source["commit"] or metadata.get("repository")!=source["repository"]:
             raise VendorError(f"existing vendor path has different upstream identity: {target}")
         if not (target/source["license_file"]).is_file(): raise VendorError(f"vendored licence missing: {target}")
+        inventory=None
+        if source.get("file_license_audit_status")=="verified":
+            inventory=validate_new_source_admission(source)
+            validate_archive_file_inventory(target,inventory)
+            regular_files=[p for p in target.rglob("*") if p.is_file() and not p.is_symlink() and p.relative_to(target).as_posix()!=marker_name]
+            symlinks=[p for p in target.rglob("*") if p.is_symlink()]
+            metadata.update({"file_count":len(regular_files),
+                             "total_bytes":sum(p.stat().st_size for p in regular_files),
+                             "symlink_count":len(symlinks),
+                             "excluded_paths":inventory["excluded_paths"],
+                             "excluded_path_count":len(inventory["excluded_paths"])})
         metadata.update({"exceptions":source["exceptions"],
                          "file_license_audit_status":source["file_license_audit_status"],
                          "audit_evidence":source.get("audit_evidence",[])})
@@ -198,7 +247,7 @@ def vendor_one(source: dict)->dict:
         with archive_path.open("rb") as source_file:
             for chunk in iter(lambda:source_file.read(1024*1024),b""): digest.update(chunk)
         staging=work/"staging"
-        count,size,links=safe_extract_archive(archive_path,staging)
+        count,size,links=safe_extract_archive(archive_path,staging,inventory["excluded_paths"])
         validate_archive_file_inventory(staging,inventory)
         license_path=staging/source["license_file"]
         if not license_path.is_file() or license_path.stat().st_size==0: raise VendorError(f"upstream licence file missing: {source['name']}")
@@ -206,7 +255,8 @@ def vendor_one(source: dict)->dict:
                   "license":source["license"],"license_file":source["license_file"],"archive_sha256":digest.hexdigest(),
                   "file_count":count,"total_bytes":size,"symlink_count":links,"integration_status":"vendored-source-only",
                   "exceptions":source["exceptions"],"file_license_audit_status":source["file_license_audit_status"],
-                  "audit_evidence":source.get("audit_evidence",[])}
+                  "audit_evidence":source.get("audit_evidence",[]),
+                  "excluded_paths":inventory["excluded_paths"],"excluded_path_count":len(inventory["excluded_paths"])}
         (staging/marker_name).write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
         staging.rename(target)
         return metadata

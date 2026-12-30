@@ -76,6 +76,13 @@ class VendorManifestTests(unittest.TestCase):
             inventory["files"].append({"path":"missing.cpp","license":"MIT"})
             with self.assertRaises(VendorError): validate_archive_file_inventory(staging,inventory)
 
+    def test_archive_inventory_ignores_local_vendor_marker(self):
+        with tempfile.TemporaryDirectory() as temp:
+            staging=Path(temp)
+            (staging/"LICENSE").write_text("MIT",encoding="utf-8")
+            (staging/".akatsubaki-vendor.json").write_text("{}",encoding="utf-8")
+            validate_archive_file_inventory(staging,{"files":[{"path":"LICENSE","license":"MIT"}]})
+
     def test_rejects_branch_names_instead_of_commit_sha(self):
         changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["commit"]="main"
         with self.assertRaises(VendorError): validate_manifest(changed)
@@ -126,6 +133,39 @@ class SafeArchiveTests(unittest.TestCase):
                 link=tarfile.TarInfo("lib/link.so"); link.type=tarfile.SYMTYPE; link.linkname="real.so"; output.addfile(link)
             self.assertEqual(safe_extract_archive(archive,dest),(1,7,1))
             self.assertEqual((dest/"lib/link.so").read_bytes(),b"library")
+
+    def test_excludes_only_declared_exact_archive_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive=Path(temp)/"a.tar"; dest=Path(temp)/"vendor"
+            with tarfile.open(archive,"w") as output:
+                keep=tarfile.TarInfo("src/keep.txt"); keep_data=b"safe"; keep.size=len(keep_data); output.addfile(keep,io.BytesIO(keep_data))
+                omit=tarfile.TarInfo("src/omit.bin"); omit_data=b"not-shipped"; omit.size=len(omit_data); output.addfile(omit,io.BytesIO(omit_data))
+                link=tarfile.TarInfo("lib/omit.so"); link.type=tarfile.SYMTYPE; link.linkname="target.so"; output.addfile(link)
+            self.assertEqual(safe_extract_archive(archive,dest,["src/omit.bin","lib/omit.so"]),(1,4,0))
+            self.assertEqual((dest/"src/keep.txt").read_bytes(),b"safe")
+            self.assertFalse((dest/"src/omit.bin").exists())
+            self.assertFalse((dest/"lib/omit.so").is_symlink())
+            validate_archive_file_inventory(dest,{"files":[{"path":"src/keep.txt","license":"MIT"}]})
+
+    def test_rejects_missing_or_unsafe_declared_exclusions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive=Path(temp)/"a.tar"; self.make_archive(archive,"src/keep.txt")
+            with self.assertRaisesRegex(VendorError,"were not found"):
+                safe_extract_archive(archive,Path(temp)/"missing",["src/not-in-archive.bin"])
+        with tempfile.TemporaryDirectory() as temp:
+            archive=Path(temp)/"a.tar"; self.make_archive(archive,"src/keep.txt")
+            with self.assertRaises(VendorError): safe_extract_archive(archive,Path(temp)/"unsafe",["../escape"])
+        with tempfile.TemporaryDirectory() as temp:
+            archive=Path(temp)/"a.tar"; self.make_archive(archive,"src/keep.txt")
+            with self.assertRaisesRegex(VendorError,"duplicate excluded"):
+                safe_extract_archive(archive,Path(temp)/"duplicate",["src/keep.txt","src/keep.txt"])
+
+    def test_rejects_unsafe_symlink_even_when_excluded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive=Path(temp)/"a.tar"; dest=Path(temp)/"vendor"
+            self.make_archive(archive,"link",tarfile.SYMTYPE,"../../outside")
+            with self.assertRaisesRegex(VendorError,"symlink escapes"):
+                safe_extract_archive(archive,dest,["link"])
 
 class VendorWorkflowTests(unittest.TestCase):
     def test_workflow_stages_new_vendor_paths_without_a_fixed_allowlist(self):
