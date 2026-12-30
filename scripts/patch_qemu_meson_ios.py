@@ -13,7 +13,7 @@ SHARED_LIBRARY_MAP_BLOCK = (
     "  build_lib_args['link_args'] += [" + LINK_MAP_FLAG + "]\n"
     "endif"
 )
-LEGACY_SHARED_LIBRARY_MAP_LINE = "'link_args': link_args + ['-Wl,-map,qemu-' + target_name + '-link.map'],""
+LEGACY_SHARED_LIBRARY_MAP_LINE = "'link_args': link_args + ['-Wl,-map,qemu-' + target_name + '-link.map'],"
 
 OBJC_BLOCK_MARKER = "if 'objc' in all_languages"
 # Apple Clang rejects some QEMU warning levels; probe warnings optionally but require the iOS stub flag.
