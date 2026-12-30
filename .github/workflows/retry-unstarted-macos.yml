@@ -612,6 +612,56 @@ jobs:
             fi
           fi
 
+
+          # GitHub's workflow-runs API can briefly lag a push-triggered release.
+          # Recheck the current SHA before dispatching a fallback, or one push can
+          # create both a push run and a duplicate workflow_dispatch run.
+          for visibility_attempt in 1 2 3; do
+            current_sha_release_count=""
+            if ! current_sha_release_count="$(jq -r --arg current_sha "${current_main_sha}" '
+              [
+                .workflow_runs[]
+                | select(.head_sha == $current_sha)
+                | select(
+                    .status == "queued" or .status == "pending" or .status == "in_progress"
+                    or (.status == "completed" and .conclusion == "success")
+                  )
+              ]
+              | length
+            ' <<< "${nightly_release_runs_json}")"; then
+              echo "::warning::Unable to check current release visibility; skipping fallback dispatch to avoid duplicate work."
+              exit 0
+            fi
+            if (( current_sha_release_count > 0 )); then
+              echo "Current main release run for ${current_main_sha} is visible (${current_sha_release_count} matching run(s))."
+              break
+            fi
+            if (( visibility_attempt == 3 )); then
+              echo "No current main release run became visible after the grace period; continuing with normal coalescing."
+              break
+            fi
+
+            echo "No current main release run is visible for ${current_main_sha}; waiting before fallback dispatch."
+            sleep $((visibility_attempt * 10))
+            if ! current_main_sha="$(gh api "repos/${GH_REPO}/commits/main" --jq .sha)"; then
+              echo "::warning::Unable to refresh current main during release visibility check; skipping fallback dispatch."
+              exit 0
+            fi
+            if ! runs_json="$(gh api "repos/${GH_REPO}/actions/workflows/release.yml/runs?branch=main&per_page=100")"; then
+              echo "::warning::Unable to refresh release runs during visibility check; skipping fallback dispatch."
+              exit 0
+            fi
+            if ! nightly_release_runs_json="$(jq '
+              .workflow_runs |= map(select(
+                .event != "workflow_dispatch" or
+                ((.display_title // "") | ascii_downcase | startswith("akatsubaki emu nightly"))
+              ))
+            ' <<< "${runs_json}")"; then
+              echo "::warning::Unable to filter refreshed Nightly release runs; skipping fallback dispatch."
+              exit 0
+            fi
+          done
+
           keep_run_id=""
           active_run_unknown=false
           active_release_candidates_json="[]"
