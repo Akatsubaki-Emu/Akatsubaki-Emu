@@ -12,6 +12,7 @@ on:
       - '.github/workflows/retry-unstarted-macos.yml'
       - 'docs/QEMU_BUILD_WORKFLOW.md'
       - 'docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md'
+      - 'docs/licensing/**'
       - 'third_party/upstream/**'
       - 'project.yml'
       - 'iSteam.xcodeproj/**'
@@ -39,6 +40,7 @@ on:
       - 'scripts/tests/test_qemu_tci_target_list.py'
       - 'scripts/tests/test_utm_framework_pruner.py'
       - 'scripts/tests/test_release_workflow_license_gate.py'
+      - 'scripts/tests/test_contributor_provenance.py'
       - '!scripts/build_fexcore_ios.sh'
       - '!scripts/build_hybrid_*_smoke_elf.py'
   schedule:
@@ -125,13 +127,40 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Generate exact-commit contributor provenance report
+        id: contributor-provenance
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          python3 scripts/audit_contributor_provenance.py \
+            --repo-root . \
+            --head "$GITHUB_SHA" \
+            --ref "$GITHUB_REF" \
+            --rights-registry docs/licensing/contributor-rights.json \
+            --output build/gpl2-contributor-provenance.json
+
+      - name: Upload exact-commit contributor provenance report
+        if: always()
+        uses: actions/upload-artifact@v8
+        with:
+          name: gpl2-contributor-provenance-${{ github.sha }}
+          path: build/gpl2-contributor-provenance.json
+          if-no-files-found: warn
+
       - name: Require verified vendor source audits and contributor-rights provenance
         shell: bash
+        env:
+          CONTRIBUTOR_PROVENANCE_OUTCOME: ${{ steps.contributor-provenance.outcome }}
         run: |
           set -uo pipefail
           vendor_status=0
           python3 scripts/vendor_upstream_sources.py --check --require-verified || vendor_status=$?
           rights_status=0
+          if [ "$CONTRIBUTOR_PROVENANCE_OUTCOME" != "success" ]; then
+            echo "::error::Contributor provenance remains unresolved; inspect the exact-commit audit artifact." >&2
+            rights_status=1
+          fi
           if ! grep -Fq -- "Contributor-rights provenance (verified)" docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md; then
             echo "::error::Contributor-rights provenance is not marked verified in the QEMU distribution review checklist." >&2
             rights_status=1
