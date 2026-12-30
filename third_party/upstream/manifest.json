@@ -15,10 +15,12 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending",
+      "license_review_status": "file-level MIT audit verified for all 2,660 included files; root LICENSE and Debian DEP-5 notice preserved; excluded binaries and unverified shim remain excluded",
       "exceptions": [],
-      "file_license_audit_status": "pending",
-      "audit_evidence": [],
+      "file_license_audit_status": "verified",
+      "audit_evidence": [
+        "third_party/upstream/audits/box64.json"
+      ],
       "excluded_paths": [
         "tests32/test15_dv1.so",
         "tests32/test15_v1.so",
