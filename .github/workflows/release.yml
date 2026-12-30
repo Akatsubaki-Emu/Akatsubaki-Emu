@@ -150,7 +150,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          fingerprint="$(git ls-tree -r --full-tree HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
+          fingerprint="$(git ls-tree -r --full-tree HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/generate_vendor_license_audit_candidates.py scripts/refresh_vendor_exclusion_metadata.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
           echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
 
       - name: Generate exact-commit contributor provenance report
@@ -203,7 +203,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags origin main
-          current_fingerprint="$(git ls-tree -r --full-tree FETCH_HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
+          current_fingerprint="$(git ls-tree -r --full-tree FETCH_HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/generate_vendor_license_audit_candidates.py scripts/refresh_vendor_exclusion_metadata.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
           if [[ "$current_fingerprint" != "$POLICY_FINGERPRINT" ]]; then
             echo "::error::GPL-2.0 policy inputs changed during validation; retry against current main." >&2
             exit 1
@@ -591,7 +591,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags origin main
-          current_fingerprint="$(git ls-tree -r --full-tree FETCH_HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
+          current_fingerprint="$(git ls-tree -r --full-tree FETCH_HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/generate_vendor_license_audit_candidates.py scripts/refresh_vendor_exclusion_metadata.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
           if [[ -z "$GPL2_POLICY_FINGERPRINT" || "$current_fingerprint" != "$GPL2_POLICY_FINGERPRINT" ]]; then
             echo "::error::GPL-2.0 policy inputs changed after validation; refusing publication." >&2
             exit 1
