@@ -138,7 +138,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('if [[ "$status" == "queued" || "$status" == "pending" ]]; then', script)
         self.assertEqual(
             self.source.count('.status == "queued" or .status == "pending" or .status == "in_progress"'),
-            2,
+            3,
         )
         self.assertIn("actions/runs?branch=main&status=${status}&per_page=100", script)
         self.assertIn("head_sha != $current_sha", script)
@@ -434,7 +434,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
     def test_validator_builds_retry_group_expression_without_actions_interpolation(self):
         validator = (ROOT / ".github/workflows/validate-repository.yml").read_text()
         self.assertIn(
-            'retry_concurrency_group = "group: stale-macos-run-cleanup-v6-" + chr(36)',
+            'retry_concurrency_group = "group: stale-macos-run-cleanup-" + chr(36) + "{{ (github.event_name == \'push\' || github.event_name == \'schedule\') && \'main-fallback\' || github.event.workflow_run.name }}"',
             validator,
         )
 
