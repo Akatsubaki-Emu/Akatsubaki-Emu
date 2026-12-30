@@ -84,11 +84,11 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("validate-gpl2-release-gate", enforce_job)
         self.assertNotIn("validate-gpl2-release-gate", qemu_job)
         self.assertNotIn("validate-gpl2-release-gate", build_job)
-    def test_repository_validation_cancels_superseded_runs(self):
+    def test_repository_validation_does_not_cancel_superseded_runs(self):
         validation = (ROOT / ".github/workflows/validate-repository.yml").read_text()
-        concurrency = validation.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]
-        self.assertIn("group: validate-repository-${{ github.ref }}", concurrency)
-        self.assertIn("cancel-in-progress: true", concurrency)
+        header = validation.split("\n jobs:\n", 1)[0] if False else validation.split("\njobs:\n", 1)[0]
+        self.assertNotIn("\nconcurrency:\n", header)
+
 
     def test_release_runs_queue_per_channel_without_cancelling_active_builds(self):
         workflow = WORKFLOW.read_text()
