@@ -12,6 +12,8 @@ from typing import Any
 GPL2_COMPATIBLE_LICENSE_IDS = frozenset({
     "gpl-2.0-only",
     "gpl-2.0-or-later",
+    "lgpl-2.0-only",
+    "lgpl-2.0-or-later",
     "lgpl-2.1-only",
     "lgpl-2.1-or-later",
     "mit",
@@ -34,6 +36,7 @@ GPL2_COMPATIBLE_EXCEPTIONS = frozenset({
 })
 LEGACY_PLUS_LICENSE_IDS = frozenset({
     "gpl-2.0",
+    "lgpl-2.0",
     "lgpl-2.1",
 })
 SPDX_TOKEN_PATTERN = re.compile(
