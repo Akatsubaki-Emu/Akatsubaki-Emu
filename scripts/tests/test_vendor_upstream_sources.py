@@ -17,9 +17,11 @@ class VendorManifestTests(unittest.TestCase):
         self.assertTrue(all(len(item["commit"])==40 for item in sources))
         self.assertTrue(all(item["build_enabled"] is False for item in sources))
         self.assertTrue(all(isinstance(item["exceptions"],list) for item in sources))
-        verified={"fexcore-fmt","fexcore-unordered-dense"}
+        verified={"fexcore-fmt","fexcore-xxhash","fexcore-unordered-dense"}
         self.assertEqual({item["name"] for item in sources if item["file_license_audit_status"]=="verified"},verified)
         self.assertTrue(all(item["file_license_audit_status"]=="pending" for item in sources if item["name"] not in verified))
+        xxhash=next(item for item in sources if item["name"]=="fexcore-xxhash")
+        self.assertEqual(xxhash["excluded_path_licenses"]["tests/bench/.clang_complete"],"GPL-2.0-only")
         for item in sources:
             if item["name"] in verified:
                 self.assertEqual(len(item["audit_evidence"]),1)
