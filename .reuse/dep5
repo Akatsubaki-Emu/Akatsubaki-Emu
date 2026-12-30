@@ -109,7 +109,7 @@ Copyright: 2026 Akatsubaki Emu contributors
 License: GPL-2.0-only
 
 # Clean FEXCore upstream source: per-file licence overrides.
-Files: third_party/upstream/fexcore-src/FEXCore/** third_party/upstream/fexcore-src/CodeEmitter/** third_party/upstream/fexcore-src/FEXHeaderUtils/** third_party/upstream/fexcore-src/Data/CMake/** third_party/upstream/fexcore-src/External/SoftFloat-3e/CMakeLists.txt
+Files: third_party/upstream/fexcore-src/FEXCore/** third_party/upstream/fexcore-src/CodeEmitter/** third_party/upstream/fexcore-src/FEXHeaderUtils/** third_party/upstream/fexcore-src/Data/CMake/** third_party/upstream/fexcore-src/External/SoftFloat-3e/CMakeLists.txt third_party/upstream/fexcore-src/External/cephes/CMakeLists.txt
 SPDX-License-Identifier: MIT
 Copyright: FEX-Emu contributors
 
@@ -117,6 +117,6 @@ Files: third_party/upstream/fexcore-src/External/SoftFloat-3e/src/** third_party
 SPDX-License-Identifier: BSD-3-Clause
 Copyright: The Regents of the University of California
 
-Files: third_party/upstream/fexcore-src/External/cephes/**
+Files: third_party/upstream/fexcore-src/External/cephes/LICENSE third_party/upstream/fexcore-src/External/cephes/include/** third_party/upstream/fexcore-src/External/cephes/src/**
 SPDX-License-Identifier: LicenseRef-Cephes-BSD
 Copyright: Stephen L. Moshier

@@ -238,6 +238,13 @@ class VendorManifestTests(unittest.TestCase):
     def test_rejects_branch_names_instead_of_commit_sha(self):
         changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["commit"]="main"
         with self.assertRaises(VendorError): validate_manifest(changed)
+    def test_fexcore_cephes_cmake_glue_is_mit_not_custom_bsd(self):
+        audit=json.loads((ROOT/"third_party/upstream/audits/fexcore-clean.json").read_text(encoding="utf-8"))
+        licenses={item["path"]:item["license"] for item in audit["files"]}
+        self.assertEqual(licenses["External/cephes/CMakeLists.txt"],"MIT")
+        self.assertEqual(licenses["External/cephes/LICENSE"],"LicenseRef-Cephes-BSD")
+        self.assertEqual(licenses["External/cephes/include/cephes_128bit.h"],"LicenseRef-Cephes-BSD")
+
     def test_accepts_clean_fexcore_source_filter(self):
         item=next(source for source in self.manifest["sources"] if source["name"]=="fexcore-clean-upstream")
         self.assertIn("FEXCore",item["include_paths"])

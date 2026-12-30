@@ -1032,9 +1032,9 @@
     },
     {
       "path": "External/cephes/CMakeLists.txt",
-      "license": "LicenseRef-Cephes-BSD",
-      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
-      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project CMake integration glue",
+      "copyright_basis": "FEX project CMake integration; upstream copyright notice retained",
       "upstream_git_blob_sha": "796bb177f97c92c2a0fba7d8ba7d179ad24ad72f",
       "git_mode": "100644"
     },
@@ -3035,5 +3035,5 @@
     "Data/CMake contains FindZydis.cmake and FindZycore.cmake lookup helpers; neither dependency is bundled, pinned or built in the current source-only snapshot. Keep FEXCore build disabled until any future Zydis/Zycore integration is separately pinned and audited.",
     "The Madeira-derived GPL-3.0-or-later fork modifications and optional dependency trees are excluded by the manifest include_paths; no GPL-3.0 source is included in this clean upstream snapshot."
   ],
-  "review_notes": "All 373 imported blobs are individually inventoried and bound to the exact upstream Git blob SHA and mode. FEX project source and its SoftFloat CMake integration glue are MIT; SoftFloat 3e implementation/header files are BSD-3-Clause; Cephes files use the custom BSD permission evidenced by the upstream notice and author re-licensing permission. Three bundled dependencies are pinned and separately audited. Optional Zydis/Zycore lookups are recorded as unresolved, not bundled or built; the current source snapshot remains build_enabled=false."
+  "review_notes": "All 373 imported blobs are individually inventoried and bound to the exact upstream Git blob SHA and mode. FEX project source and its SoftFloat CMake integration glue are MIT; SoftFloat 3e implementation/header files are BSD-3-Clause; Cephes source/header/licence files use the custom BSD permission evidenced by the upstream notice and author re-licensing permission; External/cephes/CMakeLists.txt is FEX-authored MIT build glue. Three bundled dependencies are pinned and separately audited. Optional Zydis/Zycore lookups are recorded as unresolved, not bundled or built; the current source snapshot remains build_enabled=false."
 }

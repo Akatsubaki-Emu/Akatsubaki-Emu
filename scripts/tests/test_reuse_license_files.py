@@ -14,15 +14,14 @@ LICENSES = ROOT / "LICENSES"
 
 class ReuseLicenseFilesTests(unittest.TestCase):
     def test_every_dep5_license_identifier_has_a_license_text(self):
-        expressions = re.findall(
-            r"(?m)^License:\s*(.+?)\s*$",
-            DEP5.read_text(encoding="utf-8"),
-        )
-        self.assertTrue(expressions, "No REUSE DEP5 license expressions were found.")
+        dep5 = DEP5.read_text(encoding="utf-8")
+        expressions = re.findall(r"(?m)^License:\s*(.+?)\s*$", dep5)
+        spdx_identifiers = re.findall(r"(?m)^SPDX-License-Identifier:\s*(.+?)\s*$", dep5)
+        self.assertTrue(expressions or spdx_identifiers, "No REUSE DEP5 licence identifiers were found.")
 
         identifiers = {
             token
-            for expression in expressions
+            for expression in expressions + spdx_identifiers
             for token in re.findall(r"[A-Za-z0-9][A-Za-z0-9.+-]*", expression)
             if token not in {"AND", "OR", "WITH"}
         }
