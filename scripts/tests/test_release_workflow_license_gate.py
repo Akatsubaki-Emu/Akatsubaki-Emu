@@ -46,6 +46,8 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn('release.split("\\n  release:\\n", 1)', validator)
         self.assertNotIn('release.split("\\\\n  build:\\\\n", 1)', validator)
         self.assertNotIn('release.split("\\\\n  release:\\\\n", 1)', validator)
+        self.assertIn('release.split("\\n  " + job_name', validator)
+        self.assertNotIn('release.split("\\\\n  " + job_name', validator)
 
     def test_stale_platform_build_fails_before_checkout_or_xcode_setup(self):
         workflow = WORKFLOW.read_text()
