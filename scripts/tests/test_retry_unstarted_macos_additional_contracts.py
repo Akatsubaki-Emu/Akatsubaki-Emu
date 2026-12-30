@@ -139,7 +139,8 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
         self.assertIn("actions: write", self.source)
         self.assertIn("GITHUB_RUN_ID", step["run"])
         self.assertIn("actions/workflows/retry-unstarted-macos.yml/runs", step["run"])
-        self.assertIn('select(.status != "completed")', step["run"])
+        self.assertIn('select(.status == "queued" or .status == "pending")', step["run"])
+        self.assertNotIn('select(.status != "completed")', step["run"])
         self.assertIn("for attempt in 1 2 3", step["run"])
         self.assertIn("sleep $((attempt * 10))", step["run"])
         self.assertIn("cancel_retry_run", step["run"])
@@ -180,7 +181,7 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines(), ["5635", "5632"])
+        self.assertEqual(result.stdout.splitlines(), ["5632"])
 
     def test_supersede_script_passes_bash_syntax_check(self):
         step = next(
