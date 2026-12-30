@@ -442,3 +442,14 @@ class VendorWorkflowTests(unittest.TestCase):
         self.assertNotIn("git add third_party/upstream/box64",workflow)
 
 if __name__=="__main__": unittest.main()
+
+
+class VendorWorkflowPolicyTests(unittest.TestCase):
+    def test_vendor_workflow_is_bound_to_exact_event_sha_and_audit_evidence(self):
+        workflow=(ROOT/".github/workflows/vendor-upstream-sources.yml").read_text(encoding="utf-8")
+        self.assertIn("ref: ${{ github.sha }}",workflow)
+        self.assertIn("EXPECTED_SHA: ${{ github.sha }}",workflow)
+        self.assertIn('actual="$(git rev-parse HEAD)"',workflow)
+        self.assertNotIn("ref: main",workflow)
+        self.assertIn("third_party/upstream/audits/**",workflow)
+        self.assertIn("docs/VENDORED_UPSTREAM_SOURCES.md",workflow)
