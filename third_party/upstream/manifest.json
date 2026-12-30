@@ -462,10 +462,12 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-BSD-2-Clause-confirmed; per-file-audit-pending",
+      "license_review_status": "file-level BSD-2-Clause/GPL-2.0-only/CC0-1.0/MIT audit verified",
       "exceptions": [],
-      "file_license_audit_status": "pending",
-      "audit_evidence": [],
+      "file_license_audit_status": "verified",
+      "audit_evidence": [
+        "third_party/upstream/audits/xxhash.json"
+      ],
       "excluded_paths": [
         "tests/bench/.clang_complete"
       ],
@@ -482,7 +484,7 @@
         "tests/bench/.clang_complete": 8
       },
       "excluded_path_licenses": {
-        "tests/bench/.clang_complete": "NOASSERTION"
+        "tests/bench/.clang_complete": "GPL-2.0-only"
       }
     },
     {
