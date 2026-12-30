@@ -19,6 +19,8 @@ on:
       - LICENSE
       - LICENSES/**
       - THIRD_PARTY_NOTICES.md
+      - docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md
+      - third_party/upstream/**
   pull_request:
     paths:
       - .github/workflows/**
@@ -36,6 +38,8 @@ on:
       - LICENSE
       - LICENSES/**
       - THIRD_PARTY_NOTICES.md
+      - docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md
+      - third_party/upstream/**
   workflow_dispatch:
 
 permissions:
@@ -198,7 +202,13 @@ jobs:
           required_release = [
               "platform: [iOS, tvOS, visionOS]",
               "uses: ./.github/workflows/build-qemu-runtime.yml",
-              "needs: [validate-release-channel, check-push-freshness, qemu-runtime, check-platform-build-freshness]",
+              "needs: [validate-release-channel, check-push-freshness, validate-gpl2-release-gate, qemu-runtime, check-platform-build-freshness, build]",
+              "validate-gpl2-release-gate:",
+              "python3 scripts/vendor_upstream_sources.py --check --require-verified",
+              "Contributor-rights provenance (verified)",
+              "'docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md'",
+              "'third_party/upstream/**'",
+              "GPL2_GATE_RESULT: " + "$" + "{{ needs.validate-gpl2-release-gate.result }}",
               "actions/download-artifact@",
               "name: AkatsubakiEmu-qemu-runtime-ios-arm64",
               "if-no-files-found: error",
@@ -212,6 +222,8 @@ jobs:
           qemu_job = release.split("\n  qemu-runtime:\n", 1)[1].split("\n  check-platform-build-freshness:\n", 1)[0]
           if "validate-release-channel" not in qemu_job:
               raise SystemExit("QEMU runtime must depend on release-channel validation.")
+          if "validate-gpl2-release-gate" in qemu_job:
+              raise SystemExit("QEMU diagnostic build must remain independent of the final GPL-2.0-only publication gate.")
           missing = [item for item in required_release if item not in release]
           if missing:
               raise SystemExit("Missing release requirements: " + ", ".join(missing))
@@ -241,6 +253,9 @@ jobs:
           ):
               if regression_test not in release:
                   raise SystemExit("Release must rerun when release/QEMU regression tests change: " + regression_test)
+          enforce_job = release.split("\n  enforce-no-skipped-jobs:\n", 1)[1]
+          if "validate-gpl2-release-gate" not in enforce_job:
+              raise SystemExit("The no-skipped-jobs gate must include the GPL-2.0-only release gate.")
           required_always_jobs = (
               ("qemu-runtime", "check-platform-build-freshness"),
               ("check-platform-build-freshness", "build"),
