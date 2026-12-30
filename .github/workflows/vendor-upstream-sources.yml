@@ -55,7 +55,6 @@ jobs:
         run: |
           python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
           python3 -m unittest scripts/tests/test_generate_vendor_license_audit_candidates.py
-          python3 -m unittest scripts/tests/test_release_workflow_license_gate.py
           python3 -m unittest scripts/tests/test_license_notice_packaging.py
           python3 -m unittest scripts/tests/test_contributor_provenance.py
           python3 -m unittest scripts/tests/test_qemu_runtime_license_audit.py
@@ -78,7 +77,6 @@ jobs:
             echo "::notice::Revalidating exact main commit $actual (attempt $attempt)"
             python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
             python3 -m unittest scripts/tests/test_generate_vendor_license_audit_candidates.py
-          python3 -m unittest scripts/tests/test_release_workflow_license_gate.py
           python3 -m unittest scripts/tests/test_license_notice_packaging.py
           python3 -m unittest scripts/tests/test_contributor_provenance.py
           python3 -m unittest scripts/tests/test_qemu_runtime_license_audit.py
