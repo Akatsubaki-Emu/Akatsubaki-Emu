@@ -165,7 +165,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn(required_condition + "\n        shell: bash", workflow)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow)
 
-    def test_core_only_diagnostic_is_used_only_when_runtime_or_source_is_unavailable(self):
+    def test_core_only_diagnostic_is_used_only_when_runtime_or_review_is_unavailable(self):
         workflow = WORKFLOW.read_text()
         fallback_condition = (
             "if: matrix.platform == 'iOS' && "
@@ -178,7 +178,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("Build and package QEMU-free diagnostic iOS IPA", workflow)
         self.assertIn(fallback_condition, workflow)
         self.assertIn(
-            "(needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly'",
+            "(needs.qemu-runtime.result != 'success' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly'",
             workflow,
         )
         self.assertIn("ARCHS=arm64 archive", workflow)

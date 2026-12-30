@@ -139,7 +139,7 @@ jobs:
 
   build:
     needs: [validate-release-channel, check-push-freshness, qemu-runtime, check-platform-build-freshness]
-    # Run the diagnostic matrix after QEMU failure, but only when cheap preflight checks succeeded.
+    # Run diagnostics after QEMU failure only for a current source revision; stale revisions fail before checkout.
     if: ${{ always() && !cancelled() && needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)) }}
     name: Build ${{ matrix.platform }} (${{ matrix.channel }})
     runs-on: xcode-27
@@ -325,7 +325,7 @@ jobs:
           bash scripts/validate-apple-package.sh build/iSteam-ios.ipa iSteam.app "$EXPECTED_BUNDLE"
           shasum -a 256 build/iSteam-ios.ipa > build/iSteam-ios.ipa.sha256
       - name: Build and package QEMU-free diagnostic iOS IPA
-        if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))
+        if: matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://'))
         shell: bash
         run: |
           set -euo pipefail
@@ -405,7 +405,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: AkatsubakiEmu-${{ matrix.platform }}-${{ matrix.channel }}${{ matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || needs.check-platform-build-freshness.outputs.build != 'true' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly' || '' }}
+          name: AkatsubakiEmu-${{ matrix.platform }}-${{ matrix.channel }}${{ matrix.platform == 'iOS' && (needs.qemu-runtime.result != 'success' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly' || '' }}
           path: |
             build/iSteam-${{ matrix.platform == 'iOS' && 'ios' || matrix.platform == 'tvOS' && 'tvOS' || 'visionOS' }}.ipa
             build/iSteam-${{ matrix.platform == 'iOS' && 'ios' || matrix.platform == 'tvOS' && 'tvOS' || 'visionOS' }}.ipa.sha256
