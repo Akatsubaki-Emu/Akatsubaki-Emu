@@ -1,0 +1,717 @@
+{
+  "schema_version": 1,
+  "source": "fexcore-xxhash",
+  "repository": "https://github.com/Cyan4973/xxHash.git",
+  "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+  "selected_license": "BSD-2-Clause",
+  "audit_date": "2026-12-30",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "fbcf75b55530acd0d256d0c3d41aea5c212b7a8c",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": ".github/dependabot.yml",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "7bb4cf765de7c2dfd9f034e75ca6f36acd448148",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "d806dff84bf685371ec174be1859714041d8b1e5",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": ".github/workflows/scorecard.yml",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "c44e0b2e1e4b27c4715347c8aa9200764e1c99d2",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": ".gitignore",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "b88c1cc44cb192e21e6d62ac90eae7758ebbde6a",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "CHANGELOG",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "0eaba6116c7bb650ceaf4d1266474b619eb4914b",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "Doxyfile",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "a2597db347dbaac90cdd7701a2eb801f137a4d08",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "Doxyfile-internal",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "2efcef500ea088a96a72b4af7174f6bc13a23c17",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "LICENSE",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "e4c5da7234eca7baad9a46f0b144e49ccad2e500",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "Makefile",
+      "license": "GPL-2.0-only",
+      "license_basis": "file-level GPL v2 source header",
+      "upstream_git_blob_sha": "5b7b8fff1b5e21ffbf3b54d560dbeec528f7c53e",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "README.md",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "a634d1a0b0636900a5ca66b7be50466a34f41ede",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "SECURITY.md",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "2a8b4c8e5a1387217873e1a9e1f84b0d5eb5387b",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "appveyor.yml",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "7aef900fc22aeed8cabfca3c91106bfe7d54cecc",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/.tipi/deps",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "653dbe10812e03bde108c5fab55d2e6537aec3ff",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/.tipi/opts",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/COPYING",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/README.md",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "a60a945fcd5d9e87f6754c4a7892feb6c5b5125e",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_arch.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "3540af48dd3e7d74d9c3216b89ea021dc549246f",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_arch.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "aae7eaa8ca23b2ea1f086994f3a061fd81ff3d35",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_bench.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "7f67969aca7807c1fc81d2b8df34e5f32299d01a",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_bench.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "6faaec8c983b97221995f7353baa1efe36437f4d",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_config.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "eec5528db5ccd4bd99373da55af073b28ff382b5",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_os_specific.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "8438d0cf13f820fa59ecd4814b439275b503ff48",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_os_specific.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "e1e080a43fe4f7f825573157f7ba8b932757d2bc",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_output.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "ee7002bd42ec93df51e91eab89cdc65f36c038ed",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_output.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "9a7926dfcd2fdf19d885bcdca8ee9e5192c571b3",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_sanity_check.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "98014d59a4c4d54c22d1e6f96e6b857c97154c86",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xsum_sanity_check.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "af766dfa4fb58173b1c635f6fcd3397bbb1251f1",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xxhsum.1",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "dd5fdeb428e66d5ecd90f4ab257ab710c790ecec",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xxhsum.1.md",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "7f5c76dec29fe0ac5875bbc93544a280a9ca4661",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cli/xxhsum.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "cli/COPYING and GPL v2 source headers",
+      "upstream_git_blob_sha": "046070d8c51888d00aa270698c9ae2b480225a3e",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "clib.json",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "242343c5d992d4a19b9a9fe9d3845c5f12525569",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cmake_unofficial/.gitignore",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "93d9fe4f6d0b09dbc2a3e6e62ffdba30591c9a52",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cmake_unofficial/CMakeLists.txt",
+      "license": "CC0-1.0",
+      "license_basis": "cmake_unofficial/CMakeLists.txt (CC0-1.0 dedication)",
+      "upstream_git_blob_sha": "89242ec6dd81686a1f2bd4cf7a9f163c7772ce28",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cmake_unofficial/JoinPaths.cmake",
+      "license": "MIT",
+      "license_basis": "SPDX-License-Identifier: (MIT OR CC0-1.0); MIT option selected",
+      "upstream_git_blob_sha": "c68d91b84dbc7238d8202cd55c6022e8c94fac3d",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cmake_unofficial/README.md",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "37339124187ee957546f0c812089a0eb9e036a4f",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "cmake_unofficial/xxHashConfig.cmake.in",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "fd282bee667f9f40d6c42b2461e28823fad805cb",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "doc/README.md",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "a73ad72907c9bd358e142cb0f042da8c3c6680a9",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "doc/xxhash.cry",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "984e1c8b6b63ebd179d7d349fcb779f65cf80f2f",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "doc/xxhash_spec.md",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "1a544e9ba977010e824fc7b77aea97dda248351c",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "fuzz/fuzzer.c",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "731ba4d497e093790fdc8670dcd7d3d38dca1249",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "libxxhash.pc.in",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "fc59344ca22b9c200792b85d640362ea9da5ffd6",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/Makefile",
+      "license": "GPL-2.0-only",
+      "license_basis": "file-level GPL v2 source header",
+      "upstream_git_blob_sha": "b9e45b0aed05b417626c26119ba0a67cda417091",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/.gitignore",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "93f3e073b2a4a2b09337650e26058c7086d3bae3",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/LICENSE",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/Makefile",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "a7edd48668c68cfca496ce34a681969f4b12ee70",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/benchHash.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "5da4678e5cef53d6c75d24c967239b54b9ecbed3",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/benchHash.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "9caa0a73f56db3a40700b6c1d8893a1f131915e7",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/benchfn.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "9d8f7265f0b46416decbdd361ef6aca13ef24ee0",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/benchfn.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "82f165571fe7316b00fc08ecd3de4730dbfa3498",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/bhDisplay.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "eb9c197e1bf774329aeddbd315f01870faae4483",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/bhDisplay.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "0e5b72b166e59d0dceb33315e34390455a6ac55e",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/hashes.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "39f6e0f9fe0ebfc1d5b82cd101869f4821526ae6",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/main.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "8a6b8165c430d9245f5ab6c7fccad4715e7dfe42",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/timefn.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "e3a05916136842315e97291617ea8e1c1562ced6",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/bench/timefn.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/bench/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "6155f64740a77daaba91d01eee5d7c5a587e121d",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/cli-comment-line.sh",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "0c024ccabd2bd37064523370b2390b6cb0dbd64c",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/cli-ignore-missing.sh",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "4b961699a7da38473e6499c85c86cf9e70827ed4",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/.gitignore",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "f85592639b4249811231eb17441cadcbc37d451c",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/LICENSE",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/Makefile",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "eee4b59e3c1c8ec0618cc3288241bdd375da4142",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/README.md",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "683b1151863e7f4bf5aa2598e06af5ac096d9c3a",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/allcodecs/README.md",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "d41fc2dbbfc1ef96fdd34cd6ce1af1a93791d027",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/allcodecs/dummy.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "547d5c7366dbf97afb8c5d0451ac3b744c59378f",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/allcodecs/dummy.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "85856eff2e8ef18a0d0298fad2dea1551fc97aa9",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/hashes.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "7a648421f3492318c6c90672058c6790811b7e4f",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/main.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "30aee4a4fb913b589b092ff6e241860ce34d4b39",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/pool.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "e6f2b797c0e3c1a1df80b14068d7d39e92889591",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/pool.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "0ca7cc785ee18feab18ef4b39ad76b8921863ddc",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/sort.cc",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "c0cacda29c80ae01c29686f4f13786af3c37e203",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/sort.hh",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "16374c1b9c46751671614a1a5f0ee233715e22ca",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/threading.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "5164667192383734b9cab44da75d73020ef51258",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/collisions/threading.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "tests/collisions/LICENSE (GPL v2)",
+      "upstream_git_blob_sha": "700bf44269bd323d1aa21242d1d7a57ca5f0c733",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/filename-escape.sh",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "7c52e7ea166c6f1b0dbdfacb67adc468ef88948a",
+      "git_mode": "100755",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/generate_unicode_test.c",
+      "license": "BSD-2-Clause",
+      "license_basis": "tests/generate_unicode_test.c BSD 2-Clause header",
+      "upstream_git_blob_sha": "eed6ac01a514b5a6b0ddd4808bc7aa495bb258fc",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/multiInclude.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "file-level GPL v2 source header",
+      "upstream_git_blob_sha": "8912771dd322b3e74051f08804bc4c9cc545bb7b",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/ppc_define.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "file-level GPL v2 source header",
+      "upstream_git_blob_sha": "d94c2c7240b8160f215900c1938949c9a3cbb179",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/sanity_test.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "file-level GPL v2 source header",
+      "upstream_git_blob_sha": "3e3d4f16130b1a226ccd59ceec5b10f0767e8dd9",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/sanity_test_vectors.h",
+      "license": "GPL-2.0-only",
+      "license_basis": "file-level GPL v2 source header",
+      "upstream_git_blob_sha": "a5025a2d34be5e7a81c2e01802a5f3588399b58f",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/sanity_test_vectors_generator.c",
+      "license": "GPL-2.0-only",
+      "license_basis": "file-level GPL v2 source header",
+      "upstream_git_blob_sha": "f910462308ac316724517a515db482f0769295d9",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "tests/unicode_lint.sh",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "2e68f58674476b644a2f8693f289c0c45ae4a71f",
+      "git_mode": "100755",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "xxh3.h",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "7e3ce68e0ccb2f6665df5ffbeccf9e3fb7a1aab1",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "xxh_x86dispatch.c",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "03e7dc4109927272c0bb89a2bab94744c3bb76d1",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "xxh_x86dispatch.h",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "7085221570e3acf3fd954a5dfdcd0ae504eade0e",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "xxhash.c",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "e60cc37f13c27ff0668ec2535937df3f4c097ec2",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    },
+    {
+      "path": "xxhash.h",
+      "license": "BSD-2-Clause",
+      "license_basis": "root LICENSE (BSD 2-Clause); no overriding file or directory licence identified",
+      "upstream_git_blob_sha": "78fc2e8dbf6db809650fbb59762c5566a71677ca",
+      "git_mode": "100644",
+      "copyright_basis": "Upstream copyright notices preserved in source file or applicable licence notice"
+    }
+  ],
+  "dependencies": [],
+  "excluded_paths": [
+    "tests/bench/.clang_complete"
+  ],
+  "exclusion_reasons": {
+    "tests/bench/.clang_complete": "IDE completion configuration only; not compiled, linked or redistributed by Akatsubaki Emu."
+  },
+  "exceptions": [],
+  "notices": [
+    "LICENSE — BSD-2-Clause; applies to the xxHash library sources.",
+    "cli/COPYING — GNU GPL version 2 only; applies to CLI sources.",
+    "Makefile and tests/Makefile — explicit GPL version 2 notices.",
+    "tests/bench/LICENSE and tests/collisions/LICENSE — GNU GPL version 2 only; applies to those test subtrees.",
+    "cmake_unofficial/CMakeLists.txt — CC0-1.0 public-domain dedication.",
+    "cmake_unofficial/JoinPaths.cmake — SPDX dual licence MIT OR CC0-1.0; MIT option selected.",
+    "tests/generate_unicode_test.c — explicit BSD 2-Clause header; tests/multiInclude.c, tests/ppc_define.c, tests/sanity_test.c and tests/sanity_test_vectors_generator.c have GPL-2.0-only headers.",
+    "No bundled third-party dependencies or enabled optional external compression libraries identified in this pinned source snapshot."
+  ],
+  "review_notes": "All 86 included upstream blobs are individually inventoried and bound to upstream Git blob IDs and modes. The root library is BSD-2-Clause; CLI and identified test/build files are GPL-2.0-only; cmake_unofficial uses CC0-1.0 and MIT (selected). tests/bench/.clang_complete is excluded as editor configuration; its containing directory's GPL-2.0-only notice is recorded. No bundled third-party dependencies or submodules were identified."
+}
