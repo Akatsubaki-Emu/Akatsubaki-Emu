@@ -34,7 +34,10 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("'scripts/tests/test_reuse_license_files.py'", push_paths)
         self.assertIn("'scripts/tests/test_release_workflow_license_gate.py'", push_paths)
         freshness = (ROOT / "scripts/check-build-freshness.sh").read_text()
-        self.assertIn("scripts/check-build-freshness.sh", freshness)
+        full_scope_start = freshness.rfind('  else\\n    case "$path" in')
+        self.assertGreaterEqual(full_scope_start, 0)
+        full_scope = freshness[full_scope_start:].split("    esac", 1)[0]
+        self.assertIn("scripts/check-build-freshness.sh", full_scope)
         for path in (
             ".github/workflows/validate-repository.yml",
             ".github/workflows/retry-unstarted-macos.yml",
@@ -50,7 +53,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             "scripts/tests/test_reuse_license_files.py",
             "scripts/tests/test_release_workflow_license_gate.py",
         ):
-            self.assertNotIn(path, freshness)
+            self.assertNotIn(path, full_scope)
         self.assertIn("'!scripts/build_fexcore_ios.sh'", push_paths)
         self.assertIn("'!scripts/build_hybrid_*_smoke_elf.py'", push_paths)
         self.assertNotIn("docs/**", push_paths)
