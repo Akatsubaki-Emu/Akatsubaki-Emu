@@ -317,6 +317,17 @@ jobs:
           ):
               if required not in release:
                   raise SystemExit("Release licensing-gate contract is missing: " + required)
+          stale_guard = "      - name: Refuse stale platform build"
+          diagnostic_step = "      - name: Build and package QEMU-free diagnostic iOS IPA"
+          stale_guard_block = release.split(stale_guard, 1)[1].split("      - uses: actions/checkout@v7", 1)[0]
+          diagnostic_block = release.split(diagnostic_step, 1)[1].split("      - name: Build and package tvOS IPA", 1)[0]
+          if (
+              "if: needs.check-platform-build-freshness.outputs.build != 'true'" not in stale_guard_block
+              or "exit 1" not in stale_guard_block
+              or release.index(stale_guard) > release.index(diagnostic_step)
+              or "always()" in diagnostic_block
+          ):
+              raise SystemExit("Stale platform guard must fail before the diagnostic IPA fallback, which must rely on the default success check.")
           release_job = release.split("\n  release:\n", 1)[1].split("\n  enforce-no-skipped-jobs:\n", 1)[0]
           for required in (
               "QEMU_DISTRIBUTION_REVIEW_APPROVED",

@@ -176,6 +176,22 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         )
         self.assertIn("Build and package QEMU-free diagnostic iOS IPA", workflow)
         self.assertIn(fallback_condition, workflow)
+        stale_guard = workflow.split(
+            "      - name: Refuse stale platform build", 1
+        )[1].split("      - uses: actions/checkout@v7", 1)[0]
+        self.assertIn(
+            "if: needs.check-platform-build-freshness.outputs.build != 'true'",
+            stale_guard,
+        )
+        self.assertIn("exit 1", stale_guard)
+        self.assertLess(
+            workflow.index("      - name: Refuse stale platform build"),
+            workflow.index("      - name: Build and package QEMU-free diagnostic iOS IPA"),
+        )
+        diagnostic = workflow.split(
+            "      - name: Build and package QEMU-free diagnostic iOS IPA", 1
+        )[1].split("      - name: Build and package tvOS IPA", 1)[0]
+        self.assertNotIn("always()", diagnostic)
         self.assertIn(
             "(needs.qemu-runtime.result != 'success' || vars.QEMU_DISTRIBUTION_REVIEW_APPROVED != 'true' || vars.QEMU_DISTRIBUTION_REVIEWED_SHA != github.sha || !startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')) && '-CoreOnly'",
             workflow,
