@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "project": "Akatsubaki Emu",
+  "policy": "Only explicit owner-confirmed author identities are resolved here. All other identities require a scoped permission record or a verified replacement/removal record.",
+  "identities": [
+    {
+      "email": "265929852+xthrx-chu@users.noreply.github.com",
+      "status": "owner-confirmed",
+      "evidence": "Project owner explicitly confirmed this exact author email as owner-authored on 2026-12-30; confirmation applies only to commits authored under this email."
+    },
+    {
+      "email": "chantinlongxthrx@gmail.com",
+      "status": "owner-confirmed",
+      "evidence": "Project owner explicitly confirmed this exact author email as owner-authored on 2026-12-30; confirmation applies only to commits authored under this email."
+    }
+  ]
+}
