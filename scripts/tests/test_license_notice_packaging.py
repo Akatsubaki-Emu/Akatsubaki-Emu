@@ -109,9 +109,9 @@ class LicenseNoticePackagingTests(unittest.TestCase):
             (third_party / "LICENSE").write_text("Example upstream licence text\n", encoding="utf-8")
             archive_name = "qemu-10.0.12-utm-patched-source.tar.gz"
             archive = source / archive_name
-            source_bytes = b"/* SPDX-License-Identifier: LGPL-2.1-or-later */\\nint fixture_source(void) { return 0; }\\n"
-            license_manifest_bytes = b'{"fixture":"license manifest"}\\n'
-            link_map_bytes = b'{"fixture":"link map"}\\n'
+            source_bytes = b"/* SPDX-License-Identifier: LGPL-2.1-or-later */\nint fixture_source(void) { return 0; }\n"
+            license_manifest_bytes = b'{"fixture":"license manifest"}\n'
+            link_map_bytes = b'{"fixture":"link map"}\n'
             lgpl_manifest = {
                 "schema_version": 1,
                 "utm_revision": "a" * 40,
@@ -137,7 +137,7 @@ class LicenseNoticePackagingTests(unittest.TestCase):
                 "dynamic_library_replaceability_review_required": True,
                 "review_status": "SOURCE_HASHES_VERIFIED; QUALIFIED DISTRIBUTION REVIEW REQUIRED",
             }
-            lgpl_manifest_bytes = (json.dumps(lgpl_manifest, sort_keys=True, indent=2) + "\\n").encode("utf-8")
+            lgpl_manifest_bytes = (json.dumps(lgpl_manifest, sort_keys=True, indent=2) + "\n").encode("utf-8")
             (source / "LGPL-SOURCE-MANIFEST.json").write_bytes(lgpl_manifest_bytes)
             with tarfile.open(archive, "w:gz") as bundle:
                 def add(name, data):
@@ -146,22 +146,22 @@ class LicenseNoticePackagingTests(unittest.TestCase):
                     bundle.addfile(info, io.BytesIO(data))
                 add("LGPL-SOURCE-MANIFEST.json", lgpl_manifest_bytes)
                 add("utm/utm_build/glib.c", source_bytes)
-                add("utm/scripts/build.sh", b"#!/bin/sh\\necho build\\n")
-                add("utm/LICENSE", b"Apache License 2.0\\n")
+                add("utm/scripts/build.sh", b"#!/bin/sh\necho build\n")
+                add("utm/LICENSE", b"Apache License 2.0\n")
                 add("utm/SUBMODULES.txt", b"")
                 add("utm/audit/license-manifest.json", license_manifest_bytes)
                 add("utm/audit/qemu-link-map-source-inventory.json", link_map_bytes)
-                add("utm/audit/third-party-licenses/glib/LICENSE", b"LGPL license text\\n")
-                add("qemu/JIT/LICENSE", b"QEMU license\\n")
-                add("qemu/JIT/COPYING", b"GPL version 2\\n")
-                add("qemu/TCI/LICENSE", b"QEMU license\\n")
-                add("qemu/TCI/COPYING", b"GPL version 2\\n")
-                add("patches/akatsubaki/patch.py", b"patch source\\n")
-                add("patches/utm/patch.patch", b"UTM patch\\n")
+                add("utm/audit/third-party-licenses/glib/LICENSE", b"LGPL license text\n")
+                add("qemu/JIT/LICENSE", b"QEMU license\n")
+                add("qemu/JIT/COPYING", b"GPL version 2\n")
+                add("qemu/TCI/LICENSE", b"QEMU license\n")
+                add("qemu/TCI/COPYING", b"GPL version 2\n")
+                add("patches/akatsubaki/patch.py", b"patch source\n")
+                add("patches/utm/patch.patch", b"UTM patch\n")
             archive_hash = hashlib.sha256(archive.read_bytes()).hexdigest()
-            (source / "README.md").write_text("Exact corresponding source archive fixture\\n", encoding="utf-8")
+            (source / "README.md").write_text("Exact corresponding source archive fixture\n", encoding="utf-8")
             (source / "SOURCE-MANIFEST.txt").write_text(
-                f"Archive: {archive_name}\\n{archive_hash}  {archive_name}\\n",
+                f"Archive: {archive_name}\n{archive_hash}  {archive_name}\n",
                 encoding="utf-8",
             )
 
