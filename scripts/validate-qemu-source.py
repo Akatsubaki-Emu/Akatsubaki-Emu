@@ -1557,13 +1557,12 @@ for cache_token in (
         print(f"QEMU workflow: resumable dependency cache is missing {cache_token!r}", file=sys.stderr)
         failed = True
 for step in (
-    "Checkout Akatsubaki Emu",
     "Reject unsuccessful or no-op reconciliation trigger",
     "Checkout UTM source with submodules",
     "Select Xcode",
     "Verify Objective-C class-selector stub compatibility",
     "Verify iOS vm_map compatibility",
-    "scripts/check-build-freshness.sh",
+    "Check build freshness before Xcode runner allocation",
     "Install UTM build dependencies",
     "Cache UTM dependency build and sysroot",
     "Build UTM dependencies for physical iOS arm64",
@@ -1579,8 +1578,22 @@ for step in (
     if qemu_workflow.count(marker) != 1:
         print(f"QEMU workflow: expected exactly one {marker!r} step", file=sys.stderr)
         failed = True
+if qemu_workflow.count("- name: Checkout Akatsubaki Emu") != 2:
+    print("QEMU workflow: expected separate preflight and build-job checkouts", file=sys.stderr)
+    failed = True
+qemu_preflight = qemu_workflow.split("\\n  validate-build-inputs:\\n", 1)[1].split("\\n  build-utm-runtime:\\n", 1)[0]
+qemu_build_job = qemu_workflow.split("\\n  build-utm-runtime:\\n", 1)[1]
+if (
+    "runs-on: ubuntu-latest" not in qemu_preflight
+    or "scripts/check-build-freshness.sh" not in qemu_preflight
+    or "Validate and normalize TCI guest targets" not in qemu_preflight
+    or "needs: validate-build-inputs" not in qemu_build_job
+    or "runs-on: xcode-27" not in qemu_build_job
+):
+    print("QEMU workflow: Ubuntu preflight must validate build inputs before allocating the Xcode runner", file=sys.stderr)
+    failed = True
 review_gate = (
-    "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' "
+    "if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' "
     "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
     "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
     "&& startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')"
