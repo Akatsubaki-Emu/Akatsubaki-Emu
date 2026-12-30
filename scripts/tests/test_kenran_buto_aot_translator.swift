@@ -144,9 +144,9 @@ struct KenranButoAOTTranslatorTests {
         precondition(xchgWordSelf.isComplete && xchgWordSelf.guestBytesConsumed == 3)
         precondition(xchgWordSelf.instructionCount == 1)
         precondition(word(xchgWordSelf.machineCode, 0) == 0xB3403C00) // BFI X0, X0, #0, #16
-        let movWordImmediateTruncated = translator.translate(Data([0x66, 0xB8, 0x34]))
-        precondition(movWordImmediateTruncated.stopReason == .truncatedInstruction)
-        precondition(movWordImmediateTruncated.guestBytesConsumed == 0)
+        let movWordImmediateInterpreterOnly = translator.translate(Data([0x66, 0xB8, 0x34]))
+        precondition(movWordImmediateInterpreterOnly.stopReason == .unsupportedInstruction)
+        precondition(movWordImmediateInterpreterOnly.guestBytesConsumed == 0)
 
         // 16-bit XCHG preserves the upper 48 bits of both guest registers.
         let xchgAXBX = translator.translate(Data([0x66, 0x87, 0xD8]))
