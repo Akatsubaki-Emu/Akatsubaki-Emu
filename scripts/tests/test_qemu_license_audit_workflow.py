@@ -195,10 +195,12 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         )
         self.assertIn("test -f UTM/build-iOS-arm64/BUILD_SUCCESS", jit)
         self.assertIn("EXPECTED_JIT_DEPENDENCY_INPUTS", jit)
-        self.assertIn("printf '%s\\n'", jit)
+        self.assertIn(r"printf '%s\n'", jit)
+        self.assertNotIn(r"printf '%s\\n'", jit)
         self.assertIn("test -f UTM/build-iOS-TCI-arm64/BUILD_SUCCESS", tci)
         self.assertIn("EXPECTED_TCI_DEPENDENCY_INPUTS", tci)
-        self.assertIn("printf '%s\\n'", tci)
+        self.assertIn(r"printf '%s\n'", tci)
+        self.assertNotIn(r"printf '%s\\n'", tci)
 
     def test_derived_data_cache_tracks_qemu_patchers_and_tci_targets(self):
         derived = self.workflow.split(
