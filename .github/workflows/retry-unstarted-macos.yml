@@ -771,5 +771,45 @@ jobs:
             exit 0
           fi
 
-          echo "No active build-current release run remains; dispatching a fresh Nightly build for ${current_main_sha}."
+          # Recheck the mutable main ref after candidate selection. An older
+          # queued retry can otherwise dispatch a newer SHA that already has a
+          # push-triggered release run.
+          final_main_sha=""
+          if ! final_main_sha="$(gh api "repos/${GH_REPO}/commits/main" --jq .sha)"; then
+            echo "::warning::Unable to verify main immediately before fallback dispatch; skipping to avoid duplicate work."
+            exit 0
+          fi
+          if [[ "${final_main_sha}" != "${current_main_sha}" ]]; then
+            echo "Main advanced during fallback selection from ${current_main_sha} to ${final_main_sha}; skipping dispatch so the new push can publish its own release."
+            exit 0
+          fi
+
+          final_runs_json=""
+          if ! final_runs_json="$(gh api "repos/${GH_REPO}/actions/workflows/release.yml/runs?branch=main&per_page=100")"; then
+            echo "::warning::Unable to refresh release runs immediately before fallback dispatch; skipping to avoid duplicate work."
+            exit 0
+          fi
+          final_nightly_release_runs_json="$(jq '
+            .workflow_runs |= map(select(
+              .event != "workflow_dispatch" or
+              ((.display_title // "") | ascii_downcase | startswith("akatsubaki emu nightly"))
+            ))
+          ' <<< "${final_runs_json}")"
+          final_current_sha_release_count="$(jq -r --arg current_sha "${final_main_sha}" '
+            [
+              .workflow_runs[]
+              | select(.head_sha == $current_sha)
+              | select(
+                  .status == "queued" or .status == "pending" or .status == "in_progress"
+                  or (.status == "completed" and .conclusion == "success")
+                )
+            ]
+            | length
+          ' <<< "${final_nightly_release_runs_json}")"
+          if (( final_current_sha_release_count > 0 )); then
+            echo "A release run for current main ${final_main_sha} became visible before fallback dispatch; skipping duplicate."
+            exit 0
+          fi
+
+          echo "No active build-current release run remains; dispatching a fresh Nightly build for ${final_main_sha}."
           gh workflow run release.yml --ref main -f channel=Nightly

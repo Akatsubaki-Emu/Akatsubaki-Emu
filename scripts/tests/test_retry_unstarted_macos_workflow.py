@@ -513,6 +513,27 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         )
 
 
+    def test_release_fallback_rechecks_main_and_runs_immediately_before_dispatch(self):
+        step = next(
+            item
+            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
+            if item.get("name") == "Dispatch missing release for build-relevant main changes"
+        )
+        script = step["run"]
+        self.assertIn('final_main_sha="$(gh api "repos/${GH_REPO}/commits/main" --jq .sha)"', script)
+        self.assertIn('if [[ "${final_main_sha}" != "${current_main_sha}" ]]; then', script)
+        self.assertIn("Main advanced during fallback selection", script)
+        self.assertIn("final_current_sha_release_count", script)
+        self.assertIn("A release run for current main", script)
+        self.assertLess(
+            script.index("final_main_sha=\"\""),
+            script.index("gh workflow run release.yml --ref main -f channel=Nightly"),
+        )
+        self.assertLess(
+            script.index("final_current_sha_release_count"),
+            script.index("gh workflow run release.yml --ref main -f channel=Nightly"),
+        )
+
     def test_dynamic_release_run_names_use_full_build_freshness_scope(self):
         script = self.retry_script()
         start = script.index("workflow_scope() {")
