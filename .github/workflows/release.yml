@@ -118,10 +118,11 @@ jobs:
             echo "A newer build-relevant commit exists; required build jobs will still execute."
           fi
 
+  # Always audit the exact commit; freshness is a publication precondition, not a reason to skip policy validation.
   validate-gpl2-release-gate:
     name: Validate GPL-2.0-only vendor and contributor gate
     needs: [validate-release-channel, check-push-freshness]
-    if: ${{ needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' && needs.check-push-freshness.outputs.build == 'true' }}
+    if: ${{ needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
