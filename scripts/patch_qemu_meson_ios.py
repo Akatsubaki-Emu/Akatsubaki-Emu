@@ -154,17 +154,26 @@ def patch_source(source: str, runtime_path: str) -> str:
     anchor = "emulator_link_args = []"
 
     lines = source.splitlines()
-    if any(
-        line.strip().startswith("emulator_link_args +=") and "-Wl,-map," in line
-        for line in lines
-    ):
-        raise SystemExit("QEMU meson.build patch verification failed: shared emulator link map is unsafe")
     owned_comments = [i for i, line in enumerate(lines) if line.strip() == MARKER_COMMENT]
     owned_runtime_lines = [
         i for i, line in enumerate(lines)
         if line.strip().startswith("emulator_link_args += ")
         and "libclang_rt.ios.a" in line
     ]
+    owned_marker_lines = {
+        i for i, line in enumerate(lines)
+        if line.strip() in (MARKER_COMMENT, LEGACY_MARKER_COMMENT)
+    }
+    for index, line in enumerate(lines):
+        if not line.strip().startswith("emulator_link_args +=") or "-Wl,-map," not in line:
+            continue
+        marker_owned = (
+            index in owned_runtime_lines
+            and index > 0
+            and index - 1 in owned_marker_lines
+        )
+        if not marker_owned:
+            raise SystemExit("QEMU meson.build patch verification failed: shared emulator link map is unsafe")
 
     if owned_comments:
         first_comment = owned_comments[0]
