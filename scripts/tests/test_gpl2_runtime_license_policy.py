@@ -76,6 +76,11 @@ class GPL2RuntimePolicyTests(unittest.TestCase):
             findings = check_gpl2_runtime_policy(package, {}, [], project)
             self.assertIn("incompatible_project_bridge", {item["kind"] for item in findings})
 
+    def test_accepts_lgpl20_variants(self):
+        for expression in ("LGPL-2.0-only", "LGPL-2.0-or-later", "LGPL-2.0+"):
+            with self.subTest(expression=expression):
+                self.assertTrue(_has_gpl2_compatible_option(expression))
+
     def test_rejects_bundled_apple_system_libraries_and_sdk_stubs(self):
         with tempfile.TemporaryDirectory() as temp:
             package, project = self.make_roots(temp)
@@ -142,6 +147,7 @@ class GPL2RuntimePolicyTests(unittest.TestCase):
             "NONE",
             "GPL-2.0",
             "LGPL-2.1",
+            "LGPL-2.0",
             "MIT WITH Unapproved-exception",
             "MIT OR OR GPL-2.0-only",
         ):
@@ -174,6 +180,7 @@ class GPL2RuntimePolicyTests(unittest.TestCase):
             "MIT OR LicenseRef-NonCommercial",
             "GPL-2.0+",
             "LGPL-2.1+",
+            "LGPL-2.0+",
         ):
             with self.subTest(expression=expression):
                 self.assertTrue(_has_gpl2_compatible_option(expression))
