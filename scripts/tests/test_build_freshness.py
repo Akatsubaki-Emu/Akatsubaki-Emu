@@ -247,6 +247,12 @@ class BuildFreshnessScopeTests(unittest.TestCase):
             self.assertEqual(result.stdout.strip(), "true")
 
 
+    def test_full_scope_tracks_vendored_source_file_changes(self):
+        self.commit_file("third_party/upstream/fexcore/Source/Context.cpp")
+        result = self.run_guard("full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "false")
+
     def test_full_scope_tracks_freshness_script_changes(self):
         self.commit_file("scripts/check-build-freshness.sh")
         result = self.run_guard("full")
