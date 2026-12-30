@@ -247,7 +247,7 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "root-license-confirmed; per-file-and-dependency-audit-pending",
+      "license_review_status": "excluded Xcode/CMake/OpenHarmony/HLSL paths individually bound to Zlib; included HIDAPI/test asset licence review pending",
       "exceptions": [
         "HIDAPI contains an optional GPL-3.0 licence choice; select only the BSD/original compatible option and keep the backend disabled until file-level review."
       ],
@@ -369,27 +369,27 @@
         "src/render/gpu/shaders/tri_texture.vert.hlsl": 505
       },
       "excluded_path_licenses": {
-        "Xcode/SDL/SDL.xcodeproj/project.pbxproj": "NOASSERTION",
-        "Xcode/SDL/pkg-support/resources/CMake/SDL3Config.cmake": "NOASSERTION",
-        "Xcode/SDL/pkg-support/resources/CMake/SDL3ConfigVersion.cmake": "NOASSERTION",
-        "Xcode/SDL/pkg-support/share/cmake/SDL3/SDL3Config.cmake": "NOASSERTION",
-        "Xcode/SDL/pkg-support/share/cmake/SDL3/SDL3ConfigVersion.cmake": "NOASSERTION",
-        "Xcode/SDLTest/SDLTest.xcodeproj/project.pbxproj": "NOASSERTION",
-        "build-scripts/pkg-support/android/aar/cmake/SDL3Config.cmake": "NOASSERTION",
-        "build-scripts/pkg-support/mingw/cmake/SDL3Config.cmake": "NOASSERTION",
-        "build-scripts/pkg-support/mingw/cmake/SDL3ConfigVersion.cmake": "NOASSERTION",
-        "openharmony-project/AppScope/app.json5": "NOASSERTION",
-        "openharmony-project/AppScope/resources/base/element/string.json": "NOASSERTION",
-        "openharmony-project/build-profile.json5": "NOASSERTION",
-        "openharmony-project/entry/src/main/cpp/CMakeLists.txt": "NOASSERTION",
-        "src/render/gpu/shaders/color.frag.hlsl": "NOASSERTION",
-        "src/render/gpu/shaders/color_pq.frag.hlsl": "NOASSERTION",
-        "src/render/gpu/shaders/linepoint.vert.hlsl": "NOASSERTION",
-        "src/render/gpu/shaders/texture_advanced.frag.hlsl": "NOASSERTION",
-        "src/render/gpu/shaders/texture_rgb.frag.hlsl": "NOASSERTION",
-        "src/render/gpu/shaders/texture_rgba.frag.hlsl": "NOASSERTION",
-        "src/render/gpu/shaders/tri_color.vert.hlsl": "NOASSERTION",
-        "src/render/gpu/shaders/tri_texture.vert.hlsl": "NOASSERTION"
+        "Xcode/SDL/SDL.xcodeproj/project.pbxproj": "Zlib",
+        "Xcode/SDL/pkg-support/resources/CMake/SDL3Config.cmake": "Zlib",
+        "Xcode/SDL/pkg-support/resources/CMake/SDL3ConfigVersion.cmake": "Zlib",
+        "Xcode/SDL/pkg-support/share/cmake/SDL3/SDL3Config.cmake": "Zlib",
+        "Xcode/SDL/pkg-support/share/cmake/SDL3/SDL3ConfigVersion.cmake": "Zlib",
+        "Xcode/SDLTest/SDLTest.xcodeproj/project.pbxproj": "Zlib",
+        "build-scripts/pkg-support/android/aar/cmake/SDL3Config.cmake": "Zlib",
+        "build-scripts/pkg-support/mingw/cmake/SDL3Config.cmake": "Zlib",
+        "build-scripts/pkg-support/mingw/cmake/SDL3ConfigVersion.cmake": "Zlib",
+        "openharmony-project/AppScope/app.json5": "Zlib",
+        "openharmony-project/AppScope/resources/base/element/string.json": "Zlib",
+        "openharmony-project/build-profile.json5": "Zlib",
+        "openharmony-project/entry/src/main/cpp/CMakeLists.txt": "Zlib",
+        "src/render/gpu/shaders/color.frag.hlsl": "Zlib",
+        "src/render/gpu/shaders/color_pq.frag.hlsl": "Zlib",
+        "src/render/gpu/shaders/linepoint.vert.hlsl": "Zlib",
+        "src/render/gpu/shaders/texture_advanced.frag.hlsl": "Zlib",
+        "src/render/gpu/shaders/texture_rgb.frag.hlsl": "Zlib",
+        "src/render/gpu/shaders/texture_rgba.frag.hlsl": "Zlib",
+        "src/render/gpu/shaders/tri_color.vert.hlsl": "Zlib",
+        "src/render/gpu/shaders/tri_texture.vert.hlsl": "Zlib"
       }
     },
     {
@@ -498,7 +498,7 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "file-level MIT audit verified; static-analysis configuration exclusion documented",
+      "license_review_status": "file-level MIT audit verified; excluded Clang-Tidy configuration also identified as MIT",
       "exceptions": [],
       "file_license_audit_status": "verified",
       "audit_evidence": [
@@ -520,7 +520,7 @@
         "subprojects/.clang-tidy": 17
       },
       "excluded_path_licenses": {
-        "subprojects/.clang-tidy": "NOASSERTION"
+        "subprojects/.clang-tidy": "MIT"
       }
     }
   ]
