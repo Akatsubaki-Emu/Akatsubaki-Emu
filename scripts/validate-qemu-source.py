@@ -1581,8 +1581,8 @@ for step in (
 if qemu_workflow.count("- name: Checkout Akatsubaki Emu") != 2:
     print("QEMU workflow: expected separate preflight and build-job checkouts", file=sys.stderr)
     failed = True
-qemu_preflight = qemu_workflow.split("\\n  validate-build-inputs:\\n", 1)[1].split("\\n  build-utm-runtime:\\n", 1)[0]
-qemu_build_job = qemu_workflow.split("\\n  build-utm-runtime:\\n", 1)[1]
+qemu_preflight = qemu_workflow.split("\n  validate-build-inputs:\n", 1)[1].split("\n  build-utm-runtime:\n", 1)[0]
+qemu_build_job = qemu_workflow.split("\n  build-utm-runtime:\n", 1)[1]
 if (
     "runs-on: ubuntu-latest" not in qemu_preflight
     or "scripts/check-build-freshness.sh" not in qemu_preflight

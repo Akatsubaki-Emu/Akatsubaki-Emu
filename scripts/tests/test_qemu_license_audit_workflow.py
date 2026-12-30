@@ -61,6 +61,12 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             restore_keys,
         )
 
+    def test_source_validator_splits_qemu_jobs_on_real_newlines(self):
+        validator = (ROOT / "scripts" / "validate-qemu-source.py").read_text(encoding="utf-8")
+        self.assertIn('qemu_workflow.split("\\n  validate-build-inputs:\\n", 1)', validator)
+        self.assertIn('qemu_workflow.split("\\n  build-utm-runtime:\\n", 1)', validator)
+        self.assertNotIn('qemu_workflow.split("\\\\n  validate-build-inputs:\\\\n", 1)', validator)
+
     def test_qemu_meson_inventory_gate_requires_both_runtime_modes(self):
         self.assertIn("id: qemu-meson-inventory", self.workflow)
         self.assertIn('counts.get("JIT", 0) > 0', self.workflow)
