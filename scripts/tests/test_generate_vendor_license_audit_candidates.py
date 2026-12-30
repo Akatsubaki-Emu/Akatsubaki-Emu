@@ -56,6 +56,7 @@ class VendorAuditCandidateTests(unittest.TestCase):
         font = source_specific_license("sdl3", "test/unifont-15.1.05.hex", b"font", "Zlib")
         source = source_specific_license("sdl3", "test/testime.c", b"/* no SPDX */", "Zlib")
         copying = source_specific_license("sdl3", "test/COPYING", b"public domain notice", "Zlib")
+        test_license = source_specific_license("sdl3", "test/LICENSE.txt", b"permissive test source notice", "Zlib")
         image = source_specific_license("sdl3", "test/physaudiodev.png", b"image", "Zlib")
         self.assertEqual(sample[0], "LicenseRef-Will-Provost-Sample")
         self.assertEqual(sword[0], "CC-BY-4.0")
@@ -64,7 +65,7 @@ class VendorAuditCandidateTests(unittest.TestCase):
         self.assertTrue(font[3])
         self.assertEqual(source[0], "LicenseRef-Public-Domain")
         self.assertEqual(copying[0], "LicenseRef-Public-Domain")
-        self.assertEqual(source[0], "LicenseRef-SDL-Test-Source")
+        self.assertEqual(test_license[0], "LicenseRef-SDL-Test-Source")
         self.assertEqual(image[0], "Zlib")
 
     def test_fex_nested_math_libraries_are_bsd3(self):
