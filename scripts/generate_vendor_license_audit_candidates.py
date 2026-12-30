@@ -27,6 +27,7 @@ LICENSE_TEXT_ROLES = {
     "src/hidapi/LICENSE-orig.txt": ("LicenseRef-HIDAPI-Original", "license-text"),
     "src/hidapi/LICENSE.txt": ("LicenseRef-HIDAPI-Choice-Notice", "license-selection-notice"),
     "test/LICENSE.txt": ("LicenseRef-SDL-Test-Source", "license-notice"),
+    "test/COPYING": ("LicenseRef-Public-Domain", "license-notice"),
     "test/unifont-15.1.05-license.txt": ("OFL-1.1", "license-text"),
 }
 CUSTOM_SOURCE_LICENSES = {
@@ -71,9 +72,17 @@ def tree_entries(root: Path, source_path: str) -> list[dict[str, str]]:
 
 
 def spdx_expression(data: bytes) -> str | None:
-    header = data[:16384].decode("utf-8", "ignore")
-    match = re.search(r"SPDX-License-Identifier:\s*([^\r\n*]+)", header, re.IGNORECASE)
-    return match.group(1).strip() if match else None
+    # SPDX file tags belong in the file header, not in later documentation
+    # examples (e.g. CONTRIBUTING.md instructions showing a sample header).
+    for line in data[:8192].decode("utf-8", "ignore").splitlines()[:12]:
+        match = re.match(
+            r"^\s*(?://|/\*+|\*|#|;|<!--|--)\s*SPDX-License-Identifier:\s*(.*?)\s*(?:\*/|-->)?\s*$",
+            line,
+            re.IGNORECASE,
+        )
+        if match:
+            return match.group(1).strip()
+    return None
 
 
 def choose_spdx(expression: str) -> tuple[str, str, bool]:
@@ -120,7 +129,7 @@ def source_specific_license(source_name: str, relative: str, data: bytes, root_l
         if relative.startswith("test/"):
             suffix = Path(relative).suffix.lower()
             if suffix in {".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".m", ".mm", ".cmake"} or relative.endswith("CMakeLists.txt"):
-                return "LicenseRef-SDL-Test-Source", "test/LICENSE.txt applies its separate permissive source-code grant to this test-tree source file", "test-source", True
+                return "LicenseRef-Public-Domain", "test/COPYING places SDL test programs in the public domain; test/LICENSE.txt provides an additional permissive grant", "test-source", True
             return root_license, f"SDL root licence {root_license} applies to this test asset; no separate asset notice detected", "test-asset", False
 
     if expression:
@@ -183,6 +192,8 @@ def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path)
             if not repo_path.startswith(source_path + "/"):
                 continue
             relative = repo_path[len(source_path) + 1:]
+            if relative == ".akatsubaki-vendor.json":
+                continue
             if relative in excluded:
                 continue
             if include_paths and not any(relative == item or relative.startswith(item.rstrip("/") + "/") for item in include_paths):
