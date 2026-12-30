@@ -124,7 +124,7 @@ The planned DXVK/VKD3D-Proton → Vulkan → MoltenVK path remains blocked for d
 ## 6. Licensing and packaging gates
 
 - The current FEXCore private build is affected by GPL-3.0-or-later changes and is not linkable into the current GPL-2.0-only app under the present permissions.
-- Upstream MoltenVK is Apache-2.0. Apache-2.0 is not compatible with a GPL-2.0-only combined work. Do not bundle/link upstream MoltenVK unless a compatible licence path or explicit additional permission is established. A project licence change requires a separate owner decision and review of all other bundled components.
+- Upstream MoltenVK is Apache-2.0. Apache-2.0 is not compatible with a GPL-2.0-only combined work. Do not bundle/link upstream MoltenVK unless a compatible licence path or explicit additional permission is established. Akatsubaki Emu remains GPL-2.0-only; no GPL-3.0 migration is planned.
 - Box64, clean upstream FEXCore, QEMU, DXVK, VKD3D-Proton, SDL2/SDL3, ANGLE and virglrenderer are tracked as candidate licence-compatible projects only; follow the exact file/dependency admission matrix in [GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md](GPL2_COMPATIBLE_UPSTREAM_COMPONENTS.md).
 - Wine, Proton, shader compilers and every transitive dependency need exact-revision, file-level licence/provenance review. Preserve all notices and source-offer obligations.
 - Do not copy GPL-3.0-or-later Madeira/DXMT modifications or assume the Metal Shader Converter exception grants broader rights than its text.
