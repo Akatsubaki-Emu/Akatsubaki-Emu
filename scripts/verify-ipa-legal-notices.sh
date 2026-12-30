@@ -17,7 +17,7 @@ cmp -s "$ROOT/LICENSES/Apache-2.0.txt" "$APP/Legal/Licenses/Apache-2.0.txt" || {
 cmp -s "$ROOT/LICENSES/LicenseRef-AllRightsReserved.txt" "$APP/Legal/Licenses/LicenseRef-AllRightsReserved.txt" || { echo "Bundled branding notice differs from repository." >&2; exit 1; }
 
 if [ -d "$APP/QEMU" ]; then
-  for relative in QEMU/Legal/license-review.md QEMU/Legal/license-manifest.json QEMU/Legal/gpl2-distribution-policy.json QEMU/Legal/Source/qemu-10.0.12-utm-patched-source.tar.gz QEMU/Legal/Source/README.md QEMU/Legal/Source/SOURCE-MANIFEST.txt; do
+  for relative in QEMU/Legal/license-review.md QEMU/Legal/license-manifest.json QEMU/Legal/gpl2-distribution-policy.json QEMU/Legal/Source/qemu-10.0.12-utm-patched-source.tar.gz QEMU/Legal/Source/LGPL-SOURCE-MANIFEST.json QEMU/Legal/Source/README.md QEMU/Legal/Source/SOURCE-MANIFEST.txt; do
     [ -s "$APP/$relative" ] || { echo "Missing QEMU legal/source evidence: $relative" >&2; exit 1; }
   done
   source_archive="$APP/QEMU/Legal/Source/qemu-10.0.12-utm-patched-source.tar.gz"
@@ -27,5 +27,6 @@ if [ -d "$APP/QEMU" ]; then
     echo "QEMU corresponding-source archive SHA-256 does not match SOURCE-MANIFEST.txt." >&2
     exit 1
   }
+  python3 "$ROOT/scripts/verify_qemu_source_archive.py" "$source_archive" "$APP/QEMU/Legal/Source/LGPL-SOURCE-MANIFEST.json"
 fi
 echo "Verified legal notices and corresponding source in $APP"
