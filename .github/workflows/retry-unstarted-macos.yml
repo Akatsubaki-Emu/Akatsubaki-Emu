@@ -142,7 +142,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id || 0 }}
           RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          RUN_NAME: ${{ github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}
+          RUN_NAME: ${{ github.event.workflow_run.name == 'Akatsubaki Emu Build & Release' && github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}
         shell: bash
         run: |

@@ -89,7 +89,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertEqual(str(job["steps"][0]["with"]["fetch-depth"]), "1")
         script = self.retry_script()
         self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || 5 }}", self.source)
-        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}", self.source)
+        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.name == 'Akatsubaki Emu Build & Release' && github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}", self.source)
         self.assertIn("if (( RUN_ATTEMPT >= 5 )); then", script)
 
 
@@ -137,7 +137,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("build-iOS-TCI-arm64/BUILD_SUCCESS", qemu)
         self.assertIn("utm-ios-arm64-deps-v15-", qemu)
         self.assertIn('RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}', self.source)
-        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}", self.source)
+        self.assertIn("RUN_NAME: ${{ github.event.workflow_run.name == 'Akatsubaki Emu Build & Release' && github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}", self.source)
         self.assertIn('run_is_current "$RUN_SHA" "$RUN_NAME"', script)
         self.assertIn("Skipping stale workflow run", script)
         self.assertLess(script.index('if run_is_current "$RUN_SHA"'), script.index("mapfile -t job_ids"))
