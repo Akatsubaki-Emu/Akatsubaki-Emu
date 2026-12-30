@@ -10,8 +10,10 @@
   "symlink_count": 0,
   "integration_status": "vendored-source-only",
   "exceptions": [],
-  "file_license_audit_status": "pending",
-  "audit_evidence": [],
+  "file_license_audit_status": "verified",
+  "audit_evidence": [
+    "third_party/upstream/audits/xxhash.json"
+  ],
   "excluded_paths": [
     "tests/bench/.clang_complete"
   ],

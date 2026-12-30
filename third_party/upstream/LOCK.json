@@ -208,7 +208,9 @@
     },
     {
       "archive_sha256": "e776118585772cdec089191339575ac706e34bc795ce505f370be4e704c69435",
-      "audit_evidence": [],
+      "audit_evidence": [
+        "third_party/upstream/audits/xxhash.json"
+      ],
       "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363",
       "exceptions": [],
       "excluded_path_count": 1,
@@ -219,7 +221,7 @@
         "tests/bench/.clang_complete": "IDE completion configuration only; not compiled, linked or redistributed by Akatsubaki Emu."
       },
       "file_count": 86,
-      "file_license_audit_status": "pending",
+      "file_license_audit_status": "verified",
       "integration_status": "vendored-source-only",
       "license": "BSD-2-Clause",
       "license_file": "LICENSE",
