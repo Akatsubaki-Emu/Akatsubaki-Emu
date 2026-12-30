@@ -46,7 +46,7 @@ def validate_exclusion_metadata(source: dict) -> tuple[list[str], dict[str, str]
         license_expression = bindings["excluded_path_licenses"][item]
         if not isinstance(blob, str) or not re.fullmatch(r"[0-9a-f]{40}", blob):
             raise VendorError(f"excluded path requires a full upstream Git blob SHA: {name}: {item}")
-        if not isinstance(mode, str) or mode not in {"100644", "100755", "120000"}:
+        if not isinstance(mode, str) or mode not in {"040000", "100644", "100755", "120000"}:
             raise VendorError(f"excluded path has an unsupported upstream Git mode: {name}: {item}")
         if not isinstance(size, int) or isinstance(size, bool) or size < 0:
             raise VendorError(f"excluded path requires a non-negative upstream byte size: {name}: {item}")
@@ -300,33 +300,43 @@ def run_git(arguments: list[str], cwd: Path|None=None, stdout=None):
                           stderr=subprocess.PIPE,check=True,text=stdout is None)
 
 def validate_excluded_path_bindings(checkout: Path, source: dict, ref: str = "FETCH_HEAD") -> None:
-    """Bind each declared exclusion to its exact upstream Git blob, mode and byte size."""
+    """Bind each declared exclusion to its exact upstream Git object, mode and size."""
     excluded_paths, _ = validate_exclusion_metadata(source)
     if not excluded_paths:
         return
-    output = run_git(["-C", str(checkout), "ls-tree", "-r", "-z", ref]).stdout
     actual = {}
-    for record in output.split("\0"):
-        if not record:
-            continue
+    for path in excluded_paths:
         try:
-            metadata, path = record.split("\t", 1)
-            mode, object_type, blob = metadata.split(" ", 2)
-        except ValueError as error:
-            raise VendorError(f"malformed upstream Git tree entry for {source['name']}: {record!r}") from error
-        if path not in excluded_paths:
-            continue
-        if object_type != "blob":
-            raise VendorError(f"excluded path is not a file or symlink blob: {source['name']}: {path}")
-        size_text = run_git(["-C", str(checkout), "cat-file", "-s", blob]).stdout.strip()
-        try:
+            object_id = run_git(["-C", str(checkout), "rev-parse", f"{ref}:{path}"]).stdout.strip()
+            object_type = run_git(["-C", str(checkout), "cat-file", "-t", object_id]).stdout.strip()
+            size_text = run_git(["-C", str(checkout), "cat-file", "-s", object_id]).stdout.strip()
             size = int(size_text)
-        except ValueError as error:
-            raise VendorError(f"invalid upstream blob size: {source['name']}: {path}") from error
-        actual[path] = {"blob": blob, "mode": mode, "size": size}
-    missing = sorted(set(excluded_paths) - set(actual))
-    if missing:
-        raise VendorError(f"excluded paths are absent from the pinned upstream commit: {source['name']}: {missing}")
+        except (subprocess.CalledProcessError, ValueError) as error:
+            raise VendorError(f"excluded path is absent or has invalid Git object metadata: {source['name']}: {path}") from error
+
+        if object_type == "tree":
+            mode = "040000"
+        elif object_type == "blob":
+            entry = run_git(["-C", str(checkout), "ls-tree", "-z", ref, "--", path]).stdout
+            matches = []
+            for record in entry.split("\0"):
+                if not record:
+                    continue
+                metadata, returned_path = record.split("\t", 1)
+                if returned_path == path:
+                    matches.append(metadata.split(" ", 2))
+            if len(matches) != 1:
+                raise VendorError(f"excluded blob has no unique upstream tree entry: {source['name']}: {path}")
+            mode, returned_type, returned_object = matches[0]
+            if returned_type != "blob" or returned_object != object_id:
+                raise VendorError(f"excluded blob Git tree entry is inconsistent: {source['name']}: {path}")
+            if mode not in {"100644", "100755", "120000"}:
+                raise VendorError(f"excluded blob has an unsupported upstream mode: {source['name']}: {path}: {mode}")
+        else:
+            raise VendorError(f"excluded path must be a Git blob or tree: {source['name']}: {path}: {object_type}")
+
+        actual[path] = {"blob": object_id, "mode": mode, "size": size}
+
     for path in excluded_paths:
         expected = {
             "blob": source["excluded_path_blobs"][path],
@@ -338,7 +348,6 @@ def validate_excluded_path_bindings(checkout: Path, source: dict, ref: str = "FE
                 f"excluded path upstream binding mismatch: {source['name']}: {path}: "
                 f"expected={expected}, actual={actual[path]}"
             )
-
 
 def nested_vendor_paths(source: dict, sources: list[dict]) -> tuple[str,...]:
     """Return exact manifest-owned vendor roots nested inside this source target."""
@@ -414,67 +423,110 @@ def prepare_source_snapshot(source: dict,work: Path,excluded_paths: list[str])->
         for chunk in iter(lambda:source_file.read(1024*1024),b""):
             digest.update(chunk)
     staging=work/"staging"
-    count,size,links=safe_extract_archive(archive_path,staging,excluded_paths)
+    count,size,links=safe_extract_archive(archive_path,staging,excluded_paths,source.get("excluded_path_modes",{}))
     return staging,digest.hexdigest(),count,size,links
 
-def safe_extract_archive(archive_path: Path,destination: Path,excluded_paths: list[str] | tuple[str,...] = ())->tuple[int,int,int]:
-    """Safely extract an upstream archive, omitting only explicitly audited exact paths."""
-    excluded=set()
+def safe_extract_archive(
+    archive_path: Path,
+    destination: Path,
+    excluded_paths: list[str] | tuple[str, ...] = (),
+    excluded_path_modes: dict[str, str] | None = None,
+) -> tuple[int, int, int]:
+    """Safely extract an upstream archive, omitting audited files or complete directory subtrees."""
+    excluded = set()
+    modes = excluded_path_modes or {}
+    if modes and set(modes) != set(excluded_paths):
+        raise VendorError("excluded path mode metadata does not match declared exclusions")
+    directory_exclusions = {
+        item for item in excluded_paths if modes.get(item) == "040000"
+    }
     for item in excluded_paths:
-        if not isinstance(item,str) or not item or PurePosixPath(item).is_absolute() or PurePosixPath(item).as_posix()!=item or ".." in PurePosixPath(item).parts:
+        path = PurePosixPath(item)
+        if not isinstance(item, str) or not item or path.is_absolute() or path.as_posix() != item or ".." in path.parts:
             raise VendorError(f"unsafe excluded archive path: {item}")
         if item in excluded:
             raise VendorError(f"duplicate excluded archive path: {item}")
         if any(item.startswith(other + "/") or other.startswith(item + "/") for other in excluded):
             raise VendorError(f"overlapping excluded archive paths are not supported: {item}")
+        if modes and modes.get(item) not in {"040000", "100644", "100755", "120000"}:
+            raise VendorError(f"unsupported excluded archive object mode: {item}")
         excluded.add(item)
-    destination.mkdir(parents=True,exist_ok=False)
-    file_count=0; total_bytes=0; symlink_count=0
-    seen_members=set(); seen_excluded=set()
-    with tarfile.open(archive_path,mode="r:") as archive:
+
+    destination.mkdir(parents=True, exist_ok=False)
+    file_count = 0
+    total_bytes = 0
+    symlink_count = 0
+    seen_members = set()
+    seen_excluded = set()
+
+    with tarfile.open(archive_path, mode="r:") as archive:
         for member in archive:
-            raw_name=member.name[:-1] if member.isdir() and member.name.endswith("/") else member.name
-            path=PurePosixPath(raw_name)
-            normalized=path.as_posix()
-            if path.is_absolute() or not path.parts or normalized!=raw_name or any(part in {"",".",".."} for part in path.parts) or "\\" in raw_name:
+            raw_name = member.name[:-1] if member.isdir() and member.name.endswith("/") else member.name
+            path = PurePosixPath(raw_name)
+            normalized = path.as_posix()
+            if path.is_absolute() or not path.parts or normalized != raw_name or any(part in {"", ".", ".."} for part in path.parts) or "\\" in raw_name:
                 raise VendorError(f"unsafe archive path: {member.name}")
             if normalized in seen_members:
                 raise VendorError(f"duplicate archive member: {normalized}")
             seen_members.add(normalized)
-            if normalized==".akatsubaki-vendor.json":
+            if normalized == ".akatsubaki-vendor.json":
                 raise VendorError("upstream archive uses the reserved vendor metadata path")
+
+            excluded_directory = next(
+                (item for item in directory_exclusions if normalized == item or normalized.startswith(item + "/")),
+                None,
+            )
+            if excluded_directory is not None:
+                if normalized == excluded_directory and not member.isdir():
+                    raise VendorError(f"excluded tree path is not a directory in the archive: {normalized}")
+                seen_excluded.add(excluded_directory)
+                continue
+
+            if normalized in excluded:
+                if member.isdir():
+                    raise VendorError(f"excluded file path unexpectedly identifies a directory: {normalized}")
+                if not (member.isfile() or member.issym()):
+                    raise VendorError(f"excluded path has an unsupported archive member type: {normalized}")
+                seen_excluded.add(normalized)
+                continue
+
             if member.isdir():
-                if normalized in excluded:
-                    raise VendorError(f"excluded path must identify a file or symlink, not a directory: {normalized}")
-                output=destination.joinpath(*path.parts)
-                output.mkdir(parents=True,exist_ok=True); output.chmod(0o755); continue
+                output = destination.joinpath(*path.parts)
+                output.mkdir(parents=True, exist_ok=True)
+                output.chmod(0o755)
+                continue
+
             if member.issym():
                 if PurePosixPath(member.linkname).is_absolute():
                     raise VendorError(f"absolute symlink: {member.name}")
-                resolved=posixpath.normpath(posixpath.join(str(path.parent),member.linkname))
-                if resolved==".." or resolved.startswith("../"):
+                resolved = posixpath.normpath(posixpath.join(str(path.parent), member.linkname))
+                if resolved == ".." or resolved.startswith("../"):
                     raise VendorError(f"symlink escapes vendor root: {member.name}")
-                if normalized in excluded:
-                    seen_excluded.add(normalized)
-                    continue
-                output=destination.joinpath(*path.parts)
-                output.parent.mkdir(parents=True,exist_ok=True)
-                os.symlink(member.linkname,output); symlink_count+=1; continue
+                output = destination.joinpath(*path.parts)
+                output.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(member.linkname, output)
+                symlink_count += 1
+                continue
+
             if member.isfile():
-                if normalized in excluded:
-                    seen_excluded.add(normalized)
-                    continue
-                output=destination.joinpath(*path.parts)
-                output.parent.mkdir(parents=True,exist_ok=True)
-                source=archive.extractfile(member)
-                if source is None: raise VendorError(f"missing archive payload: {member.name}")
-                with source,output.open("xb") as target: shutil.copyfileobj(source,target)
-                output.chmod(member.mode&0o755); file_count+=1; total_bytes+=member.size; continue
+                output = destination.joinpath(*path.parts)
+                output.parent.mkdir(parents=True, exist_ok=True)
+                source_file = archive.extractfile(member)
+                if source_file is None:
+                    raise VendorError(f"missing archive payload: {member.name}")
+                with source_file, output.open("xb") as target:
+                    shutil.copyfileobj(source_file, target)
+                output.chmod(member.mode & 0o755)
+                file_count += 1
+                total_bytes += member.size
+                continue
+
             raise VendorError(f"unsupported archive member type: {member.name}")
-    missing=sorted(excluded-seen_excluded)
+
+    missing = sorted(excluded - seen_excluded)
     if missing:
         raise VendorError(f"declared excluded archive paths were not found: {missing[:8]}")
-    return file_count,total_bytes,symlink_count
+    return file_count, total_bytes, symlink_count
 
 def read_vendor_metadata(path: Path) -> dict:
     """Read marker JSON and recover the single malformed literal \\n suffix written by older runs."""
