@@ -92,6 +92,22 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn("RUN_NAME: ${{ github.event.workflow_run.display_title || github.event.workflow_run.name || '' }}", self.source)
         self.assertIn("if (( RUN_ATTEMPT >= 5 )); then", script)
 
+
+    def test_cancelled_nightly_duplicates_are_not_retried_when_current_release_exists(self):
+        script = self.retry_script()
+        self.assertIn(
+            'if [[ "${RUN_NAME,,}" == "akatsubaki emu nightly build & release" ]]; then',
+            script,
+        )
+        self.assertIn("A completed/current Nightly release must not be retried after fallback cancellation.", script)
+        self.assertIn("actions/workflows/release.yml/runs?branch=main&per_page=100", script)
+        self.assertIn("candidate_id candidate_sha candidate_name", script)
+        self.assertIn('select((.id | tostring) != $run_id)', script)
+        self.assertIn('.status == "queued" or .status == "pending" or .status == "in_progress"', script)
+        self.assertIn('.status == "completed" and .conclusion == "success"', script)
+        self.assertIn('run_is_current "${candidate_sha}" "${candidate_name}"', script)
+        self.assertIn("Skipping retry for cancelled Nightly release run", script)
+
     def test_cancelled_started_and_unstarted_macos_jobs_are_retried(self):
         script = self.retry_script()
         self.assertIn('.conclusion == "cancelled"', script)
