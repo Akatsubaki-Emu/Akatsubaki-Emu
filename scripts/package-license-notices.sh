@@ -90,10 +90,11 @@ if [ -d "$APP/QEMU" ]; then
   fi
   SOURCE_DIR="$QEMU_LEGAL/Source"
   SOURCE_ARCHIVE="$SOURCE_DIR/qemu-10.0.12-utm-patched-source.tar.gz"
-  if [ ! -s "$SOURCE_ARCHIVE" ] || [ ! -s "$SOURCE_DIR/README.md" ] || [ ! -s "$SOURCE_DIR/SOURCE-MANIFEST.txt" ]; then
+  if [ ! -s "$SOURCE_ARCHIVE" ] || [ ! -s "$SOURCE_DIR/LGPL-SOURCE-MANIFEST.json" ] || [ ! -s "$SOURCE_DIR/README.md" ] || [ ! -s "$SOURCE_DIR/SOURCE-MANIFEST.txt" ]; then
     echo "Exact patched QEMU corresponding-source archive or its provenance manifest is missing." >&2
     exit 1
   fi
+  python3 "$ROOT/scripts/verify_qemu_source_archive.py" "$SOURCE_ARCHIVE" "$SOURCE_DIR/LGPL-SOURCE-MANIFEST.json"
   grep -Fq "INVENTORY ONLY" "$QEMU_LEGAL/license-review.md" || {
     echo "QEMU runtime legal report is missing its inventory-only qualification." >&2
     exit 1
