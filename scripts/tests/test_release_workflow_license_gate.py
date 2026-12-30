@@ -32,6 +32,14 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("docs/**", push_paths)
         self.assertIn("workflow_run:", workflow)
 
+    def test_release_runs_queue_per_channel_without_cancelling_active_builds(self):
+        workflow = WORKFLOW.read_text()
+        concurrency = workflow.split("\\nconcurrency:\\n", 1)[1].split("\\njobs:\\n", 1)[0]
+        self.assertIn("github.workflow", concurrency)
+        self.assertIn("inputs.channel == 'Main' && 'main' || 'nightly'", concurrency)
+        self.assertIn("cancel-in-progress: false", concurrency)
+        self.assertIn("queue: max", concurrency)
+
     def test_validator_splits_workflow_jobs_on_real_newlines(self):
         validator = (ROOT / ".github/workflows/validate-repository.yml").read_text()
         self.assertIn('release.split("\\n  build:\\n", 1)', validator)
