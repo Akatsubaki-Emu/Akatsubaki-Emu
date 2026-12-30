@@ -15,6 +15,7 @@ EXPECTED_WORKFLOWS = {
     "FEXCore iOS ARM64 build",
     "Build UTM iOS QEMU runtime (manual)",
     "Akatsubaki Emu Build & Release",
+    "Akatsubaki Emu Nightly Build & Release",
     "Akatsubaki Emu platform compile validation",
     "Kenran Butō AOT validation",
     "Akatsubaki Emu GitHub Actions validation",
@@ -78,9 +79,12 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         job = self.workflow["jobs"]["retry-unstarted-macos"]
         self.assertEqual(job["runs-on"], "ubuntu-latest")
         self.assertEqual(str(job["timeout-minutes"]), "70")
-        self.assertEqual(self.workflow["concurrency"]["group"], "stale-macos-run-cleanup-v6-${{ github.run_id }}")
-        self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "false")
-        self.assertEqual(self.workflow["concurrency"]["queue"], "max")
+        self.assertEqual(
+            self.workflow["concurrency"]["group"],
+            "stale-macos-run-cleanup-${{ (github.event_name == 'push' || github.event_name == 'schedule') && 'main-fallback' || github.event.workflow_run.name }}",
+        )
+        self.assertEqual(str(self.workflow["concurrency"]["cancel-in-progress"]).lower(), "true")
+        self.assertNotIn("queue", self.workflow["concurrency"])
         self.assertNotIn("if", job)
         self.assertEqual(job["steps"][0]["uses"], "actions/checkout@v7")
         self.assertEqual(str(job["steps"][0]["with"]["fetch-depth"]), "1")
@@ -299,19 +303,6 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertNotIn("latest_release_sha=", script)
         self.assertIn("gh workflow run release.yml --ref main -f channel=Nightly", script)
 
-
-    def test_pending_workflow_level_release_runs_without_jobs_are_coalescible(self):
-        step = next(
-            item
-            for item in self.workflow["jobs"]["retry-unstarted-macos"]["steps"]
-            if item.get("name") == "Dispatch missing release for build-relevant main changes"
-        )
-        script = step["run"]
-        self.assertIn('if [[ "${qemu_job_status}" == "missing" ]]; then', script)
-        self.assertIn('if [[ "${run_status}" == "queued" || "${run_status}" == "pending" ]]; then', script)
-        self.assertIn('qemu_job_status="${run_status}"', script)
-        self.assertIn("Treating workflow-level ${run_status} release run", script)
-        self.assertIn("active_run_unknown=true", script)
 
     def test_release_run_name_exposes_channel_for_retry_coalescing(self):
         self.assertEqual(

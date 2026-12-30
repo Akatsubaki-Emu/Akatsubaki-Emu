@@ -11,6 +11,7 @@ on:
       - "FEXCore iOS ARM64 build"
       - "Build UTM iOS QEMU runtime (manual)"
       - "Akatsubaki Emu Build & Release"
+      - "Akatsubaki Emu Nightly Build & Release"
       - "Akatsubaki Emu platform compile validation"
       - "Kenran Butō AOT validation"
       - "Akatsubaki Emu GitHub Actions validation"
@@ -22,9 +23,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: stale-macos-run-cleanup-v6-${{ github.run_id }}
-  cancel-in-progress: false
-  queue: max
+  group: stale-macos-run-cleanup-${{ (github.event_name == 'push' || github.event_name == 'schedule') && 'main-fallback' || github.event.workflow_run.name }}
+  cancel-in-progress: true
 
 jobs:
   retry-unstarted-macos:
@@ -607,16 +607,9 @@ jobs:
               continue
             fi
             if [[ "${qemu_job_status}" == "missing" ]]; then
-              if [[ "${run_status}" == "queued" || "${run_status}" == "pending" ]]; then
-                qemu_job_status="${run_status}"
-                qemu_job_conclusion=""
-                platform_jobs_in_progress=0
-                echo "Treating workflow-level ${run_status} release run ${run_id} without job records as a queue candidate."
-              else
-                active_run_unknown=true
-                echo "::warning::QEMU job is missing from in-progress release run ${run_id}; leaving it untouched."
-                continue
-              fi
+              active_run_unknown=true
+              echo "::warning::QEMU job is missing from release run ${run_id}; leaving it untouched."
+              continue
             fi
 
             macos_active=false
