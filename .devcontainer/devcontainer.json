@@ -1,7 +1,9 @@
 {
-  "image": "https://microsoft.com",
+  "image": "ubuntu:24.04",
   "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {},
     "ghcr.io/wandb/catnip/feature:1": {}
   },
   "forwardPorts": [6369]
 }
+
