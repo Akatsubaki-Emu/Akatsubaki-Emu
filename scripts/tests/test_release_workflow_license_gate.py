@@ -80,6 +80,24 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertLess(build.index("Reject non-main manual release dispatch"), build.index("Refuse stale platform build"))
         self.assertLess(qemu.index("Reject non-main manual QEMU dispatch"), qemu.index("Checkout Akatsubaki Emu"))
 
+    def test_preflight_failures_do_not_allocate_expensive_qemu_or_platform_runners(self):
+        workflow = WORKFLOW.read_text()
+        qemu_job = workflow.split("\n  qemu-runtime:\n", 1)[1].split(
+            "\n  check-platform-build-freshness:\n", 1
+        )[0]
+        build_job = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
+
+        for job in (qemu_job, build_job):
+            self.assertIn("needs.validate-release-channel.result == 'success'", job)
+            self.assertIn("needs.check-push-freshness.result == 'success'", job)
+
+        self.assertIn(
+            "needs: [validate-release-channel, check-push-freshness, qemu-runtime, check-platform-build-freshness]",
+            build_job,
+        )
+        # A QEMU failure must still reach the QEMU-free diagnostic IPA path.
+        self.assertIn("needs.qemu-runtime.result != 'success'", build_job)
+
     def test_failed_or_noop_reconciliation_does_not_start_xcode_jobs(self):
         workflow = WORKFLOW.read_text()
         validate_job = workflow.split("\n  validate-release-channel:\n", 1)[1].split(
@@ -246,7 +264,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn('bash scripts/package-license-notices.sh "$APP"', workflow)
         self.assertIn('bash scripts/verify-ipa-legal-notices.sh "$APP"', workflow)
 
-    def test_release_build_and_publication_jobs_are_not_serialized(self):
+    def test_release_has_only_workflow_level_concurrency(self):
         release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         qemu = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         platform = (ROOT / ".github/workflows/validate-ios-build.yml").read_text(encoding="utf-8")
@@ -264,7 +282,10 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             return "\n".join(lines[start:end])
 
         jobs_index = lines.index("jobs:")
-        self.assertNotIn("concurrency:", "\n".join(lines[:jobs_index]))
+        workflow_header = "\n".join(lines[:jobs_index])
+        self.assertIn("concurrency:", workflow_header)
+        self.assertIn("queue: max", workflow_header)
+        self.assertIn("cancel-in-progress: false", workflow_header)
         self.assertNotIn("concurrency:", qemu)
         self.assertNotIn("concurrency:", platform)
         for name in ("qemu-runtime", "build", "release"):
