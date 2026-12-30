@@ -23,6 +23,10 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         report_step = self.workflow.split("Upload QEMU runtime license review report", 1)[1].split("      - name:", 1)[0]
         self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", report_step)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
+        self.assertLess(
+            self.workflow.index("Upload QEMU runtime license review report (metadata only)"),
+            self.workflow.index("Enforce GPL-2.0-only runtime dependency policy"),
+        )
         source_upload = self.workflow.split("Upload exact patched QEMU corresponding source", 1)[1].split(
             "Upload verified QEMU runtime artifact", 1
         )[0]

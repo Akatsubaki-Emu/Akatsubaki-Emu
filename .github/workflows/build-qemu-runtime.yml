@@ -419,6 +419,14 @@ jobs:
             --runtime-package build/qemu-runtime \
             --output-dir build/qemu-license-review
 
+
+      - name: Upload QEMU runtime license review report (metadata only)
+        uses: actions/upload-artifact@v7
+        with:
+          name: AkatsubakiEmu-qemu-license-review-${{ github.sha }}
+          path: build/qemu-license-review/
+          if-no-files-found: error
+          retention-days: 30
       - name: Package exact patched QEMU corresponding source
         shell: bash
         run: |
@@ -512,14 +520,6 @@ jobs:
           test -s "$LEGAL_DIR/gpl2-distribution-policy.json"
           test -n "$(find "$THIRD_PARTY_DEST" -type f -size +0c -print -quit)"
           echo "Bundled upstream license texts and review evidence into the QEMU runtime."
-
-      - name: Upload QEMU runtime license review report (metadata only)
-        uses: actions/upload-artifact@v7
-        with:
-          name: AkatsubakiEmu-qemu-license-review-${{ github.sha }}
-          path: build/qemu-license-review/
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Enforce complete JIT and TCI QEMU Meson source/object inventory
         id: qemu-meson-inventory
