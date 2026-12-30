@@ -37,6 +37,7 @@ Every release that bundles QEMU must include, inside the application bundle:
 - `THIRD_PARTY_NOTICES.md` and all applicable third-party licence texts.
 - The QEMU audit report, SPDX summary, dependency report, runtime manifests and source provenance.
 - The exact patched QEMU corresponding-source archive, including both JIT and TCI source trees and all applicable `scripts/patch_qemu_*.py` patchers, with its SHA-256 manifest.
+- The corresponding-source archive also includes the exact pinned UTM source/build-input tree (`utm_build`, build scripts and submodule revisions), UTM patches, upstream notices and copied third-party licence texts. `LGPL-SOURCE-MANIFEST.json` binds every mapped LGPL-linked object to an archived source path and SHA-256 and embeds hashes for the QEMU licence manifest and JIT/TCI link-map inventory. This is source evidence, not a compatibility approval; dynamic-library replaceability and the combined-work boundary remain subject to qualified review.
 
 The in-app **Settings → Legal & Open Source** screen must expose the project licence and third-party notices. On platforms that support sharing, it must also expose the exact corresponding-source archive for export. A README or manifest alone is not a substitute for the archive.
 
