@@ -441,10 +441,10 @@ jobs:
           fi
 
           # A completed/current Nightly release must not be retried after fallback cancellation.
-          if [[ "\${RUN_NAME,,}" == "akatsubaki emu nightly build & release" ]]; then
+          if [[ "${RUN_NAME,,}" == "akatsubaki emu nightly build & release" ]]; then
             nightly_runs_json=""
             for attempt in 1 2 3; do
-              if nightly_runs_json="$(gh api "repos/\${GH_REPO}/actions/workflows/release.yml/runs?branch=main&per_page=100")"; then
+              if nightly_runs_json="$(gh api "repos/${GH_REPO}/actions/workflows/release.yml/runs?branch=main&per_page=100")"; then
                 break
               fi
               if (( attempt == 3 )); then
@@ -455,19 +455,19 @@ jobs:
             done
 
             while IFS=$'\t' read -r candidate_id candidate_sha candidate_name; do
-              [ -n "\${candidate_id}" ] || continue
-              if run_is_current "\${candidate_sha}" "\${candidate_name}"; then
-                echo "Skipping retry for cancelled Nightly release run \${RUN_ID}; current release run \${candidate_id} already covers the same build inputs."
+              [ -n "${candidate_id}" ] || continue
+              if run_is_current "${candidate_sha}" "${candidate_name}"; then
+                echo "Skipping retry for cancelled Nightly release run ${RUN_ID}; current release run ${candidate_id} already covers the same build inputs."
                 exit 0
               else
                 candidate_freshness_status=$?
                 if (( candidate_freshness_status == 2 )); then
-                  echo "::warning::Unable to verify competing Nightly release run \${candidate_id}; skipping retry to avoid duplicate builds."
+                  echo "::warning::Unable to verify competing Nightly release run ${candidate_id}; skipping retry to avoid duplicate builds."
                   exit 0
                 fi
               fi
             done < <(
-              jq -r --arg run_id "\${RUN_ID}" '
+              jq -r --arg run_id "${RUN_ID}" '
                 .workflow_runs[]
                 | select((.id | tostring) != $run_id)
                 | select(
@@ -479,7 +479,7 @@ jobs:
                     or ((.display_title // "") | ascii_downcase | startswith("akatsubaki emu nightly"))
                   )
                 | [.id, .head_sha, .name] | @tsv
-              ' <<< "\${nightly_runs_json}"
+              ' <<< "${nightly_runs_json}"
             )
           fi
 
