@@ -34,11 +34,17 @@ permissions:
 
 
 jobs:
-  build-utm-runtime:
-    # Manual runs reuse cached dependencies by default; publication requires a fresh, fully audited build.
-    runs-on: xcode-27
-    timeout-minutes: 350
+  validate-build-inputs:
+    name: Validate QEMU build inputs and freshness
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      build: ${{ steps.freshness.outputs.build }}
+      tci_guest_targets: ${{ steps.targets.outputs.normalized }}
     steps:
+      - name: Checkout Akatsubaki Emu
+        uses: actions/checkout@v7
+
       - name: Reject non-main manual QEMU dispatch
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
         shell: bash
@@ -46,12 +52,38 @@ jobs:
           echo "::error::QEMU runtime builds can only be dispatched from refs/heads/main." >&2
           exit 1
 
-      - name: Checkout Akatsubaki Emu
-        uses: actions/checkout@v7
+      - name: Validate and normalize TCI guest targets
+        id: targets
+        shell: bash
+        env:
+          TCI_GUEST_TARGETS: ${{ inputs.tci_guest_targets }}
+        run: |
+          set -euo pipefail
+          normalized="${TCI_GUEST_TARGETS//[[:space:]]/}"
+          if [[ -z "$normalized" || "$normalized" == ,* || "$normalized" == *, || "$normalized" == *,,* ]]; then
+            echo "TCI guest targets must be a comma-separated, non-empty list." >&2
+            exit 1
+          fi
+          IFS=',' read -r -a target_array <<< "$normalized"
+          declare -A seen=()
+          for target in "${target_array[@]}"; do
+            if [[ ! "$target" =~ ^[A-Za-z0-9_-]+$ ]]; then
+              echo "Invalid QEMU TCI target name: $target" >&2
+              exit 1
+            fi
+            if [[ -n "${seen[$target]:-}" ]]; then
+              echo "Duplicate QEMU TCI target: $target" >&2
+              exit 1
+            fi
+            seen["$target"]=1
+          done
+          if [[ -z "${seen[x86_64-softmmu]:-}" ]]; then
+            echo "The packaged first-playable TCI runtime requires x86_64-softmmu in tci_guest_targets." >&2
+            exit 1
+          fi
+          echo "normalized=$normalized" >> "$GITHUB_OUTPUT"
 
-      # Record staleness for diagnostics only. Required runtime steps still run
-      # so a stale queued job cannot report success after skipping the build.
-      - name: scripts/check-build-freshness.sh
+      - name: Check build freshness before Xcode runner allocation
         id: freshness
         shell: bash
         run: |
@@ -59,9 +91,19 @@ jobs:
           build_current="$(bash scripts/check-build-freshness.sh "$GITHUB_SHA")"
           echo "build=$build_current" >> "$GITHUB_OUTPUT"
           if [ "$build_current" != "true" ]; then
-            echo "::error::This QEMU run is stale; refusing to consume an Xcode runner for a runtime that cannot be published." >&2
+            echo "::error::This QEMU run is stale; refusing to allocate an Xcode runner for a runtime that cannot be published." >&2
             exit 1
           fi
+
+  build-utm-runtime:
+    needs: validate-build-inputs
+    if: ${{ needs.validate-build-inputs.result == 'success' }}
+    # Manual runs reuse cached dependencies by default; publication requires a fresh, fully audited build.
+    runs-on: xcode-27
+    timeout-minutes: 350
+    steps:
+      - name: Checkout Akatsubaki Emu
+        uses: actions/checkout@v7
 
       - name: Reject unsuccessful or no-op reconciliation trigger
         if: github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha)
@@ -196,6 +238,20 @@ jobs:
           echo "IOS_COMPILER_RT=$RUNTIME" >> "$GITHUB_ENV"
           echo "Using iOS compiler runtime: $RUNTIME"
 
+      - name: Compute UTM dependency build input identity
+        id: utm-dependency-inputs
+        env:
+          UTM_SOURCE_COMMIT: ${{ steps.utm-source.outputs.commit }}
+          XCODE_VERSION: ${{ steps.xcode.outputs.version }}
+          TCI_GUEST_TARGETS: ${{ needs.validate-build-inputs.outputs.tci_guest_targets }}
+          INPUT_HASH: ${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          common="${UTM_SOURCE_COMMIT}-${XCODE_VERSION}-${INPUT_HASH}"
+          echo "jit=${common}-jit-x86_64-softmmu" >> "$GITHUB_OUTPUT"
+          echo "tci=${common}-tci-${TCI_GUEST_TARGETS}" >> "$GITHUB_OUTPUT"
+
       - name: Cache UTM dependency build and sysroot
         id: utm-dependency-cache
         if: ${{ !inputs.rebuild_dependencies || github.run_attempt > 1 }}
@@ -208,26 +264,47 @@ jobs:
             UTM/sysroot-iOS-TCI-arm64
           # Run/attempt suffixes keep cancellation snapshots immutable.
           # Restore the previous attempt first, then a compatible completed run.
-          key: utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ needs.validate-build-inputs.outputs.tci_guest_targets }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           # v16/v15 are restore-only migration namespaces; new dependency checkpoints are saved under v17.
           # One-time migration from the last resumable v17 checkpoint before the IOKit resume fixes.
           restore-keys: |
-            utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-
-            utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-
+            utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ needs.validate-build-inputs.outputs.tci_guest_targets }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-
+            utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ needs.validate-build-inputs.outputs.tci_guest_targets }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-
             utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-0a1406939502e8e94de560aa1e2602b0453137af0687d24e35b87bf9578ebc29-48845951846-
             utm-ios-arm64-deps-v16-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-
             utm-ios-arm64-deps-v15-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-
+
+      - name: Invalidate cached dependency success markers when build inputs differ
+        env:
+          EXPECTED_JIT_DEPENDENCY_INPUTS: ${{ steps.utm-dependency-inputs.outputs.jit }}
+          EXPECTED_TCI_DEPENDENCY_INPUTS: ${{ steps.utm-dependency-inputs.outputs.tci }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for spec in \
+            "UTM/build-iOS-arm64|${EXPECTED_JIT_DEPENDENCY_INPUTS}" \
+            "UTM/build-iOS-TCI-arm64|${EXPECTED_TCI_DEPENDENCY_INPUTS}"; do
+            build_dir="${spec%%|*}"
+            expected="${spec#*|}"
+            mkdir -p "$build_dir"
+            marker="$build_dir/.akatsubaki-dependency-inputs"
+            if [ ! -f "$marker" ] || [ "$(cat "$marker")" != "$expected" ]; then
+              echo "::notice::Cached dependency inputs differ for $build_dir; removing its success marker so the build resumes with the current QEMU patches and targets."
+              rm -f "$build_dir/BUILD_SUCCESS"
+            fi
+          done
 
       - name: Compute UTM app Xcode DerivedData cache keys
         id: utm-xcode-derived-data-key
         env:
           UTM_SOURCE_COMMIT: ${{ steps.utm-source.outputs.commit }}
           XCODE_VERSION: ${{ steps.xcode.outputs.version }}
-          INPUT_HASH: ${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py') }}
+          TCI_GUEST_TARGETS: ${{ needs.validate-build-inputs.outputs.tci_guest_targets }}
+          INPUT_HASH: ${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'UTM/scripts/build_utm.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/prune_utm_missing_qemu_frameworks.py', 'scripts/verify_qemu_meson_link.py') }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
-          base_key="utm-ios-arm64-xcode-derived-v1-${UTM_SOURCE_COMMIT}-${XCODE_VERSION}-${INPUT_HASH}"
+          base_key="utm-ios-arm64-xcode-derived-v1-${UTM_SOURCE_COMMIT}-${XCODE_VERSION}-${TCI_GUEST_TARGETS}-${INPUT_HASH}"
           echo "base_key=${base_key}" >> "$GITHUB_OUTPUT"
           echo "cache_key=${base_key}-${RUN_ID}-${RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - name: Restore UTM app Xcode DerivedData
@@ -280,12 +357,22 @@ jobs:
           test -f build-iOS-arm64/BUILD_SUCCESS
           test -d sysroot-iOS-arm64
 
+      - name: Record successful JIT dependency build input identity
+        if: ${{ success() }}
+        env:
+          EXPECTED_JIT_DEPENDENCY_INPUTS: ${{ steps.utm-dependency-inputs.outputs.jit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f UTM/build-iOS-arm64/BUILD_SUCCESS
+          printf '%s\\n' "$EXPECTED_JIT_DEPENDENCY_INPUTS" > UTM/build-iOS-arm64/.akatsubaki-dependency-inputs
+
       - name: Build UTM TCI dependencies for physical iOS arm64
         shell: bash
         env:
           NCPU: "2"
           RESUME_INCOMPLETE: ${{ inputs.rebuild_dependencies && github.run_attempt == 1 && '0' || '1' }}
-          ISTEAM_QEMU_TCI_TARGET_LIST: ${{ inputs.tci_guest_targets }}
+          ISTEAM_QEMU_TCI_TARGET_LIST: ${{ needs.validate-build-inputs.outputs.tci_guest_targets }}
           ISTEAM_QEMU_TCI_EXPORT_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_tci_exports.py
           ISTEAM_QEMU_MESON_PATCHER: ${{ github.workspace }}/scripts/patch_qemu_meson_ios.py
           ISTEAM_QEMU_LINK_VERIFIER: ${{ github.workspace }}/scripts/verify_qemu_meson_link.py
@@ -302,6 +389,16 @@ jobs:
           fi
           test -f build-iOS-TCI-arm64/BUILD_SUCCESS
           test -d sysroot-iOS-TCI-arm64
+
+      - name: Record successful TCI dependency build input identity
+        if: ${{ success() }}
+        env:
+          EXPECTED_TCI_DEPENDENCY_INPUTS: ${{ steps.utm-dependency-inputs.outputs.tci }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f UTM/build-iOS-TCI-arm64/BUILD_SUCCESS
+          printf '%s\\n' "$EXPECTED_TCI_DEPENDENCY_INPUTS" > UTM/build-iOS-TCI-arm64/.akatsubaki-dependency-inputs
 
       - name: Save original UTM Xcode project for independent runtime variants
         shell: bash
@@ -587,7 +684,7 @@ jobs:
         run: echo "::notice::QEMU binary and corresponding-source artifacts are withheld until the exact commit has qualified distribution approval."
 
       - name: Upload exact patched QEMU corresponding source
-        if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
+        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-corresponding-source-${{ github.sha }}
@@ -596,7 +693,7 @@ jobs:
           retention-days: 90
 
       - name: Upload verified QEMU runtime artifact
-        if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
+        if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-runtime-ios-arm64
@@ -644,7 +741,7 @@ jobs:
             UTM/sysroot-iOS-arm64
             UTM/build-iOS-TCI-arm64
             UTM/sysroot-iOS-TCI-arm64
-          key: utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-${{ needs.validate-build-inputs.outputs.tci_guest_targets }}-${{ hashFiles('.github/workflows/build-qemu-runtime.yml', 'scripts/package-utm-qemu-runtime.sh', 'scripts/package-utm-qemu-tci-runtime.sh', 'scripts/merge-qemu-runtime-variants.sh', 'scripts/patch_utm_qemu_ios.py', 'scripts/patch_qemu_stikjit_ios.py', 'scripts/patch_qemu_tci_exports.py', 'scripts/patch_qemu_meson_ios.py', 'scripts/verify_qemu_meson_link.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Prepare UTM app Xcode DerivedData checkpoint
         id: utm-xcode-derived-data-prepare

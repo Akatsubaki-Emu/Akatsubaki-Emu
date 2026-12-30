@@ -283,6 +283,7 @@ required = {
         "def test_windows_and_steamos_profiles_select_uefi_firmware",
         "test_link_verifier_rejects_missing_objc_stub_generation",
         "test_link_verifier_rejects_missing_libobjc",
+        "test_link_verifier_rejects_link_map_on_qemu_wrapper_executable",
         "test_qemu_runtime_packager_preserves_firmware_bundle_directories",
         "test_build_freshness_script_ignores_only_non_build_paths",
         "#include <mach/vm_map.h>",
@@ -292,6 +293,12 @@ required = {
         "test_release_publication_uses_freshness_checks_without_serialization",
         "test_qemu_xcode_minimum_accepts_later_major_versions",
         "test_qemu_runtime_packaging_scripts_have_valid_shell_syntax",
+    ],
+    "scripts/tests/test_qemu_license_audit_workflow.py": [
+        "test_qemu_build_inputs_are_preflighted_before_xcode_runner",
+        "test_dependency_cache_success_markers_are_bound_to_build_inputs",
+        "test_dependency_cache_restore_keys_are_clean_and_include_resume_migration",
+        "test_derived_data_cache_tracks_qemu_patchers_and_tci_targets",
     ],
     "scripts/tests/test_qemu_library_link_map_scope.py": [
         "test_link_map_is_emitted_on_shared_library_edge_with_target_specific_name",

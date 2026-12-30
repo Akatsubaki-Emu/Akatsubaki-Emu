@@ -32,7 +32,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         )[0]
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
         review_gate = (
-            "if: steps.freshness.outputs.build == 'true' "
+            "if: needs.validate-build-inputs.outputs.build == 'true' "
             "&& steps.qemu-meson-inventory.outputs.complete == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
@@ -51,8 +51,11 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("default: false", manual)
 
     def test_dependency_cache_restore_keys_are_clean_and_include_resume_migration(self):
+        primary_key = self.workflow.split("key: utm-ios-arm64-deps-v17-", 1)[1].split("\n", 1)[0]
         restore_keys = self.workflow.split("restore-keys: |", 1)[1].split("\n\n", 1)[0]
         self.assertNotIn("#", restore_keys)
+        self.assertIn("needs.validate-build-inputs.outputs.tci_guest_targets", primary_key)
+        self.assertIn("needs.validate-build-inputs.outputs.tci_guest_targets", restore_keys)
         self.assertIn(
             "utm-ios-arm64-deps-v17-${{ steps.utm-source.outputs.commit }}-${{ steps.xcode.outputs.version }}-0a1406939502e8e94de560aa1e2602b0453137af0687d24e35b87bf9578ebc29-48845951846-",
             restore_keys,
@@ -132,20 +135,84 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("scripts/audit_qemu_runtime_licenses.py", self.workflow)
 
     def test_stale_queued_run_fails_before_expensive_dependency_build(self):
-        freshness = self.workflow.split(
-            "      - name: scripts/check-build-freshness.sh", 1
-        )[1].split("      - name: Checkout UTM with submodules", 1)[0]
-        self.assertIn('if [ "$build_current" != "true" ]; then', freshness)
-        self.assertIn("refusing to consume an Xcode runner", freshness)
-        self.assertIn("exit 1", freshness)
-        self.assertNotIn("continuing with the runtime build", freshness)
+        preflight = self.workflow.split(
+            "  validate-build-inputs:", 1
+        )[1].split("  build-utm-runtime:", 1)[0]
+        build_job = self.workflow.split("  build-utm-runtime:", 1)[1]
+        self.assertIn("runs-on: ubuntu-latest", preflight)
+        self.assertIn("scripts/check-build-freshness.sh", preflight)
+        self.assertIn("refusing to allocate an Xcode runner", preflight)
+        self.assertIn("exit 1", preflight)
+        self.assertNotIn("runs-on: xcode-27", preflight)
+        self.assertIn("needs: validate-build-inputs", build_job)
+        self.assertIn("runs-on: xcode-27", build_job)
+        self.assertNotIn("scripts/check-build-freshness.sh", build_job)
         binary_upload = self.workflow.split(
             "Upload verified QEMU runtime artifact", 1
         )[1]
         self.assertIn(
-            "if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')",
+            "if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')",
             binary_upload,
         )
+
+    def test_qemu_build_inputs_are_preflighted_before_xcode_runner(self):
+        preflight = self.workflow.split(
+            "  validate-build-inputs:", 1
+        )[1].split("  build-utm-runtime:", 1)[0]
+        build_job = self.workflow.split("  build-utm-runtime:", 1)[1]
+        self.assertIn("Validate and normalize TCI guest targets", preflight)
+        self.assertIn("x86_64-softmmu", preflight)
+        self.assertIn("Duplicate QEMU TCI target", preflight)
+        self.assertIn("tci_guest_targets", preflight)
+        self.assertIn("needs.validate-build-inputs.outputs.tci_guest_targets", build_job)
+
+    def test_dependency_cache_success_markers_are_bound_to_build_inputs(self):
+        identity = self.workflow.split(
+            "Compute UTM dependency build input identity", 1
+        )[1].split("Cache UTM dependency build and sysroot", 1)[0]
+        invalidate = self.workflow.split(
+            "Invalidate cached dependency success markers when build inputs differ", 1
+        )[1].split("Compute UTM app Xcode DerivedData cache keys", 1)[0]
+        jit = self.workflow.split(
+            "Record successful JIT dependency build input identity", 1
+        )[1].split("Build UTM TCI dependencies", 1)[0]
+        tci = self.workflow.split(
+            "Record successful TCI dependency build input identity", 1
+        )[1].split("Save original UTM Xcode project", 1)[0]
+        self.assertIn("TCI_GUEST_TARGETS", identity)
+        self.assertIn("hashFiles(", identity)
+        self.assertIn("EXPECTED_JIT_DEPENDENCY_INPUTS", invalidate)
+        self.assertIn("EXPECTED_TCI_DEPENDENCY_INPUTS", invalidate)
+        self.assertIn(".akatsubaki-dependency-inputs", invalidate)
+        self.assertIn('rm -f "$build_dir/BUILD_SUCCESS"', invalidate)
+        self.assertLess(
+            self.workflow.index("Build UTM dependencies for physical iOS arm64"),
+            self.workflow.index("Record successful JIT dependency build input identity"),
+        )
+        self.assertLess(
+            self.workflow.index("Build UTM TCI dependencies for physical iOS arm64"),
+            self.workflow.index("Record successful TCI dependency build input identity"),
+        )
+        self.assertIn("test -f UTM/build-iOS-arm64/BUILD_SUCCESS", jit)
+        self.assertIn("EXPECTED_JIT_DEPENDENCY_INPUTS", jit)
+        self.assertIn("printf '%s\\n'", jit)
+        self.assertIn("test -f UTM/build-iOS-TCI-arm64/BUILD_SUCCESS", tci)
+        self.assertIn("EXPECTED_TCI_DEPENDENCY_INPUTS", tci)
+        self.assertIn("printf '%s\\n'", tci)
+
+    def test_derived_data_cache_tracks_qemu_patchers_and_tci_targets(self):
+        derived = self.workflow.split(
+            "Compute UTM app Xcode DerivedData cache keys", 1
+        )[1].split("Restore UTM app Xcode DerivedData", 1)[0]
+        self.assertIn("TCI_GUEST_TARGETS", derived)
+        for path in (
+            "scripts/patch_qemu_meson_ios.py",
+            "scripts/patch_qemu_stikjit_ios.py",
+            "scripts/patch_qemu_tci_exports.py",
+            "scripts/prune_utm_missing_qemu_frameworks.py",
+            "scripts/verify_qemu_meson_link.py",
+        ):
+            self.assertIn(path, derived)
 
     def test_upstream_license_texts_are_bundled_and_required_for_qemu_upload(self):
         self.assertIn("Bundle upstream license texts into QEMU runtime", self.workflow)
@@ -153,7 +220,7 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn("build/qemu-runtime/QEMU/Legal/ThirdParty", self.workflow)
         self.assertIn("copied_license_count == license_count", self.workflow)
         binary_upload = self.workflow.split("Upload verified QEMU runtime artifact", 1)[1]
-        self.assertIn("if: steps.freshness.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')", binary_upload)
+        self.assertIn("if: needs.validate-build-inputs.outputs.build == 'true' && steps.qemu-meson-inventory.outputs.complete == 'true' && vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' && vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha && startsWith(vars.QEMU_DISTRIBUTION_REVIEW_REPORT_URL, 'https://')", binary_upload)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
     def test_failed_or_noop_reconciliation_is_rejected_before_qemu_checkout(self):

@@ -1095,6 +1095,16 @@ build unrelated.dylib: c_LINKER other
             verify_qemu_meson_link.verify_link(ninja, "/toolchain/libclang_rt.ios.a")
 
 
+    def test_link_verifier_rejects_link_map_on_qemu_wrapper_executable(self):
+        link_map_flag = verify_qemu_meson_link.LINK_MAP_FLAG
+        ninja = f"""build libqemu-x86_64-softmmu.dylib: c_LINKER objects
+  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a {link_map_flag}
+build qemu-system-x86_64-unsigned: c_LINKER system_main.o libqemu-x86_64-softmmu.dylib
+  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a {link_map_flag}
+"""
+        with self.assertRaisesRegex(SystemExit, "overwrite"):
+            verify_qemu_meson_link.verify_link(ninja, "/toolchain/libclang_rt.ios.a")
+
     def test_link_verifier_rejects_missing_link_map_flag(self):
         ninja = '''build libqemu-x86_64-softmmu.dylib: c_LINKER objects
   LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a

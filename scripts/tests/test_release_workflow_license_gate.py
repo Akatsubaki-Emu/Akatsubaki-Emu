@@ -27,6 +27,11 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("'scripts/tests/test_qemu_build_patches.py'", push_paths)
         self.assertIn("'scripts/tests/test_qemu_license_audit_workflow.py'", push_paths)
         self.assertIn("'scripts/tests/test_qemu_library_link_map_scope.py'", push_paths)
+        self.assertIn("'scripts/tests/test_qemu_objc_compile_flags.py'", push_paths)
+        self.assertIn("'scripts/tests/test_qemu_runtime_license_audit.py'", push_paths)
+        self.assertIn("'scripts/tests/test_gpl2_runtime_license_policy.py'", push_paths)
+        self.assertIn("'scripts/tests/test_qemu_corresponding_source.py'", push_paths)
+        self.assertIn("'scripts/tests/test_reuse_license_files.py'", push_paths)
         self.assertIn("'scripts/tests/test_release_workflow_license_gate.py'", push_paths)
         freshness = (ROOT / "scripts/check-build-freshness.sh").read_text()
         for path in (
@@ -38,6 +43,11 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
             "scripts/tests/test_qemu_build_patches.py",
             "scripts/tests/test_qemu_license_audit_workflow.py",
             "scripts/tests/test_qemu_library_link_map_scope.py",
+            "scripts/tests/test_qemu_objc_compile_flags.py",
+            "scripts/tests/test_qemu_runtime_license_audit.py",
+            "scripts/tests/test_gpl2_runtime_license_policy.py",
+            "scripts/tests/test_qemu_corresponding_source.py",
+            "scripts/tests/test_reuse_license_files.py",
             "scripts/tests/test_release_workflow_license_gate.py",
         ):
             self.assertIn(path, freshness)
