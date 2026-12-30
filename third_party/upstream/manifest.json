@@ -411,13 +411,15 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "clean-upstream-root-MIT-confirmed; BSD/SoftFloat/Cephes and per-file dependency audit-pending",
+      "license_review_status": "file-level MIT/BSD-3-Clause/LicenseRef-Cephes-BSD audit verified; optional Zydis/Zycore lookups remain unbundled, unpinned and disabled",
       "exceptions": [
         "Only manifest include_paths are imported; no submodules are imported.",
         "Exclude Madeira GPL-3.0-or-later fork modifications and optional dependency trees; retain SoftFloat BSD-3-Clause and Cephes notices."
       ],
-      "file_license_audit_status": "pending",
-      "audit_evidence": [],
+      "file_license_audit_status": "verified",
+      "audit_evidence": [
+        "third_party/upstream/audits/fexcore-clean.json"
+      ],
       "excluded_paths": [],
       "exclusion_reasons": {},
       "excluded_path_blobs": {},
