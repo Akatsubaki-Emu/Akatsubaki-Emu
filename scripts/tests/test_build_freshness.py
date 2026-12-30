@@ -225,6 +225,9 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         for relative in (
             ".github/workflows/validate-repository.yml",
             ".github/workflows/retry-unstarted-macos.yml",
+            "third_party/upstream/manifest.json",
+            "scripts/vendor_upstream_sources.py",
+            ".github/workflows/vendor-upstream-sources.yml",
             "docs/QEMU_BUILD_WORKFLOW.md",
             "scripts/tests/test_retry_unstarted_macos_workflow.py",
             "scripts/tests/test_qemu_build_patches.py",
