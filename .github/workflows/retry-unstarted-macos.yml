@@ -754,7 +754,6 @@ jobs:
                 (if .qemu_status == "queued" then 0 else 1 end),
                 (if .qemu_preflight_status == "in_progress" then 0 else 1 end),
                 (if .qemu_preflight_status == "queued" then 0 else 1 end),
-                (if .head_sha == $current_main_sha then 0 else 1 end),
                 (if .status == "in_progress" then 0 else 1 end),
                 .created_at
               ])[]
