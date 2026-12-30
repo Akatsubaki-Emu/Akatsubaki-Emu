@@ -226,7 +226,6 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         for relative in (
             ".github/workflows/validate-repository.yml",
             ".github/workflows/retry-unstarted-macos.yml",
-            "third_party/upstream/manifest.json",
             "scripts/vendor_upstream_sources.py",
             ".github/workflows/vendor-upstream-sources.yml",
             "docs/QEMU_BUILD_WORKFLOW.md",
@@ -246,6 +245,12 @@ class BuildFreshnessScopeTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "true")
 
+
+    def test_full_scope_tracks_upstream_manifest_changes(self):
+        self.commit_file("third_party/upstream/manifest.json")
+        result = self.run_guard("full")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "false")
 
     def test_full_scope_tracks_vendored_source_file_changes(self):
         self.commit_file("third_party/upstream/fexcore/Source/Context.cpp")
