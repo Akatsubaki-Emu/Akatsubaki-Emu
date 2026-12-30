@@ -123,6 +123,11 @@ class LegalNoticesViewController: UITableViewController {
             path: "QEMU/Legal/Source/SOURCE-MANIFEST.txt",
             root: bundle
         )
+        appendDocument(
+            "LGPL linked-source closure manifest",
+            path: "QEMU/Legal/Source/LGPL-SOURCE-MANIFEST.json",
+            root: bundle
+        )
 #if os(iOS) || os(visionOS)
         appendDocument(
             "Share exact patched QEMU source archive",
