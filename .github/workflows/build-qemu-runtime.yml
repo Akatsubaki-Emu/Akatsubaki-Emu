@@ -518,6 +518,7 @@ jobs:
 
 
       - name: Preserve QEMU linker-map evidence outside the runtime payload
+        if: ${{ always() }}
         shell: bash
         run: |
           set -euo pipefail
