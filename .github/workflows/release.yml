@@ -11,6 +11,8 @@ on:
       - '.github/workflows/validate-repository.yml'
       - '.github/workflows/retry-unstarted-macos.yml'
       - 'docs/QEMU_BUILD_WORKFLOW.md'
+      - 'docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md'
+      - 'third_party/upstream/**'
       - 'project.yml'
       - 'iSteam.xcodeproj/**'
       - 'iSteam/**'
@@ -110,6 +112,33 @@ jobs:
           echo "build=$build_current" >> "$GITHUB_OUTPUT"
           if [ "$build_current" != "true" ]; then
             echo "A newer build-relevant commit exists; required build jobs will still execute."
+          fi
+
+  validate-gpl2-release-gate:
+    name: Validate GPL-2.0-only vendor and contributor gate
+    needs: [validate-release-channel, check-push-freshness]
+    if: ${{ needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' && needs.check-push-freshness.outputs.build == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Require verified vendor source audits and contributor-rights provenance
+        shell: bash
+        run: |
+          set -uo pipefail
+          vendor_status=0
+          python3 scripts/vendor_upstream_sources.py --check --require-verified || vendor_status=$?
+          rights_status=0
+          if ! grep -Fq -- "Contributor-rights provenance (verified)" docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md; then
+            echo "::error::Contributor-rights provenance is not marked verified in the QEMU distribution review checklist." >&2
+            rights_status=1
+          fi
+          if [ "$vendor_status" -ne 0 ] || [ "$rights_status" -ne 0 ]; then
+            echo "::error::GPL-2.0-only release gate remains blocked; no combined public release may be published." >&2
+            exit 1
           fi
 
   # The reusable workflow runs the generated GPL policy and complete JIT/TCI
@@ -425,7 +454,7 @@ jobs:
     name: Publish combined ${{ matrix.channel }} release
     permissions:
       contents: write
-    needs: [validate-release-channel, check-push-freshness, qemu-runtime, check-platform-build-freshness, build]
+    needs: [validate-release-channel, check-push-freshness, validate-gpl2-release-gate, qemu-runtime, check-platform-build-freshness, build]
     # Run the publisher job on every workflow invocation, but fail closed before publishing.
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
@@ -447,6 +476,7 @@ jobs:
           CHANNEL_VALIDATION_RESULT: ${{ needs.validate-release-channel.result }}
           PUSH_FRESHNESS_RESULT: ${{ needs.check-push-freshness.result }}
           PUSH_FRESHNESS_OUTPUT: ${{ needs.check-push-freshness.outputs.build }}
+          GPL2_GATE_RESULT: ${{ needs.validate-gpl2-release-gate.result }}
           QEMU_RUNTIME_RESULT: ${{ needs.qemu-runtime.result }}
           PLATFORM_CHECK_RESULT: ${{ needs.check-platform-build-freshness.result }}
           PLATFORM_FRESHNESS_OUTPUT: ${{ needs.check-platform-build-freshness.outputs.build }}
@@ -458,7 +488,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "publish=false" >> "$GITHUB_OUTPUT"
-          for result in "$CHANNEL_VALIDATION_RESULT" "$PUSH_FRESHNESS_RESULT" "$QEMU_RUNTIME_RESULT" "$PLATFORM_CHECK_RESULT" "$PLATFORM_BUILD_RESULT"; do
+          for result in "$CHANNEL_VALIDATION_RESULT" "$PUSH_FRESHNESS_RESULT" "$GPL2_GATE_RESULT" "$QEMU_RUNTIME_RESULT" "$PLATFORM_CHECK_RESULT" "$PLATFORM_BUILD_RESULT"; do
             if [ "$result" != "success" ]; then
               echo "::error::A required build prerequisite did not succeed (result: $result)." >&2
               exit 1
@@ -628,6 +658,7 @@ jobs:
     needs:
       - validate-release-channel
       - check-push-freshness
+      - validate-gpl2-release-gate
       - qemu-runtime
       - check-platform-build-freshness
       - build
