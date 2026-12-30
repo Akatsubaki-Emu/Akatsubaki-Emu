@@ -141,3 +141,7 @@ Copyright: sheredom
 Files: third_party/upstream/box64/external/musl/__cos.c third_party/upstream/box64/external/musl/__rem_pio2.c third_party/upstream/box64/external/musl/__rem_pio2_large.c third_party/upstream/box64/external/musl/__sin.c third_party/upstream/box64/external/musl/cos.c third_party/upstream/box64/external/musl/expm1.c third_party/upstream/box64/external/musl/log1p.c third_party/upstream/box64/external/musl/sin.c third_party/upstream/box64/external/musl/sincos.c
 SPDX-License-Identifier: LicenseRef-Sun-SunSoft-Permission
 Copyright: Sun Microsystems, Inc.
+
+Files: third_party/upstream/box64/external/musl/__math_divzero.c third_party/upstream/box64/external/musl/__math_invalid.c third_party/upstream/box64/external/musl/frexp.c third_party/upstream/box64/external/musl/internal/features.h third_party/upstream/box64/external/musl/internal/libm.h third_party/upstream/box64/external/musl/ldexp.c third_party/upstream/box64/external/musl/scalbn.c third_party/upstream/box64/external/musl/sqrt.c third_party/upstream/box64/external/musl/sqrt_data.c third_party/upstream/box64/external/musl/sqrt_data.h third_party/upstream/box64/external/musl/sqrtf.c
+SPDX-License-Identifier: MIT
+Copyright: Rich Felker and musl contributors
