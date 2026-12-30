@@ -39,6 +39,8 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("'scripts/tests/test_qemu_tci_target_list.py'", push_paths)
         self.assertIn("'scripts/tests/test_utm_framework_pruner.py'", push_paths)
         self.assertIn("'scripts/tests/test_release_workflow_license_gate.py'", push_paths)
+        self.assertIn("'scripts/tests/test_contributor_provenance.py'", push_paths)
+        self.assertIn("'docs/licensing/**'", push_paths)
         freshness = (ROOT / "scripts/check-build-freshness.sh").read_text()
         full_scope = freshness.split('  else\n    case "$path" in', 1)[1].split("\n    esac", 1)[0]
         self.assertIn("scripts/check-build-freshness.sh", full_scope)
@@ -61,6 +63,16 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         qemu_job = workflow.split("\n  qemu-runtime:\n", 1)[1].split("\n  check-platform-build-freshness:\n", 1)[0]
         build_job = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
         enforce_job = workflow.split("\n  enforce-no-skipped-jobs:\n", 1)[1]
+        self.assertIn("python3 scripts/audit_contributor_provenance.py", gate)
+        self.assertIn('--head "$GITHUB_SHA"', gate)
+        self.assertIn('--ref "$GITHUB_REF"', gate)
+        self.assertIn("--rights-registry docs/licensing/contributor-rights.json", gate)
+        self.assertIn("id: contributor-provenance", gate)
+        self.assertIn("continue-on-error: true", gate)
+        self.assertIn("gpl2-contributor-provenance-${{ github.sha }}", gate)
+        self.assertIn("actions/upload-artifact@v8", gate)
+        self.assertIn("if: always()", gate)
+        self.assertIn("steps.contributor-provenance.outcome", gate)
         self.assertIn("python3 scripts/vendor_upstream_sources.py --check --require-verified", gate)
         self.assertIn("Contributor-rights provenance (verified)", gate)
         self.assertIn("validate-gpl2-release-gate", release_job)
