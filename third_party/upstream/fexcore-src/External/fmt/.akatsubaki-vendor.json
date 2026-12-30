@@ -11,5 +11,10 @@
   "integration_status": "vendored-source-only",
   "exceptions": [],
   "file_license_audit_status": "pending",
-  "audit_evidence": []
-}
+  "audit_evidence": [],
+  "excluded_paths": [],
+  "exclusion_reasons": {},
+  "excluded_path_count": 0,
+  "snapshot_integrity_status": "verified",
+  "snapshot_integrity_commit": "c07e2aa4b130b4fd359a1c6455a5201b17af01fa"
+}\n

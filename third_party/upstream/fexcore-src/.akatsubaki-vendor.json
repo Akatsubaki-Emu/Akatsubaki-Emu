@@ -14,5 +14,10 @@
     "Exclude Madeira GPL-3.0-or-later fork modifications and optional dependency trees; retain SoftFloat BSD-3-Clause and Cephes notices."
   ],
   "file_license_audit_status": "pending",
-  "audit_evidence": []
-}
+  "audit_evidence": [],
+  "excluded_paths": [],
+  "exclusion_reasons": {},
+  "excluded_path_count": 0,
+  "snapshot_integrity_status": "verified",
+  "snapshot_integrity_commit": "f9c0c5acf58cac6d553ead1c79224d4283e1d2c1"
+}\n
