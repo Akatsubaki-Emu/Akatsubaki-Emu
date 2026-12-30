@@ -25,7 +25,7 @@ def git(root, *args, env=None):
     )
 
 
-def commit(root, author, author_email, committer="Tinlong", committer_email=OWNER):
+def commit(root, author, author_email, committer="Tinlong", committer_email=OWNER, paths=None):
     env = os.environ.copy()
     env.update({
         "GIT_AUTHOR_NAME": author,
@@ -33,7 +33,10 @@ def commit(root, author, author_email, committer="Tinlong", committer_email=OWNE
         "GIT_COMMITTER_NAME": committer,
         "GIT_COMMITTER_EMAIL": committer_email,
     })
-    git(root, "add", "-A", env=env)
+    if paths is None:
+        git(root, "add", "-A", env=env)
+    else:
+        git(root, "add", "--", *paths, env=env)
     git(root, "commit", "-m", f"commit by {author}", env=env)
     return git(root, "rev-parse", "HEAD").stdout.decode().strip()
 
@@ -103,7 +106,7 @@ class ContributorProvenanceTests(unittest.TestCase):
 
     def test_permission_grant_must_cover_exact_identity_contribution(self):
         (self.root / "x.txt").write_text("x", encoding="utf-8")
-        commit(self.root, "External Author", "external@example.org")
+        commit(self.root, "External Author", "external@example.org", paths=["x.txt"])
         evidence = self.root / "docs/licensing/permissions/external.md"
         evidence.parent.mkdir(parents=True)
         evidence.write_text("Explicit permission record", encoding="utf-8")
@@ -138,7 +141,7 @@ class ContributorProvenanceTests(unittest.TestCase):
 
     def test_permission_scope_that_does_not_cover_contribution_is_rejected(self):
         (self.root / "x.txt").write_text("x", encoding="utf-8")
-        commit(self.root, "External Author", "external@example.org")
+        commit(self.root, "External Author", "external@example.org", paths=["x.txt"])
         evidence = self.root / "docs/licensing/permissions/external.md"
         evidence.parent.mkdir(parents=True)
         evidence.write_text("Explicit permission record", encoding="utf-8")
@@ -170,7 +173,7 @@ class ContributorProvenanceTests(unittest.TestCase):
 
     def test_committer_identity_does_not_clear_unknown_author(self):
         (self.root / "x.txt").write_text("x", encoding="utf-8")
-        commit(self.root, "Unknown Agent", "unknown@example.org", committer="Tinlong", committer_email=OWNER)
+        commit(self.root, "Unknown Agent", "unknown@example.org", committer="Tinlong", committer_email=OWNER, paths=["x.txt"])
         head = git(self.root, "rev-parse", "HEAD").stdout.decode().strip()
 
         report = build_report(self.root, head, "refs/heads/main", self.registry)
