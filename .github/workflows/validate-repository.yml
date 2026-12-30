@@ -40,6 +40,13 @@ on:
       - THIRD_PARTY_NOTICES.md
       - docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md
       - third_party/upstream/**
+  workflow_run:
+    workflows:
+      - "GitHub to GitLab Push Sync"
+      - "Reconcile GitLab mirror history"
+      - "Vendor upstream sources"
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -54,6 +61,13 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+      - name: Verify workflow-run trigger and exact main checkout
+        if: github.event_name == 'workflow_run'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${{ github.event.workflow_run.conclusion }}" = "success"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Set up Python
         uses: actions/setup-python@v7
