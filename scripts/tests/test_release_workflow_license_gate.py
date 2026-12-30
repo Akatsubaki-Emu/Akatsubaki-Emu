@@ -13,8 +13,6 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         for path in (
             "'.github/workflows/release.yml'",
             "'.github/workflows/build-qemu-runtime.yml'",
-            "'.github/workflows/validate-repository.yml'",
-            "'.github/workflows/retry-unstarted-macos.yml'",
             "'docs/QEMU_BUILD_WORKFLOW.md'",
             "'docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md'",
             "'third_party/upstream/**'",
@@ -25,22 +23,15 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         ):
             self.assertIn(path, push_paths)
         self.assertIn("'!scripts/tests/**'", push_paths)
-        self.assertIn("'scripts/tests/test_retry_unstarted_macos_workflow.py'", push_paths)
-        self.assertIn("'scripts/tests/test_qemu_build_patches.py'", push_paths)
-        self.assertIn("'scripts/tests/test_qemu_license_audit_workflow.py'", push_paths)
-        self.assertIn("'scripts/tests/test_qemu_library_link_map_scope.py'", push_paths)
-        self.assertIn("'scripts/tests/test_qemu_objc_compile_flags.py'", push_paths)
-        self.assertIn("'scripts/tests/test_qemu_runtime_license_audit.py'", push_paths)
-        self.assertIn("'scripts/tests/test_gpl2_runtime_license_policy.py'", push_paths)
-        self.assertIn("'scripts/tests/test_qemu_corresponding_source.py'", push_paths)
-        self.assertIn("'scripts/tests/test_reuse_license_files.py'", push_paths)
-        self.assertIn("'scripts/tests/test_merge_qemu_runtime_variants.py'", push_paths)
-        self.assertIn("'scripts/tests/test_qemu_tci_exports.py'", push_paths)
-        self.assertIn("'scripts/tests/test_qemu_tci_target_list.py'", push_paths)
-        self.assertIn("'scripts/tests/test_utm_framework_pruner.py'", push_paths)
-        self.assertIn("'scripts/tests/test_release_workflow_license_gate.py'", push_paths)
-        self.assertIn("'scripts/tests/test_contributor_provenance.py'", push_paths)
-        self.assertIn("'scripts/tests/test_generate_vendor_license_audit_candidates.py'", push_paths)
+        self.assertNotIn("scripts/tests/", push_paths)
+        self.assertNotIn("'.github/workflows/validate-repository.yml'", push_paths)
+        self.assertNotIn("'.github/workflows/retry-unstarted-macos.yml'", push_paths)
+        validation = (ROOT / ".github/workflows/validate-repository.yml").read_text()
+        validation_push_paths = validation.split("  push:", 1)[1].split("  pull_request:", 1)[0]
+        self.assertIn("scripts/**", validation_push_paths)
+        self.assertIn(".github/workflows/**", validation_push_paths)
+        vendor = (ROOT / ".github/workflows/vendor-upstream-sources.yml").read_text()
+        self.assertNotIn("scripts/tests/test_release_workflow_license_gate.py", vendor)
         self.assertIn("'docs/licensing/**'", push_paths)
         freshness = (ROOT / "scripts/check-build-freshness.sh").read_text()
         full_scope = freshness.split('  else\n    case "$path" in', 1)[1].split("\n    esac", 1)[0]
@@ -92,6 +83,12 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn("validate-gpl2-release-gate", enforce_job)
         self.assertNotIn("validate-gpl2-release-gate", qemu_job)
         self.assertNotIn("validate-gpl2-release-gate", build_job)
+    def test_repository_validation_cancels_superseded_runs(self):
+        validation = (ROOT / ".github/workflows/validate-repository.yml").read_text()
+        concurrency = validation.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]
+        self.assertIn("group: validate-repository-${{ github.ref }}", concurrency)
+        self.assertIn("cancel-in-progress: true", concurrency)
+
     def test_release_runs_queue_per_channel_without_cancelling_active_builds(self):
         workflow = WORKFLOW.read_text()
         concurrency = workflow.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]

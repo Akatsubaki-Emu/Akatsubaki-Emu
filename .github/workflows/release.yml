@@ -8,8 +8,6 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - '.github/workflows/build-qemu-runtime.yml'
-      - '.github/workflows/validate-repository.yml'
-      - '.github/workflows/retry-unstarted-macos.yml'
       - 'docs/QEMU_BUILD_WORKFLOW.md'
       - 'docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md'
       - 'docs/licensing/**'
@@ -26,24 +24,9 @@ on:
       - 'THIRD_PARTY_NOTICES.md'
       - 'scripts/**'
       - '!scripts/tests/**'
-      - 'scripts/tests/test_retry_unstarted_macos_workflow.py'
-      - 'scripts/tests/test_qemu_build_patches.py'
-      - 'scripts/tests/test_qemu_license_audit_workflow.py'
-      - 'scripts/tests/test_qemu_library_link_map_scope.py'
-      - 'scripts/tests/test_qemu_objc_compile_flags.py'
-      - 'scripts/tests/test_qemu_runtime_license_audit.py'
-      - 'scripts/tests/test_gpl2_runtime_license_policy.py'
-      - 'scripts/tests/test_qemu_corresponding_source.py'
-      - 'scripts/tests/test_reuse_license_files.py'
-      - 'scripts/tests/test_merge_qemu_runtime_variants.py'
-      - 'scripts/tests/test_qemu_tci_exports.py'
-      - 'scripts/tests/test_qemu_tci_target_list.py'
-      - 'scripts/tests/test_utm_framework_pruner.py'
-      - 'scripts/tests/test_release_workflow_license_gate.py'
-      - 'scripts/tests/test_contributor_provenance.py'
-      - 'scripts/tests/test_generate_vendor_license_audit_candidates.py'
       - '!scripts/build_fexcore_ios.sh'
       - '!scripts/build_hybrid_*_smoke_elf.py'
+
   schedule:
     - cron: "0 2 * * *"
   # Reconciliation and vendor metadata commits use GITHUB_TOKEN, which does not
