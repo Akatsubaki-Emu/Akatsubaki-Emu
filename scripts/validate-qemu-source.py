@@ -1644,8 +1644,8 @@ for token in (
         print(f"release workflow: required build-freshness contract is missing: {token}", file=sys.stderr)
         failed = True
 release_concurrency = ""
-if "\\nconcurrency:\\n" in release_workflow:
-    release_concurrency = release_workflow.split("\\nconcurrency:\\n", 1)[1].split("\\njobs:\\n", 1)[0]
+if "\nconcurrency:\n" in release_workflow:
+    release_concurrency = release_workflow.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]
 required_release_concurrency = (
     "group: ${{ github.workflow }}-",
     "inputs.channel == 'Main' && 'main' || 'nightly'",
