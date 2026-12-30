@@ -161,7 +161,9 @@
     },
     {
       "archive_sha256": "4c8ded646dbded6dfc1165a0e0a68ece257cba165c07e021d154b8ea1867d43a",
-      "audit_evidence": [],
+      "audit_evidence": [
+        "third_party/upstream/audits/fexcore-clean.json"
+      ],
       "commit": "f9c0c5acf58cac6d553ead1c79224d4283e1d2c1",
       "exceptions": [
         "Only manifest include_paths are imported; no submodules are imported.",
@@ -171,7 +173,7 @@
       "excluded_paths": [],
       "exclusion_reasons": {},
       "file_count": 373,
-      "file_license_audit_status": "pending",
+      "file_license_audit_status": "verified",
       "integration_status": "vendored-source-only",
       "license": "MIT",
       "license_file": "FEXCore/LICENSE",
