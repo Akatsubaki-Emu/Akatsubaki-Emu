@@ -184,7 +184,7 @@ class SnapshotIntegrityTests(unittest.TestCase):
             prepare.assert_called_once()
             self.assertEqual(result["snapshot_integrity_status"],"verified")
             self.assertEqual(marker.read_text(encoding="utf-8"),marker_before)
-            (staging/"src/file.c").unlink()
+            (target/"src/file.c").unlink()
             with patch("vendor_upstream_sources.ROOT",root), patch(
                 "vendor_upstream_sources.prepare_source_snapshot",return_value=(staging,"a"*64,1,3,0)
             ):

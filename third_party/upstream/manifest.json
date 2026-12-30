@@ -218,7 +218,9 @@
       "exceptions": [],
       "file_license_audit_status": "pending",
       "audit_evidence": [],
-      "excluded_paths": [],
+      "excluded_paths": [
+        "tests/bench/.clang_complete"
+      ],
       "exclusion_reasons": {
         "tests/bench/.clang_complete": "IDE completion configuration only; not compiled, linked or redistributed by Akatsubaki Emu."
       }
@@ -238,7 +240,9 @@
       "exceptions": [],
       "file_license_audit_status": "pending",
       "audit_evidence": [],
-      "excluded_paths": [],
+      "excluded_paths": [
+        "subprojects/.clang-tidy"
+      ],
       "exclusion_reasons": {
         "subprojects/.clang-tidy": "Clang-Tidy configuration only; not compiled, linked or redistributed by Akatsubaki Emu."
       }
