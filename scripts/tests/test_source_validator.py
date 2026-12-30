@@ -1163,10 +1163,11 @@ class SourceValidatorTests(unittest.TestCase):
             self.assertIn(path, push_trigger)
         self.assertNotIn("docs/**", push_trigger)
         self.assertNotIn("paths-ignore:", push_trigger)
-        self.assertIn(
-            '  workflow_run:\n    workflows: ["Reconcile GitLab mirror history"]\n    types: [completed]\n    branches: [main]\n',
-            workflow,
-        )
+        workflow_run = workflow.split("  workflow_run:\\n", 1)[1].split("  workflow_dispatch:\\n", 1)[0]
+        self.assertIn('      - "Reconcile GitLab mirror history"', workflow_run)
+        self.assertIn('      - "Vendor upstream sources"', workflow_run)
+        self.assertIn("types: [completed]", workflow_run)
+        self.assertIn("branches: [main]", workflow_run)
         self.assertIn(".github/workflows/reconcile-gitlab-main.yml", freshness)
         validator = (root / "scripts" / "validate-qemu-source.py").read_text(encoding="utf-8")
         self.assertIn('if "paths:" not in push_trigger or "paths-ignore:" in push_trigger:', validator)
