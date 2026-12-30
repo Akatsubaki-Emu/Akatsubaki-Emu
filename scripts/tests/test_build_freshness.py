@@ -129,6 +129,9 @@ class BuildFreshnessScopeTests(unittest.TestCase):
             "LICENSE",
             "LICENSES/README.md",
             "THIRD_PARTY_NOTICES.md",
+            "docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md",
+            "third_party/upstream/manifest.json",
+            "third_party/upstream/LOCK.json",
         ):
             self.commit_file(relative)
             result = self.run_guard("validation")
@@ -226,7 +229,6 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         for relative in (
             ".github/workflows/validate-repository.yml",
             ".github/workflows/retry-unstarted-macos.yml",
-            "scripts/vendor_upstream_sources.py",
             ".github/workflows/vendor-upstream-sources.yml",
             "docs/QEMU_BUILD_WORKFLOW.md",
             "scripts/tests/test_retry_unstarted_macos_workflow.py",
@@ -252,8 +254,21 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "false")
 
+    def test_full_scope_tracks_gpl2_release_gate_metadata(self):
+        for relative in (
+            "third_party/upstream/manifest.json",
+            "third_party/upstream/LOCK.json",
+            "third_party/upstream/box64/.akatsubaki-vendor.json",
+            "third_party/upstream/fexcore-src/External/fmt/.akatsubaki-vendor.json",
+            "scripts/vendor_upstream_sources.py",
+            "docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md",
+        ):
+            self.commit_file(relative)
+            result = self.run_guard("full")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), "false", relative)
     def test_full_scope_tracks_vendored_source_file_changes(self):
-        self.commit_file("third_party/upstream/fexcore/Source/Context.cpp")
+        self.commit_file("third_party/upstream/fexcore-src/FEXCore/Source/Context.cpp")
         result = self.run_guard("full")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "false")
