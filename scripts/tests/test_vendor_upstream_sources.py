@@ -29,7 +29,7 @@ class VendorManifestTests(unittest.TestCase):
         self.assertTrue(all(len(item["commit"])==40 for item in sources))
         self.assertTrue(all(item["build_enabled"] is False for item in sources))
         self.assertTrue(all(isinstance(item["exceptions"],list) for item in sources))
-        verified={"fexcore-clean-upstream","fexcore-fmt","fexcore-xxhash","fexcore-unordered-dense"}
+        verified={"box64","sdl3","fexcore-clean-upstream","fexcore-fmt","fexcore-xxhash","fexcore-unordered-dense"}
         self.assertEqual({item["name"] for item in sources if item["file_license_audit_status"]=="verified"},verified)
         self.assertTrue(all(item["file_license_audit_status"]=="pending" for item in sources if item["name"] not in verified))
         xxhash=next(item for item in sources if item["name"]=="fexcore-xxhash")
@@ -147,6 +147,8 @@ class VendorManifestTests(unittest.TestCase):
 
     def test_new_source_import_requires_checked_in_commit_bound_inventory(self):
         source=json.loads(json.dumps(self.manifest["sources"][0]))
+        source["file_license_audit_status"]="pending"
+        source["audit_evidence"]=[]
         with self.assertRaises(VendorError): validate_new_source_admission(source)
         source["file_license_audit_status"]="verified"
         source["audit_evidence"]=["https://example.invalid/file-inventory"]
@@ -313,6 +315,8 @@ class SnapshotIntegrityTests(unittest.TestCase):
 
     def test_pending_existing_snapshot_is_verified_before_success(self):
         source=json.loads((ROOT/"third_party/upstream/manifest.json").read_text(encoding="utf-8"))["sources"][0]
+        source["file_license_audit_status"]="pending"
+        source["audit_evidence"]=[]
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp); target=root/source["path"]; target.mkdir(parents=True)
             (target/"LICENSE").write_text("MIT",encoding="utf-8")
