@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - third_party/upstream/manifest.json
+      - third_party/upstream/LOCK.json
       - third_party/upstream/audits/**
       - docs/VENDORED_UPSTREAM_SOURCES.md
       - scripts/vendor_upstream_sources.py

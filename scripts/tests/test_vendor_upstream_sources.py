@@ -478,6 +478,7 @@ class VendorWorkflowPolicyTests(unittest.TestCase):
         self.assertIn('actual="$(git rev-parse HEAD)"',workflow)
         self.assertNotIn("ref: main",workflow)
         self.assertIn("third_party/upstream/audits/**",workflow)
+        self.assertIn("third_party/upstream/LOCK.json",workflow)
         self.assertIn("docs/VENDORED_UPSTREAM_SOURCES.md",workflow)
         self.assertIn("scripts/tests/test_release_workflow_license_gate.py",workflow)
         self.assertIn('git reset --hard "$latest"',workflow)
