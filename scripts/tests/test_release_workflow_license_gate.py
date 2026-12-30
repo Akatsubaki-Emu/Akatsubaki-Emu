@@ -34,7 +34,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
 
     def test_release_runs_queue_per_channel_without_cancelling_active_builds(self):
         workflow = WORKFLOW.read_text()
-        concurrency = workflow.split("\\nconcurrency:\\n", 1)[1].split("\\njobs:\\n", 1)[0]
+        concurrency = workflow.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]
         self.assertIn("github.workflow", concurrency)
         self.assertIn("inputs.channel == 'Main' && 'main' || 'nightly'", concurrency)
         self.assertIn("cancel-in-progress: false", concurrency)
