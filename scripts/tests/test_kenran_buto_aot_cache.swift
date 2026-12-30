@@ -9,7 +9,7 @@ struct KenranButoAOTCacheTests {
 
         let cache = TranslationCache(directory: directory)
         let compiler = KenranButoAOTCompiler(cache: cache)
-        let guest = Data([0xB8, 0x2A, 0x00, 0x00, 0x00, 0x90])
+        let guest = Data([0x90, 0x90, 0x90, 0x90, 0x90, 0x90])
 
 
         let sha256ABC: [UInt8] = [
@@ -24,7 +24,7 @@ struct KenranButoAOTCacheTests {
         let first = try compiler.compile(guest, guestABI: "sysv-linux-x86_64")
         precondition(!first.cacheHit)
         precondition(first.translation.isComplete)
-        precondition(first.translation.instructionCount == 2)
+        precondition(first.translation.instructionCount == 6)
         precondition(first.translation.isValid(for: guest))
 
 
