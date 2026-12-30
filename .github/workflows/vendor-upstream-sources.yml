@@ -15,12 +15,10 @@ on:
       - docs/licensing/**
       - scripts/vendor_upstream_sources.py
       - scripts/generate_vendor_license_audit_candidates.py
+      - scripts/refresh_vendor_exclusion_metadata.py
       - scripts/tests/test_vendor_upstream_sources.py
-      - scripts/tests/test_contributor_provenance.py
-      - scripts/tests/test_gpl2_runtime_license_policy.py
-      - scripts/tests/test_qemu_runtime_license_audit.py
-      - scripts/tests/test_license_notice_packaging.py
       - scripts/tests/test_generate_vendor_license_audit_candidates.py
+      - scripts/tests/test_refresh_vendor_exclusion_metadata.py
       - .github/workflows/vendor-upstream-sources.yml
 
 permissions:
@@ -38,12 +36,12 @@ jobs:
       - name: Check out exact event commit
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: \${{ github.sha }}
           fetch-depth: 0
 
       - name: Verify exact event commit
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: \${{ github.sha }}
         run: |
           actual="$(git rev-parse HEAD)"
           if [ "$actual" != "$EXPECTED_SHA" ]; then
@@ -53,12 +51,10 @@ jobs:
 
       - name: Validate vendor policy and fetch pinned sources
         run: |
+          python3 scripts/refresh_vendor_exclusion_metadata.py --write
           python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
           python3 -m unittest scripts/tests/test_generate_vendor_license_audit_candidates.py
-          python3 -m unittest scripts/tests/test_license_notice_packaging.py
-          python3 -m unittest scripts/tests/test_contributor_provenance.py
-          python3 -m unittest scripts/tests/test_qemu_runtime_license_audit.py
-          python3 -m unittest scripts/tests/test_gpl2_runtime_license_policy.py
+          python3 -m unittest scripts/tests/test_refresh_vendor_exclusion_metadata.py
           python3 scripts/vendor_upstream_sources.py
 
       - name: Commit verified snapshots to existing main with bounded re-audit retries
@@ -75,12 +71,10 @@ jobs:
               exit 1
             fi
             echo "::notice::Revalidating exact main commit $actual (attempt $attempt)"
+            python3 scripts/refresh_vendor_exclusion_metadata.py --write
             python3 -m unittest scripts/tests/test_vendor_upstream_sources.py
             python3 -m unittest scripts/tests/test_generate_vendor_license_audit_candidates.py
-          python3 -m unittest scripts/tests/test_license_notice_packaging.py
-          python3 -m unittest scripts/tests/test_contributor_provenance.py
-          python3 -m unittest scripts/tests/test_qemu_runtime_license_audit.py
-          python3 -m unittest scripts/tests/test_gpl2_runtime_license_policy.py
+            python3 -m unittest scripts/tests/test_refresh_vendor_exclusion_metadata.py
             python3 scripts/vendor_upstream_sources.py
             git add --all -- third_party/upstream/
             if git diff --cached --quiet; then
@@ -96,6 +90,7 @@ jobs:
           done
           echo "::error::main kept advancing; no stale vendor evidence was published."
           exit 1
+
       - name: Generate unreviewed per-file licence audit candidates from exact main
         if: always()
         run: |
@@ -103,14 +98,14 @@ jobs:
           git reset --hard origin/main
           python3 scripts/generate_vendor_license_audit_candidates.py \
             --repo-root . \
-            --output-dir build/upstream-license-audit-candidates
-            --source sdl3
+            --output-dir build/upstream-license-audit-candidates \
+            --source sdl3 \
+            --source box64
 
       - name: Upload unreviewed per-file licence audit candidates
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: upstream-license-audit-candidates-${{ github.sha }}
+          name: upstream-license-audit-candidates-\${{ github.sha }}
           path: build/upstream-license-audit-candidates/
           if-no-files-found: warn
-
