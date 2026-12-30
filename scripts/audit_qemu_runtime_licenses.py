@@ -786,17 +786,31 @@ def map_qemu_link_objects_to_sources(
             if not candidates and not archive_match and not Path(linked_path).is_absolute():
                 map_source = link_map.get("source_path")
                 if isinstance(map_source, str) and map_source:
-                    map_path = Path(map_source)
-                    if not map_path.is_absolute():
-                        map_path = root / map_path
-                    try:
-                        map_path.resolve(strict=False).relative_to(root)
-                    except ValueError:
-                        map_path = None
-                    if map_path is not None:
-                        relative_candidate = map_path.parent / linked_path
-                        candidates = by_path.get(normalized_path(str(relative_candidate)), [])
-                        match_method = "link_map_relative_path" if candidates else None
+                    map_source_path = Path(map_source)
+                    map_candidates: list[Path] = []
+                    if map_source_path.is_absolute():
+                        map_candidates.append(map_source_path)
+                    else:
+                        # Inventory records may store the map path relative to either
+                        # the UTM source root or the repository root (UTM/...).
+                        if (
+                            map_source_path.parts
+                            and map_source_path.parts[0].casefold() == root.name.casefold()
+                        ):
+                            map_candidates.append(root.parent / map_source_path)
+                        map_candidates.append(root / map_source_path)
+                    for map_candidate in map_candidates:
+                        resolved_map_path = map_candidate.resolve(strict=False)
+                        try:
+                            resolved_map_path.relative_to(root)
+                        except ValueError:
+                            continue
+                        relative_candidate = resolved_map_path.parent / linked_path
+                        relative_records = by_path.get(normalized_path(str(relative_candidate)), [])
+                        if relative_records:
+                            candidates = relative_records
+                            match_method = "link_map_relative_path"
+                            break
             if not candidates and archive_match:
                 basename = Path(member_path).name
                 candidates = by_basename.get(basename, [])
