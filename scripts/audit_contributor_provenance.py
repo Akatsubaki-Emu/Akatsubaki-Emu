@@ -61,6 +61,41 @@ def identity_key(name: str, email: str) -> str:
     return f"email:{email}" if email else f"name:{normalize_name(name)}"
 
 
+
+COAUTHOR_TRAILER = re.compile(r"^\s*Co-authored-by:\s*(.*?)\s*<([^<>]+)>\s*$", re.IGNORECASE)
+COMMIT_SHA_PATTERN = re.compile(r"^[0-9a-f]{40,64}$")
+
+
+def safe_repository_path(value: str) -> bool:
+    if not value or value.startswith("/") or "\\" in value:
+        return False
+    return all(part not in {"", ".", ".."} for part in value.split("/"))
+
+
+def parse_coauthors(message: str) -> list[dict[str, str]]:
+    coauthors: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for line in message.splitlines():
+        match = COAUTHOR_TRAILER.fullmatch(line.strip())
+        if not match:
+            continue
+        name = match.group(1).strip()
+        email = normalize_email(match.group(2))
+        if not name or not email:
+            continue
+        key = identity_key(name, email)
+        if key not in seen:
+            coauthors.append({"name": name, "email": email})
+            seen.add(key)
+    return coauthors
+
+
+def git_blob_at(root: Path, revision: str, path: str) -> str | None:
+    try:
+        return str(git(root, "rev-parse", "--verify", f"{revision}:{path}")).strip()
+    except AuditError:
+        return None
+
 def parse_changed_paths(raw: bytes, root: Path) -> list[dict[str, Any]]:
     tokens = raw.split(b"\0")
     result: list[dict[str, Any]] = []
@@ -116,16 +151,25 @@ def load_registry(path: Path, root: Path) -> dict[str, dict[str, Any]]:
             evidence_path = str(entry.get("evidence_path", "")).strip()
             if not evidence_path or not (root / evidence_path).is_file():
                 raise AuditError(f"resolved identity lacks a tracked evidence file: {key}")
+            evidence_path = str(entry.get("evidence_path", "")).strip()
+            if not safe_repository_path(evidence_path) or not (root / evidence_path).is_file():
+                raise AuditError(f"resolved identity lacks a safe tracked evidence file: {key}")
             if status == "permission-granted":
                 scope = entry.get("scope")
-                if not isinstance(scope, list) or not scope or any(not isinstance(item, str) or not item.strip() for item in scope):
+                if not isinstance(scope, list) or not scope or any(not isinstance(item, str) or not item.strip() for item in scope) or len(set(scope)) != len(scope):
                     raise AuditError(f"permission grant requires exact commit/path scope: {key}")
+                commit_items = [item for item in scope if COMMIT_SHA_PATTERN.fullmatch(item)]
+                path_items = [item for item in scope if not COMMIT_SHA_PATTERN.fullmatch(item)]
+                if commit_items and path_items:
+                    raise AuditError(f"permission scope must use either commit SHAs or paths, not a mixture: {key}")
+                if path_items and any(not safe_repository_path(item) for item in path_items):
+                    raise AuditError(f"permission scope contains an unsafe repository path: {key}")
             else:
-                if not re.fullmatch(r"[0-9a-f]{40,64}", str(entry.get("resolution_commit", ""))):
+                if not COMMIT_SHA_PATTERN.fullmatch(str(entry.get("resolution_commit", ""))):
                     raise AuditError(f"{status} identity requires a full resolution_commit: {key}")
                 paths = entry.get("resolved_paths")
-                if not isinstance(paths, list) or not paths or any(not isinstance(item, str) or not item.strip() for item in paths):
-                    raise AuditError(f"{status} identity requires exact resolved_paths: {key}")
+                if not isinstance(paths, list) or not paths or any(not isinstance(item, str) or not safe_repository_path(item) for item in paths) or len(set(paths)) != len(paths):
+                    raise AuditError(f"{status} identity requires unique safe resolved_paths: {key}")
         else:
             raise AuditError(f"unsupported contributor-rights status for {key}: {status!r}")
         registry[key] = entry
@@ -149,32 +193,30 @@ def collect_history(root: Path, head: str) -> tuple[list[dict[str, Any]], dict[s
     for sha in shas:
         fields = git(
             root, "show", "-s",
-            "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%aI%x1f%s",
+            "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%aI%x1f%s%x1f%b",
             sha,
-        ).rstrip("\n").split("\x1f", 6)
-        if len(fields) != 7:
-            raise AuditError(f"could not parse commit author metadata: {sha}")
-        _, author_name, author_email, committer_name, committer_email, authored_at, subject = fields
+        ).rstrip("\n").split("\x1f", 7)
+        if len(fields) != 8:
+            raise AuditError(f"could not parse commit author metadata and trailers: {sha}")
+        _, author_name, author_email, committer_name, committer_email, authored_at, subject, body = fields
+        coauthors = parse_coauthors(body)
+        contributors = [{"name": author_name, "email": normalize_email(author_email), "role": "author"}]
+        contributors.extend({"name": item["name"], "email": item["email"], "role": "co-author"} for item in coauthors)
+        unique_contributors: dict[str, dict[str, str]] = {}
+        for contributor in contributors:
+            key = identity_key(contributor["name"], contributor["email"])
+            if key not in unique_contributors:
+                unique_contributors[key] = contributor
+
         raw = git(
             root, "diff-tree", "--root", "--no-commit-id", "--name-status",
-            "-r", "-M", "-C", "-z", sha, binary=True,
+            "-r", "-M", "-C", "-m", "-z", sha, binary=True,
         )
         assert isinstance(raw, bytes)
-        files = parse_changed_paths(raw, root)
-        key = identity_key(author_name, author_email)
-        identity = identities.setdefault(key, {
-            "identity_key": key,
-            "author_email": normalize_email(author_email) or None,
-            "names": set(),
-            "commit_shas": [],
-            "otto_commit_shas": [],
-            "commits": [],
-        })
-        identity["names"].add(author_name)
-        identity["commit_shas"].append(sha)
-        is_otto = normalize_name(author_name) == "otto"
-        if is_otto:
-            identity["otto_commit_shas"].append(sha)
+        parsed_files = parse_changed_paths(raw, root)
+        files_by_key = {(item["status"], item["path"], item.get("old_path")): item for item in parsed_files}
+        files = list(files_by_key.values())
+        is_otto = any(normalize_name(item["name"]) == "otto" for item in unique_contributors.values())
         record = {
             "sha": sha,
             "author_name": author_name,
@@ -183,10 +225,30 @@ def collect_history(root: Path, head: str) -> tuple[list[dict[str, Any]], dict[s
             "committer_email": normalize_email(committer_email) or None,
             "authored_at": authored_at,
             "subject": subject,
+            "coauthors": coauthors,
             "otto_labelled": is_otto,
             "files": files,
         }
-        identity["commits"].append(record)
+        for contributor in unique_contributors.values():
+            name, email, role = contributor["name"], contributor["email"], contributor["role"]
+            key = identity_key(name, email)
+            identity = identities.setdefault(key, {
+                "identity_key": key,
+                "author_email": normalize_email(email) or None,
+                "names": set(),
+                "commit_shas": [],
+                "coauthored_commit_shas": [],
+                "otto_commit_shas": [],
+                "commits": [],
+            })
+            identity["names"].add(name)
+            if sha not in identity["commit_shas"]:
+                identity["commit_shas"].append(sha)
+            if role == "co-author" and sha not in identity["coauthored_commit_shas"]:
+                identity["coauthored_commit_shas"].append(sha)
+            if normalize_name(name) == "otto" and sha not in identity["otto_commit_shas"]:
+                identity["otto_commit_shas"].append(sha)
+            identity["commits"].append({**record, "contribution_role": role})
         commits.append(record)
     return commits, identities
 
@@ -230,8 +292,14 @@ def build_report(root: Path, head: str, ref: str, registry_path: Path) -> dict[s
             status, evidence = "owner-confirmed", entry["evidence"]
         elif entry and entry.get("status") == "permission-granted":
             scope = set(entry["scope"])
-            if not (scope.intersection(identity["commit_shas"]) or scope.intersection(identity_paths)):
-                raise AuditError(f"permission scope does not cover contributions by {key}")
+            commit_scope = {item for item in scope if COMMIT_SHA_PATTERN.fullmatch(item)}
+            path_scope = scope - commit_scope
+            if commit_scope:
+                fully_covered = set(identity["commit_shas"]).issubset(commit_scope)
+            else:
+                fully_covered = bool(identity_paths) and identity_paths.issubset(path_scope)
+            if not fully_covered:
+                raise AuditError(f"permission scope does not cover every contribution by {key}")
             status, evidence = "permission-granted", entry["evidence_path"]
         elif entry and entry.get("status") in {"replaced", "removed"}:
             resolution_sha = entry["resolution_commit"]
@@ -244,9 +312,27 @@ def build_report(root: Path, head: str, ref: str, registry_path: Path) -> dict[s
                 for path in (item["path"], item.get("old_path"))
                 if path
             }
-            if not resolved_paths.issubset(identity_paths) or not resolved_paths.issubset(resolution_paths):
-                raise AuditError(f"resolution commit does not cover the declared contribution paths for {key}")
-            status, evidence = entry["status"], entry["evidence_path"]
+            if resolved_paths != identity_paths or not resolved_paths.issubset(resolution_paths):
+                raise AuditError(f"resolution commit must cover every contribution path for {key}")
+            evidence_path = entry["evidence_path"]
+            if evidence_path not in resolution_paths:
+                raise AuditError(f"resolution evidence file must be included in the resolution commit for {key}")
+            evidence_text = (root / evidence_path).read_text(encoding="utf-8", errors="replace")
+            if "absent from distributed source" not in evidence_text.casefold() or any(path not in evidence_text for path in resolved_paths):
+                raise AuditError(f"resolution evidence must document every path as absent from distributed source for {key}")
+            if entry["status"] == "removed":
+                if any(os.path.lexists(root / path) or git_blob_at(root, actual_head, path) is not None for path in resolved_paths):
+                    raise AuditError(f"removed contribution paths remain in the current distribution for {key}")
+            else:
+                for path in resolved_paths:
+                    current_blob = git_blob_at(root, actual_head, path)
+                    if current_blob is None:
+                        continue
+                    contribution_blobs = {git_blob_at(root, commit_sha, path) for commit_sha in identity["commit_shas"]}
+                    contribution_blobs.discard(None)
+                    if not contribution_blobs or current_blob in contribution_blobs:
+                        raise AuditError(f"replaced contribution content remains at {path} for {key}")
+            status, evidence = entry["status"], evidence_path
         else:
             status, evidence = "unresolved", None
 
@@ -263,6 +349,7 @@ def build_report(root: Path, head: str, ref: str, registry_path: Path) -> dict[s
             "status": status,
             "rights_evidence": evidence,
             "commit_count": len(identity["commit_shas"]),
+            "coauthored_commit_count": len(identity["coauthored_commit_shas"]),
             "otto_labelled_commit_count": otto_count,
             "commit_shas": identity["commit_shas"],
             "commits": identity["commits"],
@@ -289,6 +376,7 @@ def build_report(root: Path, head: str, ref: str, registry_path: Path) -> dict[s
             "otto_labelled_commit_count": sum(1 for item in commits if item["otto_labelled"]),
             "owner_confirmed_otto_commit_count": owner_otto,
             "unresolved_otto_commit_count": unresolved_otto,
+            "coauthored_commit_count": sum(1 for item in commits if item["coauthors"]),
             "changed_file_record_count": sum(len(item["files"]) for item in commits),
             "changed_paths_absent_from_current_tree": len(missing_paths),
         },
