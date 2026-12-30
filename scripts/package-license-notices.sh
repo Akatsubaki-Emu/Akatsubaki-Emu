@@ -18,7 +18,7 @@ APP="$(cd "$APP_INPUT" && pwd -P)"
 
 # These upstream snapshots are deliberately source-only and are not part of
 # the GPL-2.0-only Apple application combined work.
-if find "$APP" \\( -type d -o -type l \\) -path '*/third_party/upstream' -print -quit | grep -q .; then
+if find "$APP" -type d -path '*/third_party/upstream' -print -quit | grep -q . || find "$APP" -type l -path '*/third_party/upstream' -print -quit | grep -q .; then
   echo "IPA distribution blocked: source-only upstream snapshots must not be embedded in the app bundle." >&2
   exit 1
 fi
