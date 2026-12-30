@@ -104,15 +104,19 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
     def test_invalid_release_dispatch_fails_before_expensive_build_steps(self):
         workflow = WORKFLOW.read_text()
         qemu_workflow = (ROOT / ".github/workflows/build-qemu-runtime.yml").read_text()
+        qemu_preflight = qemu_workflow.split("  validate-build-inputs:", 1)[1].split("  build-utm-runtime:", 1)[0]
         qemu = qemu_workflow.split("  build-utm-runtime:", 1)[1]
         build = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
         invalid_dispatch_guard = "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'"
-        self.assertIn("name: Reject non-main manual QEMU dispatch", qemu)
-        self.assertIn(invalid_dispatch_guard, qemu)
+        self.assertIn("name: Reject non-main manual QEMU dispatch", qemu_preflight)
+        self.assertIn(invalid_dispatch_guard, qemu_preflight)
+        self.assertIn("runs-on: ubuntu-latest", qemu_preflight)
+        self.assertIn("needs: validate-build-inputs", qemu)
+        self.assertIn("runs-on: xcode-27", qemu)
         self.assertIn("name: Reject non-main manual release dispatch", build)
         self.assertIn(invalid_dispatch_guard, build)
         self.assertLess(build.index("Reject non-main manual release dispatch"), build.index("Refuse stale platform build"))
-        self.assertLess(qemu.index("Reject non-main manual QEMU dispatch"), qemu.index("Checkout Akatsubaki Emu"))
+        self.assertLess(qemu_preflight.index("Reject non-main manual QEMU dispatch"), qemu_preflight.index("Validate and normalize TCI guest targets"))
 
     def test_preflight_failures_do_not_allocate_expensive_qemu_or_platform_runners(self):
         workflow = WORKFLOW.read_text()
