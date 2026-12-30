@@ -8,7 +8,7 @@
 
 | Component | Upstream | Pinned commit | Licence screening / audit | Repository path | Runtime state |
 |---|---|---|---|---|---|
-| Box64 | [ptitSeb/box64](https://github.com/ptitSeb/box64) | `3c3aa710ae1513dfb5fe51ab00b572cf26c10834` | MIT | `third_party/upstream/box64` | Source-only; not built, linked or enabled |
+| Box64 | [ptitSeb/box64](https://github.com/ptitSeb/box64) | `3c3aa710ae1513dfb5fe51ab00b572cf26c10834` | MIT core; SunSoft permission, Zlib, Unlicense and MIT third-party files identified; 11 musl-derived files still need exact upstream provenance | `third_party/upstream/box64` | Source-only; audit pending; not built, linked or enabled |
 | SDL3 | [libsdl-org/SDL](https://github.com/libsdl-org/SDL) | `cac867d3352bfccf55b714d82ef501fc39309ab1` | zlib root; optional HIDAPI BSD/original choice | `third_party/upstream/SDL3` | Source-only; not built, linked or enabled |
 | Clean FEXCore | [FEX-Emu/FEX](https://github.com/FEX-Emu/FEX) | `f9c0c5acf58cac6d553ead1c79224d4283e1d2c1` | MIT core; BSD-3-Clause SoftFloat; LicenseRef-Cephes-BSD; file audit verified ([inventory](../third_party/upstream/audits/fexcore-clean.json)) | `third_party/upstream/fexcore-src` | CI-only ARM64 static-library probe; not app-linked |
 | fmt | [fmtlib/fmt](https://github.com/fmtlib/fmt) | `c07e2aa4b130b4fd359a1c6455a5201b17af01fa` | MIT — file audit verified ([inventory](../third_party/upstream/audits/fmt.json)); optional documentation exception retained | `third_party/upstream/fexcore-src/External/fmt` | Pinned FEXCore dependency; source-only |
