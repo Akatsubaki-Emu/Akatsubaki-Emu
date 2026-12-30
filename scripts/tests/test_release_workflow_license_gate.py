@@ -243,7 +243,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         build_job = workflow.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
         release_job = workflow.split("\n  release:\n", 1)[1].split("\n  enforce-no-skipped-jobs:\n", 1)[0]
         review_gate = (
-            "if: steps.freshness.outputs.build == 'true' "
+            "if: needs.validate-build-inputs.outputs.build == 'true' "
             "&& steps.qemu-meson-inventory.outputs.complete == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEW_APPROVED == 'true' "
             "&& vars.QEMU_DISTRIBUTION_REVIEWED_SHA == github.sha "
