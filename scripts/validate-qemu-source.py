@@ -279,7 +279,7 @@ required = {
         "test_qemu_workflow_probe_shell_syntax_and_steps_are_unique",
         "test_qemu_runtime_exports_are_matched_exactly",
         "test_qemu_workflow_ios_vm_map_probe_shell_syntax",
-        "test_build_workflows_do_not_serialize_or_cancel_builds",
+        "test_release_queue_is_workflow_scoped_and_build_jobs_are_not_serialized",
         "def test_windows_and_steamos_profiles_select_uefi_firmware",
         "test_link_verifier_rejects_missing_objc_stub_generation",
         "test_link_verifier_rejects_missing_libobjc",
