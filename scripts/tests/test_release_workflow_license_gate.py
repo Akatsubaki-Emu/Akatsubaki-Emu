@@ -23,7 +23,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         ):
             self.assertIn(path, push_paths)
         self.assertIn("'!scripts/tests/**'", push_paths)
-        self.assertNotRegex(push_paths, r"(?m)^\\s*-\\s*'scripts/tests/")
+        self.assertNotRegex(push_paths, r"(?m)^\s*-\s*'scripts/tests/")
         self.assertNotIn("'scripts/tests/**'", push_paths)
         self.assertNotIn("'.github/workflows/validate-repository.yml'", push_paths)
         self.assertNotIn("'.github/workflows/retry-unstarted-macos.yml'", push_paths)
@@ -33,6 +33,7 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertIn(".github/workflows/**", validation_push_paths)
         vendor = (ROOT / ".github/workflows/vendor-upstream-sources.yml").read_text()
         self.assertNotIn("scripts/tests/test_release_workflow_license_gate.py", vendor)
+        self.assertNotIn("python3 -m unittest scripts/tests/test_release_workflow_license_gate.py", vendor)
         self.assertIn("'docs/licensing/**'", push_paths)
         freshness = (ROOT / "scripts/check-build-freshness.sh").read_text()
         full_scope = freshness.split('  else\n    case "$path" in', 1)[1].split("\n    esac", 1)[0]
