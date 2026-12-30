@@ -45,21 +45,18 @@ class QEMULibraryLinkMapScopeTests(unittest.TestCase):
     runtime = "/toolchain/libclang_rt.ios.a"
 
     def assert_map_belongs_only_to_runtime_library(self, source: str) -> None:
-        self.assertEqual(source.count("-Wl,-map,qemu-link.map"), 1)
-        self.assertIn(
-            "if get_option('shared_lib') and target == 'x86_64-softmmu'\n"
-            "  build_lib_args['link_args'] += ['-Wl,-map,qemu-link.map']\n"
-            "endif",
-            source,
-        )
-        self.assertLess(
-            source.index("build_lib_args['link_args'] +="),
-            source.index("lib = build_target("),
-        )
-        emulator_args = source.split("emulator_link_args +=", 1)[1].split("\n", 1)[0]
-        self.assertNotIn("-Wl,-map,qemu-link.map", emulator_args)
+        map_expression = "'-Wl,-map,qemu-' + target_name + '-link.map'"
+        map_line = "'link_args': link_args + [" + map_expression + "],"
+        self.assertEqual(source.count(map_expression), 1)
+        self.assertIn(map_line, source)
+        shared_library_block = source.split("if get_option('shared_lib')", 1)[1].split("\\nelse\\n", 1)[0]
+        self.assertIn("'target_type': 'shared_library'", shared_library_block)
+        self.assertIn(map_line, shared_library_block)
+        self.assertNotIn("-Wl,-map,qemu-link.map", source)
+        emulator_args = source.split("emulator_link_args +=", 1)[1].split("\\n", 1)[0]
+        self.assertNotIn(map_expression, emulator_args)
         executable_edge = source.split("emulator = executable", 1)[1]
-        self.assertNotIn("-Wl,-map,qemu-link.map", executable_edge)
+        self.assertNotIn(map_expression, executable_edge)
 
     def test_link_map_is_emitted_only_for_the_packaged_x86_64_shared_library(self):
         patched = patch_qemu_meson_ios.patch_source(qemu_meson_fixture(), self.runtime)
