@@ -221,10 +221,21 @@ def run_git(arguments: list[str], cwd: Path|None=None, stdout=None):
     return subprocess.run(["git",*arguments],cwd=cwd,stdout=stdout if stdout is not None else subprocess.PIPE,
                           stderr=subprocess.PIPE,check=True,text=stdout is None)
 
-def validate_existing_snapshot(staging: Path,target: Path,ignore_paths: list[str] | tuple[str,...] = ()) -> None:
+def nested_vendor_paths(source: dict, sources: list[dict]) -> tuple[str,...]:
+    """Return exact manifest-owned vendor roots nested inside this source target."""
+    parent=PurePosixPath(source["path"])
+    nested=[]
+    for other in sources:
+        child=PurePosixPath(other["path"])
+        if child != parent and parent in child.parents:
+            nested.append(child.relative_to(parent).as_posix())
+    return tuple(sorted(nested))
+
+
+def validate_existing_snapshot(staging: Path,target: Path,nested_paths: list[str] | tuple[str,...] = ()) -> None:
     """Require an existing source-only snapshot to match the exact filtered upstream archive."""
     ignored=[]
-    for item in ignore_paths:
+    for item in nested_paths:
         if not isinstance(item,str) or not item or "\\" in item:
             raise VendorError(f"invalid nested vendor exclusion path: {item!r}")
         relative=PurePosixPath(item)
@@ -410,17 +421,10 @@ def main()->int:
         parser.error("--require-verified requires --check")
     document=json.loads(args.manifest.read_text(encoding="utf-8"))
     sources=validate_manifest(document)
-    records=[]
-    for item in sources:
-        parent=PurePosixPath(item["path"])
-        nested_paths=[]
-        for other in sources:
-            if other is item:
-                continue
-            child=PurePosixPath(other["path"])
-            if parent in child.parents:
-                nested_paths.append(child.relative_to(parent).as_posix())
-        records.append(vendor_one(item,check_only=args.check,nested_paths=nested_paths))
+    records=[
+        vendor_one(item,check_only=args.check,nested_paths=nested_vendor_paths(item,sources))
+        for item in sources
+    ]
     if args.require_verified:
         pending=[item["name"] for item in records if item["file_license_audit_status"]!="verified"]
         if pending:
