@@ -30,7 +30,7 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
         expected_group = (
             "stale-macos-run-cleanup-"
             + chr(36)
-            + "{{ github.event_name == 'workflow_run' && github.event.workflow_run.name || github.run_id }}"
+            + "{{ github.event_name == 'workflow_run' && github.event.workflow_run.name || 'main-fallback' }}"
         )
         self.assertEqual(self.workflow["concurrency"]["group"], expected_group)
         self.assertIn(
@@ -38,7 +38,7 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
             validator,
         )
         self.assertIn(
-            "github.event_name == 'workflow_run' && github.event.workflow_run.name || github.run_id",
+            "github.event_name == 'workflow_run' && github.event.workflow_run.name || 'main-fallback'",
             validator,
         )
 
