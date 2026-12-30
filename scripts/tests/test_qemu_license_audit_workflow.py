@@ -20,6 +20,8 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "      - name: Enforce complete JIT and TCI QEMU Meson source/object inventory", 1
         )[0]
         self.assertIn("path: build/qemu-license-review/", report_upload)
+        self.assertIn("if: ${{ always() }}", report_upload)
+        self.assertIn("if-no-files-found: warn", report_upload)
         report_step = self.workflow.split("Upload QEMU runtime license review report", 1)[1].split("      - name:", 1)[0]
         self.assertNotIn("QEMU_DISTRIBUTION_REVIEW_APPROVED", report_step)
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", report_upload)
@@ -117,6 +119,10 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             "Upload QEMU runtime license review report and link-map evidence (metadata only)", 1
         )[0]
         self.assertIn('evidence_dir="build/qemu-license-review/link-maps/$mode"', evidence_step)
+        self.assertIn('if [ -s "$source_file" ]; then', evidence_step)
+        self.assertIn('missing_evidence=true', evidence_step)
+        self.assertIn('if [[ "$missing_evidence" == true ]]; then', evidence_step)
+        self.assertNotIn('test -s "$source_file" ||', evidence_step)
         self.assertIn('cp "$source_file" "$evidence_dir/$evidence_file"', evidence_step)
         self.assertIn('rm "$source_file"', evidence_step)
         self.assertIn("find build/qemu-runtime/QEMU -type f", evidence_step)

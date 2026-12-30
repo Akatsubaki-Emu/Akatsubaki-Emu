@@ -521,33 +521,52 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          missing_evidence=false
           for mode in JIT TCI; do
             mode_dir="build/qemu-runtime/QEMU/$mode"
             evidence_dir="build/qemu-license-review/link-maps/$mode"
             mkdir -p "$evidence_dir"
             for evidence_file in qemu-link.map qemu-link-map.sha256 qemu-link-map-path.txt; do
               source_file="$mode_dir/$evidence_file"
-              test -s "$source_file" || { echo "Missing $mode link-map evidence: $source_file" >&2; exit 1; }
-              cp "$source_file" "$evidence_dir/$evidence_file"
-              rm "$source_file"
+              if [ -s "$source_file" ]; then
+                if cp "$source_file" "$evidence_dir/$evidence_file"; then
+                  if ! rm "$source_file"; then
+                    echo "::error::Could not remove build-only $mode evidence from runtime payload: $source_file"
+                    missing_evidence=true
+                  fi
+                else
+                  echo "::error::Could not preserve $mode link-map evidence: $source_file"
+                  missing_evidence=true
+                fi
+              else
+                echo "::error::Missing $mode link-map evidence: $source_file"
+                missing_evidence=true
+              fi
             done
           done
           for mode in JIT TCI; do
-            test -s "build/qemu-license-review/link-maps/$mode/qemu-link.map"
-            test -s "build/qemu-license-review/link-maps/$mode/qemu-link-map.sha256"
-            test -s "build/qemu-license-review/link-maps/$mode/qemu-link-map-path.txt"
+            for evidence_file in qemu-link.map qemu-link-map.sha256 qemu-link-map-path.txt; do
+              if [ ! -s "build/qemu-license-review/link-maps/$mode/$evidence_file" ]; then
+                echo "::error::Missing preserved $mode link-map evidence: $evidence_file"
+                missing_evidence=true
+              fi
+            done
           done
           if find build/qemu-runtime/QEMU -type f \( -name qemu-link.map -o -name qemu-link-map.sha256 -o -name qemu-link-map-path.txt \) -print -quit | grep -q .; then
-            echo "QEMU build-only link-map evidence remains in runtime package." >&2
+            echo "::error::QEMU build-only link-map evidence remains in runtime package."
+            missing_evidence=true
+          fi
+          if [[ "$missing_evidence" == true ]]; then
             exit 1
           fi
 
       - name: Upload QEMU runtime license review report and link-map evidence (metadata only)
+        if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
           name: AkatsubakiEmu-qemu-license-review-${{ github.sha }}
           path: build/qemu-license-review/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
       - name: Package exact patched QEMU corresponding source
         shell: bash
