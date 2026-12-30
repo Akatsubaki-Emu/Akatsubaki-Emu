@@ -15,9 +15,53 @@ REPOSITORY_PATTERN=re.compile(r"^https://(?:github\.com|gitlab\.freedesktop\.org
 class VendorError(RuntimeError):
     pass
 
+
+def validate_exclusion_metadata(source: dict) -> tuple[list[str], dict[str, str]]:
+    """Validate exact, reasoned archive exclusions declared by the manifest."""
+    name = source.get("name", "unknown")
+    excluded_paths = source.get("excluded_paths", [])
+    exclusion_reasons = source.get("exclusion_reasons", {})
+    if not isinstance(excluded_paths, list) or any(
+        not isinstance(item, str) or not item.strip() for item in excluded_paths
+    ):
+        raise VendorError(f"excluded_paths must be an array of non-empty relative paths: {name}")
+    if len(excluded_paths) != len(set(excluded_paths)):
+        raise VendorError(f"duplicate excluded archive paths: {name}")
+    if not isinstance(exclusion_reasons, dict) or set(exclusion_reasons) != set(excluded_paths):
+        raise VendorError(f"exclusion_reasons must map every excluded path exactly once: {name}")
+
+    seen: set[str] = set()
+    for item in excluded_paths:
+        path = PurePosixPath(item)
+        if (
+            path.is_absolute()
+            or not path.parts
+            or path.as_posix() != item
+            or any(part in {"", ".", ".."} for part in path.parts)
+            or "\\" in item
+            or re.match(r"^[A-Za-z]:", item)
+            or item == ".akatsubaki-vendor.json"
+            or item.startswith(".akatsubaki-vendor.json/")
+        ):
+            raise VendorError(f"unsafe excluded archive path: {name}: {item}")
+        if any(item.startswith(other + "/") or other.startswith(item + "/") for other in seen):
+            raise VendorError(f"overlapping excluded archive paths are not supported: {name}: {item}")
+        reason = exclusion_reasons[item]
+        if not isinstance(reason, str) or not reason.strip():
+            raise VendorError(f"every excluded archive path requires a non-empty reason: {name}: {item}")
+        seen.add(item)
+
+    license_file = source.get("license_file")
+    if isinstance(license_file, str) and any(
+        license_file == item or license_file.startswith(item + "/") for item in excluded_paths
+    ):
+        raise VendorError(f"cannot exclude the declared upstream licence file: {name}")
+    return excluded_paths, exclusion_reasons
+
 def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
     """Load a checked-in, commit-bound per-file audit inventory for a new import."""
     name=source.get("name","unknown")
+    manifest_excluded_paths, _ = validate_exclusion_metadata(source)
     if source.get("file_license_audit_status") != "verified":
         raise VendorError(f"refusing new import before file-level and dependency audit: {name}")
     evidence=source.get("audit_evidence")
@@ -66,6 +110,8 @@ def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
     for field in ("excluded_paths","notices"):
         if any(not isinstance(item,str) or not item.strip() for item in inventory[field]):
             raise VendorError(f"audit inventory {field} entries must be non-empty strings: {name}")
+    if inventory["excluded_paths"] != manifest_excluded_paths:
+        raise VendorError(f"audit inventory exclusions do not match manifest: {name}")
     excluded_seen=set()
     for item in inventory["excluded_paths"]:
         path=PurePosixPath(item)
@@ -149,6 +195,7 @@ def validate_manifest(document: dict) -> list[dict]:
             raise VendorError(f"excluded source path reasons must be non-empty strings: {name}")
         if not isinstance(licence_file,str) or not licence_file or PurePosixPath(licence_file).is_absolute() or ".." in PurePosixPath(licence_file).parts:
             raise VendorError(f"invalid licence file path: {name}")
+        validate_exclusion_metadata(source)
         if not isinstance(target,str) or not target.startswith("third_party/upstream/") or PurePosixPath(target).is_absolute() or ".." in PurePosixPath(target).parts:
             raise VendorError(f"unsafe vendor path: {name}")
         if target in paths: raise VendorError(f"duplicate vendor path: {target}")
@@ -248,7 +295,7 @@ def vendor_one(source: dict)->dict:
                              "total_bytes":sum(p.stat().st_size for p in regular_files),
                              "symlink_count":len(symlinks),
                              "excluded_paths":inventory["excluded_paths"],
-                             "excluded_path_count":len(inventory["excluded_paths"])})
+                             "excluded_path_count":len(inventory["excluded_paths"]), "exclusion_reasons":source.get("exclusion_reasons",{})})
         metadata.update({"exceptions":source["exceptions"],
                          "file_license_audit_status":source["file_license_audit_status"],
                          "audit_evidence":source.get("audit_evidence",[])})
@@ -283,7 +330,8 @@ def vendor_one(source: dict)->dict:
                   "file_count":count,"total_bytes":size,"symlink_count":links,"integration_status":"vendored-source-only",
                   "exceptions":source["exceptions"],"file_license_audit_status":source["file_license_audit_status"],
                   "audit_evidence":source.get("audit_evidence",[]),
-                  "excluded_paths":inventory["excluded_paths"],"excluded_path_count":len(inventory["excluded_paths"])}
+                  "excluded_paths":inventory["excluded_paths"],"excluded_path_count":len(inventory["excluded_paths"]),
+                  "exclusion_reasons":source.get("exclusion_reasons",{})}
         (staging/marker_name).write_text(json.dumps(metadata,indent=2)+"\n",encoding="utf-8")
         staging.rename(target)
         return metadata
