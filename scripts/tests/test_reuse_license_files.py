@@ -120,6 +120,14 @@ class ReuseLicenseFilesTests(unittest.TestCase):
         self.assertIn("documented rights basis", checklist)
         self.assertNotIn("relicensing eligible Akatsubaki-authored material", checklist)
 
+    def test_emu_guidance_does_not_propose_gpl3_migration(self):
+        fex = (ROOT / "docs" / "FEXCORE_IOS_FORK_BUILD.md").read_text(encoding="utf-8")
+        roadmap = (ROOT / "docs" / "IOS_LINUX_HOST_RUNTIME_AND_DIRECTX_TRANSLATION.md").read_text(encoding="utf-8")
+        self.assertIn("Akatsubaki Emu remains GPL-2.0-only; no GPL-3.0 migration is planned.", fex)
+        self.assertIn("Akatsubaki Emu remains GPL-2.0-only; no GPL-3.0 migration is planned.", roadmap)
+        self.assertNotIn("owner explicitly changes the app licence to GPL-3.0-or-later", fex)
+        self.assertNotIn("A project licence change requires a separate owner decision", roadmap)
+
     def test_all_project_authored_source_docs_and_configuration_are_covered(self):
         dep5 = DEP5.read_text(encoding="utf-8")
         patterns = [
