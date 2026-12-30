@@ -167,7 +167,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
         self.assertIn('if [[ "$status" == "queued" || "$status" == "pending" ]]; then', script)
         self.assertEqual(
             self.source.count('.status == "queued" or .status == "pending" or .status == "in_progress"'),
-            3,
+            4,
         )
         self.assertIn("actions/runs?branch=main&status=${status}&per_page=100", script)
         self.assertIn("head_sha != $current_sha", script)
