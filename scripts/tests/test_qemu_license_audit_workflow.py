@@ -46,6 +46,19 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         )
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", self.workflow)
 
+    def test_repository_validator_uses_declared_qemu_workflow_text(self):
+        validator = Path(__file__).resolve().parents[2] / ".github/workflows/validate-repository.yml"
+        source = validator.read_text(encoding="utf-8")
+        self.assertIn(
+            'qemu = Path(".github/workflows/build-qemu-runtime.yml").read_text()',
+            source,
+        )
+        self.assertIn(
+            'manual_dispatch = qemu.split("workflow_dispatch:", 1)[1].split("workflow_call:", 1)[0]',
+            source,
+        )
+        self.assertNotIn("manual_dispatch = qemu_workflow.split", source)
+
     def test_manual_dispatch_reuses_dependency_cache_by_default(self):
         manual = self.workflow.split("  workflow_dispatch:", 1)[1].split("  workflow_call:", 1)[0]
         self.assertIn("default: false", manual)
