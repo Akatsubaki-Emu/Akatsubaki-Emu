@@ -1375,7 +1375,8 @@ required = {
         "-fno-objc-msgsend-class-selector-stubs",
         "emulator_link_args += ['-Wl,-objc_stubs_fast', '-lobjc', '-Wl,-force_load,",
         "patch_shared_library_link_map",
-        "'link_args': link_args + ['-Wl,-map,qemu-' + target_name + '-link.map'],",
+        "LINK_MAP_FLAG = \"'-Wl,-map,qemu-' + target_name + '-link.map'\"",
+        "SHARED_LIBRARY_MAP_LINE = \"'link_args': link_args + [\" + LINK_MAP_FLAG + \"],\"",
         "A valid IOS_COMPILER_RT path is required",
     ],
     "scripts/verify_qemu_meson_link.py": [
