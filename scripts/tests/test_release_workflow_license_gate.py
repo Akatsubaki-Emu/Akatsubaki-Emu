@@ -392,5 +392,17 @@ class ReleaseWorkflowLicenseGateTests(unittest.TestCase):
         self.assertNotIn("QEMU_GPL_COMPATIBILITY_REVIEW_APPROVED", workflow)
 
 
+    def test_bot_authored_main_updates_trigger_validation_and_release_gate(self):
+        release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        validation = (ROOT / ".github/workflows/validate-repository.yml").read_text(encoding="utf-8")
+        for workflow in (release, validation):
+            self.assertIn('"GitHub to GitLab Push Sync"', workflow)
+            self.assertIn('"Reconcile GitLab mirror history"', workflow)
+            self.assertIn('"Vendor upstream sources"', workflow)
+        self.assertIn("workflow_run.conclusion != 'success'", release)
+        self.assertIn("workflow_run.name != 'GitHub to GitLab Push Sync'", release)
+        self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', validation)
+
+
 if __name__ == "__main__":
     unittest.main()
