@@ -30,6 +30,30 @@ class VendorManifestTests(unittest.TestCase):
                 changed=json.loads(json.dumps(self.manifest)); changed["sources"][0]["license"]=licence
                 validate_manifest(changed)
 
+    def test_rejects_exclusions_without_exact_reason_map(self):
+        changed=json.loads(json.dumps(self.manifest))
+        source=changed["sources"][0]
+        source["excluded_paths"]=["tests32/test15_dv1.so"]
+        source["exclusion_reasons"]={}
+        with self.assertRaises(VendorError): validate_manifest(changed)
+
+    def test_rejects_unsafe_or_overlapping_excluded_paths(self):
+        changed=json.loads(json.dumps(self.manifest))
+        source=changed["sources"][0]
+        source["excluded_paths"]=["../escape"]
+        source["exclusion_reasons"]={"../escape":"Not distributed"}
+        with self.assertRaises(VendorError): validate_manifest(changed)
+        source["excluded_paths"]=["vendor","vendor/file.c"]
+        source["exclusion_reasons"]={"vendor":"Not distributed","vendor/file.c":"Not distributed"}
+        with self.assertRaises(VendorError): validate_manifest(changed)
+
+    def test_accepts_explicit_exact_path_exclusion_with_reason(self):
+        changed=json.loads(json.dumps(self.manifest))
+        source=changed["sources"][0]
+        source["excluded_paths"]=["tests32/test15_dv1.so"]
+        source["exclusion_reasons"]={"tests32/test15_dv1.so":"Prebuilt test fixture; not distributed."}
+        validate_manifest(changed)
+
     def test_supports_freedesktop_gitlab_upstream_urls(self):
         changed=json.loads(json.dumps(self.manifest))
         changed["sources"][0]["repository"]="https://gitlab.freedesktop.org/virgl/virglrenderer.git"
