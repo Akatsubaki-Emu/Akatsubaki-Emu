@@ -122,10 +122,20 @@ jobs:
     if: ${{ needs.validate-release-channel.result == 'success' && needs.check-push-freshness.result == 'success' && needs.check-push-freshness.outputs.build == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      policy_fingerprint: ${{ steps.capture-policy.outputs.fingerprint }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Capture exact-commit GPL-2.0 policy inputs
+        id: capture-policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          fingerprint="$(git ls-tree -r --full-tree HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
 
       - name: Generate exact-commit contributor provenance report
         id: contributor-provenance
@@ -161,12 +171,25 @@ jobs:
             echo "::error::Contributor provenance remains unresolved; inspect the exact-commit audit artifact." >&2
             rights_status=1
           fi
-          if ! grep -Fq -- "Contributor-rights provenance (verified)" docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md; then
+          if ! grep -Eq -- '^- \*\*Contributor-rights provenance \(verified\):\*\*' docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md; then
             echo "::error::Contributor-rights provenance is not marked verified in the QEMU distribution review checklist." >&2
             rights_status=1
           fi
           if [ "$vendor_status" -ne 0 ] || [ "$rights_status" -ne 0 ]; then
             echo "::error::GPL-2.0-only release gate remains blocked; no combined public release may be published." >&2
+            exit 1
+          fi
+
+      - name: Ensure GPL-2.0 policy inputs stayed current during audit
+        env:
+          POLICY_FINGERPRINT: ${{ steps.capture-policy.outputs.fingerprint }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          current_fingerprint="$(git ls-tree -r --full-tree FETCH_HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
+          if [[ "$current_fingerprint" != "$POLICY_FINGERPRINT" ]]; then
+            echo "::error::GPL-2.0 policy inputs changed during validation; retry against current main." >&2
             exit 1
           fi
 
@@ -506,6 +529,7 @@ jobs:
           PUSH_FRESHNESS_RESULT: ${{ needs.check-push-freshness.result }}
           PUSH_FRESHNESS_OUTPUT: ${{ needs.check-push-freshness.outputs.build }}
           GPL2_GATE_RESULT: ${{ needs.validate-gpl2-release-gate.result }}
+          GPL2_POLICY_FINGERPRINT: ${{ needs.validate-gpl2-release-gate.outputs.policy_fingerprint }}
           QEMU_RUNTIME_RESULT: ${{ needs.qemu-runtime.result }}
           PLATFORM_CHECK_RESULT: ${{ needs.check-platform-build-freshness.result }}
           PLATFORM_FRESHNESS_OUTPUT: ${{ needs.check-platform-build-freshness.outputs.build }}
@@ -542,6 +566,20 @@ jobs:
             *) echo "::error::A qualified QEMU distribution review report URL (https://...) is required." >&2; exit 1 ;;
           esac
           echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Recheck current GPL-2.0 policy inputs before publishing
+        if: steps.preflight.outputs.publish == 'true'
+        env:
+          GPL2_POLICY_FINGERPRINT: ${{ needs.validate-gpl2-release-gate.outputs.policy_fingerprint }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          current_fingerprint="$(git ls-tree -r --full-tree FETCH_HEAD -- LICENSE LICENSES .reuse/dep5 THIRD_PARTY_NOTICES.md scripts/vendor_upstream_sources.py scripts/audit_contributor_provenance.py third_party/upstream docs/QEMU_DISTRIBUTION_REVIEW_CHECKLIST.md docs/licensing/contributor-rights.json | sha256sum | awk '{print $1}')"
+          if [[ -z "$GPL2_POLICY_FINGERPRINT" || "$current_fingerprint" != "$GPL2_POLICY_FINGERPRINT" ]]; then
+            echo "::error::GPL-2.0 policy inputs changed after validation; refusing publication." >&2
+            exit 1
+          fi
 
       - name: Check that this run still targets the latest main commit
         if: steps.preflight.outputs.publish == 'true'
