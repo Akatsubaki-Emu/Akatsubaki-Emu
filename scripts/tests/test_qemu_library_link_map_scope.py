@@ -66,6 +66,15 @@ class QEMULibraryLinkMapScopeTests(unittest.TestCase):
             patched,
         )
 
+    def test_existing_dynamic_shared_library_map_patch_is_migrated_to_x86_64_only(self):
+        source = qemu_meson_fixture().replace(
+            "'link_args': link_args,",
+            "'link_args': link_args + ['-Wl,-map,qemu-' + target_name + '-link.map'],",
+        )
+        patched = patch_qemu_meson_ios.patch_source(source, self.runtime)
+        self.assert_map_belongs_only_to_runtime_library(patched)
+        self.assertNotIn("qemu-' + target_name + '-link.map", patched)
+
     def test_existing_shared_emulator_map_patch_is_migrated_without_duplicate_outputs(self):
         source = qemu_meson_fixture().replace(
             "emulator_link_args += ['-Wl,-force_load,libqemuutil.a']",

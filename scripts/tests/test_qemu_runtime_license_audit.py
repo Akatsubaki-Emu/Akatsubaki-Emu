@@ -636,8 +636,8 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 "compile_database": "build-iOS-arm64/qemu-10.0.12-utm/build/compile_commands.json",
             }]
             for map_source in (
-                "build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
-                "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
+                "build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map",
+                "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map",
             ):
                 with self.subTest(map_source=map_source):
                     mapped = map_qemu_link_objects_to_sources(
@@ -728,8 +728,8 @@ class QEMULicenseAuditTests(unittest.TestCase):
             utm.mkdir()
             package.mkdir()
             sources = {
-                "JIT": "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
-                "TCI": "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
+                "JIT": "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map",
+                "TCI": "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-link.map",
             }
             for mode, source in sources.items():
                 mode_dir = package / "QEMU" / mode

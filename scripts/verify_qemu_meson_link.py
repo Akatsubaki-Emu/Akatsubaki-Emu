@@ -5,7 +5,7 @@ import sys
 
 OBJC_COMPILE_FLAG = "-fno-objc-msgsend-class-selector-stubs"
 OBJC_TARGET_HINT = "spice-display-metal.m.o"
-LINK_MAP_FLAG = "-Wl,-map,qemu-x86_64-link.map"
+LINK_MAP_FLAG = "-Wl,-map,qemu-link.map"
 EXECUTABLE_TARGET_PREFIX = "build qemu-system-x86_64-unsigned:"
 
 

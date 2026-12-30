@@ -637,13 +637,13 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
             "QEMU/JIT/qemu-link.map",
             "QEMU/JIT/qemu-link-map.sha256",
             "QEMU/JIT/qemu-link-map-path.txt",
-            "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
+            "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-link.map",
         ),
         "TCI": (
             "QEMU/TCI/qemu-link.map",
             "QEMU/TCI/qemu-link-map.sha256",
             "QEMU/TCI/qemu-link-map-path.txt",
-            "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
+            "UTM/build-iOS-TCI-arm64/qemu-10.0.12-utm/build/qemu-link.map",
         ),
     }
     package_root = package_root.resolve()

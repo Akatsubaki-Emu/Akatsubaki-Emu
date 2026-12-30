@@ -24,6 +24,7 @@ SHARED_LIBRARY_LINK_ARGS_FIXTURE = (
     "else\n"
     "  build_lib_args = {}\n"
     "endif\n"
+    "lib = build_target('qemu-' + target, kwargs: build_lib_args)\n"
     "executable('qemu-system-x86_64-unsigned', link_args: link_args)\n"
 )
 
@@ -47,8 +48,14 @@ class QEMUBuildPatchTests(unittest.TestCase):
         self.assertEqual(once, twice)
         self.assertIn("config_host_data.set('CONFIG_POSIX_MEMALIGN', true)", twice)
         self.assertIn("emulator_link_args += ['-Wl,-objc_stubs_fast', '-lobjc', '-Wl,-force_load," + runtime + "']", twice)
-        self.assertIn("'link_args': link_args + ['-Wl,-map,qemu-' + target_name + '-link.map'],", twice)
+        self.assertIn(
+            "if get_option('shared_lib') and target == 'x86_64-softmmu'\n"
+            "  build_lib_args['link_args'] += ['-Wl,-map,qemu-link.map']\n"
+            "endif",
+            twice,
+        )
         self.assertNotIn("-Wl,-map,qemu-x86_64-link.map", twice)
+        self.assertNotIn("-Wl,-map,qemu-link.map", twice.split("emulator = executable", 1)[1])
         self.assertLess(twice.index("emulator_link_args = []"), twice.index("emulator_link_args +="))
         self.assertIn("link_args = emulator_link_args", twice)
         self.assertIn("emulator_link_args += ['-Wl,-force_load,libqemuutil.a']", twice)
@@ -107,7 +114,12 @@ class QEMUBuildPatchTests(unittest.TestCase):
         self.assertNotIn(patch_qemu_meson_ios.LEGACY_MARKER_COMMENT, updated)
         self.assertNotIn("/old/libclang_rt.ios.a", updated)
         self.assertIn("-Wl,-force_load,/new/libclang_rt.ios.a", updated)
-        self.assertIn("'link_args': link_args + ['-Wl,-map,qemu-' + target_name + '-link.map'],", updated)
+        self.assertIn(
+            "if get_option('shared_lib') and target == 'x86_64-softmmu'\n"
+            "  build_lib_args['link_args'] += ['-Wl,-map,qemu-link.map']\n"
+            "endif",
+            updated,
+        )
         self.assertNotIn("-Wl,-map,qemu-x86_64-link.map", updated)
         self.assertIn("-Wl,-objc_stubs_fast", updated)
         self.assertIn("'-lobjc'", updated)
@@ -1065,7 +1077,7 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
 
     def test_link_verifier_requires_runtime_on_qemu_target_edge(self):
         ninja = '''build libqemu-x86_64-softmmu.dylib: c_LINKER objects
-  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-x86_64-link.map
+  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-link.map
 build qemu-system-x86_64-unsigned: c_LINKER system_main.o libqemu-x86_64-softmmu.dylib
   LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a
 build unrelated.dylib: c_LINKER other
@@ -1075,21 +1087,21 @@ build unrelated.dylib: c_LINKER other
 
     def test_link_verifier_rejects_runtime_missing_from_qemu_target_edge(self):
         ninja = '''build libqemu-x86_64-softmmu.dylib: c_LINKER objects
-  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -lm -Wl,-map,qemu-x86_64-link.map
+  LINK_ARGS = -Wl,-objc_stubs_fast -lobjc -lm -Wl,-map,qemu-link.map
 '''
         with self.assertRaisesRegex(SystemExit, "emulator-specific link arguments"):
             verify_qemu_meson_link.verify_link(ninja, "/toolchain/libclang_rt.ios.a")
 
     def test_link_verifier_rejects_missing_objc_stub_generation(self):
         ninja = '''build libqemu-x86_64-softmmu.dylib: c_LINKER objects
-  LINK_ARGS = -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-x86_64-link.map
+  LINK_ARGS = -lobjc -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-link.map
 '''
         with self.assertRaisesRegex(SystemExit, "Objective-C message-stub generation"):
             verify_qemu_meson_link.verify_link(ninja, "/toolchain/libclang_rt.ios.a")
 
     def test_link_verifier_rejects_missing_libobjc(self):
         ninja = '''build libqemu-x86_64-softmmu.dylib: c_LINKER objects
-  LINK_ARGS = -Wl,-objc_stubs_fast -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-x86_64-link.map
+  LINK_ARGS = -Wl,-objc_stubs_fast -Wl,-force_load,/toolchain/libclang_rt.ios.a -Wl,-map,qemu-link.map
 '''
         with self.assertRaisesRegex(SystemExit, "Objective-C runtime"):
             verify_qemu_meson_link.verify_link(ninja, "/toolchain/libclang_rt.ios.a")
@@ -1137,7 +1149,8 @@ build unrelated.dylib: c_LINKER other
                 "  }\n"
                 "else\n"
                 "  build_lib_args = {}\n"
-                "endif\n",
+                "endif\n"
+                "lib = build_target('qemu-' + target, kwargs: build_lib_args)\n",
                 encoding="utf-8",
             )
             wrap = root / "subprojects" / "dtc.wrap"
