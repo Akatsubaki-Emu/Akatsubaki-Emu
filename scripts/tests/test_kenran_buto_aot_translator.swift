@@ -468,7 +468,8 @@ struct KenranButoAOTTranslatorTests {
         // A translated RIP-relative LEA prefix stops before interpreter-only MOVZX.
         let leaThenInterpreterFallback = translator.translate(
             Data([0x48, 0x8D, 0x05, 0xF9, 0x77, 0x00, 0x00,
-                  0x0F, 0xB6, 0xC0, 0x0F, 0x0B])
+                  0x0F, 0xB6, 0xC0, 0x0F, 0x0B]),
+            guestRIP: 0x1000
         )
         precondition(leaThenInterpreterFallback.stopReason == .unsupportedInstruction)
         precondition(leaThenInterpreterFallback.guestBytesConsumed == 7)
