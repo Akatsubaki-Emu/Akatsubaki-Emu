@@ -104,6 +104,7 @@ jobs:
           python3 scripts/generate_vendor_license_audit_candidates.py \
             --repo-root . \
             --output-dir build/upstream-license-audit-candidates
+            --source sdl3
 
       - name: Upload unreviewed per-file licence audit candidates
         if: always()
