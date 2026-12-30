@@ -4,7 +4,7 @@ import hashlib,io,json,os,subprocess,sys,tarfile,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"scripts"))
-from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,validate_excluded_path_bindings,read_vendor_metadata,vendor_one,main
+from vendor_upstream_sources import VendorError,safe_extract_archive,validate_manifest,validate_new_source_admission,validate_archive_file_inventory,validate_existing_snapshot,validate_excluded_path_bindings,read_vendor_metadata,vendor_one,main,ALLOWED_FILE_LICENSES
 
 
 def audit_file(path,payload,license="MIT",mode="100644"):
@@ -18,6 +18,10 @@ from unittest.mock import patch
 class VendorManifestTests(unittest.TestCase):
     def setUp(self):
         self.manifest=json.loads((ROOT/"third_party/upstream/manifest.json").read_text(encoding="utf-8"))
+    def test_lgpl20_variants_are_allowed_for_vendor_audits(self):
+        self.assertIn("LGPL-2.0-only", ALLOWED_FILE_LICENSES)
+        self.assertIn("LGPL-2.0-or-later", ALLOWED_FILE_LICENSES)
+
     def test_manifest_is_pinned_and_emu_only(self):
         sources=validate_manifest(self.manifest)
         self.assertEqual(self.manifest["edition"],"Akatsubaki Emu")
