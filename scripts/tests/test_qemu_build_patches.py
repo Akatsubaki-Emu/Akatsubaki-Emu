@@ -728,13 +728,18 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
         self.assertIn("bootWindows: false, bootUEFI: true", configuration)
         self.assertIn("configuration.requiresUEFI", runtime)
 
-    def test_build_workflows_do_not_serialize_or_cancel_builds(self):
+    def test_release_queue_is_workflow_scoped_and_build_jobs_are_not_serialized(self):
         root = Path(__file__).resolve().parents[2]
         qemu_source = (root / ".github/workflows/build-qemu-runtime.yml").read_text(encoding="utf-8")
         release_source = (root / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertNotIn("\nconcurrency:\n", qemu_source)
         release_prefix, release_job = release_source.split("\n  release:\n", 1)
-        self.assertNotIn("\nconcurrency:\n", release_prefix)
+        workflow_header, jobs_prefix = release_prefix.split("\njobs:\n", 1)
+        self.assertIn("\nconcurrency:\n", workflow_header)
+        self.assertIn("inputs.channel == 'Main' && 'main' || 'nightly'", workflow_header)
+        self.assertIn("cancel-in-progress: false", workflow_header)
+        self.assertIn("queue: max", workflow_header)
+        self.assertNotIn("concurrency:", jobs_prefix)
         self.assertNotIn("concurrency:", release_job)
         self.assertNotIn("group: akatsubaki-release-publish-", release_job)
         self.assertNotIn("cancel-in-progress: false", release_job)
