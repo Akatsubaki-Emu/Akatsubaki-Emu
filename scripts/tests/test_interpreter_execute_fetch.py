@@ -44,7 +44,12 @@ class InterpreterExecuteFetchTests(unittest.TestCase):
         self.assertIn("case 0x98:", eligibility)
         self.assertIn("case 0x99:", eligibility)
         self.assertIn("cursor + 2 <= pageRemaining", eligibility)
-        self.assertIn("let immediateBytes = rex & 0x08 != 0 ? 8 : (operandSizeOverride ? 2 : 4)", eligibility)
+        # Immediate MOV opcodes were deliberately removed from AOT eligibility;
+        # their interpreter side exits must not reintroduce an immediate-length gate.
+        self.assertNotIn("let immediateBytes =", eligibility)
+        self.assertNotIn("case 0xB0...0xB7:", eligibility)
+        self.assertNotIn("case 0xB8...0xBF:", eligibility)
+        self.assertNotIn("case 0xC6:", eligibility)
         self.assertIn("instructionEnd <= pageRemaining", eligibility)
 
         lea = SOURCE.split("private func canTranslateLEAAtCurrentWindow", 1)[1].split(
