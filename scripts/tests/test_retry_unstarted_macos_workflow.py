@@ -402,6 +402,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "in_progress",
                 "created_at": "2026-12-11T19:05:00Z",
                 "qemu_status": "queued",
+                "qemu_preflight_status": "completed",
                 "macos_active": False,
             },
             {
@@ -410,6 +411,7 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "queued",
                 "created_at": "2026-12-11T19:02:00Z",
                 "qemu_status": "queued",
+                "qemu_preflight_status": "completed",
                 "macos_active": False,
             },
             {
@@ -454,12 +456,17 @@ class RetryUnstartedMacOSWorkflowTests(unittest.TestCase):
                 "status": "pending",
                 "created_at": "2026-12-11T19:07:00Z",
                 "qemu_status": "missing",
+                "qemu_preflight_status": "missing",
                 "macos_active": False,
             },
         ]
         self.assertIn('other_jobs_active="$(jq', script)
         self.assertIn('if [[ "${qemu_job_status}" == "in_progress" ]] || { [[ "${qemu_job_status}" == "completed" && "${qemu_job_conclusion}" == "success" ]] && (( other_jobs_active > 0 )); }; then', script)
+        self.assertIn('select(.name == "qemu-runtime / Validate QEMU build inputs and freshness")', script)
+        self.assertIn('qemu_preflight_status="$(jq -r', script)
         self.assertIn('(if .qemu_status == "queued" then 0 else 1 end)', jq_filter)
+        self.assertIn('(if .qemu_preflight_status == "in_progress" then 0 else 1 end)', jq_filter)
+        self.assertIn('(if .qemu_preflight_status == "queued" then 0 else 1 end)', jq_filter)
         self.assertIn('if [[ "${qemu_job_status}" == "missing" ]]; then', script)
         self.assertIn('if [[ "${run_status}" == "queued" || "${run_status}" == "pending" ]]; then', script)
         self.assertIn("without job records as a workflow-level queue candidate", script)
