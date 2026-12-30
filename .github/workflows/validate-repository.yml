@@ -209,6 +209,7 @@ jobs:
           import sys
 
           release = Path(".github/workflows/release.yml").read_text()
+          dispatcher = Path(".github/workflows/dispatch-release-from-upstream.yml").read_text()
           qemu = Path(".github/workflows/build-qemu-runtime.yml").read_text()
           platform_validation = Path(".github/workflows/validate-ios-build.yml").read_text()
           retry = Path(".github/workflows/retry-unstarted-macos.yml").read_text()
@@ -232,6 +233,8 @@ jobs:
               "if-no-files-found: error",
               "bash scripts/validate-core-only-ipa.sh build/iSteam-ios.ipa",
               "validate-release-channel:",
+              "source_workflow_run_id:",
+              "Validate upstream workflow provenance",
               "target_commitish: " + "$" + "{{ github.sha }}",
               "EXPECTED_BUNDLE=\"com.xthrx.isteam.visionos.nightly\"",
               "github.ref != 'refs/heads/main'",
@@ -299,14 +302,29 @@ jobs:
           if "if: needs.check-push-freshness.outputs.build" in release:
               raise SystemExit("Push freshness must not skip the QEMU runtime job.")
           build_job = release.split("\n  build:\n", 1)[1].split("\n  release:\n", 1)[0]
-          reconciliation_guard = "github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha != github.sha)"
-          if (
-              "Reject unsuccessful or no-op reconciliation trigger" not in release
-              or "github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.head_sha == github.sha" not in release
-              or reconciliation_guard not in qemu_job
-              or reconciliation_guard not in build_job
-          ):
-              raise SystemExit("Failed/no-op GitLab reconciliation must not allocate QEMU or platform Xcode runners.")
+          if "workflow_run:" in release:
+              raise SystemExit("Release builds must not run directly from workflow_run events.")
+          if "source_workflow_run_id:" not in release or "Validate upstream workflow provenance" not in release:
+              raise SystemExit("Automated release dispatches must validate source workflow provenance.")
+          if "workflow_run" in qemu_job or "workflow_run" in build_job:
+              raise SystemExit("Release build jobs must not execute in upstream workflow_run contexts.")
+          required_dispatcher = (
+              "workflow_run:",
+              '"Reconcile GitLab mirror history"',
+              '"Vendor upstream sources"',
+              "dispatch-latest-main-release",
+              "SOURCE_HEAD_SHA",
+              "commits/main",
+              "gh run list --workflow release.yml",
+              "gh workflow run release.yml --ref main",
+              "source_workflow_run_id",
+              "actions: write",
+          )
+          missing_dispatcher = [item for item in required_dispatcher if item not in dispatcher]
+          if missing_dispatcher:
+              raise SystemExit("Missing latest-main release dispatcher requirements: " + ", ".join(missing_dispatcher))
+          if '"GitHub to GitLab Push Sync"' in dispatcher:
+              raise SystemExit("GitHub-to-GitLab push sync must not trigger release dispatches.")
           if "Reject non-main manual release dispatch" not in build_job or invalid_dispatch_step not in build_job:
               raise SystemExit("Platform builds must reject invalid manual refs before checkout and Xcode setup.")
           freshness_job_condition = "if: " + chr(36) + "{{ needs.check-platform-build-freshness.outputs.build"
