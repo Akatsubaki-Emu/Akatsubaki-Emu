@@ -18,7 +18,6 @@ on:
       - scripts/tests/test_vendor_upstream_sources.py
       - scripts/tests/test_contributor_provenance.py
       - scripts/tests/test_license_notice_packaging.py
-      - scripts/tests/test_release_workflow_license_gate.py
       - scripts/tests/test_generate_vendor_license_audit_candidates.py
       - .github/workflows/vendor-upstream-sources.yml
 

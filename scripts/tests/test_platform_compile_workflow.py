@@ -60,12 +60,21 @@ class PlatformCompileWorkflowTests(unittest.TestCase):
                 self.assertIn("src/Runtime/LinuxGuestFileSystem.swift", joined)
         self.assertGreater(matching_commands, 0)
 
-    def test_repository_validation_does_not_serialize_main_pushes(self):
+    def test_repository_validation_coalesces_stale_runs_without_serializing_jobs(self):
         workflow = (ROOT / ".github" / "workflows" / "validate-repository.yml").read_text(
             encoding="utf-8"
         )
         header = workflow.split("jobs:", 1)[0]
-        self.assertNotIn("\nconcurrency:\n", header)
+        self.assertIn("group: validate-repository-${{ github.ref }}", header)
+        self.assertIn("cancel-in-progress: true", header)
+        swift_job = workflow.split("  swift-runtime-tests:\\n", 1)[1].split(
+            "\\n  swift-native-memory-integration:", 1
+        )[0]
+        memory_job = workflow.split("  swift-native-memory-integration:\\n", 1)[1].split(
+            "\\n  enforce-no-skipped-jobs:", 1
+        )[0]
+        self.assertNotIn("needs:", swift_job)
+        self.assertNotIn("needs:", memory_job)
 
 
 if __name__ == "__main__":
