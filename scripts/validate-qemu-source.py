@@ -1712,7 +1712,7 @@ for token in required_release_concurrency:
 # changes so those workflows do not enqueue an unrelated full QEMU release.
 for token in (
     "  push:\n    branches: [main]\n",
-    "  workflow_run:\n    workflows: [\"Reconcile GitLab mirror history\"]\n    types: [completed]\n    branches: [main]\n",
+    '  workflow_run:\n    workflows:\n      - "Reconcile GitLab mirror history"\n      - "Vendor upstream sources"\n    types: [completed]\n    branches: [main]\n',
 ):
     if token not in release_workflow:
         print(f"release workflow: required main push/reconciliation trigger is missing: {token!r}", file=sys.stderr)
