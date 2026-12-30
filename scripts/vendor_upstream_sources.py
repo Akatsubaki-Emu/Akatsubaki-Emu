@@ -120,6 +120,33 @@ def validate_manifest(document: dict) -> list[dict]:
             raise VendorError(f"audit_evidence must be an array of non-empty strings: {name}")
         if audit_status=="verified" and not audit_evidence:
             raise VendorError(f"verified source requires audit evidence: {name}")
+        excluded_paths=source.get("excluded_paths",[])
+        exclusion_reasons=source.get("exclusion_reasons",{})
+        if not isinstance(excluded_paths,list):
+            raise VendorError(f"excluded_paths must be an array: {name}")
+        if not isinstance(exclusion_reasons,dict):
+            raise VendorError(f"exclusion_reasons must be an exact path-to-reason object: {name}")
+        excluded_seen=set()
+        for excluded in excluded_paths:
+            if not isinstance(excluded,str) or not excluded.strip():
+                raise VendorError(f"excluded paths must be non-empty relative paths: {name}")
+            excluded_path=PurePosixPath(excluded)
+            if (excluded_path.is_absolute() or not excluded_path.parts
+                    or excluded_path.as_posix()!=excluded
+                    or any(part in {"",".",".."} for part in excluded_path.parts)
+                    or "\\\\" in excluded):
+                raise VendorError(f"unsafe excluded source path: {name}: {excluded}")
+            if excluded in excluded_seen:
+                raise VendorError(f"duplicate excluded source path: {name}: {excluded}")
+            if any(excluded.startswith(other + "/") or other.startswith(excluded + "/")
+                   for other in excluded_seen):
+                raise VendorError(f"overlapping excluded source paths are not supported: {name}: {excluded}")
+            excluded_seen.add(excluded)
+        if set(exclusion_reasons) != excluded_seen:
+            raise VendorError(f"every excluded source path requires exactly one matching reason: {name}")
+        if any(not isinstance(reason,str) or not reason.strip()
+               for reason in exclusion_reasons.values()):
+            raise VendorError(f"excluded source path reasons must be non-empty strings: {name}")
         if not isinstance(licence_file,str) or not licence_file or PurePosixPath(licence_file).is_absolute() or ".." in PurePosixPath(licence_file).parts:
             raise VendorError(f"invalid licence file path: {name}")
         if not isinstance(target,str) or not target.startswith("third_party/upstream/") or PurePosixPath(target).is_absolute() or ".." in PurePosixPath(target).parts:
