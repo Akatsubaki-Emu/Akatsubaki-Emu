@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - third_party/upstream/manifest.json
+      - third_party/upstream/audits/**
+      - docs/VENDORED_UPSTREAM_SOURCES.md
       - scripts/vendor_upstream_sources.py
       - scripts/tests/test_vendor_upstream_sources.py
       - .github/workflows/vendor-upstream-sources.yml
@@ -22,11 +24,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Check out canonical main
+      - name: Check out exact event commit
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
+
+      - name: Verify exact event commit
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_SHA" ]; then
+            echo "::error::Vendor audit checked out $actual, expected $EXPECTED_SHA"
+            exit 1
+          fi
 
       - name: Validate vendor policy and fetch pinned sources
         run: |
