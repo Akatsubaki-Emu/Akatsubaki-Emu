@@ -284,9 +284,12 @@ jobs:
               raise SystemExit("Freshness must not skip the platform build matrix.")
           if "if: needs.check-platform-build-freshness.outputs.build != 'true'" not in build_job or "refusing to consume an Xcode runner" not in build_job:
               raise SystemExit("Stale platform builds must fail before checkout and Xcode setup.")
-          qemu_freshness = qemu.split("      - name: scripts/check-build-freshness.sh", 1)[1].split("      - name: Checkout UTM with submodules", 1)[0]
-          if "refusing to consume an Xcode runner" not in qemu_freshness or "exit 1" not in qemu_freshness:
-              raise SystemExit("Stale QEMU builds must fail before dependency compilation.")
+          qemu_preflight = qemu.split("\\n  validate-build-inputs:\\n", 1)[1].split("\\n  build-utm-runtime:\\n", 1)[0]
+          qemu_build_job = qemu.split("\\n  build-utm-runtime:\\n", 1)[1]
+          if "runs-on: ubuntu-latest" not in qemu_preflight or "scripts/check-build-freshness.sh" not in qemu_preflight or "refusing to allocate an Xcode runner" not in qemu_preflight or "exit 1" not in qemu_preflight:
+              raise SystemExit("Stale QEMU builds must fail in the Ubuntu preflight before Xcode runner allocation.")
+          if "needs: validate-build-inputs" not in qemu_build_job or "runs-on: xcode-27" not in qemu_build_job:
+              raise SystemExit("QEMU runtime compilation must depend on the successful input preflight.")
           if "push:" not in retry or "branches: [main]" not in retry or 'cron: "*/5 * * * *"' not in retry:
               raise SystemExit("Stale-run cleanup must run on every main push.")
           if "RUN_SHA: " not in retry or "Skipping stale workflow run" not in retry:
