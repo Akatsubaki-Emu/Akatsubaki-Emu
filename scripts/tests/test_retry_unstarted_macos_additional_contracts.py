@@ -97,7 +97,9 @@ class RetryUnstartedMacOSAdditionalRegressionTests(unittest.TestCase):
 
     def test_stale_run_filter_matches_release_workflow_path(self):
         freshness = FRESHNESS_PATH.read_text(encoding="utf-8")
-        self.assertIn(".github/workflows/release.yml", freshness)
+        full_scope = freshness.split('  else\n    case "$path" in', 1)[1].split("\n    esac", 1)[0]
+        self.assertNotIn(".github/workflows/release.yml", full_scope)
+        self.assertIn("      *)\n        build_relevant_change=true", full_scope)
         self.assertIn(
             'bash scripts/check-build-freshness.sh "$run_sha" "$scope"',
             self.retry_script(),
