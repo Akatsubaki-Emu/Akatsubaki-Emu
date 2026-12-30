@@ -254,7 +254,7 @@ class BuildFreshnessScopeTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "false")
 
     def test_freshness_uses_fetched_main_tip_when_remote_tracking_ref_is_stale(self):
-        self.commit_file("README.md")
+        self.commit_file("scripts/build-freshness-probe.py")
         current_main = git(self.repo, "rev-parse", "HEAD")
         git(self.repo, "update-ref", "refs/remotes/origin/main", self.base)
         git(self.repo, "config", "--unset-all", "remote.origin.fetch")
