@@ -98,6 +98,11 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
         self.assertIn('cp "$source_file" "$evidence_dir/$evidence_file"', evidence_step)
         self.assertIn('rm "$source_file"', evidence_step)
         self.assertIn("find build/qemu-runtime/QEMU -type f", evidence_step)
+        evidence_guard_line = next(
+            line for line in evidence_step.splitlines()
+            if "find build/qemu-runtime/QEMU -type f" in line
+        )
+        self.assertEqual(evidence_guard_line.count("\\"), 2)
         self.assertLess(
             self.workflow.index("Generate QEMU runtime license review report"),
             self.workflow.index("Preserve QEMU linker-map evidence outside the runtime payload"),
@@ -116,11 +121,6 @@ class QEMULicenseAuditWorkflowTests(unittest.TestCase):
             if 'find "$RUNTIME_DIR/QEMU" -type f' in line
         )
         self.assertEqual(guard_line.count("\\"), 2)
-        evidence_guard_line = next(
-            line for line in evidence_step.splitlines()
-            if "find build/qemu-runtime/QEMU -type f" in line
-        )
-        self.assertEqual(evidence_guard_line.count("\\"), 2)
         self.assertLess(
             release.index(guard),
             release.index('cp -R "$RUNTIME_DIR/QEMU/." "$APP/QEMU/"'),
