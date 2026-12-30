@@ -242,7 +242,7 @@ def generate(root: Path, manifest_path: Path, lock_path: Path, output_dir: Path)
                 {
                     "name": "Berkeley SoftFloat-3e",
                     "license": "BSD-3-Clause",
-                    "paths": ["External/SoftFloat-3e/softfloat.h"],
+                    "paths": ["External/SoftFloat-3e/include/SoftFloat-3e/softfloat.h"],
                     "version": f"Release 3e snapshot pinned by FEX commit {source['commit']}",
                 },
             ]
