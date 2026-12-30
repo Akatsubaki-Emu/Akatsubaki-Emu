@@ -120,3 +120,24 @@ Copyright: The Regents of the University of California
 Files: third_party/upstream/fexcore-src/External/cephes/LICENSE third_party/upstream/fexcore-src/External/cephes/include/** third_party/upstream/fexcore-src/External/cephes/src/**
 SPDX-License-Identifier: LicenseRef-Cephes-BSD
 Copyright: Stephen L. Moshier
+
+# Box64: individually identified third-party file licences.
+Files: third_party/upstream/box64/CONTRIBUTING.md third_party/upstream/box64/src/include/hbreak.h
+SPDX-License-Identifier: MIT
+Copyright: Box64 contributors
+
+Files: third_party/upstream/box64/src/include/khash.h
+SPDX-License-Identifier: MIT
+Copyright: Attractive Chaos
+
+Files: third_party/upstream/box64/src/include/elfhacks.h
+SPDX-License-Identifier: Zlib
+Copyright: Pyry Haulos
+
+Files: third_party/upstream/box64/src/include/json.h
+SPDX-License-Identifier: Unlicense
+Copyright: sheredom
+
+Files: third_party/upstream/box64/external/musl/__cos.c third_party/upstream/box64/external/musl/__rem_pio2.c third_party/upstream/box64/external/musl/__rem_pio2_large.c third_party/upstream/box64/external/musl/__sin.c third_party/upstream/box64/external/musl/cos.c third_party/upstream/box64/external/musl/expm1.c third_party/upstream/box64/external/musl/log1p.c third_party/upstream/box64/external/musl/sin.c third_party/upstream/box64/external/musl/sincos.c
+SPDX-License-Identifier: LicenseRef-Sun-SunSoft-Permission
+Copyright: Sun Microsystems, Inc.
