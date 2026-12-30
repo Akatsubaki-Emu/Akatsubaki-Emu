@@ -41,6 +41,7 @@ on:
       - 'scripts/tests/test_utm_framework_pruner.py'
       - 'scripts/tests/test_release_workflow_license_gate.py'
       - 'scripts/tests/test_contributor_provenance.py'
+      - 'scripts/tests/test_generate_vendor_license_audit_candidates.py'
       - '!scripts/build_fexcore_ios.sh'
       - '!scripts/build_hybrid_*_smoke_elf.py'
   schedule:
