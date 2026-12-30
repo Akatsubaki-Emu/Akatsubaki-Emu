@@ -46,7 +46,7 @@ def validate_exclusion_metadata(source: dict) -> tuple[list[str], dict[str, str]
         license_expression = bindings["excluded_path_licenses"][item]
         if not isinstance(blob, str) or not re.fullmatch(r"[0-9a-f]{40}", blob):
             raise VendorError(f"excluded path requires a full upstream Git blob SHA: {name}: {item}")
-        if mode not in {"100644", "100755", "120000"}:
+        if not isinstance(mode, str) or mode not in {"100644", "100755", "120000"}:
             raise VendorError(f"excluded path has an unsupported upstream Git mode: {name}: {item}")
         if not isinstance(size, int) or isinstance(size, bool) or size < 0:
             raise VendorError(f"excluded path requires a non-negative upstream byte size: {name}: {item}")
@@ -251,11 +251,11 @@ def validate_excluded_path_bindings(checkout: Path, source: dict, ref: str = "FE
         return
     output = run_git(["-C", str(checkout), "ls-tree", "-r", "-z", ref]).stdout
     actual = {}
-    for record in output.split("\\0"):
+    for record in output.split("\0"):
         if not record:
             continue
         try:
-            metadata, path = record.split("\\t", 1)
+            metadata, path = record.split("\t", 1)
             mode, object_type, blob = metadata.split(" ", 2)
         except ValueError as error:
             raise VendorError(f"malformed upstream Git tree entry for {source['name']}: {record!r}") from error
