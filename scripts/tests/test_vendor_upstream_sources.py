@@ -212,12 +212,13 @@ class VendorManifestTests(unittest.TestCase):
             path=staging/"LICENSE"
             path.write_bytes(b"MIT")
             record=audit_file("LICENSE",b"MIT")
+            expected_blob=record["upstream_git_blob_sha"]
             inventory={"files":[record]}
             validate_archive_file_inventory(staging,inventory)
             inventory["files"][0]["upstream_git_blob_sha"]="0"*40
             with self.assertRaisesRegex(VendorError,"blob SHA"):
                 validate_archive_file_inventory(staging,inventory)
-            inventory["files"][0]["upstream_git_blob_sha"]=record["upstream_git_blob_sha"]
+            inventory["files"][0]["upstream_git_blob_sha"]=expected_blob
             inventory["files"][0]["git_mode"]="100755"
             with self.assertRaisesRegex(VendorError,"Git mode"):
                 validate_archive_file_inventory(staging,inventory)
