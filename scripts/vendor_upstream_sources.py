@@ -133,13 +133,41 @@ def validate_new_source_admission(source: dict, root: Path = ROOT) -> dict:
     for dependency in inventory["dependencies"]:
         if not isinstance(dependency,dict) or not isinstance(dependency.get("name"),str) or not dependency["name"].strip():
             raise VendorError(f"invalid dependency record in audit inventory: {name}")
-        if dependency.get("license") not in ALLOWED_FILE_LICENSES:
-            raise VendorError(f"incompatible or unrecognised dependency licence: {name}: {dependency.get('name')}")
-        if dependency.get("repository") and (not REPOSITORY_PATTERN.fullmatch(dependency["repository"]) or not COMMIT_PATTERN.fullmatch(str(dependency.get("commit","")))):
-            raise VendorError(f"dependency must have an allowed upstream URL and exact commit: {name}: {dependency['name']}")
+        dependency_name=dependency["name"]
+        scope=dependency.get("scope")
+        if scope not in {"test-only","build-time","runtime"}:
+            raise VendorError(f"dependency requires an explicit test-only/build-time/runtime scope: {name}: {dependency_name}")
+        distribution_flags=("bundled","linked","packaged")
+        if any(not isinstance(dependency.get(flag),bool) for flag in distribution_flags):
+            raise VendorError(f"dependency requires explicit bundled/linked/packaged booleans: {name}: {dependency_name}")
+        if scope=="test-only" and any(dependency[flag] for flag in distribution_flags):
+            raise VendorError(f"test-only dependency must not be bundled, linked or packaged: {name}: {dependency_name}")
+        dependency_license=dependency.get("license")
+        if dependency_license=="Apache-2.0":
+            if scope!="test-only" or any(dependency[flag] for flag in distribution_flags):
+                raise VendorError(f"Apache-2.0 dependency is permitted only as non-distributed test tooling: {name}: {dependency_name}")
+        elif dependency_license not in ALLOWED_FILE_LICENSES:
+            raise VendorError(f"incompatible or unrecognised dependency licence: {name}: {dependency_license}")
+        version=dependency.get("version")
+        source_url=dependency.get("source_url")
+        source_filename=dependency.get("source_filename")
+        archive_sha256=dependency.get("archive_sha256")
+        if not isinstance(version,str) or not version.strip() or not isinstance(source_url,str) or not source_url.startswith("https://") or not isinstance(source_filename,str) or not source_filename.strip() or not isinstance(archive_sha256,str) or not re.fullmatch(r"[0-9a-f]{64}",archive_sha256):
+            raise VendorError(f"dependency requires an exact version, HTTPS source URL, filename and SHA-256: {name}: {dependency_name}")
+        repository=dependency.get("repository")
+        commit=dependency.get("commit")
+        if not isinstance(repository,str) or not REPOSITORY_PATTERN.fullmatch(repository) or not isinstance(commit,str) or not COMMIT_PATTERN.fullmatch(commit):
+            raise VendorError(f"dependency must have an allowed upstream URL and exact commit: {name}: {dependency_name}")
+        fallback_url=dependency.get("source_fallback_url")
+        if fallback_url is not None and (not isinstance(fallback_url,str) or not fallback_url.startswith("https://")):
+            raise VendorError(f"dependency fallback URL must use HTTPS: {name}: {dependency_name}")
+        patch_values=(dependency.get("patch_url"),dependency.get("patch_filename"),dependency.get("patch_sha256"))
+        if any(value is not None for value in patch_values):
+            if not all(isinstance(value,str) and value.strip() for value in patch_values) or not patch_values[0].startswith("https://") or not re.fullmatch(r"[0-9a-f]{64}",patch_values[2]):
+                raise VendorError(f"dependency patch requires an HTTPS URL, filename and SHA-256: {name}: {dependency_name}")
         dependency_paths=dependency.get("paths",[])
-        if not isinstance(dependency_paths,list) or any(path not in seen for path in dependency_paths):
-            raise VendorError(f"dependency paths must refer to audited archive files: {name}: {dependency['name']}")
+        if not isinstance(dependency_paths,list) or not dependency_paths or any(path not in seen for path in dependency_paths):
+            raise VendorError(f"dependency paths must refer to audited archive files: {name}: {dependency_name}")
     for field in ("excluded_paths","notices"):
         if any(not isinstance(item,str) or not item.strip() for item in inventory[field]):
             raise VendorError(f"audit inventory {field} entries must be non-empty strings: {name}")
