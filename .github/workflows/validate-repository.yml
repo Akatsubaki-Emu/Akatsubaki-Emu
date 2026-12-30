@@ -338,8 +338,8 @@ jobs:
               raise SystemExit("Stale QEMU builds must fail in the Ubuntu preflight before Xcode runner allocation.")
           if "needs: validate-build-inputs" not in qemu_build_job or "runs-on: xcode-27" not in qemu_build_job:
               raise SystemExit("QEMU runtime compilation must depend on the successful input preflight.")
-          if "push:" not in retry or "branches: [main]" not in retry or 'cron: "*/5 * * * *"' not in retry:
-              raise SystemExit("Stale-run cleanup must run on every main push.")
+          if "push:" not in retry or "branches: [main]" not in retry or 'cron: "*/5 * * * *"' not in retry or "paths-ignore:" not in retry or '"scripts/tests/**"' not in retry:
+              raise SystemExit("Stale-run cleanup must run on build-relevant main pushes and the periodic recovery schedule.")
           if "RUN_SHA: " not in retry or "Skipping stale workflow run" not in retry:
               raise SystemExit("macOS retry automation must skip runs whose SHA is no longer main.")
           retry_concurrency_group = "group: stale-macos-run-cleanup-" + chr(36) + "{{ github.event_name == 'workflow_run' && github.event.workflow_run.name || 'main-fallback' }}"
