@@ -165,6 +165,24 @@ class SnapshotIntegrityTests(unittest.TestCase):
             with self.assertRaisesRegex(VendorError,"extra_count=1"):
                 validate_existing_snapshot(staging,target)
 
+    def test_parent_snapshot_ignores_separately_pinned_nested_vendor_roots(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); staging=root/"upstream"; target=root/"snapshot"
+            staging.mkdir(); target.mkdir()
+            (staging/"FEXCore").mkdir()
+            (target/"FEXCore").mkdir()
+            (staging/"FEXCore/core.cpp").write_text("core",encoding="utf-8")
+            (target/"FEXCore/core.cpp").write_text("core",encoding="utf-8")
+            for name in ("fmt","xxhash","unordered_dense"):
+                nested=target/"External"/name
+                nested.mkdir(parents=True)
+                (nested/".akatsubaki-vendor.json").write_text("{}",encoding="utf-8")
+                (nested/"LICENSE").write_text("separately pinned",encoding="utf-8")
+            validate_existing_snapshot(
+                staging,target,
+                ["External/fmt","External/xxhash","External/unordered_dense"]
+            )
+
     def test_pending_existing_snapshot_is_verified_before_success(self):
         source=json.loads((ROOT/"third_party/upstream/manifest.json").read_text(encoding="utf-8"))["sources"][0]
         with tempfile.TemporaryDirectory() as temp:
