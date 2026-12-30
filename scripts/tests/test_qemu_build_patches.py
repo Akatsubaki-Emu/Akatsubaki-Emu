@@ -24,7 +24,7 @@ SHARED_LIBRARY_LINK_ARGS_FIXTURE = (
     "else\n"
     "  build_lib_args = {}\n"
     "endif\n"
-    "executable('qemu-system-x86_64-unsigned', link_args: link_args)\n"
+    "emulator = executable('qemu-system-x86_64-unsigned', link_args: link_args)\n"
 )
 
 class QEMUBuildPatchTests(unittest.TestCase):

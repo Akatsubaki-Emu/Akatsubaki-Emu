@@ -21,6 +21,7 @@ class QEMUObjectiveCCompileFlagTests(unittest.TestCase):
             "config_host_data.set('CONFIG_POSIX_MEMALIGN', cc.has_function('posix_memalign', prefix: '#include <stdlib.h>'))\n"
             "emulator_link_args = []\n"
             "emulator_link_args += ['-Wl,-force_load,libqemuutil.a']\n"
+            "link_args = emulator_link_args\n"
             "if get_option('shared_lib')\n"
             "  build_lib_args = {\n"
             "    'target_type': 'shared_library',\n"
@@ -29,7 +30,7 @@ class QEMUObjectiveCCompileFlagTests(unittest.TestCase):
             "else\n"
             "  build_lib_args = {}\n"
             "endif\n"
-            "executable('qemu-system-x86_64-unsigned', link_args: link_args)\n"
+            "emulator = executable('qemu-system-x86_64-unsigned', link_args: link_args)\n"
         )
 
     def ninja_source(self, compile_flags):
