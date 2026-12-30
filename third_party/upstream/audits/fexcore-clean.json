@@ -1,0 +1,3039 @@
+{
+  "schema_version": 1,
+  "source": "fexcore-clean-upstream",
+  "repository": "https://github.com/FEX-Emu/FEX.git",
+  "commit": "f9c0c5acf58cac6d553ead1c79224d4283e1d2c1",
+  "selected_license": "MIT",
+  "audit_date": "2026-12-30",
+  "files": [
+    {
+      "path": "CodeEmitter/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "92a4c8e3732779c5a8f0cc8eff702016d07d33c8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/ALUOps.inl",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7bb8e0b85478b477c9963caa212e3873e1a17abf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/ASIMDOps.inl",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e2025e71b781cdbb3a41332320c6ebbc8b17b04a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/BranchOps.inl",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "267dbf2343074b173cbd1ba0f15bfba06697172c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/Buffer.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "602eeb67472509e0287343f6958a1bcf09b490e1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/Emitter.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "882883c433db28f5df36ff43b8175b2d370c07fc",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/LoadstoreOps.inl",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "841ec7d7b6b32ec481f48f38706edbadf353ed25",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/Registers.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2474df9266ee7cbdc75b6001aedb9841b79d7d4c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/SVEOps.inl",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a20bb98393f6e733e38d2087a64a608f01b6ecec",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/ScalarOps.inl",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "504ad81ab1d6f303bccfa53fd01bae0e792a34be",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/SystemOps.inl",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "814b389339b4d22073651615f666d534d8a02b06",
+      "git_mode": "100644"
+    },
+    {
+      "path": "CodeEmitter/CodeEmitter/VixlUtils.inl",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4e8915ec7a55e521a815c534bec7c758499389a7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/FindZycore.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ac8830d2f34e32f77c3c4fa7b49f8cdab7dc8a04",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/FindZydis.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "59aafdda10d7afbb900572f6f435de1195a7d44b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/Findxxhash.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7437ea9e99f433449b98b3475e8f4e3b7d7208b8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/LinkerGC.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ea70bbf786bc670a44450d129060cbf963f351f9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/cmake_uninstall.cmake.in",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c2d34d4796d9e2abd8aa0e7aca99a558a1e0366b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/toolchain_aarch64.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c135bd01677b9f4c1a42659eab5dca08c54324c3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/toolchain_mingw.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d35324313b348200bf02d6c06add2fec776f2d9c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/toolchain_mingw_x86_32.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a3ad26b35a9b0c81f168d9cc89c04678e83072ff",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/toolchain_mingw_x86_64.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "76edb9ff59450f01c7591e3e5419ce847a16969c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/toolchain_x86_32.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "89e3134d3d62a6be8f82dea1e1ee9674b2beba13",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/toolchain_x86_64.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "9aa856a01935a83fa3785db6cd7ccff8403e4d0a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "Data/CMake/version_to_variables.cmake",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f1bfd83d1a2112726a4e0c3e6fa546b814dc6242",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a6c1bc94f9e7d29b9a5994d3e930b5768e6412cd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/include/SoftFloat-3e/opts-GCC.h",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "18c1523e9205298fe38fe0a0fda61fad1054f6c0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/include/SoftFloat-3e/platform.h",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "377a88c418e47977ddb70403d73dce39a2b015b4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/include/SoftFloat-3e/primitiveTypes.h",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a4a6dd11c65c4d5940f2684713154a7f9b29f2ea",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/include/SoftFloat-3e/softfloat.h",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1bf64c24f89cfffcb83d299b90b9d8ca13e04dfa",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/include/SoftFloat-3e/softfloat_types.h",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "875fac30084299a06ab8e85c313432be24352362",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_add.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d019efc980f4dd695a24651ba70a583cc643423c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_div.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "623cbbfb00f4e108b5451a8db2e47f30f919fa08",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_eq.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "000181b06dcb25eb50b785b714e412a2af575937",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_le.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "48783b934abe3166c23f43ceff7ad993af764831",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_lt.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4ef761621a1b1eaafdef2f6fe122634e3edd40bd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_mul.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7a90bca0ef33a73129abda20dce0fa1bc07925c0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_rem.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7fb3c5199902dc8c628d2ddb08a912665969795e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_roundToInt.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1b6a7e0710f56d629d8b8d101c752fef2e93be73",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_sqrt.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6491fabce26ee0beaf6baed6fa6f75fad013f394",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_sub.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "933cfc5ca93d842a917996ff4a1972997d2cc748",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_to_f128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7cf2853f9ea4f9ac25a8879644b14d5692be26a7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_to_f32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "5bfbd0b2651e93bc7d0fe4f42cce0e1e89ab1538",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_to_f64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "11f906605a6cd822a8b2eb31a6686e799f2f7f83",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_to_i32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e9c1a5730c0bc1c9189259ce2bfba77ef745dda4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_to_i64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1bc7fd6c4424ff3592d1a6a3673bf0fd0f980271",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/extF80_to_ui64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4360633603fb9c1b9a651073356f37cfb4150b92",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_add.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "bd9cd3ba2dff936ad422beb6d151c7b2d5d0a300",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_div.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "69d1e9e8a24383ccbcebfd7ff86d4f87cce48665",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_eq.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "efd6dc1720e6d5d75440e7d37d37406b31e86faa",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_eq_signaling.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "76f79690a97592d8935192202dcaa505d4d48d1e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_isSignalingNaN.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a764ff6bfebc4f2a16f2bd96a7f3e76261697a63",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_le.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ea3bacdb07e8d293e541c891049387adab2060d9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_le_quiet.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4e09a244fad64a91a11c9b9c950b34daeff5290d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_lt.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2467e6254f4f70c7f4a385c62c05de928f48a3e1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_lt_quiet.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c267f4818b214afdc430a0aa3e14580f7677b301",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_mul.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "8b91170e9e84b25024d8903073dd5682338efd29",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_mulAdd.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "94eba3f98df86ed48c65b5de924f1cf5fbd6d0ca",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_rem.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a691039073748a6fbe21bfb2bebc622f8d11029f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_sqrt.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a96c3967ddb170e2ea572ff79f9db585b228d2ff",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_sub.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "cede45b3f30d8c424e9dacb367746c5c8c21b21b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_to_extF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1a2f29faec85c18c8bb358bb0b11270a594c2d7c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_to_f16.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "8bc66c340595250ed837467aa37e3da03316ceea",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_to_f32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "aba715a7bed366ca275268c83db4f59db8f036ca",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_to_f64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "45f6b20b7abe2b9d9b49ad2153839b7b0207783d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_to_i32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "62a0c95c8a8f81a2b91ef9317bbbc3200fba3b04",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_to_i64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2b742073fccd9925000e9bf4b8c635c117d6d8f9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_to_ui32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "eb0cae779004d6857cfd27cc3afbe4c76cbbe54f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f128_to_ui64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "5ad110e35625156b553893b3e91b4824c26bfbf7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f32_to_extF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1d1a63a9f4981ac6989dbb7249cac551e4a6a147",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f32_to_f128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "90107f85d23324406e0f6be2df92172b379a52f2",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/f64_to_extF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1608deb5d34313dc89f7ba587f96534b1c224ccc",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/i32_to_extF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3e36bac6d0c02eb58366e581db1c11b4fc4e46b5",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/i32_to_f128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a7d55cba429a872d183befe6481d4244e050fc32",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/internals.h",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "faa5083c7627b880156455ae86dc101fa95c2fde",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/primitives.h",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3d7dac3b5080588a7451cbe401d7d7fbd89e48ac",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_add128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "af999a46da8624bc9b0d8ac6efc87f6d80911414",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_addMagsExtF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e42b0527811e3b2674bfbf98acc25c3fd6b92eff",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_addMagsF128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1cc4b4e7669f16095029d74a9e3af013fab5471b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_approxRecip32_1.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "612c2bc118e23e85802a28e8a0f0f9ee893b347a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_approxRecipSqrt32_1.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ea8747dcae2995dacdf30974fef1922e5bc37248",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_approxRecipSqrt_1Ks.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "38a27985c03ed4df425729cfd5467ea4c9412ac8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_approxRecip_1Ks.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f1fca74e73b71d6cda61bfec06eee5aa620bf096",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_commonNaNToExtF80UI.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b0d4a50ca593e3e04d2a1f4ef33f84b6edf083f2",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_commonNaNToF128UI.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d4dff12fe206074ca8809fc75772dccd3b02097e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_commonNaNToF32UI.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f6165e451fb307fd09f2eba69defd2951694612b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_commonNaNToF64UI.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "86bbc92e029d3996d6363540e1ffb46c7a47d4f8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_countLeadingZeros32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "9de8341e3ff94f3c5cba1c896ffe432b648caaa8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_countLeadingZeros64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "bbc8ab0ab5fa79f6fc8ffdf30650d0e93f452d23",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_countLeadingZeros8.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a56f5a40c52e3e7eecbf059dc7c8dee9382f3f02",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_extF80UIToCommonNaN.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1072c56896d7f47f5d4aac01ee1de4e239663f63",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_f128UIToCommonNaN.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "723e9f63dbf822034cf4ec4b2e3b57e530c021bd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_f32UIToCommonNaN.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "17d3d8e87313ff619ac3b53f43f67ae058f947d1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_f64UIToCommonNaN.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "237c8011c9772f43f585bcb84ce5fba2226b8487",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_le128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "15ca6f58cfdbfa8aa3df90100bccca2a39a44cd4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_lt128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d9a11c6727d1839c9b51d4f049ca2e16aade0fef",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_mul64ByShifted32To128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c84a0fe6239287952a01b3480443de648f7f8340",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_mul64To128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2ab3c77c789b8fbfa375b2025f8736f744c9c961",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_normRoundPackToExtF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e8fdc667ab35084d759decb37c9fc942cb8a163c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_normRoundPackToF128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a2d836aebc0dfe1e3df42facf5ed95f59c4c2864",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_normSubnormalExtF80Sig.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "df0d9eaa540c1f918c79ef7ee810c9f4e72f7653",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_normSubnormalF128Sig.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "74c99d859b942c4aa1955544707cae7628c01d68",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_normSubnormalF128SigM.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7b8ced1d45e6d9609ebc806ac5e62b9eb8b04844",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_normSubnormalF32Sig.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b84572a9d4ac24d145ff79461d2c843c3cbbf136",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_normSubnormalF64Sig.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "33544e7fbd00f0a2984ac79e6f60fd9706dc4cbb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_propagateNaNExtF80UI.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "94f2673f663b77e9079aacbfbd1b13de6fd02ddb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_propagateNaNF128UI.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "abbd34a2b87089dd7b7acb79d3eaa941546c1507",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_roundPackToExtF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7aa5fca85fcd52defa2a128f3530fca0f38a52e6",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_roundPackToF128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "432b5bfaffb9889849aeac3df6ed9cca76d40b03",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_roundPackToF32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "9f2b1ce1bdf8263adf8b1b79b34607057981243e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_roundPackToF64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e75f9dfbad8efc93ffa0eab64346cb66ef6e4b8b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_roundToI32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "eb72e1fe1e50f2152d9dcbf5382255a13745ede4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_roundToI64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a00768f55635378002b4f8a2f1bf7b75b11e5275",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_roundToUI64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "30b7e83d4f5f0bd334cfcfaf208513e1fb228eee",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shiftRightJam128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "aac5f6db0ce9dde4a6d74bdf57f7e7d14fd4217c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shiftRightJam128Extra.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "75722887bdf74adcecc74549882358cfc141ad04",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shiftRightJam32.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2ecdda07969ec150363b667097f2dc81152766e4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shiftRightJam64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c24bcdcd0b08f716c9860627fdaf1c1a2882c3d3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shiftRightJam64Extra.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "83318324700d9527a71b2ca15213ef7df2ab046d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shortShiftLeft128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "94654fbde03402fb2254609bf9cb0d856283f29a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shortShiftRight128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "83f0830131b4da54869d40d483c9c5f30331675d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shortShiftRightJam64.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ebbb5577d1873129b1ebb1adcdbfc9b0cb3037d7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_shortShiftRightJam64Extra.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f2af92bc0af484c88601d85348a6572f2ce95dca",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_sub128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "239ca6d33b7187aa529d0234f5cd1c18860468b4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_subMagsExtF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ce81c2078eded2e8d7c8f436b0c4e2f19f0c50d2",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/s_subMagsF128.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "65de7e86067505ec75486573b1894b49c1f8579b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/softfloat_raiseFlags.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "465e9145f17536738eb9d165d34bd37942656d73",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/specialize.h",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4a53a7fd1814c3ae0d18d49e0b1face87c0a4d87",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/SoftFloat-3e/src/ui64_to_extF80.c",
+      "license": "BSD-3-Clause",
+      "license_basis": "SoftFloat Release 3e per-file BSD 3-Clause header; Regents of the University of California",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "fc976bb30dd60fcf4abb4461b4053406c4814f1b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/CMakeLists.txt",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "796bb177f97c92c2a0fba7d8ba7d179ad24ad72f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/LICENSE",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3cfe13ae33195472f56d340f51fc9bf16760b95b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/include/cephes_128bit.h",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2e654210d0311ecfeda3b9b5fc5ce5f09e1f4132",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/Impl.cpp",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4688e7c98e38f3a4e244ea643616fb604b15b48a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/atanll.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ec9e793f423a01f7d253c25316db6d044b4c5381",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/constll.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "45d8cb3b7192d86f19960024d4d34847c89c96d7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/exp2ll.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "5b49157e1394388f9601588c87ea8a6b08a26da1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/floorll.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "bf0521098114f219a14c4b8d4ac9b8f55320d9bf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/log2ll.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "171f1ffe4c168a7ba668f010b8eb5a860e71de95",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/mconf.h",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e30dee5046306e82a15bd2876c78fa5bab8538f9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/mtherr.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "8226ce5c85fec7d1cf287d2f76a97c82803e265f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/polevll.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1b2e09b3938b3693673abc6dd0dd0036a388962e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/sinll.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "98ac385034face4313e00cc0ffde40758f97d665",
+      "git_mode": "100644"
+    },
+    {
+      "path": "External/cephes/src/128bit/tanll.c",
+      "license": "LicenseRef-Cephes-BSD",
+      "license_basis": "External/cephes/LICENSE; Stephen L. Moshier's explicit permission to relicense under BSD",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "94fc9ab75e592521ad20ccf189ae6083f36035e4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a44e14a5d5f54dee313910ceec5149fd59278446",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/LICENSE",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "cdb4f90b34cd30c0e0fd88108481c1fe61f66e57",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Readme.md",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "97f02b80b4dadf563089358824820cac3de90801",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Scripts/config_generator.py",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "47ba588b10dfd23b3dfbfe634920d5584a7ec91c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Scripts/json_ir_doc_generator.py",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0d07024b1ddb4a9923e2c76600159cbde7666765",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Scripts/json_ir_generator.py",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4678ddd86475671bc0d0fb8cc84d7e8d33bd1b49",
+      "git_mode": "100755"
+    },
+    {
+      "path": "FEXCore/Source/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "61385d2c31c26205d07fb0946fddc97be47982a7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Common/BitSet.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c8c417b0a9deec8017add35567dec84eb90082ad",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Common/JitSymbols.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e10a1cec05cf285126d9026d0c2401b126f09a4a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Common/JitSymbols.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "69e397c2375c678696dcd0dd6002ccb161199aa7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Common/SoftFloat.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0613b47a6bea8787125f84edbd9a990eb3e417b7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Common/StringConv.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "52ba07315d7e0a6939e4803b464b7c605e0ba7cf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Common/VectorRegType.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1fb8cd743889f8aae8d83e1c9aa57801886edb8f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Config/Config.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7398a02329b8ec644426a46d34e53621d5b08109",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Config/Config.json.in",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6bd89a1e57d9a33e6beb9273219844be23878586",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Context/Context.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "75457fe5699df14f6ff3100e7ce1f13b6db89f46",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Context/Context.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "cce4d51139e010162eb3c83fbdc0ba479de69686",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Addressing.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "8848dcba96af52a4402ec05dee6952149b21f079",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Addressing.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "89aa364291737387ea7cce63c4042157c8cfb96f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/ArchHelpers/Arm64Emitter.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "09828be17ba426ccc0aadcf881c16e7a68ab21db",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/ArchHelpers/Arm64Emitter.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "02d22e149a925c87acdc70c5e0644e3b67ed7a70",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/CPUBackend.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ac39051ed034328c7a08ef684c5aaea5f3bada86",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/CPUBackend.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1d19bc12338777d37b3fabd889022a2f56279abf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/CPUID.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e4e7904b3457e8b427be332f6b45777e4e190a48",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/CPUID.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "52cad30a3306bdd6d70b29c80f1cbd2cbacaaad2",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/CodeCache.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "87a110c845921e3d5bd7dd5f22b0f97d95aa9ba6",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Core.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "9340b627b7dc47e6b32bf525e012b79c599d3758",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/DiskCache.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "edda5515b1013f83a6f4dba6d7ab5ab69b7c5cac",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/DiskCache.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f65b88ca6d680e60ce0f3008c5b41cb3857ae7f7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Dispatcher/Dispatcher.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c61b4a651646acb40174bbcf6b9d29476bd11fdf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Dispatcher/Dispatcher.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "649d5f755181449b7943395305f5d185f7e486d9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Frontend.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "94e4ac522637ca2bf36d204221d20f9ff9fb82e1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Frontend.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ade14bc445a99e9ed566b02747c41ba2eb40e551",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Interpreter/Fallbacks/F80Fallbacks.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "5c0e656c42a7d9b9e3d193a3de5e25f3d68e21a1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Interpreter/Fallbacks/FallbackOpHandler.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f722d70a5d34f3a534c45c61b01554978562162d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Interpreter/Fallbacks/InterpreterFallbacks.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f203ba928383e593dc1887f07c9d193507aab767",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Interpreter/Fallbacks/StringCompareFallbacks.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0801c363f2221a5d2937b0cf1a949957809da324",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Interpreter/Fallbacks/VectorFallbacks.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b197712450ee11ad806cc726dbf4b004b5f0877a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/Interpreter/InterpreterOps.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "66ea1658a75faaa484a0013f1ab01c6779ac3bc1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/ALUOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7d553cd410f9b6c01f71e4adceb636a0b71356ed",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/Arm64Relocations.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "bb00718c481008677e2958b01f6256f6eb3b713e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/AtomicOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "014a8c690593e3db86d4abb59c4294a9c63e589b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/BranchOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ae3ed51e4f430c5c482ce4cf595717616cd70c21",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/ConversionOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "9caf364b4adbcd4f3f609cec89d668300032933a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/DebugData.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ffbd9f76575aee12b8943543bfc8e64ba0923b6f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/EncryptionOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "33dbedf3a12fe665c26b5a74bfe7aff357c4b882",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/JIT.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a3d44dc09b6dde38fd16966b13e016ff847a30d9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/JITClass.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "55286855f068d64f04c511d5e51c47f50b1da596",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/MemoryOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d7b716cab9c269c1ef4c77edf0281b3f258970c5",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/MiscOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d15ef9aeecf33c61429e6053ef687f4209b15664",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/MoveOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f51f6370b01533ea69832eade3f0984e5966d062",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/Relocations.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "cbd5b2aab7ea0aa8ef2a278e02d5979daf52e7f3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/JIT/VectorOps.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a88beab0dc84e24756ff4a79db6355e81c4d0513",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/LookupCache.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0b230306f038539587cf7ca1e390fa516a520829",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/LookupCache.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "391d48560dfd7dce7ab5c92307f83c27860376c5",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "356fc3bb1b6cec7e21d85aa046675b9150390a1e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d3e523d9b464a837a5671f7667c5cecc818099c5",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/AVX_128.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d140a9ac3654770d00e59226295ffd0743e40f33",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/BaseTables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e328c40abb940ad50e0a6e305cc2994c6da2ec92",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/Crypto.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b83826185aa8cc5cad617fa0df8c83a259192700",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/DDDTables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "844c301c21e738b9f1e08d73a2f42d2a083f32fc",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/Flags.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "858e7a4aea2527137a2812f6f41a50bab001d1c9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/H0F38Tables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e001432adc90d95ae829a455bb983f7c5f34aae8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/H0F3ATables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d3152c9b109f256353118e750b3822609eddd37f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/PrimaryGroupTables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "eea2d92fb82c742f62b24447879dfcdaab2bd0ab",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/SecondaryGroupTables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0d53ca4407f8d4cac722ce141fbe18b5ce4c2ff3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/SecondaryModRMTables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ed8bbe36e060fb0f8d746f5b52bc067f1999a385",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/SecondaryTables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "202ad7d2e3f00c9a7673460905a8b3e08718d4fa",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/VEXTables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4a0d792eb4a59add95e329af745afae97f293f19",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/Vector.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b51933d347165d4ff25e6087f95b59c065bf4ddf",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/X87.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7cb516d00dc3cfe9b0d73d9e34c34ecfa108c10e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/OpcodeDispatcher/X87F64.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "28c06146c6c67d1b8babe429ca1ef4bba6b43650",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/SharedCodeBufferManager.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "eee5023649e327b86a63dc63a7472585eac9c103",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/SharedCodeBufferManager.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "be7de210bcdf7b5542e072959fa0141da423f8fc",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/VSyscall/VSyscall.inc",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "efd2c42a9d3c2df815a47cc7304298a68ac090b3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/BaseTables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "265b575d53868d8f2429dc642abfa017dff19f13",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/DDDTables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "81b2defbc6f46fa88e779bffeee15ac87de54d89",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/H0F38Tables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e53d1db4c34da50cf2a3d256c13acf08ded94fa4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/H0F3ATables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3f84df1ead578a4b1bb5046b1a2a46984b635296",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/PrimaryGroupTables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "cab98f95daebd80e4ff1c6a4f0f608b6ce1a75eb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/SecondaryGroupTables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ae96c0a499ec64f86faa1e2b64cc8d98ea20a7c0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/SecondaryModRMTables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "953481b6acaed09d75abecc810d89c1d3e867fd6",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/SecondaryTables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2ab53ba8ffa94d2b85e8547ac183fd51d7c1d0b4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/VEXTables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "db8bb770baf61e2db94e474f9e8b65d76c17d8c9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/X86Tables.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "8a06c846326e13bf92a2ede9dfd7ced716810d40",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/Core/X86Tables/X87Tables.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1f52c6ffae03072878a09a3525810c3c08c08468",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/GDBJIT/GDBJIT.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ce0a6a690a8b755a6bddeb8635506e60d9b3d25f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/GDBJIT/GDBJIT.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3f499b271f7f11b962e92b33f9d97eac34b3b3a7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/IR.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "5d41dbf05925fba6c0675497a9a81c6875d715d0",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/IR.json",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4b79cf35c85023de1715789e672f2c5c1befd285",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/IRDumper.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "31ecddc9e08e315ddd03a6e77964864ca5948986",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/IREmitter.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6c8ed5d11bd38751637af909e23de7f1cd6c3e78",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/IREmitter.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "711ab54f93fbfe08f0704070f5164cbc4f486e30",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/IntrusiveIRList.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "854855c5d17ed92a44c6671ba27901a96e0ba0d4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/PassManager.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "5d3bcec8bc6427eaddf47a28dc9ee1bbff771789",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/PassManager.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2f01a3869cdf485eb14f00d50e5ebb415091c82b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/Passes.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "213967a092da0f34c3afadcd8746f3305927e1f5",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/Passes/IRDumperPass.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "5f40680273724387d2ccd0c2190873be67a2e14e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/Passes/IRValidation.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6d6f774f4d4185e66b20653f73b7aa31fc596694",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/Passes/IRValidation.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "32cd7a378174d1415358bce094b39092ffd8a2b3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/Passes/RedundantFlagCalculationElimination.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "dc44f1606b4e086e29f89f952b275899017aa1e4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/Passes/RegisterAllocationPass.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0f0a9c8edf8d0ceb9a2c5e0bdfa604bafed0e53c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/Passes/RegisterAllocationPass.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7a1085b59eb16c3ebda3463f398e85ad5b9e42c1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/Passes/x87StackOptimizationPass.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f205097a1e0edddf9b889fc185ed2ec25571c6eb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Interface/IR/RegisterAllocationData.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "378da3274513d4549589169e3bd39b38f87b24cb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Allocator.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e2372b3f303f2ac2ffc8cae243a9a887e5239bb1",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Allocator.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b006c670b80c1522bc7cf85c3d55c27fd6806dc4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Allocator/64BitAllocator.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b136ec50dbb6e4b3570fafa26cc0aec9fdeb02c8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Allocator/FlexBitSet.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c705cda8e8af70e6fe48ed67eea7914956aff64f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Allocator/HostAllocator.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e4254748972ae892e37d5f132017bc7da4775864",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Allocator/IntrusiveArenaAllocator.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e29595a583ec37f786e6aa232301d5929960bf50",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/AllocatorHooks.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "63f84a824c25858ec175b0bad99823cb85628225",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/AllocatorOverride.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4aab2b7498821678ba7470fb03fe7482efb90bfa",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/ArchHelpers/Arm64.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "01e5bb22e93c0e6fcb4de625d02f0e536f887411",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/ArchHelpers/Arm64_stubs.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "adda8a26b131ce76cc869e328f1af2a677cfb82d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/BucketList.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "fc0f0d1c065bc85cb36fbda5d033aa79c91ffca4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Config.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "89c528b4e1b4794017f32ca2651bb43a594d6358",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/FileLoading.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d6a569bf30e65924b860ab530c772e5c70e1d4fb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/FileUtils.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d3e62cacde06e483ece57bbb07642bed7d23eabd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/ForcedAssert.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "201122fa5e7c488364b1647949963ca27371707b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/LogManager.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "002bb6252a1f45bc36c8eed4d9c42b886353631b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/LongJump.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4f3f3bddddd415745a73daf9e0972e96ce9d427f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/MemberFunctionToPointer.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "bb0f0fb13fa36271c045fca2cbe6bb86c23cdcc9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Profiler.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d9f899f689419cef93e9ef3fcd5be432b5787dfe",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/SpinWaitLock.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3dba2d5647cd73171308bfdb6cb1caf6e5c6c259",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Telemetry.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "9a73b8653092c43aea76fc46da394491bea6c2bb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/Threads.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7d0b986603eda4d45d49553d267e095dc3faeb2e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/WildcardMatcher.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "70dad56324f583afd782cf8d1b1a1fd9c0879e4e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/WorkQueueThread.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "aba640818344f6b910d8a408fdf6dd5f7bfc3631",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/atomic_bitset.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b4add119cf861bb32c58b3c702eedcdca7596d70",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/atomic_segmented_bitmap_allocator.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0547424065c85f10b8e66ba72ab679f15e6eaf62",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/crc32.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f9fc7b1143269723f6d30ff91df087361ebc0773",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/Source/Utils/variable_length_integer.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6d29a6ab92b09fefc0541702e48e68153d9a9c5c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/docs/CPUBackends.md",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "9d2024142f79212b765fbf163554c742375aa85f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/docs/CustomCPUBackend.md",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6dd1c43c9a278a3829a78935fd6bd9bec25e5903",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/docs/Frontend.md",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "bba484897fb40037f143453096ffe58b13f98a5d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/docs/IR.md",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "986fd6949b3c46853e5f9ad18836029a9ea87580",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/docs/MemoryModelEmulation.md",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "845208300251d3522ec4900ef3fcc65b61124aac",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/docs/OpDispatcher.md",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a1a82ab11518f091aa7a3148b035bba0f32502b9",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Config/Config.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "76428de074521cc41adee70ecf53f4d31147c489",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/CPUID.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "312aaf1049169436bbec6ac52810370a0caa2692",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/CodeCache.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a09c574feaa1088d62da5e39197348fef2e9733a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/Context.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7e1d30770a2f4bc497ab5172a9a715467ee2d270",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/CoreState.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "65778c9a97117333cc1770de8f64805f2876c40a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/DiskCache.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "22cabec543e81d558bed865fc7460ac115cb572e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/DiskCacheFileMapper.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6e32c07bfc7dc6b96123a259f1a7e75cb2453cdd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/HostFeatures.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c25d4a4107c0dee9517faad0cf6533e9ff4d176d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/SignalDelegator.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4386f0c9d92fd58760eb41e9509d63eae8089a49",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/Thunks.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f0e417468ff8b2da1061f4e46addd2ac6a2f5808",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Core/X86Enums.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "8c3b1c9f36ec0db5e58f6fe719b389e7bf16c93d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Debug/GDBReaderInterface.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "94720e3562d41663d8334af001709c0763aa5e73",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Debug/InternalThreadState.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "80a18f5adab9ea0989b51a066b3aa0f265c38ece",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/HLE/SourcecodeResolver.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3fc700d590a227ef502a93572b761fb4940e4f94",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/HLE/SyscallHandler.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0ba0218e31cc6e95cc13174fd334d0a1f8de7570",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/IR/IR.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "37a581cd3fd8d5fe17cc5285ce9385e4c744807e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/Allocator.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "50dbaac3cf3d5d654efc91b20b40c76f9fdbb155",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/AllocatorHooks.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c4cadf40aa8a54b5caa792d51a39a1810793c3d7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/ArchHelpers/Arm64.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "93141425a81a15e0ba5736ed7f3fd1680a2a24cc",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/CompilerDefs.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "08540f2cac8709939b5796e3ac141db5a0570fda",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/EnumOperators.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "174b62bc1a3a0e75c842f5b117c7ca7773cc1591",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/EnumUtils.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d5c4755d83afc27542dbaf190abc8b9bc9f62f92",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/Event.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3cf0de9ad09ccf38cd3b3a6254cad4cab3981517",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/FPState.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "824f3c55dd543922c34ca4f0afd757f02d1bf955",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/File.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f33ae7b1e6a9d7f1db9557a5919e63bcd067fb8f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/FileLoading.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "3d613f894f5f661d3abcbe1ef5d69f07ecb6c61b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/FileUtils.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "07365aa927fb9542f0a236554d212668be9a52dc",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/InterruptableConditionVariable.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d81c376c0aac10d6bbf1df94f0ee97396e954396",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/IntervalList.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "5535b0a49896fe941e1aec67cbf4d3533f29eb1a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/LogManager.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "64093db8b4002f4d11178efb72dbbbf6dd26d4b7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/LongJump.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "df8e4b7baa5ee99df31eff0352d4969c6391fd3e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/MathUtils.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f537b262eac4633457df603e5daedf360a29b7df",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/PrctlUtils.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a819e1aded820de256190b96e1c295317df862e8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/Profiler.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b13e348551369b0ed70d17936912ed01eaa5013b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/SHMStats.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c5844fe1020f64a610acd7894cc0a8a60ad9a450",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/SignalScopeGuards.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "df3372b63f637f1faab6dc6f9fa2f09c115a28d7",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/SpinWaitLock.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "af59a6efb3eee44e61e17a7ecf6665d9fa8a0467",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/StringUtils.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ab97c3589dd77f45ae595150a7058d8924aab6e3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/Telemetry.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "da0f76849b7345a6b2f708dc74ee5150e9b12c79",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/ThreadPoolAllocator.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "69e410c1f7fc438ceafb8e7634a2f5c41eddccb4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/Threads.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c65dbebe39b6821bc89943a576adcccad44bb900",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/TypeDefines.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ec03ac6cd3c4cd8ef2560be3cd9e3f4e87b1fc45",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/WildcardMatcher.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6bee8d5a06ebcc6fdc08b3694006e5906e068653",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/WorkQueueThread.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "49a6da5316ded3d80ca8bf5d29774d170627991a",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/Utils/WritePriorityMutex.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "bf1bd2bbc632c77080c2b5d7f9c50ac0c1426f55",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/allocator.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "552211aeae686c8785bd65c41a640ab242f9586b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/deque.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4553f8effcfda8d5c931cce0ccfb0ba73c03afda",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/fmt.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "55c6e93f92b78d5add94785fa0b92c0647630028",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/forward_list.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "eb3a09ea19dcc484f3ef0f7e54ee871d35dde58e",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/functional.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "8e8ed659af54baf525ff91c0b8c386d23deec7ae",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/list.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "613981d61a2a78c2ba3f8425d13034c002f5c374",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/map.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "abb37d8985903da9baff61de5bdcab7de26b00f2",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/memory.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "e9c23b93450d1defec083f9f6ebc8d8ea46ff523",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/memory_resource.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "686feec9f47941baecb0228c9576dc816da736cb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/queue.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d215bd7864add9baf1619f0009cf3de8a80c1d11",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/robin_map.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "528860af4d8829ae27338373b42cfea444f27883",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/robin_set.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "f963cc441e06af32c7e3a7c76498de8b99d041ae",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/set.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "938b4038445080c008665abea69e6150b577c1f4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/sstream.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "1fa90a6c5d2ae9d4b6676ec35205caed71e0587d",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/stack.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2fe10c2e444812a37bfb03a3b8e8fe202877dab6",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/string.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "825ac662ef18ddb4049ca4f8eee7168c339130af",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/unordered_map.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "709020736d88123763e4a3deb26bff5e4b268b5f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/unordered_set.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "61c1395932045f798a2559722717aea305506300",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/FEXCore/fextl/vector.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7246eff089bf22bfffa49db77145c43a91c95470",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/include/git_version.h.in",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "39cd728b00bef31742cffa56b9ed08b72cb5fb7f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/Allocator.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "fc91a1a9a41c59f123fb60cd4a800e7987917207",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/AtomicBitmapAllocator.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "ddeeef3e7f187ad0ddf9fc3b9eb0530dc33fbd39",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/AtomicBitset.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "c9f8a885cdfab28b7ac61cb91d5a9cf2fce3f5fd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "06a5d0736186eec8a434ac6930cecccc397f1bc4",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/FileLoading.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "16d491fe970b0d9b41e22ad972c1db111e6408f3",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/FlexBitSet.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4a8e20863465e625f92f86466ce39cacbc168c69",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/FutexSpinTest.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "65f7276fcc76aa77d020a5c87a56a94b666c8479",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/ILog2.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7e8f48ea491be3c3cc58be996ac136c9b685c13f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/crc32.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "7ec76b83d2509050ead92e7ff3abdddc2864a093",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/APITests/vl_integer.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "79818b3402ef6a7f064dd9cf982c3ec90798d2cd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "6e3c9e8b6166abe4750e63cd4a3273b02c6b1db8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/ALU_Tests.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "8e62c42aa599663fc53ea958d387099b66fdc1ed",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/ASIMD_Tests.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "0efd315fcb9f6b82ffd0045006f02044a4708ea2",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/Branch_Tests.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "96987f46562ce6fe64543ea3e7e460e0e77bf4a8",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "4f8d5da171d92bd48a5b7f2788012280eaabf501",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/Loadstore_Tests.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "d052809aaad5df12ff881cc50da9b892cd710e95",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/SVE_Tests.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a3a9e744e821ca3fdc2958bc9df9896c616cb4eb",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/Scalar_Tests.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "a1d7a13caf77e23a2693e1fdd877046065acb66c",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/System_Tests.cpp",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "25ea49df4809936064aa6b87feb9b33c4d48edcd",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXCore/unittests/Emitter/TestDisassembler.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "121497e03c0382b872792f7c7ea4b051d89f047b",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXHeaderUtils/CMakeLists.txt",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "debc203d357598ac6f4439630d6a9da09fe48dd5",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXHeaderUtils/FEXHeaderUtils/BitUtils.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "061659273a58634a7bf93193013b836244952c37",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXHeaderUtils/FEXHeaderUtils/Filesystem.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "b00cc588c3a7dffc42dbc5cd9022ea3524f67fef",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXHeaderUtils/FEXHeaderUtils/RingBuffer.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "2e171ea6fb74ee57ee2ec4e01bf397d38988b049",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXHeaderUtils/FEXHeaderUtils/StringArgumentParser.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "be44cfe479619353a2826d7f6fd530ce7ac36f8f",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXHeaderUtils/FEXHeaderUtils/SymlinkChecks.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "80e4a5971c8a3e19cb0b5943da433075d1f0b814",
+      "git_mode": "100644"
+    },
+    {
+      "path": "FEXHeaderUtils/FEXHeaderUtils/Syscalls.h",
+      "license": "MIT",
+      "license_basis": "FEXCore/LICENSE; FEX project source/build helper",
+      "copyright_basis": "Upstream copyright notice retained in source header or applicable licence notice",
+      "upstream_git_blob_sha": "dae3d3bcc266845834c2ab720431ae1f99f7cd60",
+      "git_mode": "100644"
+    }
+  ],
+  "dependencies": [
+    {
+      "name": "fmt",
+      "repository": "https://github.com/fmtlib/fmt.git",
+      "commit": "c07e2aa4b130b4fd359a1c6455a5201b17af01fa",
+      "license": "MIT"
+    },
+    {
+      "name": "xxHash library subset",
+      "repository": "https://github.com/Cyan4973/xxHash.git",
+      "commit": "e626a72bc2321cd320e953a0ccf1584cad60f363",
+      "license": "BSD-2-Clause"
+    },
+    {
+      "name": "unordered_dense",
+      "repository": "https://github.com/martinus/unordered_dense.git",
+      "commit": "3234af2c03549bc85656bfd3a86993bf1cd8aef1",
+      "license": "MIT"
+    }
+  ],
+  "unresolved_dependencies": [
+    {
+      "name": "Zydis",
+      "reason": "FindZydis.cmake provides an optional external package lookup; no Zydis source or exact version is included in this source-only snapshot."
+    },
+    {
+      "name": "Zycore",
+      "reason": "FindZycore.cmake provides an optional external package lookup; no Zycore source or exact version is included in this source-only snapshot."
+    }
+  ],
+  "excluded_paths": [],
+  "exclusion_reasons": {},
+  "exceptions": [
+    "Only manifest include_paths are imported; no submodules are imported.",
+    "Exclude Madeira GPL-3.0-or-later fork modifications and optional dependency trees; retain SoftFloat BSD-3-Clause and Cephes notices."
+  ],
+  "notices": [
+    "FEXCore/LICENSE — MIT; Ryan Houdek copyright and permission notice preserved.",
+    "External/SoftFloat-3e source and headers — BSD-3-Clause; Regents of the University of California copyright and complete three-clause notice are present in the per-file headers.",
+    "External/cephes/LICENSE — custom BSD permission. The upstream notice records Stephen L. Moshier's permission to relicense under BSD; the full permission evidence is preserved in LICENSES/LicenseRef-Cephes-BSD.txt and the vendored source.",
+    "FEXCore's pinned fmt, xxHash library subset and unordered_dense dependencies are independently audited and pinned in third_party/upstream/manifest.json.",
+    "Data/CMake contains FindZydis.cmake and FindZycore.cmake lookup helpers; neither dependency is bundled, pinned or built in the current source-only snapshot. Keep FEXCore build disabled until any future Zydis/Zycore integration is separately pinned and audited.",
+    "The Madeira-derived GPL-3.0-or-later fork modifications and optional dependency trees are excluded by the manifest include_paths; no GPL-3.0 source is included in this clean upstream snapshot."
+  ],
+  "review_notes": "All 373 imported blobs are individually inventoried and bound to the exact upstream Git blob SHA and mode. FEX project source and its SoftFloat CMake integration glue are MIT; SoftFloat 3e implementation/header files are BSD-3-Clause; Cephes files use the custom BSD permission evidenced by the upstream notice and author re-licensing permission. Three bundled dependencies are pinned and separately audited. Optional Zydis/Zycore lookups are recorded as unresolved, not bundled or built; the current source snapshot remains build_enabled=false."
+}
