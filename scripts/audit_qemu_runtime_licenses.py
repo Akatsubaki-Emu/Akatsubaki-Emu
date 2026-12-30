@@ -666,6 +666,18 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
             parse_apple_link_map_object_table(map_path)
             if present and map_path is not None else (False, [])
         )
+        target_shape_findings: list[str] = []
+        for linked_path in object_paths:
+            normalized_linked_path = linked_path.replace("\\", "/")
+            path_parts = [part.casefold() for part in normalized_linked_path.split("/")]
+            if "qemu-system-x86_64-unsigned.p" in path_parts:
+                target_shape_findings.append(
+                    f"launcher executable object present: {linked_path}"
+                )
+            if Path(normalized_linked_path).name.casefold() == "libqemu-x86_64-softmmu.dylib":
+                target_shape_findings.append(
+                    f"QEMU shared library appears as an input: {linked_path}"
+                )
         results[mode] = {
             "path": map_relative,
             "present": present,
@@ -680,6 +692,8 @@ def qemu_link_map_inventory(package_root: Path) -> dict[str, dict[str, Any]]:
             "source_path": source_path,
             "source_path_matches": source_path == expected_source,
             "object_table_found": object_table_found,
+            "target_shape_matches": not target_shape_findings,
+            "target_shape_findings": target_shape_findings,
             "object_count": len(object_paths),
             "object_paths": object_paths,
         }
@@ -1062,7 +1076,7 @@ def build_report(utm_root: Path, package_root: Path, output_dir: Path) -> dict[s
     qemu_link_maps = qemu_link_map_inventory(package_root)
     qemu_link_map_inventory_complete = all(
         item["present"] and item["sha256_matches"] and item["source_path_matches"]
-        and item["object_table_found"] and item["object_count"] > 0
+        and item["object_table_found"] and item["target_shape_matches"] and item["object_count"] > 0
         for item in qemu_link_maps.values()
     )
     qemu_link_map_source_mapping = map_qemu_link_objects_to_sources(
