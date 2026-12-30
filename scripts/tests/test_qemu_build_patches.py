@@ -732,7 +732,7 @@ static int alloc_code_gen_buffer_splitwx_vmremap(size_t size, Error **errp)
             "Upload QEMU runtime license review report and link-map evidence (metadata only)",
             "Upload verified QEMU runtime artifact",
         ):
-            self.assertEqual(source.count("      - name: " + name), 1)
+            self.assertEqual(source.count("- name: " + name), 1)
 
 
     def test_windows_and_steamos_profiles_select_uefi_firmware(self):
