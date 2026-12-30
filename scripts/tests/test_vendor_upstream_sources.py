@@ -209,6 +209,27 @@ class SnapshotIntegrityTests(unittest.TestCase):
                 with self.assertRaisesRegex(VendorError,"missing_count=1"):
                     vendor_one(source,check_only=True)
 
+    def test_existing_snapshot_ignores_only_manifest_owned_nested_vendor_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); staging=root/"upstream"; target=root/"snapshot"
+            staging.mkdir(); target.mkdir()
+            (staging/"LICENSE").write_text("MIT",encoding="utf-8")
+            (target/"LICENSE").write_text("MIT",encoding="utf-8")
+            (target/"External/fmt").mkdir(parents=True)
+            (target/"External/fmt/LICENSE").write_text("MIT",encoding="utf-8")
+            (target/"External/fmt/.akatsubaki-vendor.json").write_text("{}",encoding="utf-8")
+            validate_existing_snapshot(staging,target,nested_paths=("External/fmt",))
+            (target/"unowned-extra.txt").write_text("unexpected",encoding="utf-8")
+            with self.assertRaisesRegex(VendorError,"extra_count=1"):
+                validate_existing_snapshot(staging,target,nested_paths=("External/fmt",))
+
+    def test_nested_vendor_paths_are_derived_from_manifest_targets(self):
+        parent={"name":"fexcore-clean-upstream","path":"third_party/upstream/fexcore-src"}
+        child={"name":"fexcore-fmt","path":"third_party/upstream/fexcore-src/External/fmt"}
+        sibling={"name":"box64","path":"third_party/upstream/box64"}
+        from vendor_upstream_sources import nested_vendor_paths
+        self.assertEqual(nested_vendor_paths(parent,[parent,child,sibling]),("External/fmt",))
+
 class SafeArchiveTests(unittest.TestCase):
     def make_archive(self,path,name,kind=tarfile.REGTYPE,link=""):
         with tarfile.open(path,"w") as archive:
