@@ -635,20 +635,25 @@ class QEMULicenseAuditTests(unittest.TestCase):
                 "qemu_build_mode": "JIT",
                 "compile_database": "build-iOS-arm64/qemu-10.0.12-utm/build/compile_commands.json",
             }]
-            mapped = map_qemu_link_objects_to_sources(
-                utm,
-                {
-                    "JIT": {
-                        "source_path": "build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
-                        "object_paths": ["qemu-x86_64-softmmu.dylib.p/system_main.c.o"],
-                    }
-                },
-                records,
-            )
-            self.assertEqual(mapped["JIT"]["mapped_count"], 1)
-            self.assertEqual(mapped["JIT"]["unmapped_count"], 0)
-            self.assertTrue(mapped["JIT"]["complete"])
-            self.assertEqual(mapped["JIT"]["objects"][0]["match_method"], "link_map_relative_path")
+            for map_source in (
+                "build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
+                "UTM/build-iOS-arm64/qemu-10.0.12-utm/build/qemu-x86_64-link.map",
+            ):
+                with self.subTest(map_source=map_source):
+                    mapped = map_qemu_link_objects_to_sources(
+                        utm,
+                        {
+                            "JIT": {
+                                "source_path": map_source,
+                                "object_paths": ["qemu-x86_64-softmmu.dylib.p/system_main.c.o"],
+                            }
+                        },
+                        records,
+                    )
+                    self.assertEqual(mapped["JIT"]["mapped_count"], 1)
+                    self.assertEqual(mapped["JIT"]["unmapped_count"], 0)
+                    self.assertTrue(mapped["JIT"]["complete"])
+                    self.assertEqual(mapped["JIT"]["objects"][0]["match_method"], "link_map_relative_path")
 
     def test_qemu_link_map_classifies_apple_sdk_inputs_and_hashes_compiler_rt(self):
         with tempfile.TemporaryDirectory() as temp:
