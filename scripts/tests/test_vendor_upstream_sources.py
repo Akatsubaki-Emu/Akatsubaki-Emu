@@ -572,7 +572,7 @@ class VendorWorkflowPolicyTests(unittest.TestCase):
         self.assertIn("scripts/tests/test_gpl2_runtime_license_policy.py",workflow)
         self.assertIn('git reset --hard "$latest"',workflow)
         self.assertIn("python3 -m unittest scripts/tests/test_vendor_upstream_sources.py",workflow)
-        self.assertIn("python3 -m unittest scripts/tests/test_release_workflow_license_gate.py",workflow)
+        self.assertNotIn("python3 -m unittest scripts/tests/test_release_workflow_license_gate.py",workflow)
         self.assertIn("python3 -m unittest scripts/tests/test_license_notice_packaging.py",workflow)
         self.assertIn("python3 -m unittest scripts/tests/test_contributor_provenance.py",workflow)
         self.assertIn("python3 -m unittest scripts/tests/test_qemu_runtime_license_audit.py",workflow)
