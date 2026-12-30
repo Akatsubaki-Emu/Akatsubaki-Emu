@@ -15,9 +15,9 @@
       "submodules": false,
       "build_enabled": false,
       "integration_status": "vendored-source-only",
-      "license_review_status": "file-level MIT audit verified for all 2,660 included files; root LICENSE and Debian DEP-5 notice preserved; excluded binaries and unverified shim remain excluded",
+      "license_review_status": "partial: 2,637 MIT files; nine SunSoft permission files; elfhacks Zlib; json.h Unlicense; khash/hbreak and project docs MIT; twelve musl-derived files lack pinned upstream revision/file-level grant; 34 excluded binaries remain not redistributed",
       "exceptions": [],
-      "file_license_audit_status": "verified",
+      "file_license_audit_status": "pending",
       "audit_evidence": [
         "third_party/upstream/audits/box64.json"
       ],
