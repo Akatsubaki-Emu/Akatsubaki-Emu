@@ -365,7 +365,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f UTM/build-iOS-arm64/BUILD_SUCCESS
-          printf '%s\\n' "$EXPECTED_JIT_DEPENDENCY_INPUTS" > UTM/build-iOS-arm64/.akatsubaki-dependency-inputs
+          printf '%s\n' "$EXPECTED_JIT_DEPENDENCY_INPUTS" > UTM/build-iOS-arm64/.akatsubaki-dependency-inputs
 
       - name: Build UTM TCI dependencies for physical iOS arm64
         shell: bash
@@ -398,7 +398,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f UTM/build-iOS-TCI-arm64/BUILD_SUCCESS
-          printf '%s\\n' "$EXPECTED_TCI_DEPENDENCY_INPUTS" > UTM/build-iOS-TCI-arm64/.akatsubaki-dependency-inputs
+          printf '%s\n' "$EXPECTED_TCI_DEPENDENCY_INPUTS" > UTM/build-iOS-TCI-arm64/.akatsubaki-dependency-inputs
 
       - name: Save original UTM Xcode project for independent runtime variants
         shell: bash
